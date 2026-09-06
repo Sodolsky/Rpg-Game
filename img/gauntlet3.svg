@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="poison" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#43a047"/>
+      <stop offset="50%" stop-color="#1b5e20"/>
+      <stop offset="100%" stop-color="#121212"/>
+    </linearGradient>
+    <linearGradient id="toxic" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a5d6a7"/>
+      <stop offset="100%" stop-color="#00e676"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#poison)" stroke="#004d40" stroke-width="8" d="M140 460 L130 330 L160 210 L195 140 L230 140 L245 205 L260 130 L295 130 L305 205 L320 145 L355 145 L360 220 L375 180 L405 185 L395 280 L350 350 L340 460 Z"/>
+  <path fill="url(#toxic)" stroke="#00c853" stroke-width="4" d="M140 450 L340 450 L330 370 L150 370 Z"/>
+  <path fill="#2e7d32" stroke="#1b5e20" stroke-width="4" d="M160 350 L330 350 L340 290 L170 290 Z"/>
+  <path fill="url(#toxic)" stroke="#00c853" stroke-width="4" d="M180 270 L345 270 L355 210 L230 210 L220 230 L180 230 Z"/>
+  <path fill="#81c784" stroke="#1b5e20" stroke-width="4" d="M195 140 Q215 110 230 140 L235 200 L190 200 Z"/>
+  <path fill="#81c784" stroke="#1b5e20" stroke-width="4" d="M255 125 Q275 95 295 125 L295 200 L250 200 Z"/>
+  <path fill="#81c784" stroke="#1b5e20" stroke-width="4" d="M315 140 Q335 115 355 140 L350 200 L310 200 Z"/>
+  <path fill="#81c784" stroke="#1b5e20" stroke-width="4" d="M375 175 Q395 155 410 180 L395 240 L365 220 Z"/>
+  <polygon points="212,195 202,170 222,170" fill="#69f0ae" stroke="#00c853" stroke-width="3"/>
+  <polygon points="275,190 265,160 285,160" fill="#69f0ae" stroke="#00c853" stroke-width="3"/>
+  <polygon points="332,195 322,170 342,170" fill="#69f0ae" stroke="#00c853" stroke-width="3"/>
+  <circle cx="245" cy="320" r="18" fill="#00e676" stroke="#004d40" stroke-width="4"/>
+  <circle cx="240" cy="316" r="6" fill="#e8f5e9"/>
+</svg>

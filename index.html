@@ -27,7 +27,7 @@
             >Level: 1</span
           ><br />
           <span class="goldamount"
-            ><img src="img/coins.svg" alt="Amount of money" />0 Yangow</span
+            ><img src="img/icons/ui/coins.png" alt="Amount of money" />0 Yangow</span
           >
           <div class="flexballs">
             <div class="kolka"></div>
@@ -39,52 +39,54 @@
         </div>
         <div class="gora2">
           <div class="fight-grid">
-            <img src="img/Heart.svg" class="obrazkistats" /><span
+            <img src="img/icons/ui/heart.png" class="obrazkistats" /><span
               class="hp2"
             ></span>
-            <img src="img/Miecze.png" class="obrazkistats" /><span
+            <img src="img/icons/ui/attack_sword.png" class="obrazkistats" /><span
               class="atak2"
             ></span>
           </div>
+          <div id="EnemyBadge" class="enemy-badge"></div>
           <h1 id="AttackName">.</h1>
         </div>
         <div class="gora3">
           <div class="turninfo">
             <span
-              >Mana left: <span class="Mana-Left">5 </span
-              ><img src="img/Mana.svg" alt="Amount of mana left"
+              >Mana: <span class="Mana-Left">5 / 5 </span><img src="img/icons/ui/mana.png" alt="Amount of mana left"
             /></span>
           </div>
           <div class="mute">
             <button class="mutebutton">
               <img src="img/mute.svg" alt="Mute sounds" />
             </button>
+            <button id="dev-tools-toggle-btn" class="dev-tools-toggle-btn" title="Dev Tools (Klawisz F2)">🛠️ DEV</button>
+            <button id="dungeon-map-btn" class="dungeon-map-toggle-btn" title="Podgląd Mapy Lochu (Klawisz M)">🗺️ MAPA</button>
           </div>
         </div>
         <div class="lewo1">
           <div class="stats">
             <div class="basestats">
-              <span>Statystyki</span>
+              <span class="statystyki-header" id="statystyki-header" title="Otwórz pełną Kartę Postaci (Klawisz C)" onclick="window.characterSheetModal?.open()"><img src="img/icons/ui/sheet.png" class="stat-header-icon" alt="Karta" />Statystyki</span>
               <span class="staty"
-                ><img src="img/Miecze.png" alt="Atak bazowy" /><span
+                ><img src="img/icons/ui/attack_sword.png" alt="Atak bazowy" /><span
                   class="statynr"
                   >Atak: 5</span
                 ></span
               >
               <span class="staty"
-                ><img src="img/Heart.svg" alt="Życie bohatera" /><span
+                ><img src="img/icons/ui/heart.png" alt="Życie bohatera" /><span
                   class="statynr"
                   >Health: 100</span
                 ></span
               >
               <span class="staty"
-                ><img src="img/magic-wand.svg" alt="Magia bohatera" /><span
+                ><img src="img/icons/ui/attack_magic.png" alt="Magia bohatera" /><span
                   class="statynr"
                   >Magia: 5</span
                 ></span
               >
               <span class="staty"
-                ><img src="img/alchemy.svg" alt="Astrologia" /><span
+                ><img src="img/icons/ui/mana.png" alt="Astrologia" /><span
                   class="statynr"
                   >Astro: 5</span
                 ></span
@@ -93,106 +95,117 @@
             <div class="addbasestats">
               <span class="wolnepkt">Wolne punkty: 0</span>
               <span class="staty"
-                ><img src="img/Miecze.png" alt="Atak bazowy" /><span
+                ><img src="img/icons/ui/attack_sword.png" alt="Atak bazowy" /><span
                   class="statynrd"
                   >Atak </span
-                ><button class="addpoint">+</button></span
+                ><button class="addpoint" title="+3 Atak">+</button></span
               >
               <span class="staty"
-                ><img src="img/Heart.svg" alt="Życie bohatera" /><span
+                ><img src="img/icons/ui/heart.png" alt="Życie bohatera" /><span
                   class="statynrd"
                   >Health</span
-                ><button class="addpoint">+</button></span
+                ><button class="addpoint" title="+10 Health">+</button></span
               >
               <span class="staty"
-                ><img src="img/magic-wand.svg" alt="Magia bohatera" /><span
+                ><img src="img/icons/ui/attack_magic.png" alt="Magia bohatera" /><span
                   class="statynrd"
                   >Magia</span
-                ><button class="addpoint">+</button></span
+                ><button class="addpoint" title="+3 Magia">+</button></span
               >
               <span class="staty"
-                ><img src="img/alchemy.svg" alt="Astrologia" /><span
+                ><img src="img/icons/ui/mana.png" alt="Astrologia" /><span
                   class="statynrd"
                   >Astro</span
-                ><button class="addpoint">+</button></span
+                ><button class="addpoint" title="+5 Astrologia">+</button></span
               >
             </div>
+            <button class="btn-open-character-sheet" id="open-character-sheet-btn" type="button" onclick="window.characterSheetModal?.open()">
+              <img src="img/icons/ui/sheet.png" class="btn-pixel-icon" alt="Karta" />Karta Postaci
+            </button>
+            <button class="btn-open-blacksmith hidden" id="open-blacksmith-btn" type="button" onclick="window.blacksmithModal?.open()" title="Otwórz Starożytne Kowadło (Klawisz K)">
+              <img src="img/icons/ui/anvil.png" class="btn-pixel-icon" alt="Kuźnia" />Kuźnia Ignisa
+            </button>
           </div>
         </div>
         <main class="blok-walki">
+          <div class="floating-dmg-container enemy-floating" id="enemy-floating-dmg"></div>
+          <div class="battlefield-enemies" id="battlefield-enemies"></div>
+          <div id="solo-enemy-intent" class="enemy-intent-badge solo-intent" title="Zamierzona akcja przeciwnika">⚔️ Atak</div>
           <img class="obrazki" src="img/yeti.png" alt="yeti" />
+          <div class="combat-effect" aria-live="polite"></div>
+          <div class="enemy-statuses" aria-live="polite"></div>
           <div class="ataki">
-            <div class="akcjawalka">
+            <div class="akcjawalka" id="AkcjaMiecz" title="Atak Bronią (Spacja)">
               <img
-                src="img/walkamiecz.svg"
+                src="img/icons/ui/attack_sword.png"
                 id="AtakMieczem"
                 alt="Walcz Bronią"
                 class="akcjaobrazki"
               />
             </div>
-            <div class="akcjawalka">
+            <div class="akcjawalka" id="AkcjaMagia" title="Magia i Zaklęcia (Klawisz M)">
               <img
-                src="img/magic-wand.svg"
+                src="img/icons/ui/attack_magic.png"
                 id="AtakMagia"
                 alt="Walcz Magią"
                 class="akcjaobrazki"
               />
             </div>
-            <div class="akcjawalka">
+            <div class="akcjawalka akcjablok" id="AkcjaBlok" title="Blok Tarczą (Klawisz B)">
               <img
-                src="img/alchemy.svg"
-                id="AtakAstrologia"
-                alt="Walcz Ahlchemią"
+                src="img/icons/ui/attack_block.png"
+                id="AtakBlok"
+                alt="Blok Tarczą"
                 class="akcjaobrazki"
               />
             </div>
-            <div class="akcjawalkaB" id="Back">
+            <div class="akcjawalka akcjapotka" id="AkcjaPotka" title="Mikstura Zdrowia (Klawisz H)">
+              <img
+                src="img/icons/potions/healpot.png"
+                id="AtakPotka"
+                alt="Wypij Miksturę Zdrowia"
+                class="akcjaobrazki"
+              />
+            </div>
+            <div class="akcjawalka akcjablok" id="AkcjaBlokWMenuMagii" title="Blok Tarczą (Klawisz B)" style="display: none;">
+              <img
+                src="img/icons/ui/attack_block.png"
+                id="AtakBlokWMenuMagii"
+                alt="Blok Tarczą"
+                class="akcjaobrazki"
+              />
+            </div>
+            <div class="akcjawalkaB" id="Back" title="Wróć (Klawisz Esc)">
               <img
                 src="img/back-arrow.svg"
                 id="BackImg"
-                alt="Go Back to Attack Selection"
+                alt="Wróć"
                 class="akcjaobrazkiB"
               />
             </div>
           </div>
-          <div class="refreshshopwrapper">
-            <button class="odswiezsklep">
-              Refresh Shop<br />
-              50<img src="img/coins.svg" alt="Coins image" />
-            </button>
-          </div>
-          <div class="sklep">
-            <div class="sklepitem"></div>
-            <div class="sklepitem"></div>
-            <div class="sklepitem"></div>
-            <div class="sklepitem"></div>
-            <div class="sklepitem"></div>
-            <div class="sklepitem"></div>
-            <div class="sklepitem"></div>
-            <div class="sklepitem"></div>
-            <div class="sklepitem"></div>
-            <div class="sklepitem"></div>
+          <div class="weapon-charge" aria-live="polite">
+            <span class="weapon-charge-name">No enchanted sword equipped</span>
+            <div class="weapon-charge-track"><span class="weapon-charge-fill"></span></div>
           </div>
         </main>
         <div id="prawo3">
           <div class="Ubrane">
-            <div class="sloty" id="slot1"></div>
-            <div class="sloty" id="slot2"></div>
-            <div class="sloty" id="slot3"></div>
+            <div class="sloty" id="slot1" title="Broń (Miecz / Kostur)"></div>
+            <div class="sloty" id="slot5" title="Tarcza"></div>
+            <div class="sloty" id="slot4" title="Rękawica"></div>
+            <div class="sloty" id="slot2" title="Zbroja"></div>
+            <div class="sloty" id="slot3" title="Pierścień"></div>
           </div>
         </div>
         <div class="dol1">
-          <div class="activebuffs">
-            <div class="buff"></div>
-            <div class="buff"></div>
-            <div class="buff"></div>
-            <div class="buff"></div>
-          </div>
+          <div class="activebuffs" id="player-active-buffs" aria-label="Aktywne wzmocnienia gracza"></div>
           <div class="fabulanapisy">
             <h2 id="fabulanapis">Kawalek wyroku</h2>
           </div>
         </div>
         <div class="dol2">
+          <div class="floating-dmg-container player-floating" id="player-floating-dmg"></div>
           <div class="fight-grid">
             <img src="img/Heart.svg" class="obrazkistats" /><span
               class="hp1"
@@ -201,6 +214,7 @@
               class="atak1"
             ></span>
           </div>
+          <div class="player-statuses" id="player-statuses" aria-live="polite"></div>
           <span class="xpvalue">1/1000</span>
           <div id="myProgress">
             <div id="myBar"></div>
@@ -211,12 +225,17 @@
             <div class="inventory-slots" id="inventory-slot2"></div>
             <div class="inventory-slots" id="inventory-slot3"></div>
             <div class="inventory-slots" id="inventory-slot4"></div>
+            <div class="inventory-slots" id="inventory-slot5"></div>
+            <div class="inventory-slots" id="inventory-slot6"></div>
+            <div class="inventory-slots" id="inventory-slot7"></div>
+            <div class="inventory-slots" id="inventory-slot8"></div>
+            <div class="inventory-slots" id="inventory-slot9"></div>
           </div>
         </div>
         <div class="dol3">
           <div class="ikonki healthpotion">
             <img
-              src="img/healingpotion.svg"
+              src="img/icons/potions/healpot.png"
               alt="Potion to heal you for 25% of your hp"
             />
           </div>
@@ -224,22 +243,27 @@
           <div class="flexicons">
             <span class="ikonki sklepicon"
               ><img
-                src="img/shopping-cart.svg"
+                src="img/icons/ui/shop.png"
                 alt="Shop where you can bui items"
             /></span>
             <span class="ikonki magia"
               ><img
-                src="img/magic-wand.svg"
+                src="img/icons/ui/attack_magic.png"
                 alt="Magic window"
                 data-bs-toggle="modal"
                 data-bs-target="#MagiaModal"
             /></span>
             <span class="ikonki astrologia"
               ><img
-                src="img/alchemy.svg"
+                src="img/icons/ui/mana.png"
                 alt="Astrology window"
                 data-bs-toggle="modal"
                 data-bs-target="#AstrologiaModal"
+            /></span>
+            <span class="ikonki character-sheet-icon" id="character-sheet-icon-bar" title="Karta Postaci (Klawisz C)" onclick="window.characterSheetModal?.open()"
+              ><img
+                src="img/icons/ui/sheet.png"
+                alt="Karta Postaci"
             /></span>
           </div>
         </div>
@@ -258,7 +282,7 @@
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content modal-content-magia">
             <div class="modal-header">
-              <h5 class="modal-title" id="exampleModalLabel">Magia</h5>
+              <h5 class="modal-title" id="exampleModalLabel"><img src="img/icons/ui/spellbook.png" class="btn-pixel-icon" alt="" style="width:24px;height:24px;vertical-align:middle;margin-right:6px;" />Magia</h5>
               <button
                 type="button"
                 class="btn-close"
@@ -267,6 +291,9 @@
               ></button>
             </div>
             <div class="modal-body">
+              <div class="magic-quickbar-guide">
+                📌 <strong>Szybkie Menu:</strong> Kliknij <u>Prawym Przyciskiem Myszy (PPM) na pinezkę</u> przy zaklęciu, aby przypisać je do szybkiego menu walki (maks. 3 zaklęcia)!
+              </div>
               <div class="container-fluid">
                 <div class="row">
                   <div class="col-sm">
@@ -274,20 +301,22 @@
                       <div class="costandpin">
                         <span
                           ><img
-                            src="img/Fireball.png"
+                            src="img/icons/spells/fireball.png"
                             alt="Image of spell"
-                          />Fireball </span
-                        ><img src="img/pin.svg" alt="Pin img" />
+                            style="image-rendering: pixelated;"
+                          />Kula Ognia (Fireball)</span
+                        ><img src="img/pin.svg" alt="Pin img" title="Prawy przycisk myszy na pinezkę, aby przypiąć do szybkiego menu" />
                       </div>
                       <span class="spellinfo"
                         ><span
-                          >Deals <span class="fireballdmg">10</span> Dmg</span
+                          >Zadaje <span class="fireballdmg">21</span> Dmg</span
                         ><span style="margin-left: auto; display: inline"
-                          >2 Magic<img
-                            src="img/Mana.svg"
+                          >2 Many<img
+                            src="img/icons/ui/mana.png"
                             class="Magicneeded"
                             alt="Amount of Magic needed" /></span
                       ></span>
+                      <div class="spelldesc">🔥 Wystrzeliwuje skoncentrowaną kulę ognia w wybrany cel (obrażenia magiczne).</div>
                     </div>
                   </div>
                   <div class="col-sm">
@@ -295,21 +324,23 @@
                       <div class="costandpin">
                         <span
                           ><img
-                            src="img/Meditation.svg"
+                            src="img/icons/spells/meditation.png"
                             alt="Image of spell"
-                          />Meditation</span
-                        ><img src="img/pin.svg" alt="Pin img" />
+                            style="image-rendering: pixelated;"
+                          />Medytacja (Meditation)</span
+                        ><img src="img/pin.svg" alt="Pin img" title="Prawy przycisk myszy na pinezkę, aby przypiąć do szybkiego menu" />
                       </div>
                       <span class="spellinfo"
                         ><span
-                          >Lasts
-                          <span class="MeditationTurns">4</span> Turns</span
+                          >Trwa
+                          <span class="MeditationTurns">4</span> Tur</span
                         ><span style="margin-left: auto; display: inline"
-                          >10 Magic<img
-                            src="img/Mana.svg"
+                          >10 Many<img
+                            src="img/icons/ui/mana.png"
                             class="Magicneeded"
                             alt="Amount of Magic needed" /></span
                       ></span>
+                      <div class="spelldesc">🧘 Wyciszenie umysłu – zwiększa obrażenia broni o +25% na czas trwania.</div>
                     </div>
                   </div>
                 </div>
@@ -319,19 +350,21 @@
                       <div class="costandpin">
                         <span
                           ><img
-                            src="img/thunder.png"
+                            src="img/icons/spells/spark.png"
                             alt="Image of spell"
-                          />Spark</span
-                        ><img src="img/pin.svg" alt="Pin img" />
+                            style="image-rendering: pixelated;"
+                          />Iskra (Spark)</span
+                        ><img src="img/pin.svg" alt="Pin img" title="Prawy przycisk myszy na pinezkę, aby przypiąć do szybkiego menu" />
                       </div>
                       <span class="spellinfo"
-                        ><span>Deals <span class="sparkdmg">40</span> Dmg</span
+                        ><span>Zadaje <span class="sparkdmg">11</span> Dmg</span
                         ><span style="margin-left: auto; display: inline"
-                          >25 Magic<img
-                            src="img/Mana.svg"
+                          >25 Many<img
+                            src="img/icons/ui/mana.png"
                             class="Magicneeded"
                             alt="Amount of Magic needed" /></span
                       ></span>
+                      <div class="spelldesc">⚡ Elektryczny promień porażający wroga energią błyskawic.</div>
                     </div>
                   </div>
                   <div class="col-sm">
@@ -339,19 +372,21 @@
                       <div class="costandpin">
                         <span
                           ><img
-                            src="img/wave.png"
+                            src="img/icons/spells/splash.png"
                             alt="Image of spell"
-                          />Splash</span
-                        ><img src="img/pin.svg" alt="Pin img" />
+                            style="image-rendering: pixelated;"
+                          />Fala Wodna (Splash AoE)</span
+                        ><img src="img/pin.svg" alt="Pin img" title="Prawy przycisk myszy na pinezkę, aby przypiąć do szybkiego menu" />
                       </div>
                       <span class="spellinfo"
-                        ><span>Deals <span class="splashdmg">20</span> Dmg</span
+                        ><span>Zadaje <span class="splashdmg">19</span> Dmg (AoE)</span
                         ><span style="margin-left: auto; display: inline"
-                          >10 Magic<img
-                            src="img/Mana.svg"
+                          >10 Many<img
+                            src="img/icons/ui/mana.png"
                             class="Magicneeded"
                             alt="Amount of Magic needed" /></span
                       ></span>
+                      <div class="spelldesc">🌊 Zaklęcie masowe (AoE) – 100% dmg w cel główny oraz 70% dmg we wszystkich pozostałych wrogów!</div>
                     </div>
                   </div>
                 </div>
@@ -361,40 +396,46 @@
                       <div class="costandpin">
                         <span
                           ><img
-                            src="img/heal.png"
+                            src="img/icons/spells/heal.png"
                             alt="Image of spell"
-                          />Heal</span
-                        ><img src="img/pin.svg" alt="Pin img" />
+                            style="image-rendering: pixelated;"
+                          />Uzdrowienie (Heal)</span
+                        ><img src="img/pin.svg" alt="Pin img" title="Prawy przycisk myszy na pinezkę, aby przypiąć do szybkiego menu" />
                       </div>
                       <span class="spellinfo"
                         ><span
-                          >Heals for
-                          <span class="splashdmg">50% </span> HP</span
+                          >Leczy
+                          <span class="healdmg">50%</span> Max HP</span
                         ><span style="margin-left: auto; display: inline"
-                          ><span id="healcost">5</span> Magic<img
-                            src="img/Mana.svg"
+                          ><span id="healcost">5</span> Many<img
+                            src="img/icons/ui/mana.png"
                             class="Magicneeded"
                             alt="Amount of Magic needed" /></span
                       ></span>
+                      <div class="spelldesc">✨ Święta energia przywracająca natychmiast 50% Twojego maksymalnego zdrowia.</div>
                     </div>
                   </div>
                   <div class="col-sm">
                     <div class="magicspell" id="BloodMagic">
                       <div class="costandpin">
                         <span
-                          ><img src="img/blood.svg" alt="Image of spell" />Blood
-                          Magic</span
-                        ><img src="img/pin.svg" alt="Pin img" />
+                          ><img
+                            src="img/icons/spells/blood_magic.png"
+                            alt="Image of spell"
+                            style="image-rendering: pixelated;"
+                          />Magia Krwi (Blood Magic)</span
+                        ><img src="img/pin.svg" alt="Pin img" title="Prawy przycisk myszy na pinezkę, aby przypiąć do szybkiego menu" />
                       </div>
                       <span class="spellinfo"
-                        ><span>Deals <span class="blooddmg">35</span> Dmg</span
+                        ><span>Zadaje <span class="blooddmg">23</span> Dmg</span
                         ><span style="margin-left: auto; display: inline"
-                          ><span id="healcost">25%</span> Health
+                          ><span id="healcost">25%</span> HP
                           <img
-                            src="img/Heart.svg"
+                            src="img/icons/ui/heart.png"
                             class="Magicneeded"
                             alt="Amount of Health needed" /></span
                       ></span>
+                      <div class="spelldesc">🩸 Mroczny pakt: zużywa 25% własnego życia zamiast many, zadając wysokie obrażenia.</div>
                     </div>
                   </div>
                 </div>
@@ -477,7 +518,7 @@
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content modal-content-astrologia">
             <div class="modal-header">
-              <h5 class="modal-title" id="exampleModalLabel">Astrologia</h5>
+              <h5 class="modal-title" id="exampleModalLabel"><img src="img/icons/ui/spark_chaos.png" class="btn-pixel-icon" alt="" style="width:24px;height:24px;vertical-align:middle;margin-right:6px;" />Astrologia</h5>
               <button
                 type="button"
                 class="btn-close"
@@ -486,28 +527,63 @@
               ></button>
             </div>
             <div class="modal-body">
-              <!-- Modal Body -->
-              <span class="choosecategoryInfo">Choose Category</span>
-              <div class="choosecategory">
-                <div class="categoryicon">
-                  <img src="img/Miecze.png" alt="Sword Category" /><span
-                    >SWORDS</span
-                  >
-                </div>
-                <div class="categoryicon">
-                  <img src="img/magic-wand.svg" alt="Magic Category" /><span
-                    >MAGIC</span
-                  >
-                </div>
-                <div class="categoryicon">
-                  <img src="img/alchemy.svg" alt="Miscellenous Category" /><span
-                    >OTHER</span
-                  >
-                </div>
+              <div class="astrology-header">
+                <span>ASTRAL CONSTELLATIONS</span>
+                <span class="astrology-points">Astrology points: 5</span>
               </div>
-              <!-- Dotad -->
+              <p class="astrology-help">Spend star points to awaken connected constellations. Each blessing changes your build.<br><small style="color: #ffd700; font-size: 1.1em;">(LPM: +1 pkt | PPM: Rozdaj MAX punktów w węzeł)</small></p>
+              <div class="astrology-tree" aria-label="Astrology skill tree">
+                <section class="constellation constellation-war">
+                  <h6>WARRIOR</h6>
+                  <button class="astro-node" data-astro-node="starstrike" type="button">
+                    <strong>Starstrike</strong><small>0 / 25 · sword critical chance</small>
+                  </button>
+                  <span class="astro-link"></span>
+                  <button class="astro-node" data-astro-node="arcaneAlignment" type="button">
+                    <strong>Arcane Alignment</strong><small>0 / 25 · bonus magic damage</small>
+                  </button>
+                  <span class="astro-link"></span>
+                  <button class="astro-node" data-astro-node="manaSurge" type="button">
+                    <strong>Mana Surge</strong><small>0 / 25 · mana restored after a kill</small>
+                  </button>
+                </section>
+                <section class="constellation constellation-ward">
+                  <h6>GUARDIAN</h6>
+                  <button class="astro-node" data-astro-node="lunarWard" type="button">
+                    <strong>Lunar Ward</strong><small>0 / 25 · enemy damage reduction</small>
+                  </button>
+                  <span class="astro-link"></span>
+                  <button class="astro-node" data-astro-node="vitalOrbit" type="button">
+                    <strong>Vital Orbit</strong><small>0 / 25 · bonus potion healing</small>
+                  </button>
+                  <span class="astro-link"></span>
+                  <button class="astro-node" data-astro-node="starlight" type="button">
+                    <strong>Starlight Renewal</strong><small>0 / 25 · healing after every fourth kill</small>
+                  </button>
+                </section>
+                <section class="constellation constellation-fortune">
+                  <h6>FORTUNE</h6>
+                  <button class="astro-node" data-astro-node="gildedPath" type="button">
+                    <strong>Gilded Path</strong><small>0 / 25 · bonus gold from enemies</small>
+                  </button>
+                  <span class="astro-link"></span>
+                  <button class="astro-node" data-astro-node="sagesComet" type="button">
+                    <strong>Sage's Comet</strong><small>0 / 25 · bonus experience</small>
+                  </button>
+                  <span class="astro-link"></span>
+                  <button class="astro-node" data-astro-node="cosmicMerchant" type="button">
+                    <strong>Cosmic Merchant</strong><small>0 / 25 · shop refresh discount</small>
+                  </button>
+                </section>
+              </div>
             </div>
             <div class="modal-footer">
+              <button
+                type="button"
+                class="btn btn-warning reset-astrology-btn"
+              >
+                Reset Constellations (100 Yang)
+              </button>
               <button
                 type="button"
                 class="btn btn-secondary"
@@ -520,6 +596,239 @@
         </div>
       </div>
     </div>
+
+    <!-- Dungeon Path / Slay the Spire Map Modal -->
+    <div id="dungeon-path-modal" class="dungeon-modal hidden">
+      <div class="dungeon-modal-overlay" id="dungeon-map-overlay"></div>
+      <div class="dungeon-modal-dialog map-dialog">
+        <div class="dungeon-modal-header map-header">
+          <div class="dungeon-node-progress" id="dungeon-node-progress">PIĘTRO 1 • GŁĘBOKOŚĆ 1/6</div>
+          <h2 class="dungeon-modal-title">🗺️ RUNICZNA MAPA WYPRAWY</h2>
+          <p class="dungeon-modal-subtitle">Wybierz komnatę w lochu. Wzrok zwiadowcy odkrywa typy komnat na 2 kroki naprzód!</p>
+          <div id="map-inspection-badge" class="map-inspection-badge hidden">TRYB PODGLĄDU MAPY</div>
+          <button id="close-map-btn" class="btn-close-map hidden" title="Zamknij podgląd mapy">✕</button>
+        </div>
+        <div class="dungeon-map-scroll-wrapper">
+          <div class="dungeon-map-canvas-container" id="dungeon-map-canvas-container">
+            <svg id="dungeon-map-svg" class="dungeon-map-svg"></svg>
+            <div id="dungeon-map-nodes" class="dungeon-map-nodes"></div>
+          </div>
+        </div>
+        <div id="dungeon-node-details" class="dungeon-node-details hidden">
+          <div class="node-details-left">
+            <div class="node-details-icon" id="node-details-icon">⚔️</div>
+            <div class="node-details-text">
+              <div class="node-details-title" id="node-details-title">Zwykła Walka</div>
+              <div class="node-details-desc" id="node-details-desc">Standardowi strażnicy lochu.</div>
+            </div>
+          </div>
+          <div class="node-details-right">
+            <button id="btn-enter-node" class="btn-enter-node">WKROCZ DO KOMNATY ➔</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Campfire Sanctuary Modal -->
+    <div id="campfire-modal" class="dungeon-modal hidden">
+      <div class="dungeon-modal-overlay"></div>
+      <div class="dungeon-modal-dialog campfire-dialog">
+        <div class="dungeon-modal-header">
+          <div class="dungeon-node-progress">OGNISKO WYPOCZYNKU</div>
+          <h2 class="dungeon-modal-title campfire-title">🔥 SANKTUARIUM OGNISKA 🔥</h2>
+          <p class="dungeon-modal-subtitle">Trzaskający ogień rozprasza mrok podziemi. Wybierz, jak wykorzystasz tę chwilę wytchnienia:</p>
+        </div>
+        <div class="campfire-options-container" id="campfire-options-container">
+          <!-- Dynamic Campfire Cards -->
+        </div>
+      </div>
+    </div>
+
+    <!-- RPG Event Dilemma Modal -->
+    <div id="event-modal" class="dungeon-modal hidden">
+      <div class="dungeon-modal-overlay"></div>
+      <div class="dungeon-modal-dialog event-dialog">
+        <div class="dungeon-modal-header">
+          <div class="event-icon-badge" id="event-icon-badge">❓</div>
+          <h2 class="dungeon-modal-title" id="event-modal-title">Tajemnicze Wydarzenie</h2>
+        </div>
+        <div class="event-story-text" id="event-story-text"></div>
+        <div class="event-choices-container" id="event-choices-container">
+          <!-- Dynamic Event Choices -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Treasure Chest Reward Modal -->
+    <div id="treasure-chest-modal" class="dungeon-modal hidden">
+      <div class="dungeon-modal-overlay"></div>
+      <div class="dungeon-modal-dialog treasure-dialog">
+        <div class="dungeon-modal-header">
+          <h2 class="dungeon-modal-title chest-title">💎 SKRZYNIA SKARBÓW 💎</h2>
+          <p class="dungeon-modal-subtitle">Pokonałeś potężnego wroga! Wybierz jedną z trzech cennych nagród:</p>
+        </div>
+        <div class="treasure-cards-container" id="treasure-cards-container">
+          <!-- Dynamic reward cards generated by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Character Sheet Modal -->
+    <div id="character-sheet-modal" class="dungeon-modal hidden">
+      <div class="dungeon-modal-overlay"></div>
+      <div class="dungeon-modal-dialog character-sheet-dialog">
+        <div class="dungeon-modal-header" style="position: relative;">
+          <h2 class="dungeon-modal-title"><img src="img/icons/ui/sheet.png" class="btn-pixel-icon" alt="" style="width:28px;height:28px;vertical-align:middle;margin-right:8px;" />KARTA STATYSTYK BOHATERA</h2>
+          <p class="dungeon-modal-subtitle">Kompletny podgląd Twojej postaci i aktualnego buildu (Klawisz C lub ESC)</p>
+          <button type="button" class="btn-close-modal-top btn-close-character-sheet" aria-label="Zamknij" style="position: absolute; right: 0; top: 0; background: none; border: none; color: #ffd700; font-size: 1.8rem; cursor: pointer; font-family: 'VT323', monospace; padding: 4px 8px;" onclick="window.characterSheetModal?.close()">✕</button>
+        </div>
+        <div class="character-sheet-content" id="character-sheet-content">
+          <!-- Injected dynamically by CharacterSheetModal -->
+        </div>
+        <div class="character-sheet-footer">
+          <button type="button" class="btn-close-character-sheet" id="close-character-sheet-btn" onclick="window.characterSheetModal?.close()">ZAMKNIJ ✕</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Starożytna Kuźnia Ignisa / Kowadło Modal -->
+    <div id="blacksmith-modal" class="dungeon-modal hidden">
+      <div class="dungeon-modal-overlay" onclick="window.blacksmithModal?.close()"></div>
+      <div class="dungeon-modal-dialog blacksmith-dialog">
+        <div class="dungeon-modal-header" style="position: relative;">
+          <h2 class="dungeon-modal-title"><img src="img/icons/ui/anvil.png" class="btn-pixel-icon" alt="" style="width:28px;height:28px;vertical-align:middle;margin-right:6px;" />STAROŻYTNA KUŹNIA IGNISA<img src="img/icons/ui/hammer.png" class="btn-pixel-icon" alt="" style="width:28px;height:28px;vertical-align:middle;margin-left:6px;" /></h2>
+          <p class="dungeon-modal-subtitle">Ulepszaj ekwipunek oraz przetapiaj i zmieniaj afiksy za Yangi (Klawisz K lub ESC)</p>
+          <button type="button" class="btn-close-modal-top" aria-label="Zamknij" style="position: absolute; right: 0; top: 0; background: none; border: none; color: #ffd700; font-size: 1.8rem; cursor: pointer; font-family: 'VT323', monospace; padding: 4px 8px;" onclick="window.blacksmithModal?.close()">✕</button>
+        </div>
+        <div class="blacksmith-content" id="blacksmith-content">
+          <!-- Injected dynamically by BlacksmithModal -->
+        </div>
+        <div class="character-sheet-footer">
+          <button type="button" class="btn-close-character-sheet" onclick="window.blacksmithModal?.close()">ZAMKNIJ KUŹNIĘ ✕</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dev Tools Floating Panel -->
+    <div id="dev-tools-panel" class="dev-tools-panel hidden">
+      <div class="dev-tools-header">
+        <span>🛠️ DEV TOOLS</span>
+        <button class="dev-tools-close-btn" id="dev-tools-close" title="Zamknij">✕</button>
+      </div>
+
+      <!-- HEALTH SECTION -->
+      <div class="dev-tools-section">
+        <div class="dev-tools-label">
+          <span>❤️ HEALTH (HP)</span>
+          <strong id="dev-hp-display">0 / 0</strong>
+        </div>
+        <div class="dev-tools-btn-row">
+          <button class="dev-btn" id="dev-hp-sub-50">-50</button>
+          <button class="dev-btn" id="dev-hp-sub-10">-10</button>
+          <button class="dev-btn" id="dev-hp-add-10">+10</button>
+          <button class="dev-btn" id="dev-hp-add-50">+50</button>
+          <button class="dev-btn dev-btn-special" id="dev-hp-full">Full HP</button>
+        </div>
+        <div class="dev-tools-input-row">
+          <input type="number" id="dev-hp-input" placeholder="Wartość HP..." min="1" />
+          <button class="dev-btn" id="dev-hp-set">Ustaw</button>
+        </div>
+      </div>
+
+      <!-- ATTACK SECTION -->
+      <div class="dev-tools-section">
+        <div class="dev-tools-label">
+          <span>⚔️ ATAK</span>
+          <strong id="dev-atk-display">0</strong>
+        </div>
+        <div class="dev-tools-btn-row">
+          <button class="dev-btn" id="dev-atk-sub-20">-20</button>
+          <button class="dev-btn" id="dev-atk-sub-5">-5</button>
+          <button class="dev-btn" id="dev-atk-add-5">+5</button>
+          <button class="dev-btn" id="dev-atk-add-20">+20</button>
+        </div>
+        <div class="dev-tools-input-row">
+          <input type="number" id="dev-atk-input" placeholder="Wartość Ataku..." min="0" />
+          <button class="dev-btn" id="dev-atk-set">Ustaw</button>
+        </div>
+      </div>
+
+      <!-- MAGIC SECTION -->
+      <div class="dev-tools-section">
+        <div class="dev-tools-label">
+          <span>🔮 MAGIA / MANA</span>
+          <strong id="dev-mag-display">0 / 0</strong>
+        </div>
+        <div class="dev-tools-btn-row">
+          <button class="dev-btn" id="dev-mag-sub-20">-20</button>
+          <button class="dev-btn" id="dev-mag-sub-5">-5</button>
+          <button class="dev-btn" id="dev-mag-add-5">+5</button>
+          <button class="dev-btn" id="dev-mag-add-20">+20</button>
+          <button class="dev-btn dev-btn-special" id="dev-mana-full">Full Mana</button>
+        </div>
+        <div class="dev-tools-input-row">
+          <input type="number" id="dev-mag-input" placeholder="Wartość Magii..." min="0" />
+          <button class="dev-btn" id="dev-mag-set">Ustaw</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHOP MODAL -->
+    <div id="shop-modal" class="dungeon-modal hidden" aria-modal="true" role="dialog">
+      <div class="dungeon-modal-overlay" id="shop-modal-overlay"></div>
+      <div class="dungeon-modal-dialog shop-dialog" style="max-width: 620px; width: 92vw;">
+        <div class="dungeon-modal-header" style="position: relative; text-align: center;">
+          <h2 class="dungeon-modal-title" style="color: #ffd700; font-size: 1.8rem; margin: 0;">🏪 KRAMIK WĘDROWNEGO KUPCA</h2>
+          <p class="dungeon-modal-subtitle" style="color: #cbd5e1; margin: 4px 0 10px 0;">Wymieniaj złote Yangi na potężny rynsztunek i eliksiry!</p>
+          <button type="button" id="shop-close-btn" class="btn-close-modal-top" aria-label="Zamknij sklep" style="position: absolute; right: 0; top: 0; background: none; border: none; color: #ffd700; font-size: 1.8rem; cursor: pointer; font-family: 'VT323', monospace; padding: 4px 8px;">✕</button>
+        </div>
+        <div class="shop-modal-content-inner" style="display: flex; flex-direction: column; align-items: center; width: 100%;">
+          <div class="refreshshopwrapper" style="display: flex; margin-bottom: 12px;">
+            <button class="odswiezsklep" id="refresh-shop-btn">
+              Odśwież Towar<br />
+              50<img src="img/coins.svg" alt="Coins image" />
+            </button>
+          </div>
+          <p>Kliknij towar lub przeciągnij go do plecaka / pasującego slotu. Sprzedaż: PPM na przedmiocie w plecaku.</p>
+          <div class="sklep">
+            <div class="sklepitem"></div>
+            <div class="sklepitem"></div>
+            <div class="sklepitem"></div>
+            <div class="sklepitem"></div>
+            <div class="sklepitem"></div>
+            <div class="sklepitem"></div>
+            <div class="sklepitem"></div>
+            <div class="sklepitem"></div>
+            <div class="sklepitem"></div>
+            <div class="sklepitem"></div>
+          </div>
+          <section class="shop-owned-items" aria-label="Twój ekwipunek do handlu">
+            <h3>Twój plecak — PPM sprzedaje</h3>
+            <div id="shop-inventory-host"></div>
+            <h3>Założone przedmioty — kliknij, aby zdjąć do plecaka</h3>
+            <div id="shop-equipment-host"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- INTRO STORY MODAL -->
+    <div id="intro-story-modal" class="dungeon-modal hidden" aria-modal="true" role="dialog">
+      <div class="dungeon-modal-overlay intro-overlay"></div>
+      <div class="dungeon-modal-dialog intro-dialog">
+        <div class="dungeon-modal-header">
+          <h2 class="dungeon-modal-title intro-title">📜 KRONIKI PODZIEMI</h2>
+          <p class="dungeon-modal-subtitle" id="intro-step-indicator">Rozdział 1 z 3</p>
+        </div>
+        <div class="intro-story-body" id="intro-story-body">
+        </div>
+        <div class="intro-story-actions">
+          <button id="intro-skip-btn" type="button" class="intro-btn-skip">Pomiń Wstęp</button>
+          <button id="intro-next-btn" type="button" class="intro-btn-next">Dalej ➔</button>
+        </div>
+      </div>
+    </div>
+
     <audio src="img/Firebolt.mp3" id="fireboltaudio"></audio>
     <audio src="img/Meditation.wav" id="MeditationAudio"></audio>
     <audio src="img/waterspell.mp3" id="SplashAudio"></audio>
@@ -533,6 +842,13 @@
     <audio src="img/gold.mp3" class="goldsound"></audio>
     <audio src="img/gold2.mp3" class="goldsound2"></audio>
     <audio src="img/zap.mp3" class="Electricsound"></audio>
+    <audio src="img/audio/shield_block.ogg" id="shieldblockaudio"></audio>
+    <audio src="img/audio/chop.ogg" id="chopaudio"></audio>
+    <audio src="img/audio/knifeSlice.ogg" id="knifeaudio"></audio>
+    <audio src="img/audio/metal_clash.ogg" id="metalclashaudio"></audio>
+    <audio src="img/audio/coins.ogg" id="coinsaudio"></audio>
+    <audio src="img/audio/equip.ogg" id="equaudio"></audio>
+    <audio src="img/audio/potion_drink.ogg" id="potionaudio"></audio>
     <!--<button onclick="test()">Zmien sklep</button> -->
     <script src="https://unpkg.com/@popperjs/core@2"></script>
     <script
@@ -548,6 +864,8 @@
       integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM"
       crossorigin="anonymous"
     ></script>
-    <script src="scripts/app.js" async defer></script>
+    <script src="scripts/affixes.js"></script>
+    <script src="scripts/dungeon_map.js"></script>
+    <script src="scripts/app.js" defer></script>
   </body>
 </html>
