@@ -225,6 +225,20 @@ Użytkownik zlecił realizację największego dotychczasowego patcha w grze. Pra
   - Zapobiec niepotrzebnemu restartowaniu animacji `idle` przy każdym odświeżeniu statystyk lub renderze wielu przeciwników.
   - Przetestować płynność, częstotliwość powtórzeń i poprawne przejścia stanów w walce solo, grupowej, z elitą i każdym bossem Fazy 4.
 
+#### 4.5. Czytelność obrażeń i statusów w walce z wieloma przeciwnikami
+- **Lokalizacja**: `scripts/app.js` (`EncounterManager.render`, `combatStatus`, `spawnDamageNumber`), `style.css` (karty przeciwników, statusy i liczby obrażeń).
+- **Problem z playthrough (2026-09-07)**: na kartach wielu przeciwników znaczniki Jadu, Podpalenia, Chill i pozostałych efektów nachodzą na intencję, licznik celu oraz sąsiednie karty. Liczby obrażeń okresowych nie wskazują wystarczająco jasno, którego wroga dotyczą.
+- **Plan poprawy**:
+  - Wydzielić w każdej karcie stałe strefy na intencję, statusy, sprite oraz pasek HP, aby żaden element nie nakładał się na pozostałe.
+  - Statusy zawijać wewnątrz szerokości swojej karty i przy większej liczbie efektów przełączać na zwarty układ ikon; pełne wartości pozostawić w czytelnym tooltipie.
+  - Kotwiczyć liczby obrażeń oraz leczenia do konkretnej karty przeciwnika, zamiast wspólnego punktu pola walki.
+  - Rozróżnić typ obrażeń kolorem i ikoną: zwykłe, krytyczne, Jad, Podpalenie, obrażenia od Chill/Pęknięcia oraz pozostałe efekty specjalne.
+  - Kolejkować jednoczesne liczby albo scalać tick tego samego efektu, aby wartości nie zasłaniały się podczas obrażeń obszarowych i początku/końca tury.
+  - Zachować widoczną informację o liczbie stosów, obrażeniach na stos/turę i pozostałym czasie, ale skrócić zapis bez utraty znaczenia.
+  - Sprawdzić układ dla 2 i 3 przeciwników, różnych proporcji sprite’ów, kompletu jednoczesnych statusów oraz w wąskim oknie.
+- **Kryterium odbioru**: po każdym trafieniu i ticku gracz bez otwierania dodatkowego panelu potrafi wskazać cel, rodzaj oraz wartość obrażeń; żadna etykieta nie wychodzi poza kartę ani nie zasłania nazwy, intencji lub HP.
+- **Status**: zaplanowane na Fazę 4; nie wdrażać w ramach poprawek Fazy 3.
+
 ---
 
 ### 🔵 FAZA 5: Symulator Balansu w Node.js
