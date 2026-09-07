@@ -5,9 +5,36 @@
 //const Flatted = require("flatted");
 //const Flatted = require("flatted");
 //constFlatted = require("flatted");
-// Tooltips are appended to body; shop modals use z-index 10000.
+// Keep tooltips above modal layers and inside the visible viewport. A fixed
+// Popper strategy prevents transformed or scrolling modals from shifting them.
 if (typeof tippy === "function" && tippy.setDefaultProps) {
-  tippy.setDefaultProps({ zIndex: 20050, appendTo: () => document.body });
+  tippy.setDefaultProps({
+    zIndex: 20050,
+    appendTo: () => document.body,
+    maxWidth: 460,
+    popperOptions: {
+      strategy: "fixed",
+      modifiers: [
+        {
+          name: "flip",
+          options: {
+            fallbackPlacements: ["top", "bottom", "right", "left"],
+            padding: 12,
+          },
+        },
+        {
+          name: "preventOverflow",
+          options: {
+            boundary: "viewport",
+            rootBoundary: "viewport",
+            padding: 12,
+            altAxis: true,
+            tether: true,
+          },
+        },
+      ],
+    },
+  });
 }
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 let fightlock = false;
@@ -4959,7 +4986,9 @@ class ConsumablePotion {
     Dialog.PokazNapisMain(`Użyto: ${this.name}`);
     if (typeof updateBuffsUI === "function") updateBuffsUI();
     updatefightstats(gracz, (typeof encounterManager !== "undefined" && encounterManager.currentTarget) || currentMonster);
-    return { used: true, usesTurn: this.id !== "void_hourglass" };
+    // Tactical potions are a free combat action, matching the healing potion.
+    // Their duration counters begin on the player's next real action.
+    return { used: true, usesTurn: false };
   }
 }
 
@@ -4984,9 +5013,6 @@ function usePotionBeltSlot(index) {
   playerPotionBelt[index] = null;
   renderPotionBelt();
   save();
-  if (result.usesTurn) {
-    walka(gracz, (typeof encounterManager !== "undefined" && encounterManager.currentTarget) || currentMonster, "potion", 0);
-  }
   return true;
 }
 
@@ -5884,7 +5910,13 @@ class TreasureChestModal {
       `;
       this.container.appendChild(card);
       if (opt.item && typeof tippy === "function") {
-        tippy(card, { content: opt.item.getTooltipHtml(), allowHTML: true, theme: "informacja", placement: "top" });
+        tippy(card, {
+          content: opt.item.getTooltipHtml(),
+          allowHTML: true,
+          theme: "informacja",
+          placement: "auto",
+          offset: [0, 10],
+        });
       }
     });
   }
@@ -8764,6 +8796,117 @@ function checkforpoint() {
   }
   save();
 }
+
+function escapeBuffTooltipHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function buildAstrologyBuffTooltip() {
+  const pathIcons = {
+    iron: "⚔️", shadow: "🌑", flame: "🔥", venom: "☠️", arcane: "✦",
+    frost: "❄️", bastion: "🛡️", alchemy: "⚗️", wealth: "🪙",
+  };
+  const configuredPaths = Array.isArray(astrologyTree?.paths) && astrologyTree.paths.length
+    ? astrologyTree.paths
+    : [{ id: "legacy", name: "Konstelacje", color: "#c4b5fd", nodes: Object.keys(astrologyTree?.nodes || {}).map(id => ({ id })) }];
+  const groups = [];
+  let count = 0;
+
+  for (const path of configuredPaths) {
+    const nodes = [];
+    for (const pathNode of path.nodes || []) {
+      const id = pathNode.id;
+      const state = astrologyTree?.nodes?.[id];
+      const allocated = Math.max(0, Number(state?.rank) || 0);
+      if (!allocated) continue;
+      const definition = astrologyTree?.nodeDefs?.[id] || pathNode;
+      const active = Math.max(0, Number(astrologyTree.rank(id)) || 0);
+      const maximum = Math.max(allocated, Number(definition?.max) || allocated);
+      nodes.push({
+        name: definition?.name || id,
+        rank: active === allocated ? `${active}/${maximum}` : `${active} aktywne · ${allocated}/${maximum}`,
+        description: astrologyTree.description(id),
+      });
+      count++;
+    }
+    if (nodes.length) groups.push({ ...path, nodes });
+  }
+
+  if (!count) return null;
+  const text = groups.flatMap(group => [
+    `${group.name}:`,
+    ...group.nodes.map(node => `${node.name} (${node.rank}): ${node.description}`),
+  ]).join("\n");
+  const html = `
+    <div class="buff-tooltip-panel astrology-buff-tooltip">
+      <div class="buff-tooltip-heading"><span aria-hidden="true">🌌</span><span>Aktywne Konstelacje</span></div>
+      ${groups.map(group => {
+        const color = /^#[0-9a-f]{3,8}$/i.test(group.color || "") ? group.color : "#c4b5fd";
+        return `<section class="buff-tooltip-section" style="--buff-section-color:${color}">
+          <div class="buff-tooltip-section-title"><span aria-hidden="true">${pathIcons[group.id] || "✦"}</span><span>${escapeBuffTooltipHtml(group.name)}</span></div>
+          ${group.nodes.map(node => `<div class="buff-tooltip-effect">
+            <div class="buff-tooltip-effect-name"><span>${escapeBuffTooltipHtml(node.name)}</span><span class="buff-tooltip-rank">${escapeBuffTooltipHtml(node.rank)}</span></div>
+            <div class="buff-tooltip-effect-desc">${escapeBuffTooltipHtml(node.description)}</div>
+          </div>`).join("")}
+        </section>`;
+      }).join("")}
+    </div>`;
+  return { count, text, html };
+}
+
+function buildEquipmentBuffTooltip() {
+  // This order mirrors .Ubrane in index.html.
+  const slots = [
+    { index: 0, label: "Broń", icon: "⚔️", color: "#fb7185" },
+    { index: 4, label: "Tarcza", icon: "🛡️", color: "#60a5fa" },
+    { index: 3, label: "Rękawice", icon: "🧤", color: "#c084fc" },
+    { index: 1, label: "Pancerz", icon: "🦺", color: "#fbbf24" },
+    { index: 2, label: "Pierścień", icon: "💍", color: "#34d399" },
+  ];
+  const groups = [];
+  let count = 0;
+
+  for (const slotMeta of slots) {
+    const slot = wearingarray?.[slotMeta.index];
+    if (!slot?.hasitem || !slot.item) continue;
+    const item = slot.item;
+    const effects = [];
+    for (const affix of AffixRules.list(item)) effects.push({ name: affix.name, description: affix.description });
+    for (const effect of [item.enchantment, item.affix].filter(Boolean)) effects.push({ name: effect.name, description: effect.description });
+    if (item.enchantBonusPercent) effects.push({ name: "Siła enchantów", description: `+${item.enchantBonusPercent}%` });
+    if (item.staffEnchantPowerPercent) effects.push({ name: "Moc enchantu kostura", description: `+${item.staffEnchantPowerPercent}%` });
+    if (item.ringRune) effects.push({ name: `Runa ${item.ringRune.name} [${item.ringRune.tier}]`, description: `+${item.ringRune.value}%` });
+    if (item.blockBonus) effects.push({ name: "Wzmocnienie bloku", description: `+${item.blockBonus}%` });
+    if (!effects.length) continue;
+    count += effects.length;
+    groups.push({ ...slotMeta, itemName: item.title || item.name || slotMeta.label, effects });
+  }
+
+  if (!count) return null;
+  const text = groups.flatMap(group => [
+    `${group.label} — ${group.itemName}:`,
+    ...group.effects.map(effect => `${effect.name}: ${effect.description}`),
+  ]).join("\n");
+  const html = `
+    <div class="buff-tooltip-panel equipment-buff-tooltip">
+      <div class="buff-tooltip-heading"><span aria-hidden="true">💎</span><span>Afiksy, sufiksy i enchanty</span></div>
+      ${groups.map(group => `<section class="buff-tooltip-section" style="--buff-section-color:${group.color}">
+        <div class="buff-tooltip-section-title"><span aria-hidden="true">${group.icon}</span><span>${escapeBuffTooltipHtml(group.label)}</span></div>
+        <div class="buff-tooltip-item-name">${escapeBuffTooltipHtml(group.itemName)}</div>
+        ${group.effects.map(effect => `<div class="buff-tooltip-effect">
+          <div class="buff-tooltip-effect-name">${escapeBuffTooltipHtml(effect.name)}</div>
+          <div class="buff-tooltip-effect-desc">${escapeBuffTooltipHtml(effect.description)}</div>
+        </div>`).join("")}
+      </section>`).join("")}
+    </div>`;
+  return { count, text, html };
+}
+
 function updateBuffsUI() {
   const container = document.querySelector("#player-active-buffs");
   if (!container) return;
@@ -8883,27 +9026,13 @@ function updateBuffsUI() {
       desc: buff.description + ". Pozostało tur: " + buff.turnsleft });
   }
   if (typeof astrologyTree !== "undefined" && astrologyTree) {
-    const astrologyDetails = [];
-    for (const [id, node] of Object.entries(astrologyTree.nodes)) {
-      const rank = astrologyTree.rank(id);
-      if (node.rank > 0) astrologyDetails.push(`${astrologyTree.nodeDefs?.[id]?.name || id} · ${rank}/${node.rank} aktywne: ${astrologyTree.description(id)}`);
-    }
-    if (astrologyDetails.length) buffs.push({ id: "astrology-effects", icon: "🌌", val: `Konstelacje ×${astrologyDetails.length}`,
-      cls: "passive grouped", title: "Aktywne Konstelacje", desc: astrologyDetails.join("\n") });
+    const astrologyTooltip = buildAstrologyBuffTooltip();
+    if (astrologyTooltip) buffs.push({ id: "astrology-effects", icon: "🌌", val: `Konstelacje ×${astrologyTooltip.count}`,
+      cls: "passive grouped", title: "Aktywne Konstelacje", desc: astrologyTooltip.text, tooltipHtml: astrologyTooltip.html });
   }
-  const equipmentDetails = [];
-  for (const slot of wearingarray) {
-    if (!slot?.hasitem || !slot.item) continue;
-    const item = slot.item;
-    for (const affix of AffixRules.list(item)) equipmentDetails.push(`${affix.name}: ${affix.description} · ${item.title}`);
-    for (const effect of [item.enchantment, item.affix].filter(Boolean)) equipmentDetails.push(`${effect.name}: ${effect.description} · ${item.title}`);
-    if (item.enchantBonusPercent) equipmentDetails.push(`Siła enchantów: +${item.enchantBonusPercent}% · ${item.title}`);
-    if (item.staffEnchantPowerPercent) equipmentDetails.push(`Moc enchantu kostura: +${item.staffEnchantPowerPercent}% · ${item.title}`);
-    if (item.ringRune) equipmentDetails.push(`Runa ${item.ringRune.name} [${item.ringRune.tier}]: +${item.ringRune.value}% · ${item.title}`);
-    if (item.blockBonus) equipmentDetails.push(`Wzmocnienie bloku: +${item.blockBonus}% · ${item.title}`);
-  }
-  if (equipmentDetails.length) buffs.push({ id: "equipment-effects", icon: "💎", val: `Ekwipunek ×${equipmentDetails.length}`,
-    cls: "passive grouped", title: "Afiksy, sufiksy i enchanty", desc: equipmentDetails.join("\n") });
+  const equipmentTooltip = buildEquipmentBuffTooltip();
+  if (equipmentTooltip) buffs.push({ id: "equipment-effects", icon: "💎", val: `Ekwipunek ×${equipmentTooltip.count}`,
+    cls: "passive grouped", title: "Afiksy, sufiksy i enchanty", desc: equipmentTooltip.text, tooltipHtml: equipmentTooltip.html });
   const equipment = equipmentAffixes();
   const phase3State = typeof phase3CombatState === "function" ? phase3CombatState() : null;
   if (phase3State?.ironMomentum > 0) buffs.push({ id:"iron-momentum", icon:"⚔️", val:`${phase3State.ironMomentum}/3`, cls:"magic", title:"Impet Żelaza", desc:"Kolejne ataki mieczem budują Impet." });
@@ -8955,8 +9084,8 @@ function updateBuffsUI() {
 
     if (typeof tippy === "function") {
       tippy(badge, {
-        content: `${b.title}: ${b.desc}`,
-        allowHTML: false,
+        content: b.tooltipHtml || `${b.title}: ${b.desc}`,
+        allowHTML: Boolean(b.tooltipHtml),
         placement: "top",
         theme: "informacja"
       });

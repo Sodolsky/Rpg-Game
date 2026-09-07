@@ -39,13 +39,14 @@ function fixture(id, random = 60) {
     getPlayerMaxMana: () => 20,
     generateRandomNumber: () => random,
     updateManaDisplay() {}, updateBuffsUI() {}, updatefightstats() {},
-    showCombatEffect() {}, spawnDamageNumber() {}, save() {}, walka() {},
+    showCombatEffect() {}, spawnDamageNumber() {}, save() {}, walkaCalls: 0,
     Dialog: { PokazNapisMain() {} },
     isDraggingItem: false, isAttacking: false, isCombatResolving: false,
     document: { querySelector() { return null; } }
   };
+  c.walka = () => { c.walkaCalls++; };
   vm.createContext(c);
-  vm.runInContext(potionSource + '\n;globalThis.ConsumablePotion=ConsumablePotion; globalThis.TACTICAL_POTIONS=TACTICAL_POTIONS;', c);
+  vm.runInContext(potionSource + '\n;globalThis.ConsumablePotion=ConsumablePotion; globalThis.TACTICAL_POTIONS=TACTICAL_POTIONS; globalThis.usePotionBeltSlot=usePotionBeltSlot;', c);
   return { c, enemy, tactical, potion: new c.ConsumablePotion(id) };
 }
 
@@ -88,6 +89,17 @@ test('Lustrzane Odbicie is active for two full turns', () => {
 test('Krople Feniksa arm a fresh one-use cheat death', () => {
   const { potion, tactical } = fixture('phoenix'); tactical.phoenixUsed = true; potion.use();
   assert.equal(tactical.phoenixReady, true); assert.equal(tactical.phoenixUsed, false);
+});
+
+test('every tactical potion is a free action and never requests an enemy counter', () => {
+  const potionIds = Object.keys(fixture('berserker').c.TACTICAL_POTIONS);
+  for (const id of potionIds) {
+    const { c, potion } = fixture(id);
+    assert.equal(potion.use().usesTurn, false, id);
+    c.playerPotionBelt[0] = potion;
+    assert.equal(c.usePotionBeltSlot(0), true, id);
+    assert.equal(c.walkaCalls, 0, `${id} triggered combat resolution`);
+  }
 });
 
 test('all tactical effects are wired into their combat consumers and save/load', () => {

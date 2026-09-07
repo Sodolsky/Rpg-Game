@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(require.resolve('../scripts/app.js'),'utf8');
+const styles = fs.readFileSync(require.resolve('../style.css'),'utf8');
 const AffixRules = require('../scripts/affixes.js');
 function section(a,b) { return source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a))); }
 function fixture() {
@@ -14,6 +15,7 @@ function fixture() {
     affixCombatState:()=>({riposte:true,kills:2,cheatDeathUsed:false}),
     tactical,tacticalCombatState:()=>tactical,
     equipmentAffixes:()=>({bloodlust:true,cheatDeath:true}),save(){},
+    tippy(el,options){ el.tooltipOptions=options; el._tippy={destroy(){},setContent(){},hide(){}}; return el._tippy; },
     document:{querySelector:()=>container,createElement:()=>({dataset:{},setAttribute(){}})},
   };
   vm.createContext(c);
@@ -24,7 +26,7 @@ function fixture() {
     medytacja.turns = 4; leczenie.turns = 3;
     globalThis.medytacja=medytacja; globalThis.leczenie=leczenie;
     `+section('class Buff {','class Fireball extends')+
-    section('function updateBuffsUI()','function updatenumbers()')+
+    section('function escapeBuffTooltipHtml(value)','function updatenumbers()')+
     'globalThis.Buff=Buff;',c);
   return c;
 }
@@ -35,7 +37,32 @@ test('panel groups astrology and equipment details while keeping tactical round 
   for(const id of ['astro-lunarWard','astro-starstrike','item-one','item-two','enchant-soul_harvest']) assert.ok(!ids.includes(id),id+' grouped');
   const equipment=c.container.children.find(el=>el.dataset.buffId==='equipment-effects');
   assert.match(equipment.title,/One: A/); assert.match(equipment.title,/Two: B/); assert.match(equipment.title,/Soul: Heal/);
+  assert.equal(equipment.tooltipOptions.allowHTML,true);
+  assert.match(equipment.tooltipOptions.content,/buff-tooltip-item-name/);
   assert.match(c.container.children.find(el=>el.dataset.buffId==='riposte').title,/wykorzysta ripostę/);
+});
+test('equipment tooltip follows DOM slot order and escapes item-provided HTML',()=>{
+  const c=fixture();
+  const slot=(title,name)=>({hasitem:true,item:{title,affixes:{prefixes:[{id:name,name,description:'Effect'}]}}});
+  c.wearingarray=[slot('Blade','SwordBuff'),slot('Armor','ArmorBuff'),slot('Ring','RingBuff'),slot('Gloves','GloveBuff'),slot('<Shield>','ShieldBuff')];
+  c.updateBuffsUI();
+  const html=c.container.children.find(el=>el.dataset.buffId==='equipment-effects').tooltipOptions.content;
+  const positions=['Blade','&lt;Shield&gt;','Gloves','Armor','Ring'].map(value=>html.indexOf(value));
+  assert.deepEqual([...positions].sort((a,b)=>a-b),positions);
+  assert.doesNotMatch(html,/<Shield>/);
+});
+test('astrology tooltip separates paths and nodes into readable sections',()=>{
+  const c=fixture(); c.astrologyTree.paths=[
+    {id:'iron',name:'Droga Żelaza',color:'#dca777',nodes:[{id:'lunarWard'}]},
+    {id:'shadow',name:'Droga Cienia',color:'#b894f6',nodes:[{id:'starstrike'}]},
+  ];
+  c.astrologyTree.nodeDefs={lunarWard:{name:'Impet',max:25},starstrike:{name:'Wyrok',max:25}};
+  c.updateBuffsUI();
+  const astrology=c.container.children.find(el=>el.dataset.buffId==='astrology-effects');
+  assert.equal(astrology.tooltipOptions.allowHTML,true);
+  assert.match(astrology.tooltipOptions.content,/Droga Żelaza/);
+  assert.match(astrology.tooltipOptions.content,/Droga Cienia/);
+  assert.match(astrology.tooltipOptions.content,/buff-tooltip-rank/);
 });
 test('buff registration needs no DOM slot and Heal expiry preserves Meditation',()=>{
   const c=fixture(); new c.Buff(null,3,'Meditation','',c.medytacja); new c.Buff(null,1,'Heal','',c.leczenie);
@@ -62,6 +89,8 @@ test('tooltip instances are disposed and effect text is rendered as text, not HT
   c.updateBuffsUI(); const grouped=c.container.children.find(e=>e.dataset.buffId==='equipment-effects');
   assert.equal(grouped.textContent,'💎 Ekwipunek ×1');
   assert.match(grouped.title,/<img>: <script>/);
+  assert.doesNotMatch(grouped.tooltipOptions.content,/<img>/);
+  assert.match(grouped.tooltipOptions.content,/&lt;img&gt;/);
 });
 test('Kamienna Skóra exposes remaining shield and perfect-block readiness in the buff bar',()=>{
   const c=fixture(); c.tactical.shield=73; c.tactical.perfectBlockHits=1; c.updateBuffsUI();
@@ -78,4 +107,12 @@ test('save/load wiring includes solo DoTs, player burn, chill and timed buffs',(
   for(const key of ['timedBuffs','playerBurn','currentMonsterBurn','currentMonsterPoison','currentMonsterChill']) {
     assert.ok(save.includes(key+':'),key+' serialized'); assert.ok(load.includes('savedstate.'+key),key+' restored');
   }
+});
+test('tooltip CSS grows with content and remains capped by the viewport',()=>{
+  assert.match(styles,/width:\s*max-content/);
+  assert.match(styles,/max-width:\s*min\(460px, calc\(100vw - 24px\)\)/);
+  assert.match(styles,/max-height:\s*calc\(100dvh - 24px\)/);
+  assert.match(styles,/\.buff-badge\s*\{[\s\S]*?flex:\s*0 0 auto;[\s\S]*?white-space:\s*nowrap;/);
+  assert.match(source,/name:\s*"preventOverflow"/);
+  assert.match(source,/boundary:\s*"viewport"/);
 });
