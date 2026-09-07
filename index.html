@@ -143,13 +143,32 @@
                 class="akcjaobrazki"
               />
             </div>
-            <div class="akcjawalka" id="AkcjaMagia" title="Magia i Zaklęcia (Klawisz M)">
+            <div class="akcjawalka combat-spell-slot" id="AkcjaCzar1" title="Czar przypięty 1 (Klawisz 1)">
               <img
-                src="img/icons/ui/attack_magic.png"
-                id="AtakMagia"
-                alt="Walcz Magią"
+                src="img/icons/ui/spell_empty_slot.png"
+                id="SlotCzar1"
+                alt="Czar przypięty 1"
                 class="akcjaobrazki"
               />
+              <span class="spell-mana-cost" id="SlotCzar1Koszt" aria-hidden="true"></span>
+            </div>
+            <div class="akcjawalka combat-spell-slot" id="AkcjaCzar2" title="Czar przypięty 2 (Klawisz 2)">
+              <img
+                src="img/icons/ui/spell_empty_slot.png"
+                id="SlotCzar2"
+                alt="Czar przypięty 2"
+                class="akcjaobrazki"
+              />
+              <span class="spell-mana-cost" id="SlotCzar2Koszt" aria-hidden="true"></span>
+            </div>
+            <div class="akcjawalka combat-spell-slot" id="AkcjaCzar3" title="Czar przypięty 3 (Klawisz 3)">
+              <img
+                src="img/icons/ui/spell_empty_slot.png"
+                id="SlotCzar3"
+                alt="Czar przypięty 3"
+                class="akcjaobrazki"
+              />
+              <span class="spell-mana-cost" id="SlotCzar3Koszt" aria-hidden="true"></span>
             </div>
             <div class="akcjawalka akcjablok" id="AkcjaBlok" title="Blok Tarczą (Klawisz B)">
               <img
@@ -167,25 +186,17 @@
                 class="akcjaobrazki"
               />
             </div>
-            <div class="akcjawalka akcjablok" id="AkcjaBlokWMenuMagii" title="Blok Tarczą (Klawisz B)" style="display: none;">
-              <img
-                src="img/icons/ui/attack_block.png"
-                id="AtakBlokWMenuMagii"
-                alt="Blok Tarczą"
-                class="akcjaobrazki"
-              />
+            <div class="akcjawalka tactical-potion-action empty" id="AkcjaPotkaTaktyczna1" title="Pas Alchemiczny 1 (Klawisz 4)">
+              <span class="tactical-potion-icon" id="CombatPotionSlot1">＋</span>
+              <span class="tactical-potion-key">4</span>
             </div>
-            <div class="akcjawalkaB" id="Back" title="Wróć (Klawisz Esc)">
-              <img
-                src="img/back-arrow.svg"
-                id="BackImg"
-                alt="Wróć"
-                class="akcjaobrazkiB"
-              />
+            <div class="akcjawalka tactical-potion-action empty" id="AkcjaPotkaTaktyczna2" title="Pas Alchemiczny 2 (Klawisz 5)">
+              <span class="tactical-potion-icon" id="CombatPotionSlot2">＋</span>
+              <span class="tactical-potion-key">5</span>
             </div>
           </div>
           <div class="weapon-charge" aria-live="polite">
-            <span class="weapon-charge-name">No enchanted sword equipped</span>
+            <span class="weapon-charge-name">Brak enchantowanego miecza</span>
             <div class="weapon-charge-track"><span class="weapon-charge-fill"></span></div>
           </div>
         </main>
@@ -219,6 +230,11 @@
           <div id="myProgress">
             <div id="myBar"></div>
           </div>
+          <section class="alchemy-belt" aria-label="Pas Alchemiczny">
+            <span class="alchemy-belt-label">⚗️ PAS</span>
+            <button type="button" class="alchemy-belt-slot empty" id="PotionBeltSlot1" aria-label="Pusty slot pasa 1">＋</button>
+            <button type="button" class="alchemy-belt-slot empty" id="PotionBeltSlot2" aria-label="Pusty slot pasa 2">＋</button>
+          </section>
           <div class="inventory">
             <div class="inventory-slots" id="inventory-slot0"></div>
             <div class="inventory-slots" id="inventory-slot1"></div>
@@ -405,14 +421,14 @@
                       <span class="spellinfo"
                         ><span
                           >Leczy
-                          <span class="healdmg">50%</span> Max HP</span
+                          <span class="healdmg">6% × 3</span> Max HP</span
                         ><span style="margin-left: auto; display: inline"
-                          ><span id="healcost">5</span> Many<img
+                          ><span id="healcost">6</span> Many<img
                             src="img/icons/ui/mana.png"
                             class="Magicneeded"
                             alt="Amount of Magic needed" /></span
                       ></span>
-                      <div class="spelldesc">✨ Święta energia przywracająca natychmiast 50% Twojego maksymalnego zdrowia.</div>
+                      <div class="spelldesc">✨ Regeneruje część maksymalnego HP przez 3 tury; siła rośnie z Magią i Drogą Alchemii.</div>
                     </div>
                   </div>
                   <div class="col-sm">
@@ -515,7 +531,7 @@
         aria-labelledby="exampleModalLabel"
         aria-hidden="true"
       >
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered astrology-dialog">
           <div class="modal-content modal-content-astrologia">
             <div class="modal-header">
               <h5 class="modal-title" id="exampleModalLabel"><img src="img/icons/ui/spark_chaos.png" class="btn-pixel-icon" alt="" style="width:24px;height:24px;vertical-align:middle;margin-right:6px;" />Astrologia</h5>
@@ -528,10 +544,10 @@
             </div>
             <div class="modal-body">
               <div class="astrology-header">
-                <span>ASTRAL CONSTELLATIONS</span>
-                <span class="astrology-points">Astrology points: 5</span>
+                <span>ATLAS KONSTELACJI</span>
+                <span class="astrology-points">Wolne punkty Astrologii: 5</span>
               </div>
-              <p class="astrology-help">Spend star points to awaken connected constellations. Each blessing changes your build.<br><small style="color: #ffd700; font-size: 1.1em;">(LPM: +1 pkt | PPM: Rozdaj MAX punktów w węzeł)</small></p>
+              <p class="astrology-help">Rozdaj punkty, aby budzić połączone konstelacje i tworzyć synergie swojego buildu.<br><small style="color: #ffd700; font-size: 1.1em;">(LPM: +1 pkt | PPM: Rozdaj MAX punktów w węzeł)</small></p>
               <div class="astrology-tree" aria-label="Astrology skill tree">
                 <section class="constellation constellation-war">
                   <h6>WARRIOR</h6>
@@ -665,11 +681,12 @@
       <div class="dungeon-modal-dialog treasure-dialog">
         <div class="dungeon-modal-header">
           <h2 class="dungeon-modal-title chest-title">💎 SKRZYNIA SKARBÓW 💎</h2>
-          <p class="dungeon-modal-subtitle">Pokonałeś potężnego wroga! Wybierz jedną z trzech cennych nagród:</p>
+          <p class="dungeon-modal-subtitle">Otwórz skrzynię i zgarnij cały zestaw: Yangi, wykuty rynsztunek oraz fiolkę lub relikt.</p>
         </div>
         <div class="treasure-cards-container" id="treasure-cards-container">
           <!-- Dynamic reward cards generated by JS -->
         </div>
+        <button type="button" class="btn-claim-all-rewards" id="claim-all-treasure">ZGARNIJ ŁUPY ➜</button>
       </div>
     </div>
 
@@ -771,6 +788,22 @@
           <button class="dev-btn" id="dev-mag-set">Ustaw</button>
         </div>
       </div>
+
+      <div class="dev-tools-section">
+        <div class="dev-tools-label"><span>🧪 MIKSTURY TAKTYCZNE</span><strong>pas 2</strong></div>
+        <div class="dev-tools-btn-row dev-potion-grid">
+          <button class="dev-btn" data-dev-potion="berserker" title="Eliksir Berserka">💢 Berserk</button>
+          <button class="dev-btn" data-dev-potion="aether" title="Mikstura Czystego Eteru">🔷 Eter</button>
+          <button class="dev-btn" data-dev-potion="panacea" title="Oczyszczające Panaceum">✨ Panaceum</button>
+          <button class="dev-btn" data-dev-potion="stone_skin" title="Wyciąg z Kamiennej Skóry">🪨 Skóra</button>
+          <button class="dev-btn" data-dev-potion="liquid_fire" title="Płynny Ogień Alchemika">🔥 Ogień</button>
+          <button class="dev-btn" data-dev-potion="wolf_venom" title="Ekstrakt z Wilczego Jadu">☠️ Jad</button>
+          <button class="dev-btn" data-dev-potion="void_hourglass" title="Klepsydra Pustki">⌛ Czas</button>
+          <button class="dev-btn" data-dev-potion="golden_fortune" title="Fiolka Złotej Fortuny">🪙 Fortuna</button>
+          <button class="dev-btn" data-dev-potion="mirror" title="Eliksir Lustrzanego Odbicia">🪞 Lustro</button>
+          <button class="dev-btn" data-dev-potion="phoenix" title="Krople Życia Feniksa">🪶 Feniks</button>
+        </div>
+      </div>
     </div>
 
     <!-- SHOP MODAL -->
@@ -780,6 +813,7 @@
         <div class="dungeon-modal-header" style="position: relative; text-align: center;">
           <h2 class="dungeon-modal-title" style="color: #ffd700; font-size: 1.8rem; margin: 0;">🏪 KRAMIK WĘDROWNEGO KUPCA</h2>
           <p class="dungeon-modal-subtitle" style="color: #cbd5e1; margin: 4px 0 10px 0;">Wymieniaj złote Yangi na potężny rynsztunek i eliksiry!</p>
+          <div id="shop-modal-gold" class="shop-modal-gold" aria-live="polite"><img src="img/coins.svg" alt="">0 Yangów</div>
           <button type="button" id="shop-close-btn" class="btn-close-modal-top" aria-label="Zamknij sklep" style="position: absolute; right: 0; top: 0; background: none; border: none; color: #ffd700; font-size: 1.8rem; cursor: pointer; font-family: 'VT323', monospace; padding: 4px 8px;">✕</button>
         </div>
         <div class="shop-modal-content-inner" style="display: flex; flex-direction: column; align-items: center; width: 100%;">
@@ -802,6 +836,10 @@
             <div class="sklepitem"></div>
             <div class="sklepitem"></div>
           </div>
+          <section class="shop-potion-section" aria-label="Półka mikstur taktycznych">
+            <h3>⚗️ Półka Mikstur Taktycznych</h3>
+            <div id="shop-potion-shelf" class="shop-potion-shelf"></div>
+          </section>
           <section class="shop-owned-items" aria-label="Twój ekwipunek do handlu">
             <h3>Twój plecak — PPM sprzedaje</h3>
             <div id="shop-inventory-host"></div>
@@ -845,7 +883,6 @@
     <audio src="img/audio/shield_block.ogg" id="shieldblockaudio"></audio>
     <audio src="img/audio/chop.ogg" id="chopaudio"></audio>
     <audio src="img/audio/knifeSlice.ogg" id="knifeaudio"></audio>
-    <audio src="img/audio/metal_clash.ogg" id="metalclashaudio"></audio>
     <audio src="img/audio/coins.ogg" id="coinsaudio"></audio>
     <audio src="img/audio/equip.ogg" id="equaudio"></audio>
     <audio src="img/audio/potion_drink.ogg" id="potionaudio"></audio>
@@ -865,6 +902,7 @@
       crossorigin="anonymous"
     ></script>
     <script src="scripts/affixes.js"></script>
+    <script src="scripts/phase3.js"></script>
     <script src="scripts/dungeon_map.js"></script>
     <script src="scripts/app.js" defer></script>
   </body>

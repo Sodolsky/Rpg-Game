@@ -1,5 +1,24 @@
 # AI agent handoff — RPG Game
 
+## CURRENT — Phase 3 implemented and under final play-balance review (2026-09-07)
+
+User explicitly authorized implementing Phase 3 in batches and requires every applied combat effect/hit to be visible in UI, with mechanics and descriptions kept consistent. Preserve all prior dirty changes; deleted `img/audio/metal_clash.ogg` is intentional per user. Do not begin Phase 4/5.
+
+Implemented and verified in the current worktree:
+- Added `scripts/phase3.js`, loaded before app.js: data for 9 paths/36 nodes, 3 staff enchants, 4 ring runes, ring migration helpers and poison-limit rule.
+- Replaced active astrology runtime with `Phase3AstrologyTree`: 9-path illustrated atlas using `docs/phase3-astrology/assets/*.png`, prerequisites, LPM +1, PPM max, mastery cost 5, max two active masteries, saved investment order and sleeping ranks when equipment lowers the point budget. Old astrology allocation is released once on migration; no points or test grants are added.
+- Added staff enchant generation at 25/50/75/100% by rarity and ring `staffEnchantPowerPercent` at 10–15/16–25/26–40/45–60 plus optional rune. Legacy rings receive deterministic 13/21/33/53 power and no random rune on load. Tooltips/comparison/buff summary expose these fields.
+- Sword charged cycle now resolves on actions 3/2 with faster-charge rather than 4/3; changing enchant no longer deletes poison. Starforged description corrected to base ×2.2. Physical/crit/armor/charged astrology modifiers are wired into sword damage. Staff enchants have runtime paths: third-cast Singularity, Frostflame burn+chill, Stormlord chain/solo pulse/stun/boss weaken, ring power/runes and visible messages. Arcane rotation/Convergence has a separate visible counter.
+- Burn/poison/chill/stun/thaw now render details and application messages. Group cards include all badges. Burn/poison store source and strength, infected poison gets a visible 1.5× tick. Chill strength is consumed by the enemy attack; shatter creates visible Thaw. These new fields plus Phase 3 combat counters save/load in solo and groups.
+- Regular healing potion restores full HP once per encounter. Alchemy was reworked around that contract: core adds up to 10% Max HP barrier, HoT strengthens Heal, Catalyst scales allowed numeric tactical-potion effects up to 20%, mastery cleanses and adds 15% barrier while Heal overheal can also create barrier. Legacy Haste migrates to a useful +15% potion barrier. Heal costs 6 and applies three ticks of `(6 + Magic*0.15)% Max HP`. Bastion prepares scaling physical/magic ripostes and barriers.
+- Iron momentum, Shadow mark/armor bypass, Flame direct bonus and extra tick, full-stack Venom weakening/infection, Arcane rotation, Frost shatter/thaw, Bastion mastery, Wealth discount/loot uplift/Dividend are wired with visible feedback. AoE evaluates target statuses separately. One action contributes only one shared poison application per target except the explicit two-stack charged Viper case.
+- Forge upgrade cap is removed; levels >= +9 use `round(150*1.38^(level-9))`. Generated/reforged ordinary affixes carry persisted T3/T2/T1 strength rolls consumed by runtime and shown in tooltips. Forge can separately guarantee a staff enchant or reroll a ring rune/tier without changing ring enchant power.
+- CSS added for atlas layout/responsiveness/reduced-motion and distinct chill/thaw/stun states. No new audio assets were invented.
+
+Verification at this checkpoint: all 6 Node suite files pass, including dedicated `tests/phase3.test.cjs`; syntax checks for app/phase3/affixes and `git diff --check` pass. `tests/browser-buffs.cjs` runs in real headless Chrome outside the sandbox: clean startup and console, 9 atlas paths, full-HP/one-use potion, buff independence, boss/status F5 persistence, desktop/mobile atlas captures, and a combat capture showing Burn, Chill, Stun, Shadow mark and infected Poison simultaneously. Artifacts are in `tests/artifacts/`.
+
+Remaining work is manual balance/playthrough rather than missing Phase 3 system wiring: compare equal-budget builds over several floors, tune numbers if combat data warrants it, and click through forge purchases/drag flows in the user's live browser profile. Do not start Phase 4/5 without authorization. Inspect current source rather than relying only on this summary.
+
 Updated: 2026-09-06. This file is a factual working handoff, not a completion claim.
 
 ## Latest authorized work: light elite balance (implemented)

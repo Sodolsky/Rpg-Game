@@ -7,10 +7,12 @@ const AffixRules = require('../scripts/affixes.js');
 function section(a,b) { return source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a))); }
 function fixture() {
   const container={children:[],querySelectorAll(){return this.children;},appendChild(el){this.children.push(el);},set innerHTML(v){this.children=[];}};
+  const tactical={attackMultiplier:1,manaDiscountTurns:0,cleanseImmunityTurns:0,shield:0,perfectBlockHits:0,venomHits:0,extraTurnCharges:0,fortuneGoldMultiplier:1,reflectTurns:0,phoenixReady:false,phoenixUsed:false};
   const c={AffixRules,container,gracz:{hp:50},mods:{buffmoddmg:1.25},wearingarray:[],combatStatus:{playerBurn:null},
     astrologyTree:{nodes:{lunarWard:{rank:25},starstrike:{rank:12}},rank(id){return this.nodes[id]?.rank||0;},description(id){return id+': '+this.rank(id)+'%';}},
     dungeonPathManager:{currentRewardModifier:{goldMultiplier:1.5,xpMultiplier:1.2}},
     affixCombatState:()=>({riposte:true,kills:2,cheatDeathUsed:false}),
+    tactical,tacticalCombatState:()=>tactical,
     equipmentAffixes:()=>({bloodlust:true,cheatDeath:true}),save(){},
     document:{querySelector:()=>container,createElement:()=>({dataset:{},setAttribute(){}})},
   };
@@ -26,11 +28,14 @@ function fixture() {
     'globalThis.Buff=Buff;',c);
   return c;
 }
-test('panel includes astrology, every affix and enchant, round and room effects',()=>{
+test('panel groups astrology and equipment details while keeping tactical round effects visible',()=>{
   const c=fixture(); c.wearingarray=[{hasitem:true,item:{title:'Sword',affixes:{prefixes:[{id:'one',name:'One',description:'A'},{id:'two',name:'Two',description:'B'}]},enchantment:{id:'soul_harvest',name:'Soul',description:'Heal'}}}];
   c.updateBuffsUI(); const ids=c.container.children.map(el=>el.dataset.buffId);
-  for(const id of ['astro-lunarWard','astro-starstrike','item-one','item-two','enchant-soul_harvest','riposte','bloodlust','death-rescue','room-goldMultiplier']) assert.ok(ids.includes(id),id);
-  assert.match(c.container.children.find(el=>el.dataset.buffId==='riposte').title,/50%/);
+  for(const id of ['astrology-effects','equipment-effects','riposte','bloodlust','death-rescue','room-goldMultiplier']) assert.ok(ids.includes(id),id);
+  for(const id of ['astro-lunarWard','astro-starstrike','item-one','item-two','enchant-soul_harvest']) assert.ok(!ids.includes(id),id+' grouped');
+  const equipment=c.container.children.find(el=>el.dataset.buffId==='equipment-effects');
+  assert.match(equipment.title,/One: A/); assert.match(equipment.title,/Two: B/); assert.match(equipment.title,/Soul: Heal/);
+  assert.match(c.container.children.find(el=>el.dataset.buffId==='riposte').title,/wykorzysta ripostę/);
 });
 test('buff registration needs no DOM slot and Heal expiry preserves Meditation',()=>{
   const c=fixture(); new c.Buff(null,3,'Meditation','',c.medytacja); new c.Buff(null,1,'Heal','',c.leczenie);
@@ -54,7 +59,14 @@ test('tooltip instances are disposed and effect text is rendered as text, not HT
   for(const el of c.container.children) el._tippy={destroy(){destroyed++;}};
   const count=c.container.children.length; c.updateBuffsUI(); assert.equal(destroyed,count);
   c.wearingarray=[{hasitem:true,item:{title:'Test',affixes:{prefixes:[{id:'x',name:'<img>',description:'<script>'}]}}}];
-  c.updateBuffsUI(); assert.equal(c.container.children.find(e=>e.dataset.buffId==='item-x').textContent,'💎 <img>');
+  c.updateBuffsUI(); const grouped=c.container.children.find(e=>e.dataset.buffId==='equipment-effects');
+  assert.equal(grouped.textContent,'💎 Ekwipunek ×1');
+  assert.match(grouped.title,/<img>: <script>/);
+});
+test('Kamienna Skóra exposes remaining shield and perfect-block readiness in the buff bar',()=>{
+  const c=fixture(); c.tactical.shield=73; c.tactical.perfectBlockHits=1; c.updateBuffsUI();
+  const shield=c.container.children.find(el=>el.dataset.buffId==='potion-stone-shield');
+  assert.equal(shield.textContent,'🪨 73 🛡️'); assert.match(shield.title,/Perfekcyjny blok: gotowy/);
 });
 test('legacy missing buffs and malformed records do not create permanent boosts',()=>{
   const c=fixture(); c.Buff.restore(); assert.equal(c.mods.buffmoddmg,1);

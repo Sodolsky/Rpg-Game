@@ -1,0 +1,50 @@
+{
+  "tool": "built-in image_gen",
+  "assets": [
+    {
+      "id": "iron",
+      "name": "Żelazo",
+      "prompt": "Use case: stylized-concept. Asset type: standalone square illustration plate for a dark fantasy RPG astrology skill tree. Create a polished hand-painted celestial engraving on deep midnight navy (#080d1b), subtle nebula, tiny sparse stars, antique silver and restrained gold detailing. One large centered emblem made of luminous constellation filaments and ghostly engraved matter, occupying central 65%, generous dark vignette at all edges. Luxurious mystical illustrated game art, sharp silhouette, controlled bloom, richly detailed but legible at thumbnail size. NOT a screenshot. No text, letters, numbers, buttons, diagram nodes, frames, watermark or UI. All actual clickable stars and connections will be overlaid separately by the game; this is decorative background art only. Square 1024x1024 composition. Subject: an upright ancient BROADSWORD with split meteorite blade and a subtle anvil-shaped crossguard, forged from a star constellation, silver steel and warm copper, grounded martial force."
+    },
+    {
+      "id": "shadow",
+      "name": "Cień",
+      "prompt": "Use case: stylized-concept. Asset type: standalone square illustration plate for a dark fantasy RPG astrology skill tree. Create a polished hand-painted celestial engraving on deep midnight navy (#080d1b), subtle nebula, tiny sparse stars, antique silver and restrained gold detailing. One large centered emblem made of luminous constellation filaments and ghostly engraved matter, occupying central 65%, generous dark vignette at all edges. Luxurious mystical illustrated game art, sharp silhouette, controlled bloom, richly detailed but legible at thumbnail size. NOT a screenshot. No text, letters, numbers, buttons, diagram nodes, frames, watermark or UI. All actual clickable stars and connections will be overlaid separately by the game; this is decorative background art only. Square 1024x1024 composition. Subject: a curved ASSASSIN DAGGER crossing a thin eclipsed crescent, vaporous raven-feather silhouette behind it, amethyst violet and cool silver, secretive precision."
+    },
+    {
+      "id": "flame",
+      "name": "Płomień",
+      "prompt": "Use case: stylized-concept. Asset type: standalone square illustration plate for a dark fantasy RPG astrology skill tree. Create a polished hand-painted celestial engraving on deep midnight navy (#080d1b), subtle nebula, tiny sparse stars, antique silver and restrained gold detailing. One large centered emblem made of luminous constellation filaments and ghostly engraved matter, occupying central 65%, generous dark vignette at all edges. Luxurious mystical illustrated game art, sharp silhouette, controlled bloom, richly detailed but legible at thumbnail size. NOT a screenshot. No text, letters, numbers, buttons, diagram nodes, frames, watermark or UI. All actual clickable stars and connections will be overlaid separately by the game; this is decorative background art only. Square 1024x1024 composition. Subject: a PHOENIX formed from a curling tongue of celestial FIRE, wings rising like an elegant flame, ember orange and restrained ruby gold, incandescent alchemical engraving."
+    },
+    {
+      "id": "venom",
+      "name": "Żmijowy Jad",
+      "prompt": "Use case: stylized-concept. Asset type: standalone square illustration plate for a dark fantasy RPG astrology skill tree. Create a polished hand-painted celestial engraving on deep midnight navy (#080d1b), subtle nebula, tiny sparse stars, antique silver and restrained gold detailing. One large centered emblem made of luminous constellation filaments and ghostly engraved matter, occupying central 65%, generous dark vignette at all edges. Luxurious mystical illustrated game art, sharp silhouette, controlled bloom, richly detailed but legible at thumbnail size. NOT a screenshot. No text, letters, numbers, buttons, diagram nodes, frames, watermark or UI. All actual clickable stars and connections will be overlaid separately by the game; this is decorative background art only. Square 1024x1024 composition. Subject: one coiled VIPER with clearly readable snake head above a faceted poison droplet, venom emerald and antique pale gold, sinuous elegant constellation silhouette."
+    },
+    {
+      "id": "arcane",
+      "name": "Tajemna",
+      "prompt": "Use case: stylized-concept. Asset type: standalone square illustration plate for a dark fantasy RPG astrology skill tree. Create a polished hand-painted celestial engraving on deep midnight navy (#080d1b), subtle nebula, tiny sparse stars, antique silver and restrained gold detailing. One large centered emblem made of luminous constellation filaments and ghostly engraved matter, occupying central 65%, generous dark vignette at all edges. Luxurious mystical illustrated game art, sharp silhouette, controlled bloom, richly detailed but legible at thumbnail size. NOT a screenshot. No text, letters, numbers, buttons, diagram nodes, frames, watermark or UI. All actual clickable stars and connections will be overlaid separately by the game; this is decorative background art only. Square 1024x1024 composition. Subject: an ARCANE ARMILLARY SPHERE with three delicate orbital rings surrounding a radiant diamond-shaped aether crystal, violet-indigo and gold, mathematically elegant stellar magic."
+    },
+    {
+      "id": "frost",
+      "name": "Mróz",
+      "prompt": "Use case: stylized-concept. Asset type: standalone square illustration plate for a dark fantasy RPG astrology skill tree. Create a polished hand-painted celestial engraving on deep midnight navy (#080d1b), subtle nebula, tiny sparse stars, antique silver and restrained gold detailing. One large centered emblem made of luminous constellation filaments and ghostly engraved matter, occupying central 65%, generous dark vignette at all edges. Luxurious mystical illustrated game art, sharp silhouette, controlled bloom, richly detailed but legible at thumbnail size. NOT a screenshot. No text, letters, numbers, buttons, diagram nodes, frames, watermark or UI. All actual clickable stars and connections will be overlaid separately by the game; this is decorative background art only. Square 1024x1024 composition. Subject: a six-point ICE CRYSTAL with a long central icicle and delicate frost filigree, glacial cyan and silver, crisp crystalline celestial engraving."
+    },
+    {
+      "id": "bastion",
+      "name": "Bastion",
+      "prompt": "Use case: stylized-concept. Asset type: standalone square illustration plate for a dark fantasy RPG astrology skill tree. Create a polished hand-painted celestial engraving on deep midnight navy (#080d1b), subtle nebula, tiny sparse stars, antique silver and restrained gold detailing. One large centered emblem made of luminous constellation filaments and ghostly engraved matter, occupying central 65%, generous dark vignette at all edges. Luxurious mystical illustrated game art, sharp silhouette, controlled bloom, richly detailed but legible at thumbnail size. NOT a screenshot. No text, letters, numbers, buttons, diagram nodes, frames, watermark or UI. All actual clickable stars and connections will be overlaid separately by the game; this is decorative background art only. Square 1024x1024 composition. Subject: a broad heraldic SHIELD bearing a small fortress gate and protective crescent, muted cobalt blue and burnished silver with subtle gold, heavy protective celestial engraving."
+    },
+    {
+      "id": "alchemy",
+      "name": "Alchemia",
+      "prompt": "Use case: stylized-concept. Asset type: standalone square illustration plate for a dark fantasy RPG astrology skill tree. Create a polished hand-painted celestial engraving on deep midnight navy (#080d1b), subtle nebula, tiny sparse stars, antique silver and restrained gold detailing. One large centered emblem made of luminous constellation filaments and ghostly engraved matter, occupying central 65%, generous dark vignette at all edges. Luxurious mystical illustrated game art, sharp silhouette, controlled bloom, richly detailed but legible at thumbnail size. NOT a screenshot. No text, letters, numbers, buttons, diagram nodes, frames, watermark or UI. All actual clickable stars and connections will be overlaid separately by the game; this is decorative background art only. Square 1024x1024 composition. Subject: an elegant ALCHEMIST FLASK containing luminous teal liquid, a small botanical sprig curling around its base and a single orbiting droplet, turquoise and warm pale gold, celestial engraving."
+    },
+    {
+      "id": "wealth",
+      "name": "Bogactwo",
+      "prompt": "Use case: stylized-concept. Asset type: standalone square illustration plate for a dark fantasy RPG astrology skill tree. Create a polished hand-painted celestial engraving on deep midnight navy (#080d1b), subtle nebula, tiny sparse stars, antique silver and restrained gold detailing. One large centered emblem made of luminous constellation filaments and ghostly engraved matter, occupying central 65%, generous dark vignette at all edges. Luxurious mystical illustrated game art, sharp silhouette, controlled bloom, richly detailed but legible at thumbnail size. NOT a screenshot. No text, letters, numbers, buttons, diagram nodes, frames, watermark or UI. All actual clickable stars and connections will be overlaid separately by the game; this is decorative background art only. Square 1024x1024 composition. Subject: an ornate GOLD COIN with an eight-point star embossed in its center, a restrained laurel crescent and three small orbiting gems, honey gold and amber, celestial engraving."
+    }
+  ]
+}

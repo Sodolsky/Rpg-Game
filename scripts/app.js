@@ -24,6 +24,7 @@ let isDraggingItem = false;
 let isAttacking = false;
 let isCombatResolving = false;
 let turnsbeforepotion = 0;
+let playerPotionBelt = [null, null];
 let gold = {
   display: document.querySelector(".goldamount"),
   amount: Number(0),
@@ -48,7 +49,6 @@ let bossesbeaten = {
   Fourth: false,
   Fifth: false,
 };
-let BackArrowCopy;
 const freepointsdisplay = document.querySelector(".wolnepkt");
 const activebuffs = document.querySelector(".activebuffs");
 document.querySelector(".mutebutton").addEventListener("click", muteAudio);
@@ -82,7 +82,7 @@ const ENEMY_ARCHETYPES = {
     hpMultiplier: 1.6,
     attackMultiplier: 0.85,
     armorReduction: 0.20,
-    sound: "img/audio/metal_clash.ogg",
+    sound: "img/audio/shield_block.ogg",
     sprites: [
       "img/enemies/animated/soldier_idle.png"
     ],
@@ -249,6 +249,12 @@ const tytułymiecz = [
     "Jarka Lichwaly",
     "Tadka z Firmy",
   ],
+];
+const tytułystaff = [
+  ["Sękaty", "Nowicjusza", "Włóczęgi", "Zjeba", "Obszczymura", "Denata", "Guślarza"],
+  ["Mistyczny", "Zaklinacza", "Ognisty", "Twojego taty", "Runiczny", "Adepta"],
+  ["Pradawny", "Arcymaga", "Piekielny", "Miśka z Nadarzyna", "Korisa", "Dusz"],
+  ["Astralny", "Kasteta THC", "Jarka Lichwały", "Tadka z Firmy", "Gwiazd"],
 ];
 const tytułyzbroja = [
   [
@@ -475,19 +481,19 @@ const swordEnchantments = {
     id: "starforged",
     name: "Starforged",
     color: "#ffe775",
-    description: "+10% Crit Chance, Criticals deal ×2.5 damage. At 3 charges: Celestial Slash deals ×3 damage.",
+    description: "+10% szansy na krytyk i +0.5 do mnożnika. Co 3. atak: Celestial Slash, gwarantowany krytyk bazowo ×2.2.",
   },
   emberbrand: {
     id: "emberbrand",
     name: "Emberbrand",
     color: "#ff7a18",
-    description: "Hits ignite for 3 turns (25% Atk/turn, scales with Magic). At 3 charges: Flame Wave deals 1.5× Atk + strong burn.",
+    description: "Trafienia podpalają na 3 tury (25% Ataku/turę, skaluje się z Magią). Co 3. atak: Fala Ognia zadaje ×1.5 Ataku i nakłada silniejsze podpalenie.",
   },
   viperfang: {
     id: "viperfang",
     name: "Viper Fang",
     color: "#6de36c",
-    description: "Hits add Poison stacks (15% Atk/turn per stack, max 5). At 3 charges: Venom Burst detonates all poison.",
+    description: "Trafienia nakładają jad (15% Ataku/turę na stos; limit zwiększają rękawice i astrologia). Co 3. atak: Wybuch Jadu detonuje wszystkie stosy.",
   },
 };
 function rollSwordEnchantment(rarity, force = false) {
@@ -500,6 +506,40 @@ function swordEnchantmentTooltip(enchantment) {
   if (!enchantment) return "";
   return `<br>Enchant: <span style="color:${enchantment.color}; font-weight:bold;">${enchantment.name}</span><br><span>${enchantment.description}</span>`;
 }
+const staffEnchantments = Phase3Rules.STAFF_ENCHANTS;
+function rollStaffEnchantment(rarity, force = false) {
+  if (force) {
+    const list = Object.values(staffEnchantments);
+    return { ...list[generateRandomNumber(0, list.length - 1)] };
+  }
+  return Phase3Rules.rollStaffEnchant(rarity, Math.random);
+}
+function staffEnchantmentTooltip(enchantment) {
+  if (!enchantment) return `<br><span class="inactive-effect">Enchant kostura: brak</span>`;
+  return `<br>Enchant kostura: <span style="color:${enchantment.color}; font-weight:bold;">${enchantment.name}</span><br><span>${enchantment.description}</span>`;
+}
+const ringRuneRanges = {
+  deep_resonance: { T3:[6,10], T2:[11,17], T1:[18,25] },
+  emberfrost: { T3:[10,15], T2:[16,23], T1:[24,30] },
+  storm_guide: { T3:[3,5], T2:[6,8], T1:[9,12] },
+  saved_spark: { T3:[10,15], T2:[16,23], T1:[24,30] }
+};
+function rollRingRune(rarity, force = false) {
+  const chance = { Common:35, Rare:65, Epic:90, Legendary:100 }[rarity] || 0;
+  if (!force && generateRandomNumber(1,100) > chance) return null;
+  const defs = Object.values(Phase3Rules.RING_RUNES);
+  const def = defs[generateRandomNumber(0, defs.length - 1)];
+  const tierRoll = generateRandomNumber(1,100);
+  const tier = tierRoll <= (rarity === "Legendary" ? 45 : rarity === "Epic" ? 25 : 8) ? "T1" : tierRoll <= (rarity === "Common" ? 30 : 70) ? "T2" : "T3";
+  const range = ringRuneRanges[def.id][tier];
+  return { ...def, tier, value: generateRandomNumber(range[0], range[1]), range: [...range] };
+}
+function ringRuneTooltip(rune, enchantment = getEquippedStaffEnchantment()) {
+  if (!rune) return `<span class="inactive-effect">Runa pierścienia: brak</span><br>`;
+  const active = rune.applies === "all" || rune.applies === enchantment?.id;
+  const suffix = active ? "AKTYWNA" : `nieaktywna — wymaga ${staffEnchantments[rune.applies]?.name || "enchantowanego kostura"}`;
+  return `<span style="color:#79dccd;font-weight:bold;">◆ Runa ${rune.name} [${rune.tier}: ${rune.range?.join("–") || rune.value}%]</span><br><span class="${active ? "" : "inactive-effect"}">+${rune.value}% · ${suffix}</span><br>`;
+}
 const AFFIX_POOLS = {
   sword: {
     prefixes: [
@@ -511,7 +551,7 @@ const AFFIX_POOLS = {
     ],
     suffixes: [
       { id: "souleater", name: "Pożeracza Dusz", color: "#00e5ff", description: "Ciosy przywracają +1 Many", manaOnHit: 1 },
-      { id: "titan_smash", name: "Tytanicznego Ciosu", color: "#ffd700", description: "+40% obrażeń naładowania", chargedDmgBonus: 0.40 },
+      { id: "titan_smash", name: "Tytanicznego Ciosu", color: "#ffd700", description: "Obrażenia Ciosu Enchantu (co 3. uderzenie miecza): +40%", chargedDmgBonus: 0.40 },
       { id: "vampire", name: "Wampiryzmu", color: "#e91e63", description: "+10% dodatkowej kradzieży życia", extraLifesteal: 10 },
       { id: "execution", name: "Zagłady", color: "#e040fb", description: "Egzekucja zwykłego wroga mającego przed ciosem do 15% HP", executeThreshold: 0.15 }
     ]
@@ -558,7 +598,7 @@ const AFFIX_POOLS = {
   gauntlet: {
     prefixes: [
       { id: "titan", name: "Tytaniczne", color: "#f59e0b", description: "+10 do płaskiego ataku fizycznego", flatAttack: 10 },
-      { id: "haste", name: "Błyskawiczne", color: "#38bdf8", description: "20% szans na natychmiastowy reset mikstury", potionResetChance: 20 },
+      { id: "haste", name: "Błyskawiczne", color: "#38bdf8", description: "Po zwykłej miksturze: +15% Max HP bariery", potionBarrierBonus: 0.15 },
       { id: "flamefist", name: "Płonącej Pięści", color: "#ea580c", description: "+15 obrażeń od ognia przy ciosie", flatFireDmg: 15 },
       { id: "thief", name: "Złodziejskie", color: "#eab308", description: "20% szans na kradzież 10 Yang przy ataku", stealGold: 10 }
     ],
@@ -584,6 +624,17 @@ const AFFIX_POOLS = {
 
 const SWORD_PREFIXES = AFFIX_POOLS.sword.prefixes;
 const SWORD_SUFFIXES = AFFIX_POOLS.sword.suffixes;
+
+const AFFIX_TIER_RANGES = { T3: [70, 85], T2: [86, 105], T1: [106, 125] };
+function rollAffixTier(affix, rarity) {
+  const roll = generateRandomNumber(1, 100);
+  const t1Chance = { Common: 3, Rare: 10, Epic: 25, Legendary: 45, Special: 45 }[rarity] || 3;
+  const t2Chance = { Common: 27, Rare: 50, Epic: 55, Legendary: 45, Special: 45 }[rarity] || 27;
+  const tier = roll <= t1Chance ? "T1" : roll <= t1Chance + t2Chance ? "T2" : "T3";
+  const range = AFFIX_TIER_RANGES[tier];
+  const strength = generateRandomNumber(range[0], range[1]);
+  return { ...affix, tier, rollMultiplier: strength / 100, rollStrengthPercent: strength, tierRange: [...range] };
+}
 
 function generateItemAffixes(itemType, rarity, stageNum = 1) {
   const pool = AFFIX_POOLS[itemType] || AFFIX_POOLS.sword;
@@ -655,7 +706,7 @@ function generateItemAffixes(itemType, rarity, stageNum = 1) {
   const availableP = [...pool.prefixes];
   for (let i = 0; i < maxP && availableP.length > 0; i++) {
     const idx = generateRandomNumber(0, availableP.length - 1);
-    prefixes.push({ ...availableP[idx] });
+    prefixes.push(rollAffixTier(availableP[idx], rarity));
     availableP.splice(idx, 1);
   }
 
@@ -663,7 +714,7 @@ function generateItemAffixes(itemType, rarity, stageNum = 1) {
   const availableS = [...pool.suffixes];
   for (let i = 0; i < maxS && availableS.length > 0; i++) {
     const idx = generateRandomNumber(0, availableS.length - 1);
-    suffixes.push({ ...availableS[idx] });
+    suffixes.push(rollAffixTier(availableS[idx], rarity));
     availableS.splice(idx, 1);
   }
 
@@ -687,10 +738,12 @@ function formatItemAffixesTooltip(affixes) {
   const suffixes = affixes.suffixes || (affixes.suffix ? [affixes.suffix] : []);
 
   prefixes.forEach((p) => {
-    html += `<span style="color:${p.color || '#38bdf8'}; font-weight:bold;">🔹 [P] ${p.name}</span>: <span style="color:#e2e8f0; font-size:12px;">${p.description}</span><br>`;
+    const roll = p.tier ? ` <b>[${p.tier}: ${p.rollStrengthPercent}% siły · zakres ${p.tierRange?.join("–")}%]</b>` : "";
+    html += `<span style="color:${p.color || '#38bdf8'}; font-weight:bold;">🔹 [P] ${p.name}</span>: <span style="color:#e2e8f0; font-size:12px;">${p.description}${roll}</span><br>`;
   });
   suffixes.forEach((s) => {
-    html += `<span style="color:${s.color || '#fbbf24'}; font-weight:bold;">🔸 [S] ${s.name}</span>: <span style="color:#e2e8f0; font-size:12px;">${s.description}</span><br>`;
+    const roll = s.tier ? ` <b>[${s.tier}: ${s.rollStrengthPercent}% siły · zakres ${s.tierRange?.join("–")}%]</b>` : "";
+    html += `<span style="color:${s.color || '#fbbf24'}; font-weight:bold;">🔸 [S] ${s.name}</span>: <span style="color:#e2e8f0; font-size:12px;">${s.description}${roll}</span><br>`;
   });
   return html;
 }
@@ -771,6 +824,12 @@ function generateItemComparisonHtml(item) {
   if (itemEnchant !== eqEnchant) {
     const diff = itemEnchant - eqEnchant;
     diffs.push(`<div class="stat-diff ${diff > 0 ? 'positive' : 'negative'}">Enchant: ${diff > 0 ? '+' : ''}${diff}%</div>`);
+  }
+  const itemSeal = item.staffEnchantPowerPercent || 0;
+  const eqSeal = equipped.staffEnchantPowerPercent || 0;
+  if (itemSeal !== eqSeal) {
+    const diff = itemSeal - eqSeal;
+    diffs.push(`<div class="stat-diff ${diff > 0 ? 'positive' : 'negative'}">Moc enchantu kostura: ${diff > 0 ? '+' : ''}${diff}%</div>`);
   }
 
   if (diffs.length === 0) {
@@ -875,15 +934,16 @@ class Player {
     this.magia = magia;
     this.mana = this.magia;
     this.MieczIkona = document.querySelector("#AtakMieczem");
-    this.MagiaIkona = document.querySelector("#AtakMagia");
+    this.CzarIkony = [1, 2, 3].map((slot) => document.querySelector(`#SlotCzar${slot}`));
     this.BlokIkona = document.querySelector("#AtakBlok");
     this.PotkaIkona = document.querySelector("#AtakPotka");
     this.AtakiDisplay = document.querySelector(".ataki");
     this.AtakiIcons = document.querySelectorAll(".akcjawalka");
-    this.BackIcon = document.querySelector(".akcjawalkaB");
     this.AtakiImg = document.querySelectorAll(".akcjaobrazki");
     this.MieczIkona?.addEventListener("click", this.AtakMieczem.bind(this));
-    this.MagiaIkona?.addEventListener("click", this.AtakMagiczny.bind(this));
+    this.CzarIkony.forEach((icon, index) => {
+      icon?.closest(".akcjawalka")?.addEventListener("click", () => this.castPinnedSpell(index));
+    });
     this.BlokIkona?.addEventListener("click", this.AtakBlok.bind(this));
     if (this.PotkaIkona) {
       this.PotkaIkona.addEventListener("click", () => {
@@ -893,22 +953,22 @@ class Player {
         }
       });
     }
-    this.AtakMieczemSound = document.querySelector(".swordsound");
-    this.MagicOrAstrologySelected = false;
+    this.AtakMieczemSound = document.querySelector("#knifeaudio");
   }
   AtakMieczem() {
     if (isDraggingItem || isAttacking || (typeof isCombatResolving !== "undefined" && isCombatResolving)) return;
-    if (this.MagicOrAstrologySelected === false) {
-      isAttacking = true;
-      setTimeout(() => {
-        isAttacking = false;
-      }, 320);
-      const swordAttack = prepareSwordAttack();
-      walka(gracz, (typeof encounterManager !== "undefined" && encounterManager.currentTarget) || currentMonster, "normal", undefined, swordAttack);
-      this.AtakMieczemSound?.play();
-      [...Buff.BuffsArray].forEach((item) => item.TickBuff());
-      Spell.SpellsArray.forEach((item) => item.RecalculateDmg());
+    isAttacking = true;
+    setTimeout(() => {
+      isAttacking = false;
+    }, 320);
+    const swordAttack = prepareSwordAttack();
+    walka(gracz, (typeof encounterManager !== "undefined" && encounterManager.currentTarget) || currentMonster, "normal", undefined, swordAttack);
+    if (this.AtakMieczemSound) {
+      this.AtakMieczemSound.currentTime = 0;
+      this.AtakMieczemSound.play()?.catch(() => {});
     }
+    [...Buff.BuffsArray].forEach((item) => item.TickBuff());
+    Spell.SpellsArray.forEach((item) => item.RecalculateDmg());
   }
   wykonajBlok() {
     if (isDraggingItem || isAttacking || (typeof isCombatResolving !== "undefined" && isCombatResolving)) return;
@@ -939,81 +999,23 @@ class Player {
   Blok() {
     this.wykonajBlok();
   }
-  AtakMagiczny() {
-    if (this.MagicOrAstrologySelected === false) {
-      this.MagicOrAstrologySelected = true;
-      this.AtakiDisplay.classList.add("showmoreoptionsMagic");
-      this.AtakiIcons.forEach((item) => FadeOutandIn(item));
-
-      const pinned = (typeof Spell !== "undefined" && Spell.PinnedSpells) ? Spell.PinnedSpells : [];
-      const slot0 = document.querySelector("#AtakMieczem");
-      const slot1 = document.querySelector("#AtakMagia");
-      const slot2 = document.querySelector("#AtakBlok");
-      const spellSlots = [slot0, slot1, slot2];
-
-      spellSlots.forEach((imgEl, idx) => {
-        if (!imgEl) return;
-        const sp = pinned[idx];
-        if (sp) {
-          imgEl.src = sp.spellicon.src;
-          imgEl.title = `${sp.name || 'Czar'} (Koszt: ${sp.cost} Many)`;
-          imgEl.onclick = () => {
-            if (this.MagicOrAstrologySelected === true) {
-              sp.Cast();
-            }
-          };
-        } else {
-          imgEl.src = "img/icons/ui/spell_empty_slot.png";
-          imgEl.title = `Slot czaru ${idx + 1}: Brak przypiętego czaru (PPM w księdze czarów)`;
-          imgEl.onclick = () => {
-            $("#MagiaModal").modal("show");
-          };
-        }
-      });
-
-      const magicBlock = document.querySelector("#AkcjaBlokWMenuMagii");
-      if (magicBlock) {
-        magicBlock.style.display = "flex";
-        magicBlock.onclick = () => {
-          this.wykonajBlok();
-        };
-      }
-
-      this.BackIcon.style.display = "block";
-      BackArrowCopy = this.BackArrow.bind(this);
-      this.BackIcon.addEventListener("click", BackArrowCopy, true);
+  castPinnedSpell(index) {
+    if (isDraggingItem || isAttacking || (typeof isCombatResolving !== "undefined" && isCombatResolving)) return;
+    const spell = Spell.PinnedSpells[index];
+    if (!spell) {
+      $("#MagiaModal").modal("show");
+      return;
     }
+    const cost = getCombatSpellCost(spell);
+    if (!spell.usesHealthCost && gracz.mana < cost) {
+      showCombatEffect("BRAK MANY!", "status");
+      return;
+    }
+    spell.Cast();
   }
   AtakAstrologia() {
     if (typeof Healpot !== "undefined" && Healpot) {
       Healpot.Heal();
-    }
-  }
-  BackArrow() {
-    const slot0 = document.querySelector("#AtakMieczem");
-    const slot1 = document.querySelector("#AtakMagia");
-    const slot2 = document.querySelector("#AtakBlok");
-    const slotPotka = document.querySelector("#AtakPotka");
-
-    if (slot0) { slot0.src = "img/icons/ui/attack_sword.png"; slot0.onclick = null; slot0.title = "Atak Bronią (Spacja)"; }
-    if (slot1) { slot1.src = "img/icons/ui/attack_magic.png"; slot1.onclick = null; slot1.title = "Magia i Zaklęcia (M)"; }
-    if (slot2) { slot2.src = "img/icons/ui/attack_block.png"; slot2.onclick = null; slot2.title = "Blok Tarczą (B)"; }
-    if (slotPotka) { Healpot?.updateCombatActionIcon(); }
-
-    const magicBlock = document.querySelector("#AkcjaBlokWMenuMagii");
-    if (magicBlock) {
-      magicBlock.style.display = "none";
-      magicBlock.onclick = null;
-    }
-
-    this.AtakiIcons.forEach((item) => FadeOutandIn(item));
-    this.BackIcon.style.display = "none";
-    this.AtakiDisplay.classList.remove("showmoreoptionsAstrology");
-    this.AtakiDisplay.classList.remove("showmoreoptionsMagic");
-    this.BackIcon.removeEventListener("click", BackArrowCopy, true);
-    this.MagicOrAstrologySelected = false;
-    if (typeof Healpot !== "undefined" && Healpot) {
-      Healpot.updateCombatActionIcon();
     }
   }
 }
@@ -1416,6 +1418,14 @@ class Monster {
       this.title = specificTitle || arch.titles[generateRandomNumber(0, arch.titles.length - 1)];
       this.burn = null;
       this.poison = { stacks: 0, damagePerStack: 0, turns: 0 };
+      this.affixChill = false;
+      this.chillReduction = 0;
+      this.chillSource = null;
+      this.thawing = false;
+      this.stunned = false;
+      this.stunImmuneUntilAction = false;
+      this.stunWeaken = false;
+      this.shadowMarked = false;
       this.rollIntent();
       obrazki.src = this.sprite;
       obrazki.classList.add("is-animated");
@@ -1424,6 +1434,12 @@ class Monster {
     }
   }
   generujnowego() {
+    if (typeof Healpot !== "undefined" && Healpot) {
+      Healpot.canheal = true;
+      turnsbeforepotion = 0;
+      Healpot.Odswiezinstancje?.();
+    }
+    phase3ApplyDividendBarrier();
     this.baseSoloHp = null;
     this.baseSoloAtk = null;
     this.bossExist = false;
@@ -1933,7 +1949,7 @@ class AstrologyTree {
     if (!this.canUpgrade(node)) return;
     this.nodes[node].rank++;
     this.render();
-    updateBuffsUI();
+    if (typeof updateBuffsUI === "function") updateBuffsUI();
     updateManaDisplay();
     save();
   }
@@ -1944,7 +1960,7 @@ class AstrologyTree {
     if (pointsToAdd <= 0) return;
     skill.rank += pointsToAdd;
     this.render();
-    updateBuffsUI();
+    if (typeof updateBuffsUI === "function") updateBuffsUI();
     updateManaDisplay();
     save();
     showCombatEffect(`+${pointsToAdd} ASTRAL POINTS ⭐`, "enchant");
@@ -2067,20 +2083,234 @@ class AstrologyTree {
     }
   }
 }
+class Phase3AstrologyTree {
+  constructor() {
+    this.version = 3;
+    this.paths = Phase3Rules.PATHS;
+    this.nodeDefs = Object.fromEntries(this.paths.flatMap(path => path.nodes.map(node => [node.id, { ...node, pathId: path.id }])));
+    this.nodes = Object.fromEntries(Object.keys(this.nodeDefs).map(id => [id, { rank: 0 }]));
+    this.investmentOrder = [];
+    this.activeMasteries = [];
+    this.selectedPath = "iron";
+    this.killsSinceRenewal = 0;
+    this.pointDisplay = document.querySelector(".astrology-points");
+    this.tree = document.querySelector(".astrology-tree");
+    this.bind();
+    this.render();
+  }
+  bind() {
+    if (!this.tree) return;
+    this.tree.addEventListener("click", event => {
+      const pathButton = event.target.closest("[data-astro-path]");
+      if (pathButton) { this.selectedPath = pathButton.dataset.astroPath; this.render(); return; }
+      const masteryButton = event.target.closest("[data-toggle-mastery]");
+      if (masteryButton) { this.toggleMastery(masteryButton.dataset.toggleMastery); return; }
+      const nodeButton = event.target.closest("[data-astro-node]");
+      if (nodeButton) this.upgrade(nodeButton.dataset.astroNode);
+    });
+    this.tree.addEventListener("contextmenu", event => {
+      const nodeButton = event.target.closest("[data-astro-node]");
+      if (!nodeButton) return;
+      event.preventDefault();
+      this.upgradeMax(nodeButton.dataset.astroNode);
+    });
+    document.querySelector(".reset-astrology-btn")?.addEventListener("click", () => this.resetTree());
+  }
+  totalPoints() { return Math.max(0, Math.floor(gracz.astrologia)); }
+  purchasedRank(id) { return this.nodes[id]?.rank || 0; }
+  spentPoints() { return this.investmentOrder.reduce((sum, id) => sum + (this.nodeDefs[id]?.cost || 1), 0); }
+  availablePoints() { return Math.max(0, this.totalPoints() - this.spentPoints()); }
+  effectiveRanks() {
+    let remaining = this.totalPoints();
+    const ranks = Object.fromEntries(Object.keys(this.nodes).map(id => [id, 0]));
+    for (const id of this.investmentOrder) {
+      const def = this.nodeDefs[id], cost = def?.cost || 1;
+      if (!def || remaining < cost) continue;
+      const path = this.paths.find(p => p.id === def.pathId);
+      if (def.kind === "branch" && ranks[path.nodes.find(n => n.kind === "core").id] < 25) continue;
+      if (def.kind === "mastery" && !path.nodes.filter(n => n.kind === "branch").some(n => ranks[n.id] >= 25)) continue;
+      ranks[id]++;
+      remaining -= cost;
+    }
+    return ranks;
+  }
+  rank(id) { return this.effectiveRanks()[id] || 0; }
+  maximumMana() { return Math.max(1, gracz.magia + this.rank("arcaneMana")); }
+  get modifiers() {
+    return {
+      criticalChance: this.rank("shadowCore") * .6,
+      criticalDamageBonus: this.rank("shadowCrit") * .016,
+      weakCritMultiplier: 1 + this.rank("shadowWeak") * .008,
+      magicDamageMultiplier: 1 + this.rank("arcaneCore") / 100,
+      magicCostMultiplier: 1 - this.rank("arcaneCost") * .006,
+      physicalDamageMultiplier: 1,
+      physicalPerMomentum: this.rank("ironCore") * .002,
+      armorPierce: this.rank("ironPierce") * .012,
+      chargedDamageMultiplier: 1 + this.rank("ironCharge") / 100,
+      damageTakenMultiplier: Math.max(.25, 1 - this.rank("bastionCore") / 100),
+      potionHealingMultiplier: 1,
+      potionBarrierPercent: this.rank("alchemyCore") * .004,
+      tacticalPotionMultiplier: 1 + this.rank("alchemyCatalyst") * .008,
+      hotMultiplier: 1 + this.rank("alchemyHot") / 100,
+      goldMultiplier: 1 + this.rank("wealthCore") / 100,
+      xpMultiplier: 1,
+      shopRefreshCost: 50,
+      shopDiscountMultiplier: 1 - this.rank("wealthDiscount") * .006,
+      burnDamageMultiplier: 1 + this.rank("flameCore") / 100,
+      burnExtraTurns: this.rank("flameDuration") >= 25 ? 2 : this.rank("flameDuration") >= 10 ? 1 : 0,
+      fireAgainstBurningMultiplier: 1 + this.rank("flameDirect") * .008,
+      poisonDamageMultiplier: 1 + this.rank("venomCore") / 100,
+      chillReduction: this.rank("frostCore") ? (.05 + (this.rank("frostCore") - 1) * .00625) : 0,
+      frostPhysicalMultiplier: 1 + this.rank("frostPhysical") * .008,
+      frostMagicMultiplier: 1 + this.rank("frostMagic") * .008
+    };
+  }
+  prerequisitesMet(id, ranks = null) {
+    const def = this.nodeDefs[id];
+    if (!def) return false;
+    const current = ranks || Object.fromEntries(Object.keys(this.nodes).map(key => [key, this.purchasedRank(key)]));
+    const path = this.paths.find(p => p.id === def.pathId);
+    if (def.kind === "core") return true;
+    if (def.kind === "branch") return current[path.nodes.find(n => n.kind === "core").id] >= 25;
+    return path.nodes.filter(n => n.kind === "branch").some(n => current[n.id] >= 25);
+  }
+  canUpgrade(id) {
+    const def = this.nodeDefs[id];
+    return Boolean(def && this.purchasedRank(id) < def.max && this.availablePoints() >= (def.cost || 1) && this.prerequisitesMet(id));
+  }
+  transact(id, amount) {
+    const def = this.nodeDefs[id];
+    let added = 0;
+    while (added < amount && this.canUpgrade(id)) {
+      this.nodes[id].rank++;
+      this.investmentOrder.push(id);
+      added++;
+    }
+    if (!added) return 0;
+    if (def.kind === "mastery" && this.activeMasteries.length < 2) this.activeMasteries.push(id);
+    this.activeMasteries = [...new Set(this.activeMasteries)].filter(key => this.rank(key) > 0).slice(0, 2);
+    this.render();
+    updateManaDisplay();
+    if (typeof updateBuffsUI === "function") updateBuffsUI();
+    showCombatEffect(added > 1 ? `+${added} RANG ✦` : "+1 RANGA ✦", def.kind === "mastery" ? "critical" : "enchant");
+    save();
+    return added;
+  }
+  upgrade(id) { return this.transact(id, 1); }
+  upgradeMax(id) { return this.transact(id, this.nodeDefs[id]?.max || 0); }
+  toggleMastery(id) {
+    if (!this.rank(id)) return;
+    if (this.activeMasteries.includes(id)) this.activeMasteries = this.activeMasteries.filter(key => key !== id);
+    else { if (this.activeMasteries.length >= 2) this.activeMasteries.shift(); this.activeMasteries.push(id); }
+    this.render();
+    if (typeof updateBuffsUI === "function") updateBuffsUI();
+    save();
+  }
+  masteryActive(id) { return this.activeMasteries.includes(id) && this.rank(id) > 0; }
+  validateSpentPoints() { this.activeMasteries = this.activeMasteries.filter(id => this.rank(id) > 0).slice(0,2); this.render(); }
+  resetTree(cost = 100) {
+    if (!this.spentPoints()) return;
+    if (gold.amount < cost) { alert(`Potrzebujesz ${cost} Yangów, aby zresetować konstelacje!`); return; }
+    gold.amount -= cost;
+    Object.values(this.nodes).forEach(node => node.rank = 0);
+    this.investmentOrder = [];
+    this.activeMasteries = [];
+    this.render();
+    updateManaDisplay();
+    if (typeof updateBuffsUI === "function") updateBuffsUI();
+    save();
+    showCombatEffect("KONSTELACJE ZRESETOWANE ✦", "enchant");
+  }
+  restore(savedNodes, savedKills, savedOrder, savedMasteries, savedVersion) {
+    Object.values(this.nodes).forEach(node => node.rank = 0);
+    if (savedVersion >= 3 && savedNodes) {
+      for (const [id, node] of Object.entries(this.nodes)) node.rank = Math.min(this.nodeDefs[id].max, Math.max(0, Number(savedNodes[id]) || 0));
+      this.investmentOrder = Array.isArray(savedOrder) ? savedOrder.filter(id => this.nodeDefs[id]) : [];
+      if (!this.investmentOrder.length) for (const path of this.paths) for (const def of path.nodes) for (let i=0;i<this.nodes[def.id].rank;i++) this.investmentOrder.push(def.id);
+      this.activeMasteries = Array.isArray(savedMasteries) ? savedMasteries.filter(id => this.nodeDefs[id]?.kind === "mastery").slice(0,2) : [];
+    } else {
+      this.investmentOrder = [];
+      this.activeMasteries = [];
+    }
+    this.killsSinceRenewal = savedKills || 0;
+    this.validateSpentPoints();
+  }
+  description(id) { const def = this.nodeDefs[id]; return def ? def.effect(this.rank(id)) : ""; }
+  onEnemyDefeated() {}
+  render() {
+    if (!this.tree) return;
+    const active = this.paths.find(path => path.id === this.selectedPath) || this.paths[0];
+    const effective = this.effectiveRanks();
+    if (this.pointDisplay) this.pointDisplay.textContent = `Wolne: ${this.availablePoints()} · Zainwestowane: ${this.spentPoints()} · Mistrzostwa: ${this.activeMasteries.length}/2`;
+    const nav = this.paths.map(path => {
+      const spent = path.nodes.reduce((sum,node) => sum + this.purchasedRank(node.id) * (node.cost || 1),0);
+      return `<button type="button" class="astro-path-card ${path.id === active.id ? "selected" : ""}" data-astro-path="${path.id}" style="--path-color:${path.color};background-image:linear-gradient(rgba(3,8,22,.38),rgba(3,8,22,.9)),url('${path.image}')"><strong>${path.name}</strong><small>${path.tagline}</small><span>${spent} pkt</span></button>`;
+    }).join("");
+    const nodeHtml = active.nodes.map(def => {
+      const purchased = this.purchasedRank(def.id), rank = effective[def.id] || 0;
+      const locked = !this.prerequisitesMet(def.id);
+      const classes = ["astro-star", `kind-${def.kind}`, rank ? "is-unlocked" : "", purchased && rank < purchased ? "is-sleeping" : "", purchased >= def.max ? "is-maxed" : "", this.masteryActive(def.id) ? "is-active-mastery" : "", locked ? "is-locked" : ""].filter(Boolean).join(" ");
+      const value = rank === purchased ? `${rank}/${def.max}` : `${rank} aktywne / ${purchased} zakupione`;
+      return `<button type="button" class="${classes}" data-astro-node="${def.id}" style="--path-color:${active.color}" aria-label="${def.name}: ${value}"><span class="astro-star-core">✦</span><strong>${def.name}</strong><span class="astro-rank">${value}</span><small>${def.effect(rank)}</small>${locked ? `<em>🔒 ${def.kind === "mastery" ? "Wymaga specjalizacji 25/25" : "Wymaga fundamentu 25/25"}</em>` : ""}</button>`;
+    }).join('<span class="astro-energy-line" aria-hidden="true"></span>');
+    const mastery = active.nodes.find(n => n.kind === "mastery");
+    const masteryToggle = this.purchasedRank(mastery.id) ? `<button type="button" class="astro-mastery-toggle" data-toggle-mastery="${mastery.id}">${this.masteryActive(mastery.id) ? "Dezaktywuj mistrzostwo" : "Aktywuj mistrzostwo"}</button>` : "";
+    this.tree.innerHTML = `<nav class="astro-path-grid" aria-label="Dziewięć dróg astrologii">${nav}</nav><section class="astro-detail" style="--path-color:${active.color}"><div class="astro-scene" style="background-image:linear-gradient(rgba(3,8,22,.36),rgba(3,8,22,.76)),url('${active.image}')"><h6>${active.name}</h6><div class="astro-node-map">${nodeHtml}</div></div><aside class="astro-inspector"><h6>${active.tagline}</h6><p>Klik: +1 punkt · PPM: rozdaj maksimum. Fundament otwiera obie specjalizacje. Jedna ukończona specjalizacja otwiera mistrzostwo za 5 punktów.</p>${masteryToggle}<p class="astro-synergy">Synergie wywołują widoczne statusy i akcje w walce.</p></aside></section>`;
+  }
+}
 function getPlayerMaxMana() {
   const base = astrologyTree?.maximumMana() ?? gracz?.magia ?? 5;
 return base + (gracz?.bonusMana || 0) + (equipmentAffixes().maxManaBonus || 0);
 }
 function updateManaDisplay() {
-  if (!ManaLeftDisplay) return;
-const base = getPlayerMaxMana() - (gracz?.bonusMana || 0);
+  const base = getPlayerMaxMana() - (gracz?.bonusMana || 0);
   const bonus = gracz?.bonusMana || 0;
   gracz.mana = Math.min(gracz.mana, getPlayerMaxMana());
-  if (bonus > 0) {
-    ManaLeftDisplay.innerHTML = `${gracz?.mana ?? 0} / ${base} (+${bonus}) `;
-  } else {
-    ManaLeftDisplay.innerHTML = `${gracz?.mana ?? 0} / ${base} `;
+  if (ManaLeftDisplay) {
+    if (bonus > 0) {
+      ManaLeftDisplay.innerHTML = `${gracz?.mana ?? 0} / ${base} (+${bonus}) `;
+    } else {
+      ManaLeftDisplay.innerHTML = `${gracz?.mana ?? 0} / ${base} `;
+    }
   }
+  refreshCombatSpellSlots();
+}
+function getCombatSpellCost(spell, isFree = Boolean(gracz?.freeSpellBuff)) {
+  if (!spell) return 0;
+  if (spell.usesHealthCost) return Math.max(0, Math.floor(gracz.hp * 0.25));
+  const baseCost = AffixRules.manaCost(spell.cost, equipmentAffixes(), isFree);
+  if (baseCost === 0) return 0;
+  const astrologyCost = Math.max(1, Math.ceil(baseCost * (astrologyTree?.modifiers.magicCostMultiplier ?? 1)));
+  const converges = astrologyTree?.masteryActive?.("arcaneMastery") && phase3CombatState().arcaneResonance >= 3;
+  return tacticalCombatState().manaDiscountTurns > 0 || converges ? Math.max(1, Math.ceil(astrologyCost * 0.5)) : astrologyCost;
+}
+function refreshCombatSpellSlots() {
+  const pinned = (typeof Spell !== "undefined" && Array.isArray(Spell.PinnedSpells)) ? Spell.PinnedSpells : [];
+  [1, 2, 3].forEach((slotNumber, index) => {
+    const image = document.querySelector(`#SlotCzar${slotNumber}`);
+    const wrapper = image?.closest(".combat-spell-slot");
+    const badge = document.querySelector(`#SlotCzar${slotNumber}Koszt`);
+    if (!image || !wrapper) return;
+    const spell = pinned[index];
+    if (!spell) {
+      image.src = "img/icons/ui/spell_empty_slot.png";
+      image.alt = `Pusty slot czaru ${slotNumber}`;
+      image.classList.remove("no-mana");
+      wrapper.classList.remove("no-mana");
+      wrapper.title = `Slot czaru ${slotNumber}: brak przypiętego czaru (PPM w księdze czarów)`;
+      if (badge) badge.textContent = "";
+      return;
+    }
+    const cost = getCombatSpellCost(spell);
+    const resource = spell.usesHealthCost ? "❤️" : "🔷";
+    const lacksResource = spell.usesHealthCost ? gracz.hp < cost : gracz.mana < cost;
+    image.src = spell.spellicon.src;
+    image.alt = spell.name;
+    image.classList.toggle("no-mana", lacksResource);
+    wrapper.classList.toggle("no-mana", lacksResource);
+    wrapper.title = `${spell.name} (Koszt: ${cost} ${spell.usesHealthCost ? "HP" : "Many"}; klawisz ${slotNumber})`;
+    if (badge) badge.textContent = `${cost} ${resource}`;
+  });
 }
 function refillMana() {
   const base = astrologyTree?.maximumMana() ?? gracz?.magia ?? 5;
@@ -2143,6 +2373,221 @@ function getEquippedSword() {
 function equipmentAffixes() {
   return AffixRules.bonuses(wearingarray.filter(s => s?.hasitem && s.item).map(s => s.item));
 }
+function createTacticalCombatState() {
+  return {
+    attackMultiplier: 1,
+    critChance: 0,
+    damageTakenMultiplier: 1,
+    manaDiscountTurns: 0,
+    cleanseImmunityTurns: 0,
+    shield: 0,
+    perfectBlockHits: 0,
+    venomHits: 0,
+    venomWeaken: .15,
+    extraTurnCharges: 0,
+    fortuneGoldMultiplier: 1,
+    fortuneRareRolls: 1,
+    reflectTurns: 0,
+    reflectMultiplier: .5,
+    phoenixReady: false,
+    phoenixUsed: false,
+    phoenixRestore: .45,
+  };
+}
+function tacticalCombatState() {
+  if (!gracz.tacticalCombat || typeof gracz.tacticalCombat !== "object") {
+    gracz.tacticalCombat = createTacticalCombatState();
+  } else {
+    gracz.tacticalCombat = Object.assign(createTacticalCombatState(), gracz.tacticalCombat);
+  }
+  return gracz.tacticalCombat;
+}
+function phase3CombatState() {
+  return gracz.phase3Combat || (gracz.phase3Combat = {
+    ironMomentum: 0, arcaneResonance: 0, lastSpellId: null, staffCasts: 0, actionId: 0
+  });
+}
+function phase3ShopPrice(price) {
+  return Math.max(1, Math.round((Number(price) || 0) * (astrologyTree?.modifiers.shopDiscountMultiplier || 1)));
+}
+function phase3OnPurchase() {
+  if (astrologyTree?.masteryActive?.("wealthMastery")) {
+    gracz.dividendReady = true;
+    showCombatEffect("DYWIDENDA: BARIERA GOTOWA NA NASTĘPNĄ WALKĘ 🪙", "enchant");
+  }
+}
+function phase3ApplyDividendBarrier() {
+  if (!gracz?.dividendReady) return false;
+  tacticalCombatState().shield = Math.max(tacticalCombatState().shield, Math.round(liczmaxhp() * .10));
+  gracz.dividendReady = false;
+  showCombatEffect("DYWIDENDA: +10% BARIERY 🪙🛡️", "enchant");
+  if (typeof updateBuffsUI === "function") updateBuffsUI();
+  return true;
+}
+function phase3ConsumeRiposte(kind) {
+  const state = affixCombatState();
+  if (!state.riposte) return 1;
+  const equipmentCanRiposte = kind === "physical" && Boolean(equipmentAffixes().riposte);
+  const astrologyRank = astrologyTree?.rank?.("bastionRiposte") || 0;
+  const astrologyCanRiposte = astrologyRank > 0 && (kind === "physical" || astrologyTree?.masteryActive?.("bastionMastery"));
+  if (!equipmentCanRiposte && !astrologyCanRiposte) return 1;
+  state.riposte = false;
+  let multiplier = equipmentCanRiposte ? 1.5 : 1;
+  if (astrologyCanRiposte) multiplier *= 1 + astrologyRank / 100;
+  showCombatEffect(`${kind === "magic" ? "MAGICZNA " : ""}RIPOSTA ×${multiplier.toFixed(2)}! 🛡️`, "critical");
+  if (astrologyTree?.masteryActive?.("bastionMastery")) {
+    const tactical = tacticalCombatState();
+    const cap = Math.round(liczmaxhp() * .05);
+    const gained = Math.max(0, cap - tactical.shield);
+    if (gained) {
+      tactical.shield += gained;
+      showCombatEffect(`TWIERDZA: +${gained} BARIERY 🛡️`, "status");
+    }
+  }
+  if (typeof updateBuffsUI === "function") updateBuffsUI();
+  return multiplier;
+}
+function phase3ConsumeShadowMark(target) {
+  if (!target?.shadowMarked) return false;
+  target.shadowMarked = false;
+  showCombatEffect("WYROK: PANCERZ ZIGNOROWANY 🌑", "critical");
+  spawnDamageNumber("enemy", "🌑 WYROK", "magic");
+  return true;
+}
+function phase3ApplyShadowMark(target, isCritical) {
+  if (!target || target.hp <= 0 || !isCritical || !astrologyTree?.masteryActive?.("shadowMastery")) return;
+  target.shadowMarked = true;
+  phase3StatusRefresh(target, "WYROK! Następne trafienie ignoruje pancerz 🌑", "status");
+}
+function phase3StatusRefresh(target, message, kind = "status") {
+  if (message) {
+    showCombatEffect(message, kind);
+    Dialog.PokazNapisMain(message);
+  }
+  combatStatus?.render();
+  encounterManager?.render?.();
+  updatefightstats(gracz, target || currentMonster);
+}
+function phase3ApplyChill(target, reduction, source = "Astrologia") {
+  if (!target || target.hp <= 0 || target.thawing) return false;
+  target.affixChill = true;
+  target.chillReduction = Math.max(target.chillReduction || 0, reduction || .2);
+  target.chillSource = source;
+  phase3StatusRefresh(target, `❄ CHILL! Następny atak -${Math.round(target.chillReduction * 100)}%`, "status");
+  spawnDamageNumber("enemy", "❄ CHILLED", "magic");
+  return true;
+}
+function phase3ApplyPlayerHitStatuses(target, damage, kind, isCritical = false, isCharged = false) {
+  if (!target || target.hp <= 0 || damage <= 0) return;
+  const astro = astrologyTree;
+  const wasChilled = Boolean(target.affixChill);
+  const existingBurnTick = target.burn?.damage || 0;
+  if ((astro?.rank?.("flameCore") || 0) > 0) {
+    const burn = Math.max(1, Math.round(damage * .10 * astro.modifiers.burnDamageMultiplier));
+    combatStatus.applyBurn(burn, astro.modifiers.burnExtraTurns, target, "Astrologia: Żar");
+  }
+  if ((astro?.rank?.("venomCore") || 0) > 0) {
+    const limit = typeof Phase3Rules !== "undefined" ? Phase3Rules.poisonLimit(astro, getEquippedGauntlet()) : 5;
+    const poison = Math.max(1, Math.round(damage * .05 * astro.modifiers.poisonDamageMultiplier));
+    combatStatus.addPoison(poison, limit, target, "Astrologia: Toksyna");
+    if (astro?.masteryActive?.("venomMastery") && target.poison.stacks >= 3) target.poison.infected = true;
+  }
+  if (astro?.masteryActive?.("frostMastery") && wasChilled && (isCritical || isCharged)) {
+    const shatter = Math.max(1, Math.round(damage * .3));
+    target.hp = Math.max(0, target.hp - shatter);
+    target.affixChill = false;
+    target.thawing = true;
+    spawnDamageNumber("enemy", `❄ -${shatter} PĘKNIĘCIE`, "magic");
+    phase3StatusRefresh(target, `PĘKNIĘCIE! ❄ ${shatter} DMG`, "critical");
+  }
+  if ((astro?.rank?.("frostCore") || 0) > 0 && !target.thawing) phase3ApplyChill(target, astro.modifiers.chillReduction, "Astrologia: Szron");
+  if (existingBurnTick > 0 && astro?.masteryActive?.("flameMastery")) {
+    target.hp = Math.max(0, target.hp - existingBurnTick);
+    spawnDamageNumber("enemy", `🔥 -${existingBurnTick} ROZGORZENIE`, "burn");
+    phase3StatusRefresh(target, `ROZGORZENIE! 🔥 ${existingBurnTick} DMG`, "critical");
+  }
+}
+function phase3StaffEnchantPower() {
+  const ring = getEquippedRing();
+  const enchant = getEquippedStaffEnchantment();
+  let power = (ring?.staffEnchantPowerPercent || 0) / 100;
+  if (ring?.ringRune?.id === "deep_resonance") power += (ring.ringRune.value || 0) / 100;
+  return enchant ? power : 0;
+}
+function phase3PrepareMagicDamage(baseDamage) {
+  const state = phase3CombatState();
+  const converges = astrologyTree?.masteryActive?.("arcaneMastery") && state.arcaneResonance >= 3;
+  if (converges) {
+    state.arcaneResonance = 0;
+    showCombatEffect("KONWERGENCJA! +25% OBRAŻEŃ ✦", "critical");
+  }
+  const spellId = gracz.lastSpellId || "czar";
+  if ((astrologyTree?.rank?.("arcaneCore") || 0) > 0) {
+    state.arcaneResonance = state.lastSpellId === spellId ? 0 : Math.min(3, state.arcaneResonance + 1);
+    state.lastSpellId = spellId;
+    if (state.arcaneResonance === 3) showCombatEffect("REZONANS 3/3 — KONWERGENCJA GOTOWA ✦", "enchant");
+  }
+  if (typeof updateBuffsUI === "function") updateBuffsUI();
+  return Math.round(baseDamage * (converges ? 1.25 : 1) * phase3ConsumeRiposte("magic"));
+}
+function phase3ResolveStaffEnchant(target, baseDamage) {
+  if (typeof getEquippedStaffEnchantment !== "function") return;
+  const enchant = getEquippedStaffEnchantment();
+  if (!enchant || !target || baseDamage <= 0) return;
+  const state = phase3CombatState();
+  const ring = getEquippedRing();
+  const staff = getEquippedStaff();
+  const setupToken = `${staff?.identyfikator ?? "staff"}|${staff?.title || "staff"}|${enchant.id}|${ring?.identyfikator ?? "no-ring"}|${ring?.title || "no-ring"}|${ring?.ringRune?.id || "no-rune"}`;
+  if (state.staffSetupToken !== setupToken) {
+    state.staffCasts = 0;
+    state.staffSetupToken = setupToken;
+  }
+  const power = phase3StaffEnchantPower();
+  let enchantManaRefund = 0;
+  state.staffCasts++;
+  if (enchant.id === "arcane_singularity" && state.staffCasts >= 3) {
+    state.staffCasts = 0;
+    const pulse = Math.max(1, Math.round(baseDamage * .5 * (1 + power)));
+    const actual = Math.min(target.hp, pulse);
+    target.hp = Math.max(0, target.hp - pulse);
+    spawnDamageNumber("enemy", `✦ -${pulse}`, "magic");
+    const refund = Math.min(2, gracz.lastSpellManaSpent || 0);
+    affixMana(refund);
+    enchantManaRefund = refund;
+    phase3StatusRefresh(target, `OSOBLIWOŚĆ! ✦ ${actual} DMG · +${refund} Many`, "critical");
+  } else if (enchant.id === "frostflame") {
+    const runeBonus = ring?.ringRune?.id === "emberfrost" ? (ring.ringRune.value || 0) / 100 : 0;
+    const burn = Math.max(1, Math.round(baseDamage * .1 * (1 + power + runeBonus) * (astrologyTree?.modifiers.burnDamageMultiplier ?? 1)));
+    combatStatus.applyBurn(burn, astrologyTree?.modifiers.burnExtraTurns || 0, target, "Mroźny Płomień");
+    phase3ApplyChill(target, .2, "Mroźny Płomień");
+  } else if (enchant.id === "stormlord") {
+    const rune = ring?.ringRune?.id === "storm_guide" ? (ring.ringRune.value || 0) / 100 : 0;
+    const others = encounterManager?.aliveEnemies?.filter(entry => entry.monster !== target).slice(0,2) || [];
+    if (others.length) others.forEach((entry,index) => {
+      const coeff = ([.4,.2][index] + rune) * (1 + power);
+      const hit = Math.max(1, Math.round(baseDamage * coeff));
+      entry.monster.hp = Math.max(0, entry.monster.hp - hit);
+      spawnDamageNumber("enemy", `⚡ -${hit}`, "magic");
+    });
+    else {
+      const hit = Math.max(1, Math.round(baseDamage * (.25 + rune) * (1 + power)));
+      target.hp = Math.max(0, target.hp - hit);
+      spawnDamageNumber("enemy", `⚡ -${hit}`, "magic");
+    }
+    showCombatEffect("ŁAŃCUCH PIORUNÓW! ⚡", "enchant");
+    if (!target.stunImmuneUntilAction && generateRandomNumber(1,100) <= 20) {
+      if (target.bossExist) { target.stunWeaken = true; phase3StatusRefresh(target, "BOSS PORAŻONY: następny atak -20% ⚡"); }
+      else { target.stunned = true; phase3StatusRefresh(target, "OGŁUSZENIE! Wróg traci następną akcję ⚡", "critical"); }
+    }
+  }
+  if (ring?.ringRune?.id === "saved_spark" && enchantManaRefund < 2 && gracz.lastSpellManaSpent > 0 && generateRandomNumber(1,100) <= ring.ringRune.value) affixMana(1);
+  combatStatus?.render();
+  encounterManager?.render?.();
+}
+function resetTacticalCombatState() {
+  gracz.tacticalCombat = createTacticalCombatState();
+  if (typeof updateBuffsUI === "function") updateBuffsUI();
+}
 function affixCombatState() {
   return gracz.affixCombat || (gracz.affixCombat = { turns: 0, kills: 0, riposte: false, cheatDeathUsed: false });
 }
@@ -2162,14 +2607,30 @@ function affixMana(amount) {
 }
 function affixPlayerDamage(amount, magic = false) {
   const b = equipmentAffixes();
-  const damage = AffixRules.mitigate(amount, b, magic);
+  const tactical = tacticalCombatState();
+  let damage = AffixRules.mitigate(amount * tactical.damageTakenMultiplier, b, magic);
+  if (tactical.shield > 0 && damage > 0) {
+    const absorbed = Math.min(tactical.shield, damage);
+    tactical.shield -= absorbed;
+    damage -= absorbed;
+    showCombatEffect(`TARCZA POCHŁONĘŁA ${absorbed} DMG! 🪨`, "status");
+    spawnDamageNumber("player", `🪨 TARCZA -${absorbed} (${tactical.shield} pozostało)`, "crit");
+  }
   let next = Math.max(0, gracz.hp - damage);
   if (gracz.hp > 0 && next === 0 && b.cheatDeath && !affixCombatState().cheatDeathUsed) {
     next = 1;
     affixCombatState().cheatDeathUsed = true;
     showCombatEffect("NIEZŁOMNOŚĆ! 1 HP", "critical");
   }
+  if (gracz.hp > 0 && next === 0 && tactical.phoenixReady && !tactical.phoenixUsed) {
+    next = Math.max(1, Math.round(liczmaxhp() * (tactical.phoenixRestore || .45)));
+    tactical.phoenixReady = false;
+    tactical.phoenixUsed = true;
+    showCombatEffect(`FENIKS! POWRÓT Z ${next} HP 🔥`, "critical");
+    spawnDamageNumber("player", `🔥 +${next} HP`, "heal");
+  }
   gracz.hp = next;
+  if (typeof updateBuffsUI === "function") updateBuffsUI();
   return damage;
 }
 function affixOnHit(target, damage, magic = false) {
@@ -2193,15 +2654,32 @@ function affixOnHit(target, damage, magic = false) {
       combatStatus.applyBurn(Math.max(1, Math.round(damage * 0.25)), 0, target);
   }
 }
-function affixEndRound() {
+function affixEndRound(skipTacticalTimers = false) {
   const b = equipmentAffixes(), state = affixCombatState();
   state.turns++;
   affixHeal(b.regenHp || 0);
   if (b.passiveMana && state.turns % 4 === 0) affixMana(1);
+  const tactical = tacticalCombatState();
+  for (const key of ["manaDiscountTurns", "cleanseImmunityTurns", "reflectTurns"]) {
+    if (!skipTacticalTimers && tactical[key] > 0) tactical[key]--;
+  }
+  const enemies = (typeof encounterManager !== "undefined" && encounterManager?.enemies?.length)
+    ? encounterManager.enemies.map(entry => entry.monster)
+    : [currentMonster];
+  enemies.forEach(enemy => {
+    if (enemy?.tacticalWeakenTurns > 0) enemy.tacticalWeakenTurns--;
+  });
+  if (typeof updateBuffsUI === "function") updateBuffsUI();
 }
 function affixBlockEffects(enemy, blocked, b) {
   if (blocked <= 0) return;
-  if (b.riposte) affixCombatState().riposte = true;
+  if (b.riposte || (astrologyTree?.rank?.("bastionCore") || 0) > 0) affixCombatState().riposte = true;
+  const barrierRank = astrologyTree?.rank?.("bastionBarrier") || 0;
+  if (barrierRank > 0) {
+    const cap = Math.round(liczmaxhp() * barrierRank * .004);
+    const gained = Math.min(Math.max(0, cap - tacticalCombatState().shield), Math.max(1, Math.round(blocked * barrierRank / 100)));
+    if (gained > 0) { tacticalCombatState().shield += gained; showCombatEffect(`STRAŻNIK: +${gained} BARIERY 🛡️`, "status"); }
+  }
   if (b.lowHpHeal && gracz.hp < liczmaxhp() * 0.3) affixHeal(liczmaxhp() * b.lowHpHeal);
   if (b.runicAegis && generateRandomNumber(1, 100) <= 35) affixMana(1);
   if (b.thornsPercent) enemy.hp = Math.max(0, enemy.hp - Math.round(blocked * b.thornsPercent / 100));
@@ -2219,6 +2697,17 @@ function getEquippedSwordEnchantment() {
   const weapon = wearingarray[0]?.item;
   return weapon?.subtype === "sword" ? weapon.enchantment ?? null : null;
 }
+function getEquippedStaff() {
+  const weapon = wearingarray[0]?.item;
+  return weapon?.subtype === "staff" ? weapon : null;
+}
+function getEquippedStaffEnchantment() {
+  return getEquippedStaff()?.enchantment ?? null;
+}
+function getEquippedRing() {
+  const item = wearingarray[2]?.item;
+  return item?.type === "ring" ? item : null;
+}
 function getEquippedGauntlet() {
   const item = wearingarray[3]?.item;
   return item?.type === "gauntlet" ? item : null;
@@ -2230,46 +2719,52 @@ function updateWeaponCharge() {
   if (!panel || !label || !fill) return;
 
   const enchantment = getEquippedSwordEnchantment();
+  const weapon = getEquippedSword();
   const gauntlet = getEquippedGauntlet();
   const isFasterCharge = Boolean(gauntlet?.affix?.fasterCharge);
   const maxCharge = isFasterCharge ? 2 : 3;
 
-  if (enchantment?.id !== equippedEnchantmentId) {
+  const enchantmentToken = enchantment ? `${weapon?.identyfikator ?? "sword"}|${weapon?.title || "sword"}|${enchantment.id}` : null;
+  if (enchantmentToken !== equippedEnchantmentId) {
     weaponCharge = 0;
-    equippedEnchantmentId = enchantment?.id ?? null;
-    if (enchantment?.id !== "viperfang" && combatStatus?.poison?.stacks > 0) {
-      combatStatus.poison = { stacks: 0, damagePerStack: 0, turns: 0 };
-      combatStatus.render();
-    }
+    equippedEnchantmentId = enchantmentToken;
   }
   if (!enchantment) {
     panel.classList.remove("ready");
     panel.classList.remove("berserker-boost");
-    label.innerHTML = "No enchanted sword equipped";
+    label.innerHTML = "Brak enchantowanego miecza";
     fill.style.width = "0%";
     return;
   }
   const specialNames = {
-    starforged: "Celestial Slash",
-    emberbrand: "Flame Wave",
-    viperfang: "Venom Burst",
+    starforged: "Niebiańskie Cięcie",
+    emberbrand: "Fala Ognia",
+    viperfang: "Wybuch Jadu",
   };
+  if (enchantment.id === "soul_harvest") {
+    panel.classList.remove("ready", "berserker-boost");
+    label.innerHTML = `${enchantment.name} · Pasywne: 20% szans na wyssanie życia`;
+    fill.style.width = "100%";
+    return;
+  }
   const ready = weaponCharge >= maxCharge;
   panel.classList.toggle("ready", ready);
   panel.classList.toggle("berserker-boost", isFasterCharge);
   label.innerHTML = ready
-    ? `${enchantment.name} · READY: ${specialNames[enchantment.id]}`
-    : `${enchantment.name} · Weapon charge ${weaponCharge}/${maxCharge}`;
+    ? `${enchantment.name} · GOTOWE: ${specialNames[enchantment.id]}`
+    : `${enchantment.name} · Ładunek ${weaponCharge}/${maxCharge}`;
   fill.style.width = `${Math.min(100, (weaponCharge / maxCharge) * 100)}%`;
 }
 function prepareSwordAttack() {
   updateWeaponCharge();
   const enchantment = getEquippedSwordEnchantment();
   if (!enchantment) return { enchantment: null, charged: false };
+  if (enchantment.id === "soul_harvest") return { enchantment, charged: false };
   const gauntlet = getEquippedGauntlet();
   const maxCharge = gauntlet?.affix?.fasterCharge ? 2 : 3;
+  weaponCharge++;
   const charged = weaponCharge >= maxCharge;
-  weaponCharge = charged ? 0 : weaponCharge + 1;
+  weaponCharge = charged ? 0 : weaponCharge;
   updateWeaponCharge();
   return { enchantment, charged };
 }
@@ -2314,37 +2809,54 @@ class CombatStatus {
         if (entry?.monster) {
           entry.monster.burn = null;
           entry.monster.poison = { stacks: 0, damagePerStack: 0, turns: 0 };
+          entry.monster.affixChill = false;
+          entry.monster.thawing = false;
+          entry.monster.stunned = false;
+          entry.monster.shadowMarked = false;
         }
       });
     }
     if (typeof currentMonster !== "undefined" && currentMonster) {
       currentMonster.burn = null;
       currentMonster.poison = { stacks: 0, damagePerStack: 0, turns: 0 };
+      currentMonster.affixChill = false;
+      currentMonster.thawing = false;
+      currentMonster.stunned = false;
+      currentMonster.shadowMarked = false;
     }
     this.render();
     this.renderPlayer();
   }
 
-  applyBurn(damage, extraTurns = 0, targetMonster = null) {
+  applyBurn(damage, extraTurns = 0, targetMonster = null, source = "Efekt") {
     const m = targetMonster || this._targetMonster;
     if (!m) return;
-    m.burn = {
-      turns: 3 + extraTurns,
-      damage: Math.max(m.burn?.damage ?? 0, damage),
-    };
+    const stronger = damage >= (m.burn?.damage ?? 0);
+    m.burn = { turns: Math.max(m.burn?.turns || 0, 3 + extraTurns), damage: Math.max(m.burn?.damage ?? 0, damage), source: stronger ? source : (m.burn?.source || source) };
+    showCombatEffect(`🔥 PODPALENIE: ${m.burn.damage}/turę (${m.burn.turns}t)`, "enchant");
+    spawnDamageNumber("enemy", "🔥 BURN", "burn");
     this.render();
     if (typeof encounterManager !== "undefined") {
       encounterManager.render();
     }
   }
 
-  addPoison(damage, maxStacks = 5, targetMonster = null) {
+  addPoison(damage, maxStacks = 5, targetMonster = null, source = "Efekt", applications = 1, allowSameActionExtra = false) {
     const m = targetMonster || this._targetMonster;
     if (!m) return;
     if (!m.poison) m.poison = { stacks: 0, damagePerStack: 0, turns: 0 };
-    m.poison.stacks = Math.min(maxStacks, m.poison.stacks + 1);
+    const actionId = gracz?.phase3Combat?.actionId || 0;
+    const alreadyApplied = actionId > 0 && m.poisonAppliedActionId === actionId;
+    const canAdd = !alreadyApplied || allowSameActionExtra;
+    if (canAdd) m.poison.stacks = Math.min(maxStacks, m.poison.stacks + Math.max(1, applications));
+    const stronger = damage >= m.poison.damagePerStack;
     m.poison.damagePerStack = Math.max(m.poison.damagePerStack, damage);
     m.poison.turns = 3;
+    m.poison.maxStacks = Math.max(m.poison.maxStacks || 5, maxStacks);
+    m.poison.source = stronger ? source : (m.poison.source || source);
+    if (actionId > 0) m.poisonAppliedActionId = actionId;
+    showCombatEffect(`☠ JAD: ${m.poison.stacks}/${m.poison.maxStacks} · ${m.poison.damagePerStack}/stos`, "status");
+    spawnDamageNumber("enemy", `☠ ${m.poison.stacks} JADU`, "poison");
     this.render();
     if (typeof encounterManager !== "undefined") {
       encounterManager.render();
@@ -2365,6 +2877,10 @@ class CombatStatus {
 
   applyPlayerBurn(damage, turns = 3, source = null) {
     const b = equipmentAffixes();
+    if (tacticalCombatState().cleanseImmunityTurns > 0) {
+      showCombatEffect("PANACEUM: ODPORNOŚĆ NA PODPALENIE! ✨", "status");
+      return;
+    }
     if (b.reflectDebuff && source && generateRandomNumber(1, 100) <= 25) {
       this.applyBurn(Math.max(1, Math.round(damage)), turns - 3, source);
       showCombatEffect("ODBICIE PODPALENIA!", "enchant");
@@ -2435,7 +2951,9 @@ class CombatStatus {
       }
 
       if (m.poison && m.poison.stacks > 0) {
-        const damage = m.poison.stacks * m.poison.damagePerStack;
+        const infectedMultiplier = m.poison.infected ? 1.5 : 1;
+        const damage = Math.round(m.poison.stacks * m.poison.damagePerStack * infectedMultiplier);
+        if (m.poison.infected) { m.poison.infected = false; mMsgs.push("🩸 ZAKAŻONA RANA"); }
         monsterDmg += damage;
         mMsgs.push(`☠ POISON ${Math.round(damage)}`);
         spawnDamageNumber("enemy", Math.round(damage), "poison");
@@ -2476,10 +2994,13 @@ class CombatStatus {
     if (!this.display) return;
     const m = this._targetMonster;
     const statuses = [];
-    const maxP = getEquippedGauntlet()?.affix?.maxPoisonStacks ?? 5;
-    if (m?.burn) statuses.push(`<span class="enemy-status burn">🔥 Burn: ${m.burn.turns} turns</span>`);
-    if (m?.affixChill) statuses.push(`<span class="enemy-status">❄ Chłód: następny atak -20%</span>`);
-    if (m?.poison && m.poison.stacks > 0) statuses.push(`<span class="enemy-status poison">☠ Poison: ${m.poison.stacks}/${maxP} (${m.poison.turns || 1}t)</span>`);
+    const maxP = m?.poison?.maxStacks || (typeof Phase3Rules !== "undefined" ? Phase3Rules.poisonLimit(astrologyTree, getEquippedGauntlet()) : 5);
+    if (m?.burn) statuses.push(`<span class="enemy-status burn" title="${m.burn.source || "Efekt"}">🔥 Podpalenie: ${m.burn.damage}/turę · ${m.burn.turns}t</span>`);
+    if (m?.affixChill) statuses.push(`<span class="enemy-status chill" title="${m.chillSource || "Efekt"}">❄ CHILLED: następny atak -${Math.round((m.chillReduction || .2)*100)}%</span>`);
+    if (m?.thawing) statuses.push(`<span class="enemy-status thaw">💧 Odwilż: odporność na Chill do następnej akcji</span>`);
+    if (m?.stunned) statuses.push(`<span class="enemy-status stun">⚡ Ogłuszony: traci akcję</span>`);
+    if (m?.shadowMarked) statuses.push(`<span class="enemy-status shadow" title="Wyrok Cienia">🌑 Wyrok: następne trafienie ignoruje pancerz</span>`);
+    if (m?.poison && m.poison.stacks > 0) statuses.push(`<span class="enemy-status poison" title="${m.poison.source || "Efekt"}">☠ Jad: ${m.poison.stacks}/${maxP} · ${m.poison.damagePerStack}/stos · ${m.poison.turns || 1}t${m.poison.infected ? " · ZAKAŻONA RANA" : ""}</span>`);
     this.display.innerHTML = statuses.join("");
   }
   renderPlayer() {
@@ -2507,6 +3028,16 @@ class Spell {
     this.icon = iconinmodal;
     this.minimummagic = minimummagic;
     this.cost = cost;
+    const spellNames = {
+      fireball: "Kula Ognia",
+      meditation: "Medytacja",
+      spark: "Iskra",
+      splash: "Chlapnięcie",
+      Heal: "Uzdrowienie",
+      BloodMagic: "Magia Krwi",
+    };
+    this.name = spellNames[this.icon.id] || "Czar";
+    this.usesHealthCost = false;
     this.pinicon = this.icon.children[0].children[1];
     this.spellicon = this.icon.children[0].children[0].children[0];
     this.ispinned = false;
@@ -2535,6 +3066,7 @@ class Spell {
       Spell.PinnedSpells = Spell.SpellsArray.filter((el) => {
         return el.ispinned === true;
       });
+      refreshCombatSpellSlots();
       showCombatEffect("PRZYPIĘTO DO MENU! 📌", "enchant");
     }
   }
@@ -2547,6 +3079,7 @@ class Spell {
     Spell.PinnedSpells = Spell.SpellsArray.filter((el) => {
       return el.ispinned === true;
     });
+    refreshCombatSpellSlots();
     this.pinicon.addEventListener("contextmenu", this.Pin);
     showCombatEffect("ODPIĘTO Z MENU 📌", "status");
   }
@@ -2564,6 +3097,10 @@ class Spell {
     const bonusBuff = isFree ? 1.25 : 1.0;
 const b = equipmentAffixes();
     return Math.round(baseDmg * magicMult * bonusBuff * (1 + (b.spellDmgBonus || 0)) * (1 + (b.allDamageBonus || 0)));
+  }
+  recordOffensiveCast(spentMana = 0) {
+    gracz.lastSpellManaSpent = Math.max(0, Number(spentMana) || 0);
+    gracz.lastSpellId = this.name;
   }
 }
 class Buff {
@@ -2634,12 +3171,13 @@ class Fireball extends Spell {
     if (this.iscasted) return;
     if (isAttacking || (typeof isCombatResolving !== "undefined" && isCombatResolving)) return;
     const buff = this.consumeFreeSpellBuff();
-const effectiveCost = AffixRules.manaCost(this.cost, equipmentAffixes(), buff.isFree);
+const effectiveCost = getCombatSpellCost(this, buff.isFree);
     if (gracz.mana >= effectiveCost) {
       isAttacking = true;
       setTimeout(() => { isAttacking = false; }, 320);
       $("#MagiaModal").modal("hide");
       gracz.mana -= effectiveCost;
+      this.recordOffensiveCast(effectiveCost);
       updateManaDisplay();
       this.CastSound.play();
       const effectiveDmg = this.getEffectiveDamage(this.dmg, buff.isFree);
@@ -2674,7 +3212,7 @@ class Meditation extends Spell {
     if (this.iscasted) return;
     if (isAttacking || (typeof isCombatResolving !== "undefined" && isCombatResolving)) return;
     const buff = this.consumeFreeSpellBuff();
-const effectiveCost = AffixRules.manaCost(this.cost, equipmentAffixes(), buff.isFree);
+const effectiveCost = getCombatSpellCost(this, buff.isFree);
     if (gracz.mana >= effectiveCost) {
       if (this.iscasted === false) {
         isAttacking = true;
@@ -2715,12 +3253,13 @@ class Spark extends Spell {
     if (this.iscasted) return;
     if (isAttacking || (typeof isCombatResolving !== "undefined" && isCombatResolving)) return;
     const buff = this.consumeFreeSpellBuff();
-const effectiveCost = AffixRules.manaCost(this.cost, equipmentAffixes(), buff.isFree);
+const effectiveCost = getCombatSpellCost(this, buff.isFree);
     if (gracz.mana >= effectiveCost) {
       isAttacking = true;
       setTimeout(() => { isAttacking = false; }, 320);
       $("#MagiaModal").modal("hide");
       gracz.mana -= effectiveCost;
+      this.recordOffensiveCast(effectiveCost);
       updateManaDisplay();
       this.CastSound.play();
       const effectiveDmg = this.getEffectiveDamage(this.dmg, buff.isFree);
@@ -2749,12 +3288,13 @@ class Splash extends Spell {
     if (this.iscasted) return;
     if (isAttacking || (typeof isCombatResolving !== "undefined" && isCombatResolving)) return;
     const buff = this.consumeFreeSpellBuff();
-const effectiveCost = AffixRules.manaCost(this.cost, equipmentAffixes(), buff.isFree);
+const effectiveCost = getCombatSpellCost(this, buff.isFree);
     if (gracz.mana >= effectiveCost) {
       isAttacking = true;
       setTimeout(() => { isAttacking = false; }, 320);
       $("#MagiaModal").modal("hide");
       gracz.mana -= effectiveCost;
+      this.recordOffensiveCast(effectiveCost);
       updateManaDisplay();
       this.CastSound.play();
       const effectiveDmg = this.getEffectiveDamage(this.dmg, buff.isFree);
@@ -2787,7 +3327,7 @@ class Heal extends Spell {
     if (this.iscasted) return;
     if (isAttacking || (typeof isCombatResolving !== "undefined" && isCombatResolving)) return;
     const buff = this.consumeFreeSpellBuff();
-const effectiveCost = AffixRules.manaCost(this.cost, equipmentAffixes(), buff.isFree);
+const effectiveCost = getCombatSpellCost(this, buff.isFree);
     if (gracz.mana >= effectiveCost) {
       if (this.iscasted === false) {
         isAttacking = true;
@@ -2796,23 +3336,6 @@ const effectiveCost = AffixRules.manaCost(this.cost, equipmentAffixes(), buff.is
         gracz.mana -= effectiveCost;
         updateManaDisplay();
         this.CastSound.play();
-        const maxHp = liczmaxhp();
-        const healPercent = buff.isFree ? 0.65 : 0.5;
-        const healAmount = Math.round(maxHp * healPercent);
-        const oldHp = gracz.hp;
-        gracz.hp = Math.min(maxHp, gracz.hp + healAmount);
-        const actualHealed = Math.round(gracz.hp - oldHp);
-        if (actualHealed > 0) {
-          showCombatEffect(`+${actualHealed} HP`, "enchant");
-          spawnDamageNumber("player", `+${actualHealed} 💖`, "heal");
-        }
-        if (FirstHP._animTimer) {
-          clearInterval(FirstHP._animTimer);
-          FirstHP._animTimer = null;
-        }
-        FirstHP.innerHTML = `HP:${Math.round(gracz.hp)}`;
-        updatefightstats(gracz, currentMonster);
-
         walka(gracz, (typeof encounterManager !== "undefined" && encounterManager.currentTarget) || currentMonster, "magic", this.dmg);
         this.RecalculateDmg();
         this.AddBuff();
@@ -2825,25 +3348,35 @@ const effectiveCost = AffixRules.manaCost(this.cost, equipmentAffixes(), buff.is
     }
   }
   RecalculateDmg() {
-    this.cost = Math.round(5 + gracz.magia * 0.5);
+    this.cost = 6;
     const costEl = document.querySelector("#healcost");
     if (costEl) costEl.innerHTML = this.cost;
     const healEl = document.querySelector(".healdmg");
-    if (healEl) healEl.innerHTML = gracz?.freeSpellBuff ? "65%" : "50%";
+    const percent = (6 + gracz.magia * .15) * (astrologyTree?.modifiers.hotMultiplier ?? 1);
+    if (healEl) healEl.innerHTML = `${Number(percent.toFixed(1))}% × 3`;
   }
   AddBuff() {
     if (this.iscasted) return;
-    this.currentBuff = new Buff(null, this.turns, "Leczy 10% maks. HP co turę", this.img, this);
+    const percent = (6 + gracz.magia * .15) * (astrologyTree?.modifiers.hotMultiplier ?? 1);
+    this.currentBuff = new Buff(null, this.turns, `Leczy ${Number(percent.toFixed(1))}% Max HP przez 3 tury`, this.img, this);
   }
   onBuffTick() {
     if (this.iscasted) {
       const maxHp = liczmaxhp();
-      const healAmount = Math.round(maxHp * 0.1);
+      const healPercent = (6 + gracz.magia * .15) / 100 * (astrologyTree?.modifiers.hotMultiplier ?? 1);
+      const healAmount = Math.round(maxHp * healPercent);
       const oldHp = gracz.hp;
       gracz.hp = Math.min(maxHp, gracz.hp + healAmount);
       const actualHealed = Math.round(gracz.hp - oldHp);
+      const overheal = Math.max(0, healAmount - actualHealed);
+      if (overheal && astrologyTree?.masteryActive?.("alchemyMastery")) {
+        const cap = Math.round(maxHp * .15);
+        const gained = Math.min(Math.max(0, cap - tacticalCombatState().shield), overheal);
+        if (gained > 0) { tacticalCombatState().shield += gained; showCombatEffect(`DRUGA SKÓRA: +${gained} BARIERY`, "enchant"); }
+      }
       if (actualHealed > 0) {
         showCombatEffect(`+${actualHealed} HP (HoT)`, "enchant");
+        spawnDamageNumber("player", `💖 +${actualHealed} HOТ`, "heal");
         if (FirstHP._animTimer) {
           clearInterval(FirstHP._animTimer);
           FirstHP._animTimer = null;
@@ -2857,6 +3390,7 @@ const effectiveCost = AffixRules.manaCost(this.cost, equipmentAffixes(), buff.is
 class BloodMagic extends Spell {
   constructor(iconinmodal, cost, minimummagic, castsound) {
     super(iconinmodal, cost, minimummagic, castsound);
+    this.usesHealthCost = true;
     this.CastCopy = this.Cast.bind(this);
     Spell.SpellsArray.push(this);
     this.icon.addEventListener("click", this.CastCopy);
@@ -2876,6 +3410,7 @@ class BloodMagic extends Spell {
         animateValue(FirstHP, gracz.hp, gracz.hp - this.cost, 200);
         gracz.hp -= this.cost;
       }
+      this.recordOffensiveCast(0);
       updateManaDisplay();
       this.CastSound.play();
       const effectiveDmg = this.getEffectiveDamage(this.dmg, buff.isFree);
@@ -2929,11 +3464,9 @@ const MagiaKrwi = new BloodMagic(
 );
 document.querySelector("#MagiaModal")?.addEventListener("show.bs.modal", () => {
   Spell.SpellsArray.forEach((item) => item.RecalculateDmg());
+  refreshCombatSpellSlots();
 });
-function FadeOutandIn(target) {
-  target.classList.add("hideandshow");
-  setTimeout(() => target.classList.remove("hideandshow"), 1500);
-}
+refreshCombatSpellSlots();
 function ProgressBar() {
   let i = 0;
   this.xp = 1000;
@@ -3001,6 +3534,21 @@ function ProgressBar() {
   }, 1000);
 }
 let bar = new ProgressBar();
+let phase3LootUpliftNextRoll = false;
+function rollLootRarity(min, max) {
+  let best = generateRandomNumber(min, max);
+  const rolls = (typeof gracz !== "undefined" && gracz?.tacticalCombat?.fortuneRareRolls) || 1;
+  for (let i = 1; i < rolls; i++) best = Math.max(best, generateRandomNumber(min, max));
+  if (phase3LootUpliftNextRoll) {
+    phase3LootUpliftNextRoll = false;
+    const chance = (astrologyTree?.rank?.("wealthLoot") || 0) * .8;
+    if (chance > 0 && generateRandomNumber(1, 1000) <= chance * 10) {
+      best = best < 65 ? 65 : best <= 95 ? 96 : best < 100 ? 100 : best;
+      showCombatEffect("POSZUKIWACZ: RZADKOŚĆ ŁUPU +1 🪙", "critical");
+    }
+  }
+  return best;
+}
 class Miecz {
   constructor() {
     let rand = generateRandomNumber(1, 5);
@@ -3010,7 +3558,7 @@ class Miecz {
     this.icon = wylosujlootsword();
     this.upgradeLevel = 0;
     this.wylosujstatystyki = function (MIN, MAX) {
-      this.losowa = generateRandomNumber(MIN, MAX);
+      this.losowa = rollLootRarity(MIN, MAX);
       if (this.losowa < 65) {
         this.atak = Math.round(generateRandomNumber(3, 8) * (2 + mods.eqmod));
         this.price = generateRandomNumber(11, 20);
@@ -3073,47 +3621,51 @@ class Miecz {
 }
 class Staff {
   constructor() {
-    let rand = generateRandomNumber(1, 5);
     this.type = "sword";
     this.subtype = "staff";
     this.identyfikator = NrPerFloor;
     this.icon = wylosujlootstaff();
     this.upgradeLevel = 0;
     this.wylosujstatystyki = function (MIN, MAX) {
-      this.losowa = generateRandomNumber(MIN, MAX);
+      this.losowa = rollLootRarity(MIN, MAX);
       if (this.losowa < 65) {
+        const rand = generateRandomNumber(1, tytułystaff[0].length - 1);
         this.magia = Math.round(generateRandomNumber(6, 10) * (1 + mods.eqmod));
         this.astrologia = Math.round(generateRandomNumber(6, 10) * (1 + mods.eqmod));
         this.price = generateRandomNumber(11, 20);
         this.rarity = "Common";
         this.kolor = "gray";
-        this.title = `${tytułymiecz[0][0]} kostur ${tytułymiecz[0][rand]}`;
+        this.title = `${tytułystaff[0][0]} kostur ${tytułystaff[0][rand]}`;
       } else if (this.losowa >= 65 && this.losowa <= 95) {
+        const rand = generateRandomNumber(1, tytułystaff[1].length - 1);
         this.magia = Math.round(generateRandomNumber(12, 18) * (1 + mods.eqmod));
         this.astrologia = Math.round(generateRandomNumber(12, 18) * (1 + mods.eqmod));
         this.price = generateRandomNumber(35, 60);
         this.rarity = "Rare";
         this.kolor = "blue";
-        this.title = `${tytułymiecz[1][0]} kostur ${tytułymiecz[1][rand]}`;
+        this.title = `${tytułystaff[1][0]} kostur ${tytułystaff[1][rand]}`;
       } else if (this.losowa > 95 && this.losowa < 100) {
+        const rand = generateRandomNumber(1, tytułystaff[2].length - 1);
         this.magia = Math.round(generateRandomNumber(20, 30) * (1 + mods.eqmod));
         this.astrologia = Math.round(generateRandomNumber(20, 30) * (1 + mods.eqmod));
         this.price = generateRandomNumber(120, 150);
         this.rarity = "Epic";
         this.kolor = "purple";
-        this.title = `${tytułymiecz[2][0]} kostur ${tytułymiecz[2][rand]}`;
+        this.title = `${tytułystaff[2][0]} kostur ${tytułystaff[2][rand]}`;
       } else if (this.losowa === 100) {
+        const rand = generateRandomNumber(1, tytułystaff[3].length - 1);
         this.magia = Math.round(generateRandomNumber(35, 50) * (1 + mods.eqmod));
         this.astrologia = Math.round(generateRandomNumber(35, 50) * (1 + mods.eqmod));
         this.price = generateRandomNumber(300, 450);
         this.rarity = "Legendary";
         this.kolor = "orange";
-        this.title = `${tytułymiecz[3][0]} kostur ${tytułymiecz[3][rand]}`;
+        this.title = `${tytułystaff[3][0]} kostur ${tytułystaff[3][rand]}`;
       }
       this.icon = wylosujlootstaff(this.rarity);
       const curStageProg = (typeof stage !== "undefined" && stage) ? ((stage[0] - 1) * 10 + stage[1]) : 1;
       this.affixes = generateItemAffixes("staff", this.rarity, curStageProg);
       AffixRules.refresh(this, true);
+      this.enchantment = rollStaffEnchantment(this.rarity, bossloot === true);
     };
     this.nazwa = this.identyfikator;
     this.getTooltipHtml = function () {
@@ -3123,6 +3675,7 @@ class Staff {
         Astrologia: ${this.astrologia}<br>
         Magia: ${this.magia}<br>
         ${formatItemAffixesTooltip(this.affixes)}
+        ${staffEnchantmentTooltip(this.enchantment)}
         ${generateItemComparisonHtml(this)}
         <span class='coins'><img src='img/coins.svg'>${this.price} Yangow</span><br>
         Rarity: <span style="color:${this.kolor};">${this.rarity}</span>
@@ -3157,7 +3710,7 @@ class Chestplate {
     this.icon = wylosujlootchestplate();
     this.upgradeLevel = 0;
     this.wylosujstatystyki = function (MIN, MAX) {
-      this.losowa = generateRandomNumber(MIN, MAX);
+      this.losowa = rollLootRarity(MIN, MAX);
       if (this.losowa < 65) {
         this.hp = Math.round(generateRandomNumber(5, 30) * (2 + mods.eqmod));
         this.price = generateRandomNumber(11, 20);
@@ -3226,7 +3779,7 @@ class Ring {
     this.icon = wylosujlootring();
     this.upgradeLevel = 0;
     this.wylosujstatystyki = function (MIN, MAX) {
-      this.losowa = generateRandomNumber(MIN, MAX);
+      this.losowa = rollLootRarity(MIN, MAX);
       if (this.losowa < 65) {
         this.astrologia = Math.round(generateRandomNumber(3, 6) * (1 + mods.eqmod));
         this.magia = Math.round(generateRandomNumber(3, 6) * (1 + mods.eqmod));
@@ -3260,6 +3813,10 @@ class Ring {
       const curStageProg = (typeof stage !== "undefined" && stage) ? ((stage[0] - 1) * 10 + stage[1]) : 1;
       this.affixes = generateItemAffixes("ring", this.rarity, curStageProg);
       AffixRules.refresh(this, true);
+      const powerRange = Phase3Rules.RARITY_POWER[this.rarity] || [0, 0];
+      this.staffEnchantPowerPercent = generateRandomNumber(powerRange[0], powerRange[1]);
+      this.ringRune = rollRingRune(this.rarity);
+      this.phase3RingVersion = 1;
     };
     this.nazwa = this.identyfikator;
     this.getTooltipHtml = function () {
@@ -3268,6 +3825,8 @@ class Ring {
         ${this.title}${upgradeStr}<br>
         Astrologia: ${this.astrologia}<br>
         Magia: ${this.magia}<br>
+        Moc enchantu kostura: +${this.staffEnchantPowerPercent || 0}%<br>
+        ${ringRuneTooltip(this.ringRune)}
         ${formatItemAffixesTooltip(this.affixes)}
         ${generateItemComparisonHtml(this)}
         <span class='coins'><img src='img/coins.svg'>${this.price} Yangow</span><br>
@@ -3391,7 +3950,7 @@ class Gauntlet {
     this.icon = wylosujlootgauntlet();
     this.upgradeLevel = 0;
     this.wylosujstatystyki = function (MIN, MAX) {
-      this.losowa = generateRandomNumber(MIN, MAX);
+      this.losowa = rollLootRarity(MIN, MAX);
       if (this.losowa < 65) {
         this.atak = Math.round(generateRandomNumber(4, 7) * (1 + mods.eqmod));
         this.enchantBonusPercent = generateRandomNumber(10, 15);
@@ -3467,7 +4026,7 @@ class Shield {
     this.icon = wylosujlootshield();
     this.upgradeLevel = 0;
     this.wylosujstatystyki = function (MIN, MAX) {
-      this.losowa = generateRandomNumber(MIN, MAX);
+      this.losowa = rollLootRarity(MIN, MAX);
       if (this.losowa < 65) {
         this.hp = Math.round(generateRandomNumber(15, 35) * (1 + mods.eqmod));
         this.blockBonus = generateRandomNumber(10, 18);
@@ -3659,9 +4218,9 @@ class SzczypceIgnisa {
     };
     this.affixes = {
       prefixes: [{ id: "molten_core", name: "Płynnej Lawy", color: "#ff3d00", description: "+25% do bazowego ataku i podpalenia", attackBonusPercent: 25, burnDamageBonus: 0.25 }],
-      suffixes: [{ id: "soul_temper", name: "Hartowania Dusz", color: "#ffd700", description: "+40% obrażeń naładowanego ataku specjalnego", chargedDmgBonus: 0.40 }],
+      suffixes: [{ id: "soul_temper", name: "Hartowania Dusz", color: "#ffd700", description: "Obrażenia Ciosu Enchantu (co 3. uderzenie miecza): +40%", chargedDmgBonus: 0.40 }],
       prefix: { id: "molten_core", name: "Płynnej Lawy", color: "#ff3d00", description: "+25% do bazowego ataku i podpalenia", attackBonusPercent: 25, burnDamageBonus: 0.25 },
-      suffix: { id: "soul_temper", name: "Hartowania Dusz", color: "#ffd700", description: "+40% obrażeń naładowanego ataku specjalnego", chargedDmgBonus: 0.40 }
+      suffix: { id: "soul_temper", name: "Hartowania Dusz", color: "#ffd700", description: "Obrażenia Ciosu Enchantu (co 3. uderzenie miecza): +40%", chargedDmgBonus: 0.40 }
     };
     this.wylosujstatystyki = function () {};
     this.getTooltipHtml = function () {
@@ -4060,6 +4619,8 @@ class Eqslot {
         this.slot.style.backgroundImage = "none";
         gold.amount += Math.max(0, Math.floor(Number(this.item.price) || 0));
         gold.display.innerHTML = `<img src="img/coins.svg" alt="Amount of money">${gold.amount} Yangow`;
+        const shopGoldDisplay = document.querySelector("#shop-modal-gold");
+        if (shopGoldDisplay) shopGoldDisplay.innerHTML = `<img src="img/coins.svg" alt="">${gold.amount} Yangów`;
         delete this.item;
         goldsound.play();
         updateDraggableAttributes();
@@ -4218,19 +4779,20 @@ class HealingPotion {
   }
   getTooltipContent() {
     const maxHp = typeof liczmaxhp === "function" ? liczmaxhp() : 100;
-    const potionMult = astrologyTree?.modifiers.potionHealingMultiplier ?? 0.25;
-    const healAmount = Math.round(maxHp * potionMult);
-    const percentDisplay = Math.round(potionMult * 100);
-    const turnsRemaining = Math.max(0, 2 - turnsbeforepotion);
+    const coreBarrier = astrologyTree?.modifiers.potionBarrierPercent || 0;
+    const gearBarrier = equipmentAffixes().potionBarrierBonus || 0;
+    const masteryBarrier = astrologyTree?.masteryActive?.("alchemyMastery") ? .15 : 0;
+    const barrierPercent = Math.round((coreBarrier + gearBarrier + masteryBarrier) * 100);
     const statusHtml = this.canheal
       ? `<span style="color:#2ecc71; font-weight:bold;">✅ Gotowa do użycia!</span>`
-      : `<span style="color:#e74c3c; font-weight:bold;">⏳ Odnawia się: pozostało ${turnsRemaining} tur(y)</span>`;
+      : `<span style="color:#e74c3c; font-weight:bold;">⛔ Wykorzystana w tej walce</span>`;
 
     return `
       <div style="text-align:left; min-width:180px;">
         <b style="color:#e74c3c;">🧪 Mikstura Zdrowia</b><br>
-        <span style="color:#a8c7fa;">Przywraca <b style="color:#2ecc71;">+${healAmount} HP</b> (${percentDisplay}% Max HP).</span><br>
-        <span style="color:#94a3b8; font-size:11px;">Czas odnowienia: 2 tury walki.</span><br>
+        <span style="color:#a8c7fa;">Przywraca <b style="color:#2ecc71;">pełne HP</b>.</span><br>
+        ${barrierPercent ? `<span style="color:#93c5fd;">Po użyciu: <b>+${barrierPercent}% Max HP bariery</b>${masteryBarrier ? " i oczyszczenie statusów" : ""}.</span><br>` : ""}
+        <span style="color:#94a3b8; font-size:11px;">Limit: 1 użycie na całe starcie.</span><br>
         ${statusHtml}
       </div>
     `;
@@ -4256,15 +4818,26 @@ class HealingPotion {
     if (this.canheal) {
       const maxHp = liczmaxhp();
       if (gracz.hp >= maxHp) {
-        showCombatEffect("FULL HP!", "status");
+        showCombatEffect("PEŁNE HP!", "status");
         return;
       }
-      const potionHeal = astrologyTree?.modifiers.potionHealingMultiplier ?? 0.25;
       const oldHp = gracz.hp;
-      gracz.hp = Math.min(maxHp, gracz.hp + Math.round(maxHp * potionHeal));
+      gracz.hp = maxHp;
       const actualHealed = Math.round(gracz.hp - oldHp);
-      this.canheal = generateRandomNumber(1, 100) <= (equipmentAffixes().potionResetChance || 0);
-      if (this.canheal) showCombatEffect("RESET MIKSTURY!", "enchant");
+      const barrierPercent = (astrologyTree?.modifiers.potionBarrierPercent || 0) + (equipmentAffixes().potionBarrierBonus || 0) + (astrologyTree?.masteryActive?.("alchemyMastery") ? .15 : 0);
+      const barrier = Math.round(maxHp * barrierPercent);
+      if (barrier > 0) {
+        tacticalCombatState().shield += barrier;
+        showCombatEffect(`ALCHEMIA: +${barrier} BARIERY 🧪🛡️`, "enchant");
+      }
+      if (astrologyTree?.masteryActive?.("alchemyMastery")) {
+        combatStatus.playerBurn = null;
+        gracz.playerPoison = null;
+        gracz.playerCurse = null;
+        combatStatus.renderPlayer();
+        showCombatEffect("DRUGA SKÓRA: OCZYSZCZENIE ✨", "status");
+      }
+      this.canheal = false;
       turnsbeforepotion = 0;
       this.usageinfo = `Turn count: ${turnsbeforepotion}`;
       this.Odswiezinstancje();
@@ -4281,23 +4854,186 @@ class HealingPotion {
       updatefightstats(gracz, (typeof encounterManager !== "undefined" && encounterManager.currentTarget) || currentMonster);
       updatenumbers();
     } else {
-      const turnsLeft = Math.max(1, 2 - turnsbeforepotion);
-      showCombatEffect(`ODNOWIENIE: ${turnsLeft} TUR ⏳`, "status");
+      showCombatEffect("MIKSTURA WYKORZYSTANA W TEJ WALCE ⛔", "status");
     }
   }
   CheckforHeal() {
-    if (turnsbeforepotion >= 2) {
-      this.usageinfo = "Ready to use";
-      this.canheal = true;
-      this.Odswiezinstancje();
-    } else if (turnsbeforepotion === 0 && this.canheal) {
-      this.Odswiezinstancje();
-    } else {
-      this.usageinfo = `Turn count: ${turnsbeforepotion}`;
-      this.Odswiezinstancje();
-    }
+    this.usageinfo = this.canheal ? "Gotowa" : "Wykorzystana w tej walce";
+    this.Odswiezinstancje();
   }
 }
+
+const TACTICAL_POTIONS = {
+  berserker: { name: "Eliksir Berserka", icon: "💢", price: 75, rarity: "Rare", description: "+30% Ataku i +15% Krytyka w tej walce, ale +10% otrzymywanego DMG." },
+  aether: { name: "Mikstura Czystego Eteru", icon: "🔷", price: 85, rarity: "Rare", description: "Odnawia 100% Many i zmniejsza koszt czarów o 50% przez 3 tury." },
+  panacea: { name: "Oczyszczające Panaceum", icon: "✨", price: 70, rarity: "Rare", description: "Usuwa podpalenie, truciznę i klątwy oraz daje 2 tury odporności na nie." },
+  stone_skin: { name: "Wyciąg z Kamiennej Skóry", icon: "🪨", price: 95, rarity: "Epic", description: "Daje tarczę 45–90 DMG i Perfekcyjny Blok na najbliższy cios." },
+  liquid_fire: { name: "Płynny Ogień Alchemika", icon: "🔥", price: 105, rarity: "Epic", description: "Zadaje 40 DMG wszystkim wrogom i podpala ich na 3 tury (18 DMG/turę)." },
+  wolf_venom: { name: "Ekstrakt z Wilczego Jadu", icon: "☠️", price: 90, rarity: "Rare", description: "3 kolejne ciosy nakładają truciznę (maks. 5) i osłabiają atak wroga o 15%." },
+  void_hourglass: { name: "Klepsydra Pustki", icon: "⌛", price: 120, rarity: "Epic", description: "Następna akcja gracza nie wywołuje kontry przeciwników." },
+  golden_fortune: { name: "Fiolka Złotej Fortuny", icon: "🪙", price: 100, rarity: "Epic", description: "+75% Yangów z tej walki i dwa rzuty na lepszą rzadkość dropu." },
+  mirror: { name: "Eliksir Lustrzanego Odbicia", icon: "🪞", price: 110, rarity: "Epic", description: "Odbija 50% faktycznie otrzymanych obrażeń przez 2 tury." },
+  phoenix: { name: "Krople Życia Feniksa", icon: "🪶", price: 140, rarity: "Legendary", description: "Jednorazowo ratuje przed śmiercią i przywraca 45% Max HP." },
+};
+
+function getCombatEnemies() {
+  if (typeof encounterManager !== "undefined" && encounterManager?.enemies?.length) {
+    return encounterManager.enemies.filter(entry => !entry.isDead && entry.monster?.hp > 0).map(entry => entry.monster);
+  }
+  return (typeof currentMonster !== "undefined" && currentMonster?.hp > 0) ? [currentMonster] : [];
+}
+
+class ConsumablePotion {
+  constructor(id) {
+    const definition = TACTICAL_POTIONS[id] || TACTICAL_POTIONS.berserker;
+    this.id = TACTICAL_POTIONS[id] ? id : "berserker";
+    Object.assign(this, definition);
+    this.type = "consumable";
+  }
+
+  use() {
+    const tactical = tacticalCombatState();
+    const enemies = getCombatEnemies();
+    const potency = typeof astrologyTree !== "undefined" ? (astrologyTree?.modifiers.tacticalPotionMultiplier || 1) : 1;
+    if (!enemies.length || (typeof dungeonPathManager !== "undefined" && dungeonPathManager?.isChoosing)) {
+      showCombatEffect("MIKSTURY TAKTYCZNE TYLKO W WALCE!", "status");
+      return { used: false, usesTurn: false };
+    }
+    switch (this.id) {
+      case "berserker":
+        tactical.attackMultiplier = Math.max(tactical.attackMultiplier, 1 + .30 * potency);
+        tactical.critChance = Math.max(tactical.critChance, 15 * potency);
+        tactical.damageTakenMultiplier = Math.max(tactical.damageTakenMultiplier, 1.10);
+        break;
+      case "aether":
+        gracz.mana = getPlayerMaxMana();
+        tactical.manaDiscountTurns = 3;
+        updateManaDisplay();
+        break;
+      case "panacea":
+        combatStatus.playerBurn = null;
+        gracz.playerPoison = null;
+        gracz.playerCurse = null;
+        tactical.cleanseImmunityTurns = 2;
+        combatStatus.renderPlayer();
+        break;
+      case "stone_skin": {
+        const shield = Math.round(generateRandomNumber(45, 90) * potency);
+        tactical.shield += shield;
+        tactical.perfectBlockHits = Math.max(1, tactical.perfectBlockHits);
+        showCombatEffect(`KAMIENNA TARCZA: ${tactical.shield} DMG! 🪨🛡️`, "critical");
+        break;
+      }
+      case "liquid_fire":
+        enemies.forEach(enemy => {
+          const hit = Math.round(40 * potency), burn = Math.round(18 * potency);
+          enemy.hp = Math.max(0, enemy.hp - hit);
+          combatStatus.applyBurn(burn, 0, enemy, "Płynny Ogień");
+          spawnDamageNumber("enemy", `🔥 -${hit}`, "burn");
+        });
+        if (typeof encounterManager !== "undefined") encounterManager.render();
+        break;
+      case "wolf_venom":
+        tactical.venomHits = 3;
+        tactical.venomWeaken = .15 * potency;
+        break;
+      case "void_hourglass":
+        tactical.extraTurnCharges = Math.max(1, tactical.extraTurnCharges);
+        break;
+      case "golden_fortune":
+        tactical.fortuneGoldMultiplier = Math.max(tactical.fortuneGoldMultiplier, 1 + .75 * potency);
+        tactical.fortuneRareRolls = Math.max(tactical.fortuneRareRolls, 2);
+        break;
+      case "mirror":
+        tactical.reflectTurns = 2;
+        tactical.reflectMultiplier = Math.min(.8, .5 * potency);
+        break;
+      case "phoenix":
+        tactical.phoenixReady = true;
+        tactical.phoenixUsed = false;
+        tactical.phoenixRestore = Math.min(.75, .45 * potency);
+        break;
+    }
+    document.querySelector("#potionaudio")?.play();
+    showCombatEffect(`${this.name.toUpperCase()}! ${this.icon}`, "enchant");
+    Dialog.PokazNapisMain(`Użyto: ${this.name}`);
+    if (typeof updateBuffsUI === "function") updateBuffsUI();
+    updatefightstats(gracz, (typeof encounterManager !== "undefined" && encounterManager.currentTarget) || currentMonster);
+    return { used: true, usesTurn: this.id !== "void_hourglass" };
+  }
+}
+
+function addPotionToBelt(potionOrId) {
+  const potion = potionOrId instanceof ConsumablePotion ? potionOrId : new ConsumablePotion(potionOrId);
+  const emptyIndex = playerPotionBelt.findIndex(slot => !slot);
+  if (emptyIndex < 0) return false;
+  playerPotionBelt[emptyIndex] = potion;
+  renderPotionBelt();
+  return true;
+}
+
+function usePotionBeltSlot(index) {
+  if (isDraggingItem || isAttacking || isCombatResolving) return false;
+  const potion = playerPotionBelt[index];
+  if (!potion) {
+    showCombatEffect(`PUSTY SLOT PASA ${index + 1}!`, "status");
+    return false;
+  }
+  const result = potion.use();
+  if (!result.used) return false;
+  playerPotionBelt[index] = null;
+  renderPotionBelt();
+  save();
+  if (result.usesTurn) {
+    walka(gracz, (typeof encounterManager !== "undefined" && encounterManager.currentTarget) || currentMonster, "potion", 0);
+  }
+  return true;
+}
+
+function renderPotionBelt() {
+  playerPotionBelt.forEach((potion, index) => {
+    const slotNumber = index + 1;
+    const inventorySlot = document.querySelector(`#PotionBeltSlot${slotNumber}`);
+    const combatIcon = document.querySelector(`#CombatPotionSlot${slotNumber}`);
+    const combatSlot = document.querySelector(`#AkcjaPotkaTaktyczna${slotNumber}`);
+    const elements = [inventorySlot, combatSlot].filter(Boolean);
+    elements.forEach(el => el._tippy?.destroy());
+    if (potion) {
+      if (inventorySlot) {
+        inventorySlot.textContent = potion.icon;
+        inventorySlot.classList.remove("empty");
+        inventorySlot.setAttribute("aria-label", `${potion.name}, slot ${slotNumber}`);
+      }
+      if (combatIcon) combatIcon.textContent = potion.icon;
+      if (combatSlot) combatSlot.classList.remove("empty");
+      elements.forEach(el => {
+        el.title = `${potion.name}: ${potion.description}`;
+        if (typeof tippy === "function") tippy(el, { content: `${potion.name}: ${potion.description}`, allowHTML: false, theme: "informacja", placement: "top" });
+      });
+    } else {
+      if (inventorySlot) {
+        inventorySlot.textContent = "＋";
+        inventorySlot.classList.add("empty");
+        inventorySlot.setAttribute("aria-label", `Pusty slot pasa ${slotNumber}`);
+      }
+      if (combatIcon) combatIcon.textContent = "＋";
+      if (combatSlot) combatSlot.classList.add("empty");
+      elements.forEach(el => { el.title = `Pusty slot Pasa Alchemicznego ${slotNumber}`; });
+    }
+  });
+}
+
+function restorePotionBelt(savedBelt) {
+  playerPotionBelt = [null, null];
+  if (Array.isArray(savedBelt)) {
+    savedBelt.slice(0, 2).forEach((entry, index) => {
+      const id = typeof entry === "string" ? entry : entry?.id;
+      if (id && TACTICAL_POTIONS[id]) playerPotionBelt[index] = new ConsumablePotion(id);
+    });
+  }
+  renderPotionBelt();
+}
+
 class Shopslot {
   constructor(visualslot, item) {
     this.hasitem = false;
@@ -4319,8 +5055,10 @@ class Shop {
   constructor() {
     this.icon = document.querySelector(".sklepicon");
     this.grid = document.querySelector(".sklep");
+    this.potionShelf = document.querySelector("#shop-potion-shelf");
     this.items = new Array();
     this.shopslotarray = new Array();
+    this.potionStock = [];
     this.isopen = false;
     this.firstGenerate = localStorage.getItem("firstGenerateItems") ?? false;
     if (this.firstGenerate === false) {
@@ -4329,6 +5067,7 @@ class Shop {
       this.firstGenerate = true;
       localStorage.setItem("firstGenerateItems", this.firstGenerate);
     }
+    this.generatePotionStock();
     this.grid.style.display = "none";
     this.icon.addEventListener("click", this.openshop.bind(this));
   }
@@ -4373,32 +5112,75 @@ class Shop {
           break;
       }
       let inx = this.items.length - 1;
-      const curStageNum = (typeof stage !== "undefined" && stage) ? ((stage[0] - 1) * 10 + stage[1]) : 1;
-      let shopMin = 1;
-      let shopMax = 80;
-      if (curStageNum <= 2) {
-        // Stage 1-1 do 1-2: skalowane identycznie jak dropy w early game (Common ~80%, Rare ~20%, brak Epic/Legendary)
-        shopMin = 1;
-        shopMax = 80;
-      } else if (curStageNum <= 5) {
-        // Stage 1-3 do 1-5: Common, Rare, rzadki Epic
-        shopMin = 20;
-        shopMax = 96;
-      } else if (curStageNum <= 9) {
-        // Stage 1-6 do 1-9: Rare, Epic, okazjonalny Legendary
-        shopMin = 50;
-        shopMax = 100;
+      const floor = (typeof stage !== "undefined" && stage) ? stage[1] : 1;
+      let shopMin;
+      let shopMax;
+      let upgradeMin;
+      let upgradeMax;
+      if (floor <= 2) {
+        shopMin = 1; shopMax = 95; upgradeMin = 1; upgradeMax = 2;
+      } else if (floor <= 5) {
+        shopMin = 65; shopMax = 99; upgradeMin = 2; upgradeMax = 3;
       } else {
-        // Stage 1-10+: Zaawansowane wyposażenie
-        shopMin = 75;
-        shopMax = 100;
+        shopMin = 65; shopMax = 100; upgradeMin = 3; upgradeMax = 5;
       }
       this.shopslotarray[inx].item.wylosujstatystyki(shopMin, shopMax);
+      applyItemPreUpgrade(this.shopslotarray[inx].item, upgradeMin, upgradeMax);
       this.shopslotarray[inx].item.price *= 2;
+      this.shopslotarray[inx].item.priceBeforeAstrologyDiscount = this.shopslotarray[inx].item.price;
+      this.shopslotarray[inx].item.price = phase3ShopPrice(this.shopslotarray[inx].item.price);
       this.shopslotarray[inx].hasitem = true;
       setURL(this.shopslotarray[inx].icon, this.shopslotarray[inx].item.icon);
       this.shopslotarray[inx].item.opis(this.shopslotarray[inx].icon);
     }
+  }
+  generatePotionStock() {
+    const ids = Object.keys(TACTICAL_POTIONS);
+    this.potionStock = [];
+    while (this.potionStock.length < 3 && this.potionStock.length < ids.length) {
+      const id = ids[generateRandomNumber(0, ids.length - 1)];
+      if (!this.potionStock.some(potion => potion.id === id)) this.potionStock.push(new ConsumablePotion(id));
+    }
+    this.renderPotionStock();
+  }
+  renderPotionStock() {
+    if (!this.potionShelf) return;
+    this.potionShelf.innerHTML = "";
+    this.potionStock.forEach((potion, index) => {
+      const effectivePrice = phase3ShopPrice(potion.price);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "shop-potion-offer";
+      button.innerHTML = `<span class="shop-potion-offer-icon">${potion.icon}</span><span class="shop-potion-offer-name">${potion.name}</span><span class="shop-potion-offer-price">${effectivePrice} Yangów${effectivePrice < potion.price ? ` <s>${potion.price}</s>` : ""}</span>`;
+      button.title = potion.description;
+      button.addEventListener("click", () => this.buyPotion(index));
+      this.potionShelf.appendChild(button);
+      if (typeof tippy === "function") tippy(button, { content: potion.description, allowHTML: false, theme: "informacja", placement: "top" });
+    });
+  }
+  buyPotion(index) {
+    const potion = this.potionStock[index];
+    if (!potion) return false;
+    const effectivePrice = phase3ShopPrice(potion.price);
+    if (gold.amount < effectivePrice) {
+      showCombatEffect("ZA MAŁO YANGÓW! 🪙", "status");
+      return false;
+    }
+    if (!addPotionToBelt(potion)) {
+      showCombatEffect("PAS ALCHEMICZNY PEŁNY! ⚗️", "status");
+      return false;
+    }
+    gold.amount -= effectivePrice;
+    phase3OnPurchase();
+    gold.display.innerHTML = `<img src="img/coins.svg" alt="Amount of money">${gold.amount} Yangow`;
+    const shopGoldDisplay = document.querySelector("#shop-modal-gold");
+    if (shopGoldDisplay) shopGoldDisplay.innerHTML = `<img src="img/coins.svg" alt="">${gold.amount} Yangów`;
+    this.potionStock.splice(index, 1);
+    this.renderPotionStock();
+    document.querySelector("#coinsaudio")?.play();
+    showCombatEffect(`KUPIONO: ${potion.name}!`, "enchant");
+    save();
+    return true;
   }
   openshop() {
     if (this.isopen === false) {
@@ -4421,8 +5203,11 @@ class Shop {
       if (shopModal) {
         shopModal.classList.remove("hidden");
       }
+      const shopGoldDisplay = document.querySelector("#shop-modal-gold");
+      if (shopGoldDisplay) shopGoldDisplay.innerHTML = `<img src="img/coins.svg" alt="">${gold.amount} Yangów`;
 
       this.grid.style.display = "flex";
+      this.renderPotionStock();
       RefreshShop.style.display = "flex";
       RefreshShopButton.onclick = this.RefreshShopForGold.bind(this);
       
@@ -4509,20 +5294,8 @@ class Shop {
     }
 
     gracz.AtakiDisplay.style.display = "flex";
-    if (gracz.MagicOrAstrologySelected === true) {
-      gracz.AtakiDisplay.classList.remove("showmoreoptionsAstrology");
-      gracz.AtakiDisplay.classList.remove("showmoreoptionsMagic");
-      gracz.AtakiImg[0].src = "img/walkamiecz.svg";
-      gracz.AtakiImg[1].src = "img/magic-wand.svg";
-      gracz.AtakiImg[2].src = "img/healingpotion.svg";
-      gracz.AtakiIcons.forEach((item) => FadeOutandIn(item));
-      gracz.BackIcon.style.display = "none";
-      gracz.BackIcon.removeEventListener("click", BackArrowCopy, true);
-      gracz.MagicOrAstrologySelected = false;
-      if (typeof Healpot !== "undefined" && Healpot) {
-        Healpot.updateCombatActionIcon();
-      }
-    }
+    refreshCombatSpellSlots();
+    if (typeof Healpot !== "undefined" && Healpot) Healpot.updateCombatActionIcon();
     fightgrid.forEach((item) => (item.style.opacity = "1"));
     if (typeof updateBuffsUI === "function") updateBuffsUI();
   }
@@ -4534,8 +5307,9 @@ class Shop {
     const refreshCost = astrologyTree?.modifiers.shopRefreshCost ?? 50;
     if (gold.amount >= refreshCost) {
       gold.amount -= refreshCost;
-      gold.display.innerHTML =
-        gold.display.innerHTML = `<img src="img/coins.svg" alt="Amount of money">${gold.amount} Yangow`;
+      gold.display.innerHTML = `<img src="img/coins.svg" alt="Amount of money">${gold.amount} Yangow`;
+      const shopGoldDisplay = document.querySelector("#shop-modal-gold");
+      if (shopGoldDisplay) shopGoldDisplay.innerHTML = `<img src="img/coins.svg" alt="">${gold.amount} Yangów`;
       shop.SwapOutItems();
     }
   }
@@ -4551,6 +5325,7 @@ class Shop {
     this.shopslotarray.length = 0;
     this.items.length = 0;
     this.additems();
+    this.generatePotionStock();
     initDragAndDrop();
     this.Saveshop();
   }
@@ -4574,6 +5349,11 @@ let ringslot = new Wearslot(wearing[2]);
 let gauntletslot = new Wearslot(wearing[3]);
 let shieldslot = new Wearslot(wearing[4]);
 wearingarray.push(weaponslot, chestslot, ringslot, gauntletslot, shieldslot);
+[1, 2].forEach((slotNumber, index) => {
+  document.querySelector(`#PotionBeltSlot${slotNumber}`)?.addEventListener("click", () => usePotionBeltSlot(index));
+  document.querySelector(`#AkcjaPotkaTaktyczna${slotNumber}`)?.addEventListener("click", () => usePotionBeltSlot(index));
+});
+renderPotionBelt();
 
 let draggedSlotInfo = null;
 
@@ -4835,7 +5615,10 @@ function handleDropAction(source, target) {
         }
       }
       gold.amount -= itemToBuy.price;
+      if (typeof phase3OnPurchase === "function") phase3OnPurchase();
       gold.display.innerHTML = `<img src="img/coins.svg" alt="Amount of money">${gold.amount} Yangow`;
+      const shopGoldDisplay = document.querySelector("#shop-modal-gold");
+      if (shopGoldDisplay) shopGoldDisplay.innerHTML = `<img src="img/coins.svg" alt="">${gold.amount} Yangów`;
       shopSlot.hasitem = false;
       itemToBuy.usunopis();
       destSlot.hasitem = true;
@@ -4863,7 +5646,10 @@ function handleDropAction(source, target) {
         }
       }
       gold.amount -= itemToBuy.price;
+      if (typeof phase3OnPurchase === "function") phase3OnPurchase();
       gold.display.innerHTML = `<img src="img/coins.svg" alt="Amount of money">${gold.amount} Yangow`;
+      const shopGoldDisplay = document.querySelector("#shop-modal-gold");
+      if (shopGoldDisplay) shopGoldDisplay.innerHTML = `<img src="img/coins.svg" alt="">${gold.amount} Yangów`;
       shopSlot.hasitem = false;
       itemToBuy.usunopis();
       shopSlot.icon.style.backgroundImage = "none";
@@ -5049,15 +5835,19 @@ class TreasureChestModal {
   constructor() {
     this.modal = document.querySelector("#treasure-chest-modal");
     this.container = document.querySelector("#treasure-cards-container");
+    this.claimButton = document.querySelector("#claim-all-treasure");
     this.isOpen = false;
     this.onClaimCallback = null;
+    this.loot = null;
+    this.claimButton?.addEventListener("click", () => this.claimAll());
   }
 
   open(callback) {
     this.onClaimCallback = callback;
     this.isOpen = true;
     if (dungeonPathManager) dungeonPathManager.isChoosing = true;
-    this.renderCards();
+    this.loot = this.generateLootPackage();
+    this.renderLoot();
     this.modal.classList.remove("hidden");
   }
 
@@ -5072,113 +5862,76 @@ class TreasureChestModal {
     }
   }
 
-  renderCards() {
+  renderLoot() {
     this.container.innerHTML = "";
-    const options = this.generateRewardOptions();
-
-    options.forEach((opt) => {
+    if (!this.loot) return;
+    const cards = [
+      { cls: "gold-loot", icon: "img/coins.svg", title: "Sakiewka Yangów", desc: `+${this.loot.gold} Yangów` },
+      { cls: "equipment-loot", icon: this.loot.equipment.icon, title: `${this.loot.equipment.title} (+${this.loot.equipment.upgradeLevel || 0})`, desc: "Wykuty rynsztunek z pełnym porównaniem statystyk — najedź, aby sprawdzić szczegóły.", item: this.loot.equipment },
+      this.loot.tactical.kind === "potion"
+        ? { cls: "potion-loot", iconText: this.loot.tactical.potion.icon, title: this.loot.tactical.potion.name, desc: this.loot.tactical.potion.description }
+        : { cls: "potion-loot", iconText: "🔮", title: "Relikt Skondensowanej Wiedzy", desc: "+2 stałe Wolne Punkty Statystyk (pas był pełny)." },
+    ];
+    cards.forEach((opt) => {
       const card = document.createElement("div");
-      card.className = "treasure-card";
+      card.className = `treasure-card ${opt.cls}`;
       card.innerHTML = `
         <div class="treasure-card-icon-box">
-          <img src="${opt.icon}" class="treasure-card-icon" alt="${opt.title}" />
+          ${opt.icon ? `<img src="${opt.icon}" class="treasure-card-icon" alt="${opt.title}" />` : `<span class="treasure-card-icon-text">${opt.iconText}</span>`}
         </div>
         <div class="treasure-card-title">${opt.title}</div>
         <div class="treasure-card-desc">${opt.desc}</div>
-        <button class="btn-claim-reward">WYBIERZ NAGRODĘ ➜</button>
       `;
-      card.addEventListener("click", () => {
-        opt.claim();
-        this.close();
-      });
       this.container.appendChild(card);
+      if (opt.item && typeof tippy === "function") {
+        tippy(card, { content: opt.item.getTooltipHtml(), allowHTML: true, theme: "informacja", placement: "top" });
+      }
     });
   }
 
-  generateRewardOptions() {
-    const rewards = [];
-    const curStageNum = (typeof stage !== "undefined" && stage) ? ((stage[0] - 1) * 10 + stage[1]) : 1;
-    const minUp = curStageNum <= 2 ? 1 : 2;
-    const maxUp = curStageNum <= 2 ? 3 : 5;
-    const preUpLevel = generateRandomNumber(minUp, maxUp);
+  generateLootPackage() {
+    const floor = stage?.[1] || 1;
+    const [minUp, maxUp] = floor <= 2 ? [1, 2] : floor <= 5 ? [2, 3] : [3, 5];
+    const equipmentClasses = [Miecz, Gauntlet, Shield, Chestplate, Ring, Staff];
+    const EquipmentClass = equipmentClasses[generateRandomNumber(0, equipmentClasses.length - 1)];
+    const equipment = new EquipmentClass();
+    const range = getStageLootRollRange(undefined, true, false);
+    phase3LootUpliftNextRoll = true;
+    equipment.wylosujstatystyki(range.min, range.max);
+    applyItemPreUpgrade(equipment, minUp, maxUp);
+    const goldReward = Math.floor(generateRandomNumber(40, 70) * floor * (astrologyTree?.modifiers.goldMultiplier ?? 1));
+    const hasBeltSpace = playerPotionBelt.some(slot => !slot);
+    const potionIds = Object.keys(TACTICAL_POTIONS);
+    const potion = new ConsumablePotion(potionIds[generateRandomNumber(0, potionIds.length - 1)]);
+    return {
+      gold: goldReward,
+      equipment,
+      tactical: hasBeltSpace ? { kind: "potion", potion } : { kind: "relic" },
+    };
+  }
 
-    // Nagroda 1: Wyselekcjonowany ekwipunek z ulepszeniem (+X)
-    const equipClasses = [
-      { cls: Miecz, icon: "img/icons/weapons/swords/rare/sword_1.png", name: "Wykuty Miecz" },
-      { cls: Gauntlet, icon: "img/icons/gauntlets/rare/gauntlet_1.png", name: "Wzmocniona Rękawica" },
-      { cls: Shield, icon: "img/icons/shields/rare/shield_1.png", name: "Rycerska Tarcza" },
-      { cls: Chestplate, icon: "img/icons/armor/rare/armor_1.png", name: "Ciężka Zbroja" },
-      { cls: Ring, icon: "img/icons/rings/rare/ring_1.png", name: "Runiczny Pierścień" },
-      { cls: Staff, icon: "img/icons/weapons/staves/rare/staff_1.png", name: "Okuty Kostur" },
-    ];
-    const chosenEquip = equipClasses[generateRandomNumber(0, equipClasses.length - 1)];
-    rewards.push({
-      icon: chosenEquip.icon,
-      title: `${chosenEquip.name} <span style="color:#ffd700;">(+${preUpLevel})</span>`,
-      desc: `Rynsztunek z lochu przekuty do (+${preUpLevel}) ze zwiększonymi parametrami bazowymi!`,
-      claim: () => {
-        AddItem(chosenEquip.cls, preUpLevel, preUpLevel);
-        Dialog.PokazNapisMain(`Zdobyto: ${chosenEquip.name} (+${preUpLevel})!`);
-        showCombatEffect(`NOWY PRZEDMIOT (+${preUpLevel})! 🎁✨`, "status");
-      },
-    });
-
-    // Nagroda 2: Sakwa Yang
-    const baseYang = generateRandomNumber(40, 70);
-    const goldBonus = Math.floor(
-      baseYang * (stage[1] || 1) * (astrologyTree?.modifiers.goldMultiplier ?? 1)
-    );
-    rewards.push({
-      icon: "img/coins.svg",
-      title: "Ciężka Sakwa Yang",
-      desc: `Aż +${goldBonus} Yang trafia do Twojej sakwy!`,
-      claim: () => {
-        gold.amount += goldBonus;
-        gold.display.innerHTML = `<img src="img/coins.svg" alt="Amount of money">${gold.amount} Yangow`;
-        goldsound2?.play();
-        Dialog.PokazNapisMain(`+${goldBonus} Yang!`);
-        showCombatEffect(`+${goldBonus} YANG 💰`, "status");
-      },
-    });
-
-    // Nagroda 3: Stały Punkt Statystyk lub Odnowa
-    const rollSpecial = generateRandomNumber(1, 2);
-    if (rollSpecial === 1) {
-      rewards.push({
-        icon: "img/alchemy.svg",
-        title: "Gwiezdny Zwój Mądrości",
-        desc: "+2 Stałe Wolne Punkty Statystyk do natychmiastowego rozdania!",
-        claim: () => {
-          freepoints += 2;
-          checkforpoint();
-          updatenumbers();
-          document.querySelector("#HealAudio")?.play();
-          Dialog.PokazNapisMain("+2 Punkty Statystyk!");
-          showCombatEffect("+2 PUNKTY STATYSTYK! ⭐", "status");
-        },
-      });
-    } else {
-      rewards.push({
-        icon: "img/Potion.svg",
-        title: "Wielki Eliksir Przeładowania",
-        desc: "Pełne uzdrowienie HP, gotowość mikstury oraz Przeładowanie Many (+3 Many na następną walkę) i darmowy czar (+25% dmg)!",
-        claim: () => {
-          gracz.hp = liczmaxhp();
-          gracz.bonusMana = 3;
-          gracz.freeSpellBuff = true;
-          refillMana();
-          Healpot.canheal = true;
-          Healpot.CheckforHeal();
-          document.querySelector("#HealAudio")?.play();
-          updatefightstats(gracz, currentMonster);
-          Dialog.PokazNapisMain("PRZEŁADOWANIE MANY!");
-          showCombatEffect("PRZEŁADOWANIE MANY! ⚡", "heal");
-          combatStatus?.renderPlayer();
-        },
-      });
+  claimAll() {
+    if (!this.loot) return false;
+    if (!inventoryarray.some(slot => !slot.hasitem)) {
+      showCombatEffect("BRAK MIEJSCA NA WYKUTY RYNSZTUNEK! 🎒", "status");
+      return false;
     }
-
-    return rewards;
+    if (!addSpecificItem(this.loot.equipment)) return false;
+    gold.amount += this.loot.gold;
+    gold.display.innerHTML = `<img src="img/coins.svg" alt="Amount of money">${gold.amount} Yangow`;
+    if (this.loot.tactical.kind === "potion") {
+      if (!addPotionToBelt(this.loot.tactical.potion)) freepoints += 2;
+    } else {
+      freepoints += 2;
+    }
+    goldsound2?.play();
+    Dialog.PokazNapisMain(`Zgarnięto łupy: +${this.loot.gold} Yang, ${this.loot.equipment.title}!`);
+    showCombatEffect("CAŁA SKRZYNIA ZGARNIĘTA! 💰⚔️⚗️", "critical");
+    this.loot = null;
+    updatenumbers();
+    save();
+    this.close();
+    return true;
   }
 }
 
@@ -5315,7 +6068,7 @@ class DungeonPathManager {
         badgeBg: arch.badgeBg,
         badgeColor: arch.color,
         traits: arch.traits,
-        rewardDesc: "Po walce: Skrzynia Skarbów (Wybór 1 z 3)!",
+        rewardDesc: "Po walce: pełny zestaw łupów — Yang, ulepszony ekwipunek i mikstura lub relikt!",
         rewardModifier: {
           type: "treasure",
           xpMultiplier: 1.0,
@@ -5812,8 +6565,7 @@ class BlacksmithModal {
 
     if (item) {
       const upLevel = item.upgradeLevel || 0;
-      const isMaxLevel = upLevel >= 10;
-      const upgradeCost = 30 + upLevel * 25;
+      const upgradeCost = upLevel >= 9 ? Math.round(150 * Math.pow(1.38, upLevel - 9)) : 30 + upLevel * 25;
       const reforgePrefixCost = 60;
       const reforgeSuffixCost = 60;
       const reforgeChaosCost = 110;
@@ -5824,6 +6576,8 @@ class BlacksmithModal {
       if (item.blockBonus) statSummary += `<img src="img/icons/ui/attack_block.png" class="btn-pixel-icon" alt=""> Blok: +${item.blockBonus}% `;
       if (item.magia) statSummary += `<img src="img/icons/ui/mana.png" class="btn-pixel-icon" alt=""> Magia: +${item.magia} `;
       if (item.astrologia) statSummary += `✨ Astrologia: +${item.astrologia} `;
+      if (item.subtype === "staff") statSummary += `<br>${staffEnchantmentTooltip(item.enchantment)}`;
+      if (item.type === "ring") statSummary += `<br>Moc enchantu kostura: +${item.staffEnchantPowerPercent || 0}%<br>${ringRuneTooltip(item.ringRune)}`;
 
       let affixesSummary = formatItemAffixesTooltip(item.affixes);
       if (!affixesSummary) {
@@ -5849,7 +6603,7 @@ class BlacksmithModal {
 
       actionsHtml = `
         <div class="blacksmith-actions">
-          <button class="btn-forge" id="btn-upgrade-item" ${isMaxLevel || playerGold < upgradeCost ? 'disabled' : ''}>
+          <button class="btn-forge" id="btn-upgrade-item" ${playerGold < upgradeCost ? 'disabled' : ''}>
             <span class="btn-forge-title"><img src="img/icons/ui/hammer.png" class="btn-pixel-icon" alt=""> ULEPSZ PRZEDMIOT (+${upLevel + 1})</span>
             <span class="btn-forge-cost">Koszt: ${upgradeCost} Yang (+8% do statystyk)</span>
           </button>
@@ -5865,6 +6619,10 @@ class BlacksmithModal {
             <span class="btn-forge-title"><img src="img/icons/ui/spark_chaos.png" class="btn-pixel-icon" alt=""> PEŁEN CHAOS (WSZYSTKO)</span>
             <span class="btn-forge-cost">Koszt: ${reforgeChaosCost} Yang (nowe prefiksy + sufiksy)</span>
           </button>
+          ${(item.subtype === "staff" || item.type === "ring") ? `<button class="btn-forge" id="btn-reforge-phase3-special" ${playerGold < reforgeChaosCost ? 'disabled' : ''}>
+            <span class="btn-forge-title"><img src="img/icons/ui/spark_chaos.png" class="btn-pixel-icon" alt=""> ${item.subtype === "staff" ? "ENCHANTUJ KOSTUR" : "PRZEKUJ RUNĘ PIERŚCIENIA"}</span>
+            <span class="btn-forge-cost">Koszt: ${reforgeChaosCost} Yang (${item.subtype === "staff" ? "gwarantowany losowy enchant" : "gwarantowana runa i tier; Moc enchantu bez zmian"})</span>
+          </button>` : ""}
         </div>
       `;
     } else {
@@ -5939,14 +6697,14 @@ class BlacksmithModal {
     this.content.querySelector("#btn-reforge-prefixes")?.addEventListener("click", () => this.reforgePrefixes());
     this.content.querySelector("#btn-reforge-suffixes")?.addEventListener("click", () => this.reforgeSuffixes());
     this.content.querySelector("#btn-reforge-chaos")?.addEventListener("click", () => this.reforgeChaos());
+    this.content.querySelector("#btn-reforge-phase3-special")?.addEventListener("click", () => this.reforgePhase3Special());
   }
 
   upgradeItem() {
     const item = this.getSelectedItem();
     if (!item) return;
     const upLevel = item.upgradeLevel || 0;
-    if (upLevel >= 10) return;
-    const cost = 30 + upLevel * 25;
+    const cost = upLevel >= 9 ? Math.round(150 * Math.pow(1.38, upLevel - 9)) : 30 + upLevel * 25;
     if (gold.amount < cost) return;
 
     gold.amount -= cost;
@@ -6037,6 +6795,24 @@ class BlacksmithModal {
     this.onItemModified(item);
   }
 
+  reforgePhase3Special() {
+    const item = this.getSelectedItem();
+    if (!item || gold.amount < 110 || (item.subtype !== "staff" && item.type !== "ring")) return;
+    gold.amount -= 110;
+    if (gold.display) gold.display.innerHTML = `<img src="img/coins.svg" alt="Amount of money">${gold.amount} Yangow`;
+    if (item.subtype === "staff") {
+      item.enchantment = rollStaffEnchantment(item.rarity, true);
+      gracz.phase3Combat = null;
+      showCombatEffect(`ENCHANT: ${item.enchantment.name}! 🔮`, "critical");
+    } else {
+      item.ringRune = rollRingRune(item.rarity, true);
+      item.phase3RingVersion = 1;
+      showCombatEffect(`RUNA: ${item.ringRune.name} [${item.ringRune.tier}]! ◆`, "critical");
+    }
+    document.querySelector(".swordsound")?.play();
+    this.onItemModified(item);
+  }
+
   onItemModified(item) {
     refreshAffixItem(item);
     Spell.SpellsArray.forEach(spell => spell.RecalculateDmg());
@@ -6118,6 +6894,7 @@ class EncounterManager {
   }
 
   spawnEncounter(isBoss = false, card = null) {
+    if (typeof resetTacticalCombatState === "function") resetTacticalCombatState();
     this.enemies = [];
     this.currentTargetIndex = 0;
 
@@ -6351,8 +7128,12 @@ class EncounterManager {
         statusBadges += `<span class="enemy-card-status-badge burn" title="Podpalenie: ${m.burn.turns} tur">🔥${m.burn.turns}t</span>`;
       }
       if (m.poison && m.poison.stacks > 0) {
-        statusBadges += `<span class="enemy-card-status-badge poison" title="Trucizna: ${m.poison.stacks} ładunków">☠${m.poison.stacks}</span>`;
+        statusBadges += `<span class="enemy-card-status-badge poison" title="Jad: ${m.poison.stacks}/${m.poison.maxStacks || 5}; ${m.poison.damagePerStack}/stos; ${m.poison.turns || 1} tur">☠${m.poison.stacks}</span>`;
       }
+      if (m.affixChill) statusBadges += `<span class="enemy-card-status-badge chill" title="CHILLED: następny atak -${Math.round((m.chillReduction || .2)*100)}%">❄</span>`;
+      if (m.thawing) statusBadges += `<span class="enemy-card-status-badge thaw" title="Odwilż: chwilowa odporność na Chill">💧</span>`;
+      if (m.stunned) statusBadges += `<span class="enemy-card-status-badge stun" title="Ogłuszony: traci następną akcję">⚡</span>`;
+      if (m.shadowMarked) statusBadges += `<span class="enemy-card-status-badge shadow" title="Wyrok: następne trafienie ignoruje pancerz">🌑</span>`;
 
       const intentColor = m.intent?.color || "#fed7aa";
       const intentLabel = m.intent?.label || `⚔️ ${Math.round(m.atak)}`;
@@ -6431,11 +7212,20 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     window.encounterManager?.cycleTarget();
   } else if (e.key === "1") {
-    window.encounterManager?.selectTarget(0);
+    e.preventDefault();
+    gracz?.castPinnedSpell(0);
   } else if (e.key === "2") {
-    window.encounterManager?.selectTarget(1);
+    e.preventDefault();
+    gracz?.castPinnedSpell(1);
   } else if (e.key === "3") {
-    window.encounterManager?.selectTarget(2);
+    e.preventDefault();
+    gracz?.castPinnedSpell(2);
+  } else if (e.key === "4") {
+    e.preventDefault();
+    usePotionBeltSlot(0);
+  } else if (e.key === "5") {
+    e.preventDefault();
+    usePotionBeltSlot(1);
   } else if (e.key === " " || e.code === "Space") {
     e.preventDefault();
     gracz?.AtakMieczem();
@@ -6446,13 +7236,6 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (typeof Healpot !== "undefined" && Healpot) {
       Healpot.Heal();
-    }
-  } else if (e.key === "m" || e.key === "M") {
-    e.preventDefault();
-    if (gracz?.MagicOrAstrologySelected) {
-      gracz?.BackArrow();
-    } else {
-      gracz?.AtakMagiczny();
     }
   } else if (e.key === "k" || e.key === "K") {
     e.preventDefault();
@@ -6485,6 +7268,10 @@ function handleEncounterVictory(defeatedMonster) {
   astrologyTree?.onEnemyDefeated();
   combatStatus?.reset();
   gracz.affixCombat = null;
+  gracz.phase3Combat = null;
+  Healpot.canheal = true;
+  turnsbeforepotion = 0;
+  Healpot.Odswiezinstancje?.();
   if (typeof encounterManager !== "undefined") {
     encounterManager.render();
   }
@@ -6541,8 +7328,20 @@ function resolvePlayerSwordAttack(u1, target, swordAttack) {
     showCombatEffect("UŚWIĘCONY CIOS! ✨ +30% DMG", "critical");
     updateBuffsUI();
   }
-  const D = gracz.atak * mods.buffmoddmg * (1 + (b.allDamageBonus || 0)) * (1 + (b.bloodlust ? state.kills * 0.1 : 0)) * (state.riposte && b.riposte ? 1.5 : 1) * holyMultiplier;
-  state.riposte = false;
+  const tactical = tacticalCombatState();
+  const phase3 = phase3CombatState();
+  const targetWasNegative = typeof Phase3Rules === "undefined" || Phase3Rules.hasNegativeStatus(target);
+  const ironCoreActive = (astrologyTree?.rank?.("ironCore") || 0) > 0;
+  const momentumStacks = phase3.ironMomentum;
+  const ironBreak = ironCoreActive && momentumStacks >= 3 && astrologyTree?.masteryActive?.("ironMastery");
+  if (ironBreak) {
+    phase3.ironMomentum = 0;
+    showCombatEffect("PRZEŁAMANIE! +25% OBRAŻEŃ ⚔️", "critical");
+  }
+  const shadowPierce = phase3ConsumeShadowMark(target);
+  const riposteMultiplier = phase3ConsumeRiposte("physical");
+  const momentumMultiplier = 1 + momentumStacks * (astrologyTree?.modifiers.physicalPerMomentum || 0);
+  const D = gracz.atak * mods.buffmoddmg * tactical.attackMultiplier * (1 + (b.allDamageBonus || 0)) * (1 + (b.bloodlust ? state.kills * 0.1 : 0)) * riposteMultiplier * (ironBreak ? 1.25 : 1) * momentumMultiplier * holyMultiplier * (astrologyTree?.modifiers.physicalDamageMultiplier || 1) * (target.affixChill ? (astrologyTree?.modifiers.frostPhysicalMultiplier || 1) : 1);
   const enchantment = swordAttack?.enchantment ?? getEquippedSwordEnchantment();
   const isCharged = swordAttack?.charged ?? false;
   const gauntlet = getEquippedGauntlet();
@@ -6554,8 +7353,9 @@ function resolvePlayerSwordAttack(u1, target, swordAttack) {
   if (isCharged && enchantment && ["starforged", "emberbrand", "viperfang"].includes(enchantment.id)) {
     if (enchantment.id === "starforged") {
       const bonusCritMult = gauntlet?.affix?.critDamageBonus ?? 0;
-      const celestialMult = 2.2 + bonusCritMult;
+      const celestialMult = 2.2 + bonusCritMult + (astrologyTree?.modifiers.criticalDamageBonus || 0);
       normalDamage = Math.round(D * celestialMult * enchantMultiplier);
+      isCritical = true;
       Dialog.PokazNapisMain("CELESTIAL SLASH!");
       showCombatEffect(`CELESTIAL SLASH ×${celestialMult.toFixed(1)}!`, "critical");
       restartAnimation(document.querySelector("#AtakMieczem"), "sword-critical");
@@ -6581,10 +7381,9 @@ function resolvePlayerSwordAttack(u1, target, swordAttack) {
         showCombatEffect(`VENOM BURST ${normalDamage}!`, "status");
       } else {
         normalDamage = Math.round(D * 1.5 * enchantMultiplier);
-        const maxStacks = gauntlet?.affix?.maxPoisonStacks ?? 5;
+        const maxStacks = typeof Phase3Rules !== "undefined" ? Phase3Rules.poisonLimit(astrologyTree, gauntlet) : (gauntlet?.affix?.maxPoisonStacks || 5);
         const pDmg = Math.max(1, Math.round(D * 0.15 * enchantMultiplier * poisonBonus));
-        combatStatus?.addPoison(pDmg, maxStacks);
-        combatStatus?.addPoison(pDmg, maxStacks);
+        combatStatus?.addPoison(pDmg, maxStacks, target, "Viper Fang", 2, true);
         Dialog.PokazNapisMain("VENOM STRIKE!");
         showCombatEffect("VENOM STRIKE +2", "status");
       }
@@ -6593,7 +7392,8 @@ function resolvePlayerSwordAttack(u1, target, swordAttack) {
     }
   } else {
     let critChance = (astrologyTree?.modifiers.criticalChance ?? 0) + (b.critChance || 0);
-    let critMultiplier = 2.0 + (b.critDamageBonus || 0);
+    critChance += tactical.critChance;
+    let critMultiplier = 2.0 + (b.critDamageBonus || 0) + (astrologyTree?.modifiers.criticalDamageBonus || 0);
 
     if (enchantment?.id === "starforged") {
       critChance += 10;
@@ -6605,6 +7405,7 @@ function resolvePlayerSwordAttack(u1, target, swordAttack) {
 
     isCritical = generateRandomNumber(1, 100) <= critChance;
     normalDamage = Math.round(D * (isCritical ? critMultiplier : 1));
+    if (isCritical && targetWasNegative) normalDamage = Math.round(normalDamage * (astrologyTree?.modifiers.weakCritMultiplier || 1));
 
     if (enchantment?.id === "emberbrand") {
       const magicMult = astrologyTree?.modifiers.magicDamageMultiplier ?? 1;
@@ -6613,11 +7414,11 @@ function resolvePlayerSwordAttack(u1, target, swordAttack) {
       const burnDmg = Math.max(1, Math.round(D * 0.25 * magicMult * enchantMultiplier * burnBonus));
       combatStatus?.applyBurn(burnDmg, extraBurnTurns);
       if (!isCritical) {
-        showCombatEffect(`BURN APPLIED 🔥${burnDmg}`, "enchant");
+        showCombatEffect(`PODPALENIE 🔥${burnDmg}`, "enchant");
       }
     } else if (enchantment?.id === "viperfang") {
       const poisonBonus = 1 + (gauntlet?.affix?.poisonBonus ?? 0);
-      const maxStacks = gauntlet?.affix?.maxPoisonStacks ?? 5;
+      const maxStacks = typeof Phase3Rules !== "undefined" ? Phase3Rules.poisonLimit(astrologyTree, gauntlet) : (gauntlet?.affix?.maxPoisonStacks || 5);
       const poisonDmg = Math.max(1, Math.round(D * 0.15 * enchantMultiplier * poisonBonus));
       combatStatus?.addPoison(poisonDmg, maxStacks);
       if (!isCritical) {
@@ -6633,12 +7434,12 @@ function resolvePlayerSwordAttack(u1, target, swordAttack) {
     }
   }
 
-  if (isCharged) normalDamage *= 1 + (b.chargedDmgBonus || 0);
+  if (isCharged) normalDamage *= (1 + (b.chargedDmgBonus || 0)) * (astrologyTree?.modifiers.chargedDamageMultiplier || 1);
   normalDamage += b.flatFireDmg || 0;
   normalDamage = Math.round(normalDamage);
-  if (target.archetype?.armorReduction) {
+  if (target.archetype?.armorReduction && !shadowPierce) {
     let reduction = target.archetype.armorReduction;
-    reduction *= Math.max(0, 1 - (b.armorPierce || 0));
+    reduction *= Math.max(0, 1 - Math.min(.95, (b.armorPierce || 0) + (astrologyTree?.modifiers.armorPierce || 0)));
     if (generateRandomNumber(1, 100) <= (b.fullPierceChance || 0)) reduction = 0;
     normalDamage = Math.max(1, Math.round(normalDamage * (1 - reduction)));
     showCombatEffect(`PANCERZ! -${Math.round(reduction * 100)}% 🛡️`, "status");
@@ -6652,7 +7453,7 @@ function resolvePlayerSwordAttack(u1, target, swordAttack) {
     affixPlayerDamage(thornsDmg);
     spawnDamageNumber("player", `💥 CIERNIE -${thornsDmg}`, "crit");
     showCombatEffect(`CIERNIOWA ZEMSTA! 🛡️ -${thornsDmg} HP`, "status");
-    const clashAudio = document.querySelector("#metalclashaudio");
+    const clashAudio = document.querySelector("#knifeaudio");
     if (clashAudio) {
       clashAudio.currentTime = 0;
       clashAudio.play()?.catch(() => {});
@@ -6686,9 +7487,23 @@ function resolvePlayerSwordAttack(u1, target, swordAttack) {
   const targetHp = Math.max(0, Math.round(target.hp - normalDamage));
   animateValue(SecondHP, target.hp, targetHp, 200);
   target.hp = targetHp;
+  if (tactical.venomHits > 0 && target.hp > 0) {
+    const poisonDmg = Math.max(2, Math.round(gracz.atak * 0.12));
+    combatStatus.addPoison(poisonDmg, 5, target);
+    target.tacticalWeakenTurns = Math.max(target.tacticalWeakenTurns || 0, 3);
+    tactical.venomHits--;
+    showCombatEffect(`WILCZY JAD! ☠️ (${tactical.venomHits} ciosy)`, "status");
+  }
   affixOnHit(target, actualDamage);
+  phase3ApplyPlayerHitStatuses(target, actualDamage, "physical", isCritical, isCharged);
+  phase3ApplyShadowMark(target, isCritical);
+  if (ironCoreActive) {
+    phase3.ironMomentum = Math.min(3, phase3.ironMomentum + 1);
+    if (phase3.ironMomentum === 3 && astrologyTree?.masteryActive?.("ironMastery")) showCombatEffect("IMPET 3/3 — PRZEŁAMANIE GOTOWE ⚔️", "enchant");
+    if (typeof updateBuffsUI === "function") updateBuffsUI();
+  }
   if (enchantment?.id === "soul_harvest" && generateRandomNumber(1, 100) <= 20) {
-    affixHeal(actualDamage * 0.15);
+    affixHeal(actualDamage * .15 * (1 + (gauntlet?.enchantBonusPercent || 0) / 100));
     showCombatEffect("ŻNIWO DUSZ!", "heal");
   }
   red(SecondHP);
@@ -6713,8 +7528,16 @@ function resolvePlayerMagicAttack(u1, target, dmg) {
     }
   }
 
+  const targetWasNegative = typeof Phase3Rules === "undefined" || Phase3Rules.hasNegativeStatus(target);
+  phase3ConsumeShadowMark(target);
+  dmg = phase3PrepareMagicDamage(dmg);
   let magicDamage = Math.round(dmg);
-  if (magicDamage > 0 && generateRandomNumber(1, 100) <= (equipmentAffixes().critChance || 0)) magicDamage *= 2;
+  const wasChilled = Boolean(target.affixChill);
+  const magicCrit = magicDamage > 0 && generateRandomNumber(1, 100) <= ((equipmentAffixes().critChance || 0) + (astrologyTree?.modifiers.criticalChance || 0));
+  if (magicCrit) magicDamage = Math.round(magicDamage * (2 + (astrologyTree?.modifiers.criticalDamageBonus || 0)));
+  if (wasChilled) magicDamage = Math.round(magicDamage * (astrologyTree?.modifiers.frostMagicMultiplier || 1));
+  if (target.burn && gracz.lastSpellId === "Kula Ognia") magicDamage = Math.round(magicDamage * (astrologyTree?.modifiers.fireAgainstBurningMultiplier || 1));
+  if (magicCrit && targetWasNegative) magicDamage = Math.round(magicDamage * (astrologyTree?.modifiers.weakCritMultiplier || 1));
   if (target.intent?.type === "tank_block" && !target.bossExist) {
     magicDamage = Math.max(1, Math.round(magicDamage * 0.60));
     showCombatEffect("TARCZA OCHRONNA! -40% 🛡️", "status");
@@ -6726,8 +7549,11 @@ function resolvePlayerMagicAttack(u1, target, dmg) {
     animateValue(SecondHP, target.hp, targetHp, 200);
     target.hp = targetHp;
     affixOnHit(target, actualDamage, true);
-    showCombatEffect(`MAGIC ${magicDamage}`, "enchant");
-    spawnDamageNumber("enemy", magicDamage, "magic");
+    phase3ApplyPlayerHitStatuses(target, actualDamage, "magic", magicCrit, Boolean(getEquippedStaffEnchantment()));
+    phase3ApplyShadowMark(target, magicCrit);
+    phase3ResolveStaffEnchant(target, Math.round(dmg));
+    showCombatEffect(`${magicCrit ? "KRYTYK CZARU" : "MAGIA"} ${magicDamage}`, magicCrit ? "critical" : "enchant");
+    spawnDamageNumber("enemy", magicDamage, magicCrit ? "crit" : "magic");
     restartAnimation(obrazki, "enemy-hit");
     red(SecondHP);
     const targetCardImg = typeof encounterManager !== "undefined"
@@ -6738,29 +7564,48 @@ function resolvePlayerMagicAttack(u1, target, dmg) {
 }
 
 function resolvePlayerMagicAoe(u1, target, dmg) {
-  const spellCrit = generateRandomNumber(1, 100) <= (equipmentAffixes().critChance || 0);
-  dmg = Math.round(dmg * (spellCrit ? 2 : 1));
-  const primaryDmg = Math.round(dmg);
+  const targetWasNegative = typeof Phase3Rules === "undefined" || Phase3Rules.hasNegativeStatus(target);
+  phase3ConsumeShadowMark(target);
+  dmg = phase3PrepareMagicDamage(dmg);
+  const originalDmg = Math.round(dmg);
+  const spellCrit = generateRandomNumber(1, 100) <= ((equipmentAffixes().critChance || 0) + (astrologyTree?.modifiers.criticalChance || 0));
+  const critMultiplier = spellCrit ? 2 + (astrologyTree?.modifiers.criticalDamageBonus || 0) : 1;
+  const aoeBaseDamage = Math.round(dmg * critMultiplier);
+  let primaryDmg = aoeBaseDamage;
+  if (target.affixChill) primaryDmg = Math.round(primaryDmg * (astrologyTree?.modifiers.frostMagicMultiplier || 1));
+  if (target.burn && gracz.lastSpellId === "Kula Ognia") primaryDmg = Math.round(primaryDmg * (astrologyTree?.modifiers.fireAgainstBurningMultiplier || 1));
+  if (spellCrit && targetWasNegative) primaryDmg = Math.round(primaryDmg * (astrologyTree?.modifiers.weakCritMultiplier || 1));
   if (primaryDmg > 0) {
     const actualDamage = Math.min(target.hp, primaryDmg);
     const targetHp = Math.max(0, Math.round(target.hp - primaryDmg));
     animateValue(SecondHP, target.hp, targetHp, 200);
     target.hp = targetHp;
     affixOnHit(target, actualDamage, true);
+    phase3ApplyPlayerHitStatuses(target, actualDamage, "magic", spellCrit, Boolean(getEquippedStaffEnchantment()));
+    phase3ApplyShadowMark(target, spellCrit);
+    phase3ResolveStaffEnchant(target, originalDmg);
     showCombatEffect(`SPLASH AOE! 🌊 ${primaryDmg}`, "enchant");
     spawnDamageNumber("enemy", primaryDmg, "magic");
     restartAnimation(obrazki, "enemy-hit");
     red(SecondHP);
   }
 
-  if (dmg > 0 && typeof encounterManager !== "undefined" && encounterManager.enemies.length > 1) {
-    const splashDmg = Math.max(1, Math.round(dmg * 0.70));
+  if (aoeBaseDamage > 0 && typeof encounterManager !== "undefined" && encounterManager.enemies.length > 1) {
     encounterManager.aliveEnemies.forEach((entry) => {
       if (entry.monster !== target && !entry.isDead && entry.monster.hp > 0) {
+        const otherWasNegative = typeof Phase3Rules === "undefined" || Phase3Rules.hasNegativeStatus(entry.monster);
+        phase3ConsumeShadowMark(entry.monster);
+        let splashDmg = aoeBaseDamage;
+        if (entry.monster.affixChill) splashDmg = Math.round(splashDmg * (astrologyTree?.modifiers.frostMagicMultiplier || 1));
+        if (entry.monster.burn && gracz.lastSpellId === "Kula Ognia") splashDmg = Math.round(splashDmg * (astrologyTree?.modifiers.fireAgainstBurningMultiplier || 1));
+        if (spellCrit && otherWasNegative) splashDmg = Math.round(splashDmg * (astrologyTree?.modifiers.weakCritMultiplier || 1));
+        splashDmg = Math.max(1, Math.round(splashDmg * .70));
         const actualDamage = Math.min(entry.monster.hp, splashDmg);
         const otherHp = Math.max(0, Math.round(entry.monster.hp - splashDmg));
         entry.monster.hp = otherHp;
         affixOnHit(entry.monster, actualDamage, true);
+        phase3ApplyPlayerHitStatuses(entry.monster, actualDamage, "magic", spellCrit, Boolean(getEquippedStaffEnchantment()));
+        phase3ApplyShadowMark(entry.monster, spellCrit);
         spawnDamageNumber("enemy", splashDmg, "magic");
         // Death rewards are centralized in checkEnemyDeaths().
       }
@@ -6773,6 +7618,14 @@ function walka(u1, u2, type, dmg, swordAttack) {
   if (dungeonPathManager?.isChoosing) return;
   if (treasureChestModal?.isOpen) return;
   if (isCombatResolving) return;
+  phase3ApplyDividendBarrier();
+  const phase3Action = phase3CombatState();
+  phase3Action.actionId++;
+  if (type !== "normal" && phase3Action.ironMomentum > 0) {
+    phase3Action.ironMomentum--;
+    showCombatEffect(`IMPET SŁABNIE: ${phase3Action.ironMomentum}/3 ⚔️`, "status");
+    if (typeof updateBuffsUI === "function") updateBuffsUI();
+  }
 
   const currentEncounter = typeof encounterManager !== "undefined" ? encounterManager : null;
   const target = u2 || (currentEncounter ? currentEncounter.currentTarget : currentMonster);
@@ -6832,16 +7685,21 @@ function walka(u1, u2, type, dmg, swordAttack) {
     return;
   }
 
+  const tacticalAfterAction = tacticalCombatState();
+  if (type !== "potion" && tacticalAfterAction.extraTurnCharges > 0) {
+    tacticalAfterAction.extraTurnCharges--;
+    isCombatResolving = false;
+    showCombatEffect("KLEPSYDRA PUSTKI: BRAK KONTRY! ⌛", "critical");
+    Dialog.PokazNapisMain("Czas zamarł — możesz wykonać kolejną akcję!");
+    if (typeof updateBuffsUI === "function") updateBuffsUI();
+    save();
+    return;
+  }
+
   // 3. Enemies counter-attack after a 350ms delay
   isCombatResolving = true;
 
   setTimeout(() => {
-    // Tick potion cooldown once per combat round
-    if (!Healpot.canheal) {
-      turnsbeforepotion++;
-      Healpot.CheckforHeal();
-    }
-
     // Tick enemy DoT
     if (combatStatus) {
       combatStatus.tick();
@@ -6868,7 +7726,6 @@ const shieldBonus = (shield?.blockBonus ?? 0) + (equipmentAffixes().extraBlock |
         shieldAudio.play()?.catch(() => {});
       }
       showCombatEffect(`BLOK TARCZĄ! -${blockMitigationPercent}% 🛡️`, "critical");
-      spawnDamageNumber("player", `🛡️ BLOK -${blockMitigationPercent}%`, "crit");
     }
 
     const performSingleEnemyAttack = (entry) => {
@@ -6876,6 +7733,17 @@ const shieldBonus = (shield?.blockBonus ?? 0) + (equipmentAffixes().extraBlock |
       const enemy = entry.monster;
       const cardImg = document.querySelector(`#enemy-card-sprite-${entry.id}`);
       const intent = enemy.intent || enemy.rollIntent();
+
+      if (enemy.stunned) {
+        enemy.stunned = false;
+        enemy.stunImmuneUntilAction = true;
+        showCombatEffect(`${enemy.title} TRACI AKCJĘ — OGŁUSZENIE! ⚡`, "critical");
+        spawnDamageNumber("enemy", "⚡ OGŁUSZONY", "magic");
+        phase3StatusRefresh(enemy);
+        return;
+      }
+      enemy.thawing = false;
+      if (enemy.stunImmuneUntilAction) enemy.stunImmuneUntilAction = false;
 
       console.log(
         `%c[ENEMY ATTACK] ⚔️ "${enemy.title}" wykonuje akcję: "${intent?.label || intent?.type}" | Dźwięk bazowy potwora: ${enemy.dzwiek?.src || enemy.dzwiek?.currentSrc || "brak"}`,
@@ -6906,11 +7774,15 @@ const shieldBonus = (shield?.blockBonus ?? 0) + (equipmentAffixes().extraBlock |
         showCombatEffect("UNIK!", "critical");
         return;
       }
-      const perfectBlock = gracz.isBlockingThisRound && generateRandomNumber(1, 100) <= (b.perfectBlockBonus || 0);
+      const tactical = tacticalCombatState();
+      const tacticalPerfectBlock = tactical.perfectBlockHits > 0;
+      const perfectBlock = tacticalPerfectBlock || (gracz.isBlockingThisRound && generateRandomNumber(1, 100) <= (b.perfectBlockBonus || 0));
       if (perfectBlock) {
+        if (tacticalPerfectBlock) tactical.perfectBlockHits--;
         affixBlockEffects(enemy, enemy.atak, b);
         enemy.affixChill = false;
-        showCombatEffect("PERFECT BLOCK! 0 DMG", "critical");
+        showCombatEffect(tacticalPerfectBlock ? "KAMIENNA SKÓRA: PERFECT BLOCK! 0 DMG 🪨" : "PERFECT BLOCK! 0 DMG", "critical");
+        if (typeof updateBuffsUI === "function") updateBuffsUI();
         return;
       }
       if (enemy.bossExist) {
@@ -6968,7 +7840,7 @@ const shieldBonus = (shield?.blockBonus ?? 0) + (equipmentAffixes().extraBlock |
           attackName = "Cierniowe Pchnięcie Tarczą 🛡️";
           enemyDamageMultiplier = 0.65;
           showCombatEffect("PCHNIĘCIE TARCZĄ! 🛡️", "status");
-          const shieldAudio = document.querySelector("#shieldblockaudio") || document.querySelector("#metalclashaudio");
+          const shieldAudio = document.querySelector("#shieldblockaudio") || document.querySelector("#knifeaudio");
           if (shieldAudio) {
             console.log(`%c[ENEMY SFX] 🛡️ Dźwięk tarczy tanka: ${shieldAudio.src || shieldAudio.currentSrc}`, "color: #3b82f6;");
             shieldAudio.currentTime = 0;
@@ -7046,28 +7918,41 @@ const shieldBonus = (shield?.blockBonus ?? 0) + (equipmentAffixes().extraBlock |
 
       let incomingDamage = Math.round(
         enemy.atak *
-        enemyDamageMultiplier * (enemy.affixChill ? 0.8 : 1) *
+        enemyDamageMultiplier * (enemy.affixChill ? 1 - (enemy.chillReduction || .2) : 1) * (enemy.tacticalWeakenTurns > 0 ? 1 - (tactical.venomWeaken || .15) : 1) * (enemy.stunWeaken ? .8 : 1) *
+        (enemy.poison?.stacks >= (enemy.poison?.maxStacks || 5) ? Math.max(.25, 1 - (astrologyTree?.rank?.("venomWeaken") || 0) * .006) : 1) *
         (astrologyTree?.modifiers.damageTakenMultiplier ?? 1)
       );
 
       enemy.affixChill = false;
+      enemy.chillReduction = 0;
+      enemy.stunWeaken = false;
       const beforeBlock = incomingDamage;
       if (blockMitigationPercent > 0) {
         incomingDamage = Math.max(0, Math.round(incomingDamage * (1 - blockMitigationPercent / 100)));
-        affixBlockEffects(enemy, beforeBlock - incomingDamage, b);
+        const blockedDmg = beforeBlock - incomingDamage;
+        affixBlockEffects(enemy, blockedDmg, b);
+        spawnDamageNumber("player", "🛡️ ZABLOKOWANO " + blockedDmg + " DMG (Otrzymano: " + incomingDamage + ")", "crit");
       }
       if (b.reflectDmg) enemy.hp = Math.max(0, enemy.hp - Math.round(beforeBlock * b.reflectDmg));
 
       const dmgType = isEnemyCrit ? "crit" : isEnemyMagic ? "magic" : "phys";
       const oldPlayerHp = gracz.hp;
       incomingDamage = affixPlayerDamage(incomingDamage, isEnemyMagic);
-      spawnDamageNumber("player", incomingDamage, dmgType);
+      if (tactical.reflectTurns > 0 && incomingDamage > 0) {
+        const reflected = Math.round(incomingDamage * (tactical.reflectMultiplier || .5));
+        enemy.hp = Math.max(0, enemy.hp - reflected);
+        spawnDamageNumber("enemy", `🪞 -${reflected}`, "magic");
+        showCombatEffect(`LUSTRO ODBIJA ${reflected} DMG!`, "enchant");
+      }
+      if (blockMitigationPercent <= 0) spawnDamageNumber("player", incomingDamage, dmgType);
       animateValue(FirstHP, oldPlayerHp, gracz.hp, 200);
       red(FirstHP);
     };
 
     const finalizeCombatRound = () => {
-      affixEndRound();
+      // Drinking a potion consumes the round, but its freshly applied duration
+      // starts with the next player action rather than expiring immediately.
+      affixEndRound(type === "potion");
       checkEnemyDeaths();
       // All surviving enemies roll their intent for next turn!
       aliveEntries.forEach((entry) => {
@@ -7128,7 +8013,7 @@ const shieldBonus = (shield?.blockBonus ?? 0) + (equipmentAffixes().extraBlock |
 let ftime = false;
 let ftimeeq = false;
 function updatefightstats(u1, u2) {
-  updateBuffsUI();
+    if (typeof updateBuffsUI === "function") updateBuffsUI();
   obrazki.classList.toggle("is-boss", Boolean(u2?.bossExist));
   //Updates stats in the fight
   const playerMaxHp = liczmaxhp();
@@ -7195,11 +8080,25 @@ function save() {
     tempFloorGoldBonus: gracz.tempFloorGoldBonus ?? 0,
     holyWeaponBuff: Boolean(gracz.holyWeaponBuff),
     affixCombat: gracz.affixCombat || null,
+    phase3Combat: gracz.phase3Combat || null,
+    weaponCharge,
+    equippedEnchantmentId,
+    dividendReady: Boolean(gracz.dividendReady),
+    tacticalCombat: gracz.tacticalCombat || null,
+    playerPotionBelt: playerPotionBelt.map(potion => potion?.id || null),
     timedBuffs: Buff.serialize(),
     playerBurn: combatStatus?.playerBurn || null,
     currentMonsterBurn: currentMonster.burn || null,
     currentMonsterPoison: currentMonster.poison || null,
     currentMonsterChill: Boolean(currentMonster.affixChill),
+    currentMonsterChillReduction: currentMonster.chillReduction || 0,
+    currentMonsterChillSource: currentMonster.chillSource || null,
+    currentMonsterThawing: Boolean(currentMonster.thawing),
+    currentMonsterStunned: Boolean(currentMonster.stunned),
+    currentMonsterStunImmune: Boolean(currentMonster.stunImmuneUntilAction),
+    currentMonsterStunWeaken: Boolean(currentMonster.stunWeaken),
+    currentMonsterShadowMarked: Boolean(currentMonster.shadowMarked),
+    currentMonsterTacticalWeakenTurns: currentMonster.tacticalWeakenTurns || 0,
     levelsaved: level,
     basexp: bar.basexp,
     nroffight: nroffight,
@@ -7225,7 +8124,15 @@ function save() {
           intent: e.monster?.intent ?? null,
           burn: e.monster?.burn ?? null,
           affixChill: Boolean(e.monster?.affixChill),
+          chillReduction: e.monster?.chillReduction || 0,
+          chillSource: e.monster?.chillSource || null,
+          thawing: Boolean(e.monster?.thawing),
+          stunned: Boolean(e.monster?.stunned),
+          stunImmuneUntilAction: Boolean(e.monster?.stunImmuneUntilAction),
+          stunWeaken: Boolean(e.monster?.stunWeaken),
+          shadowMarked: Boolean(e.monster?.shadowMarked),
           poison: e.monster?.poison ?? null,
+          tacticalWeakenTurns: e.monster?.tacticalWeakenTurns || 0,
         }))
       : null,
     currentTargetIndex: typeof encounterManager !== "undefined" ? encounterManager.currentTargetIndex : 0,
@@ -7233,6 +8140,9 @@ function save() {
       ? Object.fromEntries(Object.entries(astrologyTree.nodes).map(([name, node]) => [name, node.rank]))
       : undefined,
     astrologyKillsSinceRenewal: astrologyTree?.killsSinceRenewal,
+    astrologyVersion: astrologyTree?.version || 1,
+    astrologyInvestmentOrder: astrologyTree?.investmentOrder || [],
+    astrologyActiveMasteries: astrologyTree?.activeMasteries || [],
     blacksmithUnlocked: localStorage.getItem("blacksmithUnlocked") === "true",
     devToolsExtraMaxHp: (typeof devToolsExtraMaxHp !== "undefined" ? devToolsExtraMaxHp : 0),
     dungeonMapState: (typeof dungeonMap !== "undefined" && dungeonMap) ? dungeonMap.serialize() : null,
@@ -7261,6 +8171,19 @@ function save() {
 
 function normalizeLegacyItemIcon(item) {
   if (!item) return;
+  Phase3Rules.migrateRing(item);
+  for (const affix of [item.affix, ...(item.affixes?.prefixes || []), ...(item.affixes?.suffixes || [])].filter(Boolean)) {
+    if (affix.id === "haste" && (affix.potionResetChance || affix.potionHealingBonus)) {
+      delete affix.potionResetChance;
+      delete affix.potionHealingBonus;
+      affix.potionBarrierBonus = .15;
+      affix.description = "Po zwykłej miksturze: +15% Max HP bariery";
+    }
+    if (affix.id === "venom_claws" && affix.maxPoisonStacks === 7) {
+      delete affix.maxPoisonStacks;
+      affix.extraPoisonStacks = 2;
+    }
+  }
   const legacyMap = {
     // Old legacy assets
     "img/sword1.svg": "img/icons/weapons/swords/common/sword_1.png",
@@ -7486,8 +8409,7 @@ function load() {
   }
   if (savedstate != null && savedstate != undefined) {
     gold.amount = savedstate.gold;
-    Healpot.canheal = savedstate.healingpotioncanheal;
-    Healpot.canheal = savedstate.healingpotioncanheal;
+    Healpot.canheal = savedstate.healingpotioncanheal ?? true;
     turnsbeforepotion = savedstate.turnsbeforepotion;
     gracz.hp = savedstate.hp1;
     stage[0] = savedstate.stageprimary ?? 1;
@@ -7505,6 +8427,12 @@ function load() {
     gracz.tempFloorGoldBonus = savedstate.tempFloorGoldBonus ?? 0;
     gracz.holyWeaponBuff = savedstate.holyWeaponBuff ?? false;
     gracz.affixCombat = savedstate.affixCombat || null;
+    gracz.phase3Combat = savedstate.phase3Combat || null;
+    weaponCharge = Math.max(0, Number(savedstate.weaponCharge) || 0);
+    equippedEnchantmentId = savedstate.equippedEnchantmentId || null;
+    gracz.dividendReady = Boolean(savedstate.dividendReady);
+    gracz.tacticalCombat = Object.assign(createTacticalCombatState(), savedstate.tacticalCombat || {});
+    restorePotionBelt(savedstate.playerPotionBelt);
     Buff.restore(savedstate.timedBuffs);
     combatStatus.playerBurn = savedstate.playerBurn || null;
     bar.basexp = savedstate.basexp;
@@ -7523,7 +8451,13 @@ function load() {
     }
     gracz.hp = Math.min(gracz.hp, liczmaxhp());
     bossesbeaten = savedstate.bossesbeaten;
-    astrologyTree?.restore(savedstate.astrologyNodes, savedstate.astrologyKillsSinceRenewal);
+    astrologyTree?.restore(
+      savedstate.astrologyNodes,
+      savedstate.astrologyKillsSinceRenewal,
+      savedstate.astrologyInvestmentOrder,
+      savedstate.astrologyActiveMasteries,
+      savedstate.astrologyVersion
+    );
     bar.loadlevel();
     updatelevel();
     updatestage();
@@ -7573,6 +8507,26 @@ function load() {
       currentMonster.burn = savedstate.currentMonsterBurn || null;
       currentMonster.poison = savedstate.currentMonsterPoison || null;
       currentMonster.affixChill = Boolean(savedstate.currentMonsterChill);
+      currentMonster.chillReduction = savedstate.currentMonsterChillReduction || 0;
+      currentMonster.chillSource = savedstate.currentMonsterChillSource || null;
+      currentMonster.thawing = Boolean(savedstate.currentMonsterThawing);
+      currentMonster.stunned = Boolean(savedstate.currentMonsterStunned);
+      currentMonster.stunImmuneUntilAction = Boolean(savedstate.currentMonsterStunImmune);
+      currentMonster.stunWeaken = Boolean(savedstate.currentMonsterStunWeaken);
+      currentMonster.shadowMarked = Boolean(savedstate.currentMonsterShadowMarked);
+      currentMonster.chillReduction = savedstate.currentMonsterChillReduction || 0;
+      currentMonster.chillSource = savedstate.currentMonsterChillSource || null;
+      currentMonster.thawing = Boolean(savedstate.currentMonsterThawing);
+      currentMonster.stunned = Boolean(savedstate.currentMonsterStunned);
+      currentMonster.stunImmuneUntilAction = Boolean(savedstate.currentMonsterStunImmune);
+      currentMonster.stunWeaken = Boolean(savedstate.currentMonsterStunWeaken);
+      currentMonster.chillReduction = savedstate.currentMonsterChillReduction || 0;
+      currentMonster.chillSource = savedstate.currentMonsterChillSource || null;
+      currentMonster.thawing = Boolean(savedstate.currentMonsterThawing);
+      currentMonster.stunned = Boolean(savedstate.currentMonsterStunned);
+      currentMonster.stunImmuneUntilAction = Boolean(savedstate.currentMonsterStunImmune);
+      currentMonster.stunWeaken = Boolean(savedstate.currentMonsterStunWeaken);
+      currentMonster.tacticalWeakenTurns = savedstate.currentMonsterTacticalWeakenTurns || 0;
       currentMonster.burn = savedstate.currentMonsterBurn || null;
       currentMonster.poison = savedstate.currentMonsterPoison || null;
       currentMonster.affixChill = Boolean(savedstate.currentMonsterChill);
@@ -7611,7 +8565,15 @@ function load() {
         m.atak = savedE.atak || m.atak;
         m.burn = savedE.burn || null;
         m.affixChill = Boolean(savedE.affixChill);
+        m.chillReduction = savedE.chillReduction || 0;
+        m.chillSource = savedE.chillSource || null;
+        m.thawing = Boolean(savedE.thawing);
+        m.stunned = Boolean(savedE.stunned);
+        m.stunImmuneUntilAction = Boolean(savedE.stunImmuneUntilAction);
+        m.stunWeaken = Boolean(savedE.stunWeaken);
+        m.shadowMarked = Boolean(savedE.shadowMarked);
         m.poison = savedE.poison || { stacks: 0, damagePerStack: 0, turns: 0 };
+        m.tacticalWeakenTurns = savedE.tacticalWeakenTurns || 0;
         if (savedE.intent) {
           m.intent = savedE.intent;
         } else {
@@ -7649,6 +8611,8 @@ function load() {
       currentMonster.burn = savedstate.currentMonsterBurn || null;
       currentMonster.poison = savedstate.currentMonsterPoison || null;
       currentMonster.affixChill = Boolean(savedstate.currentMonsterChill);
+      currentMonster.shadowMarked = Boolean(savedstate.currentMonsterShadowMarked);
+      currentMonster.tacticalWeakenTurns = savedstate.currentMonsterTacticalWeakenTurns || 0;
       if (savedstate.currentMonsterAtak) currentMonster.atak = savedstate.currentMonsterAtak;
       if (savedstate.currentMonsterIntent) {
         currentMonster.intent = savedstate.currentMonsterIntent;
@@ -7898,15 +8862,18 @@ function updateBuffsUI() {
 
   const combatState = typeof affixCombatState === "function" ? affixCombatState() : null;
   if (combatState?.riposte) {
+    const gearRiposte = equipmentAffixes().riposte ? 50 : 0;
+    const astroRiposte = astrologyTree?.rank?.("bastionRiposte") || 0;
     buffs.push({
       id: "riposte",
       icon: "🛡️",
       val: "Riposta",
       cls: "floor",
       title: "Gotowa Riposta",
-      desc: "Następny udany atak mieczem zada +50% obrażeń."
+      desc: `Następny udany atak mieczem wykorzysta ripostę${gearRiposte ? ` (+${gearRiposte}% z ekwipunku)` : ""}${astroRiposte ? ` (+${astroRiposte}% z Bastionu)` : ""}${astrologyTree?.masteryActive?.("bastionMastery") ? "; może ją zużyć także czar i utworzy barierę" : ""}.`
     });
   }
+  if (gracz?.dividendReady) buffs.push({ id:"wealth-dividend", icon:"🪙", val:"Gotowa", cls:"floor", title:"Dywidenda", desc:"Następna walka rozpocznie się z barierą równą 10% Max HP." });
 
   // Read real game state; passive effects never depend on spare DOM slots.
   if (typeof Buff !== "undefined") for (const buff of Buff.BuffsArray) {
@@ -7916,34 +8883,32 @@ function updateBuffsUI() {
       desc: buff.description + ". Pozostało tur: " + buff.turnsleft });
   }
   if (typeof astrologyTree !== "undefined" && astrologyTree) {
-    const names = { starstrike: "Starstrike", arcaneAlignment: "Arcane Alignment",
-      manaSurge: "Mana Surge", lunarWard: "Lunar Ward", vitalOrbit: "Vital Orbit",
-      starlight: "Starlight", gildedPath: "Gilded Path", sagesComet: "Sage's Comet",
-      cosmicMerchant: "Cosmic Merchant" };
+    const astrologyDetails = [];
     for (const [id, node] of Object.entries(astrologyTree.nodes)) {
-      if (node.rank > 0) buffs.push({ id: "astro-" + id, icon: "🌌", val: names[id],
-        cls: "passive", title: names[id] + " · ranga " + node.rank,
-        desc: astrologyTree.description(id) + " · Stały bonus astrologii." });
+      const rank = astrologyTree.rank(id);
+      if (node.rank > 0) astrologyDetails.push(`${astrologyTree.nodeDefs?.[id]?.name || id} · ${rank}/${node.rank} aktywne: ${astrologyTree.description(id)}`);
     }
+    if (astrologyDetails.length) buffs.push({ id: "astrology-effects", icon: "🌌", val: `Konstelacje ×${astrologyDetails.length}`,
+      cls: "passive grouped", title: "Aktywne Konstelacje", desc: astrologyDetails.join("\n") });
   }
+  const equipmentDetails = [];
   for (const slot of wearingarray) {
     if (!slot?.hasitem || !slot.item) continue;
     const item = slot.item;
-    for (const affix of AffixRules.list(item)) buffs.push({
-      id: "item-" + affix.id, icon: "💎", val: affix.name, cls: "passive",
-      title: affix.name, desc: affix.description + " · Źródło: " + item.title
-    });
-    for (const effect of [item.enchantment, item.affix].filter(Boolean)) buffs.push({
-      id: "enchant-" + effect.id, icon: "⚔️", val: effect.name, cls: "passive",
-      title: effect.name, desc: effect.description + " · Źródło: " + item.title
-    });
-    if (item.enchantBonusPercent) buffs.push({ id: "enchant-strength", icon: "✨",
-      val: "+" + item.enchantBonusPercent + "%", cls: "passive", title: "Siła enchantów",
-      desc: "+" + item.enchantBonusPercent + "% siły enchantów · " + item.title });
-    if (item.blockBonus) buffs.push({ id: "shield-bonus", icon: "🛡️", val: "+" + item.blockBonus + "%",
-      cls: "passive", title: "Wzmocnienie bloku", desc: "Bonus tarczy do redukcji podczas blokowania. Łączny zwykły blok ma limit 95%." });
+    for (const affix of AffixRules.list(item)) equipmentDetails.push(`${affix.name}: ${affix.description} · ${item.title}`);
+    for (const effect of [item.enchantment, item.affix].filter(Boolean)) equipmentDetails.push(`${effect.name}: ${effect.description} · ${item.title}`);
+    if (item.enchantBonusPercent) equipmentDetails.push(`Siła enchantów: +${item.enchantBonusPercent}% · ${item.title}`);
+    if (item.staffEnchantPowerPercent) equipmentDetails.push(`Moc enchantu kostura: +${item.staffEnchantPowerPercent}% · ${item.title}`);
+    if (item.ringRune) equipmentDetails.push(`Runa ${item.ringRune.name} [${item.ringRune.tier}]: +${item.ringRune.value}% · ${item.title}`);
+    if (item.blockBonus) equipmentDetails.push(`Wzmocnienie bloku: +${item.blockBonus}% · ${item.title}`);
   }
+  if (equipmentDetails.length) buffs.push({ id: "equipment-effects", icon: "💎", val: `Ekwipunek ×${equipmentDetails.length}`,
+    cls: "passive grouped", title: "Afiksy, sufiksy i enchanty", desc: equipmentDetails.join("\n") });
   const equipment = equipmentAffixes();
+  const phase3State = typeof phase3CombatState === "function" ? phase3CombatState() : null;
+  if (phase3State?.ironMomentum > 0) buffs.push({ id:"iron-momentum", icon:"⚔️", val:`${phase3State.ironMomentum}/3`, cls:"magic", title:"Impet Żelaza", desc:"Kolejne ataki mieczem budują Impet." });
+  if (phase3State?.arcaneResonance > 0) buffs.push({ id:"arcane-resonance", icon:"✦", val:`${phase3State.arcaneResonance}/3`, cls:"mana", title:"Rezonans Tajemny", desc:"Różne czary przygotowują Konwergencję." });
+  if (typeof getEquippedStaffEnchantment === "function" && getEquippedStaffEnchantment()?.id === "arcane_singularity") buffs.push({ id:"staff-charge", icon:"🔮", val:`${phase3State?.staffCasts || 0}/3`, cls:"mana", title:"Osobliwość Tajemna", desc:(phase3State?.staffCasts === 2 ? "Następny czar wyzwoli Osobliwość." : "Co trzeci czar wyzwala impuls eteryczny.") });
   if (combatState?.kills && equipment.bloodlust) buffs.push({ id: "bloodlust", icon: "🩸",
     val: "+" + combatState.kills * 10 + "%", cls: "magic", title: "Rzeźnika — aktywne stosy",
     desc: "Wzmocnienie ataku do końca starcia." });
@@ -7952,6 +8917,20 @@ function updateBuffsUI() {
     title: "Niezłomność", desc: "Ratunek przed śmiercią raz na starcie." });
   if (gracz.isBlockingThisRound) buffs.push({ id: "blocking", icon: "🛡️", val: "Blok",
     cls: "magic", title: "Postawa obronna", desc: "Blokujesz w bieżącej rundzie." });
+  const tactical = typeof tacticalCombatState === "function" ? tacticalCombatState() : {
+    attackMultiplier: 1, manaDiscountTurns: 0, cleanseImmunityTurns: 0,
+    shield: 0, perfectBlockHits: 0, venomHits: 0, extraTurnCharges: 0,
+    fortuneGoldMultiplier: 1, reflectTurns: 0, phoenixReady: false, phoenixUsed: false
+  };
+  if (tactical.attackMultiplier > 1) buffs.push({ id: "potion-berserker", icon: "💢", val: "+30% ATK", cls: "magic", title: "Eliksir Berserka", desc: "+30% Ataku, +15% Krytyka i +10% otrzymywanego DMG do końca walki." });
+  if (tactical.manaDiscountTurns > 0) buffs.push({ id: "potion-aether", icon: "🔷", val: `-50% ${tactical.manaDiscountTurns}t`, cls: "mana", title: "Czysty Eter", desc: `Koszt czarów zmniejszony o 50%. Pozostało tur: ${tactical.manaDiscountTurns}.` });
+  if (tactical.cleanseImmunityTurns > 0) buffs.push({ id: "potion-panacea", icon: "✨", val: `Odporność ${tactical.cleanseImmunityTurns}t`, cls: "magic", title: "Panaceum", desc: "Odporność na podpalenie, truciznę i klątwy." });
+  if (tactical.shield > 0 || tactical.perfectBlockHits > 0) buffs.push({ id: "potion-stone-shield", icon: "🪨", val: `${tactical.shield} 🛡️`, cls: "floor", title: "Kamienna Skóra", desc: `Tarcza pochłonie ${tactical.shield} DMG. Perfekcyjny blok: ${tactical.perfectBlockHits > 0 ? "gotowy" : "zużyty"}.` });
+  if (tactical.venomHits > 0) buffs.push({ id: "potion-venom", icon: "☠️", val: `${tactical.venomHits} ciosy`, cls: "magic", title: "Wilczy Jad", desc: "Pozostałe ciosy nakładające truciznę i -15% ataku wroga." });
+  if (tactical.extraTurnCharges > 0) buffs.push({ id: "potion-hourglass", icon: "⌛", val: "Dodatkowa akcja", cls: "mana", title: "Klepsydra Pustki", desc: "Następna akcja nie wywoła kontry przeciwników." });
+  if (tactical.fortuneGoldMultiplier > 1) buffs.push({ id: "potion-fortune", icon: "🪙", val: "+75% Yang", cls: "floor", title: "Złota Fortuna", desc: "+75% Yangów oraz dwa rzuty na rzadkość dropu w tej walce." });
+  if (tactical.reflectTurns > 0) buffs.push({ id: "potion-mirror", icon: "🪞", val: `50% ${tactical.reflectTurns}t`, cls: "magic", title: "Lustrzane Odbicie", desc: "Odbija 50% otrzymanych obrażeń." });
+  if (tactical.phoenixReady || tactical.phoenixUsed) buffs.push({ id: "potion-phoenix", icon: "🪶", val: tactical.phoenixReady ? "Gotowy" : "Zużyty", cls: "magic", title: "Życie Feniksa", desc: "Jednorazowy powrót z 45% maksymalnego HP." });
   const rewards = typeof dungeonPathManager !== "undefined" ? dungeonPathManager?.currentRewardModifier : null;
   for (const [key, label] of [["goldMultiplier", "Yang z komnaty"], ["xpMultiplier", "EXP z komnaty"]]) {
     if (rewards?.[key] && rewards[key] !== 1) buffs.push({ id: "room-" + key, icon: "🗺️",
@@ -8027,7 +9006,8 @@ function addGoldAfterKillingEnemy() {
       (astrologyTree?.modifiers.goldMultiplier ?? 1) *
       (dungeonPathManager?.currentRewardModifier?.goldMultiplier ?? 1) * 
       (1 + (equipmentAffixes().goldBonus || 0)) *
-      (1 + (gracz?.tempFloorGoldBonus || 0));
+      (1 + (gracz?.tempFloorGoldBonus || 0)) *
+      (tacticalCombatState().fortuneGoldMultiplier || 1);
     gold.amount += Math.floor(rand * goldMultiplier);
     goldsound2.play();
     gold.display.innerHTML = `<img src="img/coins.svg" alt="Amount of money">${gold.amount} Yangow`;
@@ -8395,7 +9375,7 @@ class CharacterSheetModal {
 }
 
 combatStatus = new CombatStatus();
-astrologyTree = new AstrologyTree();
+astrologyTree = new Phase3AstrologyTree();
 treasureChestModal = new TreasureChestModal();
 dungeonPathManager = new DungeonPathManager();
 characterSheetModal = new CharacterSheetModal();
@@ -8646,10 +9626,11 @@ function AddItem(itemobject, upgradeMin = 0, upgradeMax = 0) {
   bronie.push(itemInstance);
   for (let i = 0; i < inventoryarray.length; i++) {
     if (inventoryarray[i].hasitem === false) {
-      if (itemobject.subtype !== "Special") {
+      if (itemInstance.subtype !== "Special" && itemInstance.subtype !== "unique") {
         const isBoss = (bossloot === true);
         const isElite = (upgradeMax > 0);
         const range = getStageLootRollRange(undefined, isElite, isBoss);
+        phase3LootUpliftNextRoll = true;
         itemInstance.wylosujstatystyki(range.min, range.max);
         bossloot = false;
       }
@@ -8738,6 +9719,19 @@ class DevTools {
         const val = parseInt(e.target.value, 10);
         if (!isNaN(val)) this.setMagia(val);
       }
+    });
+
+    // Tactical potion shortcuts for repeatable manual QA.
+    document.querySelectorAll("[data-dev-potion]").forEach(button => {
+      button.addEventListener("click", () => {
+        const potion = new ConsumablePotion(button.dataset.devPotion);
+        if (addPotionToBelt(potion)) {
+          showCombatEffect(`${potion.icon} ${potion.name}: DODANO DO PASA`, "enchant");
+          save();
+        } else {
+          showCombatEffect("PAS MIKSTUR JEST PEŁNY", "status");
+        }
+      });
     });
 
     this.updateDisplay();

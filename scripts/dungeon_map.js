@@ -52,7 +52,7 @@
       icon: "🏪",
       badge: "Kramik",
       color: "#fbbf24",
-      desc: "Tajemniczy handlarz oferujący okazyjne mikstury i rynsztunek z 20% zniżką!"
+      desc: "Tajemniczy handlarz oferujący mikstury taktyczne i fabrycznie ulepszony rynsztunek!"
     },
     event: {
       id: "event",

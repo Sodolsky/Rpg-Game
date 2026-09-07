@@ -9,8 +9,10 @@
   function bonuses(items) {
     const result = {};
     for (const item of items.filter(Boolean)) for (const affix of list(item)) {
+      const multiplier = Number.isFinite(affix.rollMultiplier) ? affix.rollMultiplier : 1;
       for (const [key, value] of Object.entries(affix)) {
-        if (typeof value === "number" && Number.isFinite(value)) result[key] = (result[key] || 0) + value;
+        if (["rollMultiplier", "rollStrengthPercent"].includes(key)) continue;
+        if (typeof value === "number" && Number.isFinite(value)) result[key] = (result[key] || 0) + value * multiplier;
         if (typeof value === "boolean") result[key] = Boolean(result[key] || value);
       }
     }
