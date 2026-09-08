@@ -1,0 +1,209 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as E from "../../prototype/engine.mjs";
+function fight() {
+  const s = E.newRun(17);
+  E.enter(s, 0);
+  s.combat.enemies[0].hp = s.combat.enemies[0].maxHp = 150;
+  return s;
+}
+test("seeded maps and offers survive exact save restore", () => {
+  const a = E.newRun(123),
+    b = E.newRun(123);
+  assert.deepEqual(a, b);
+  E.enter(a, 0);
+  E.act(a, "spark", 0);
+  const loaded = E.restore(E.serialize(a));
+  assert.deepEqual(a, loaded);
+  E.endTurn(a);
+  E.endTurn(loaded);
+  assert.deepEqual(a, loaded);
+});
+test("three AP; no counter between actions; automatic end exactly once", () => {
+  const s = fight();
+  E.act(s, "attack", 0);
+  assert.equal(s.hp, 100);
+  assert.equal(s.combat.ap, 2);
+  E.act(s, "attack", 0);
+  assert.equal(s.hp, 100);
+  E.act(s, "attack", 0);
+  assert.ok(s.hp < 100);
+  assert.equal(s.combat.turn, 2);
+  assert.equal(s.combat.ap, 3);
+});
+test("spell use is limited, meditation costs AP not Mana, Blood cannot kill payer", () => {
+  const s = fight();
+  E.act(s, "spark", 0);
+  assert.equal(E.act(s, "spark", 0), false);
+  s.mana = 0;
+  E.act(s, "meditate", 0);
+  assert.equal(s.mana, 2);
+  assert.equal(s.combat.ap, 1);
+  assert.equal(E.act(s, "meditate", 0), false);
+  s.equipment.grimoire.id = "blood";
+  s.hp = 12;
+  s.combat.ap = 3;
+  assert.equal(E.act(s, "blood", 0), false);
+});
+test("potion heals half, spends one persistent charge, cannot repeat or revive", () => {
+  const s = fight();
+  s.hp = 20;
+  E.act(s, "potion");
+  assert.equal(s.hp, 70);
+  assert.equal(s.charges, 1);
+  assert.equal(E.act(s, "potion"), false);
+  s.phase = "dead";
+  assert.equal(E.act(s, "potion"), false);
+  assert.equal(s.charges, 1);
+});
+test("preview is pure and equals actual manual damage log", () => {
+  const s = fight();
+  s.equipment.weapon.gem = "echo";
+  const before = E.serialize(s),
+    p = E.preview(s, "attack", 0);
+  assert.equal(E.serialize(s), before);
+  E.act(s, "attack", 0);
+  assert.ok(p.text.includes(s.log[0].text));
+  assert.ok(p.text.includes(s.log[1].text));
+});
+test("fresh enemy has no fabricated status; Chill really reduces next attack", () => {
+  const s = fight();
+  const e = s.combat.enemies[0];
+  assert.equal(e.burn, null);
+  assert.equal(e.chill, false);
+  s.equipment.weapon.gem = "chill";
+  E.act(s, "attack", 0);
+  assert.equal(e.chill, true);
+  const raw = E.intent(e).damage;
+  E.endTurn(s);
+  assert.equal(s.hp, 100 - Math.round(raw * 0.7));
+  assert.equal(e.chill, false);
+});
+test("multi-hit applies status once; triggered casts cannot recursively trigger", () => {
+  const s = fight();
+  s.equipment.weapon.id = "wand";
+  s.equipment.weapon.gem = "echo";
+  E.act(s, "attack", 0);
+  assert.equal(s.combat.enemies[0].burn.damage, 3);
+  assert.equal(s.combat.enemies[0].burn.turns, 2);
+  s.equipment.defense.gem = "cast";
+  s.combat.block = 100;
+  E.endTurn(s);
+  assert.equal(
+    s.log.filter((x) => x.text.includes("Zaklęcie Osłony:")).length,
+    1,
+  );
+  assert.ok(s.log.some((x) => x.text.includes("− Blok")));
+});
+test("equipment and sockets are locked in combat; swapping does not duplicate gems", () => {
+  const s = E.newRun();
+  s.gems = ["ignite"];
+  assert.equal(E.socket(s, "weapon", 0), true);
+  assert.equal(s.gems.length, 0);
+  assert.equal(E.unsocket(s, "weapon"), true);
+  assert.deepEqual(s.gems, ["ignite"]);
+  E.enter(s, 0);
+  assert.equal(E.socket(s, "weapon", 0), false);
+});
+test("victory is a reward boundary, next encounter only after explicit map choice", () => {
+  const s = fight();
+  s.combat.enemies[0].hp = 1;
+  E.act(s, "attack", 0);
+  assert.equal(s.phase, "reward");
+  assert.equal(s.floor, 1);
+  assert.equal(E.enter(s, 0), false);
+  E.claim(s, 0);
+  assert.equal(s.phase, "map");
+  assert.equal(s.floor, 1);
+  E.enter(s, 0);
+  assert.equal(s.floor, 2);
+});
+test("campaign can reach boss and terminates after final reward without spawning", () => {
+  const s = E.newRun(10);
+  for (let i = 0; i < 5; i++) {
+    assert.equal(E.enter(s, 0), true);
+    if (s.phase === "camp") E.roomAction(s, "heal");
+    else {
+      for (const e of s.combat.enemies) e.hp = 1;
+      s.equipment.weapon.gem = "chain";
+      E.act(s, "attack", 0);
+      assert.equal(s.phase, "reward");
+      E.claim(s, -1);
+    }
+  }
+  assert.equal(s.phase, "won");
+  assert.equal(E.enter(s, 0), false);
+});
+test("keystone enforces opportunity costs and cannot be stacked", () => {
+  const s = E.newRun(7);
+  assert.equal(E.chooseKeystone(s, "furnace"), true);
+  assert.equal(E.chooseKeystone(s, "bastion"), false);
+  E.enter(s, 0);
+  const e = s.combat.enemies[0];
+  e.armor = 0;
+  e.hp = 100;
+  E.act(s, "fireball");
+  assert.equal(e.hp, 83);
+  assert.equal(e.burn.damage, 7);
+});
+test("armor applies to each hit while Burn bypasses block and armor", () => {
+  const s = fight(),
+    e = s.combat.enemies[0];
+  e.armor = 4;
+  s.equipment.weapon.gem = "echo";
+  E.act(s, "attack");
+  assert.equal(e.hp, 144);
+  e.block = 100;
+  e.burn = { damage: 5, turns: 2 };
+  e.step = 1;
+  e.kind = "guard";
+  E.endTurn(s);
+  assert.equal(e.hp, 139);
+  assert.equal(e.block, 10);
+});
+test("detonation consumes remaining burn and cannot repeat payout", () => {
+  const s = fight(),
+    e = s.combat.enemies[0];
+  s.equipment.grimoire.id = "frost";
+  e.armor = 0;
+  e.burn = { damage: 5, turns: 2 };
+  E.act(s, "detonate");
+  assert.equal(e.hp, 130);
+  assert.equal(e.burn, null);
+  assert.equal(E.act(s, "detonate"), false);
+});
+test("blocked enemy hits spend shield, player armor and log actual HP loss", () => {
+  const s = fight(),
+    e = s.combat.enemies[0];
+  e.kind = "raider";
+  s.equipment.defense.id = "plate";
+  s.combat.block = 3;
+  E.endTurn(s);
+  assert.equal(s.hp, 95);
+  assert.ok(s.log.some((r) => r.text.includes("10 − pancerz 2 − Blok 3 = 5")));
+});
+test("boss phase changes only once and changes visible intent", () => {
+  const s = E.newRun(7);
+  s.floor = 4;
+  E.enter(s, 0);
+  const e = s.combat.enemies[0];
+  e.hp = Math.floor(e.maxHp / 2);
+  s.combat.block = 100;
+  E.endTurn(s);
+  assert.equal(e.enraged, true);
+  assert.equal(E.intent(e).name, "Furia króla");
+});
+test("camp and merchant cannot generate infinite charges", () => {
+  const s = E.newRun(3);
+  s.phase = "camp";
+  s.charges = 0;
+  E.roomAction(s, "charge");
+  assert.equal(s.charges, 1);
+  assert.equal(E.roomAction(s, "charge"), false);
+  s.phase = "shop";
+  s.gold = 100;
+  E.roomAction(s, "charge");
+  assert.equal(s.charges, 2);
+  assert.equal(E.roomAction(s, "charge"), false);
+  assert.equal(s.gold, 70);
+});
