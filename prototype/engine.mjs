@@ -8,7 +8,7 @@ import {
   KEYSTONES,
   ENEMIES,
 } from "./data.mjs";
-export const clone = (value) => structuredClone(value);
+export const clone = (value) => (typeof structuredClone === "function" ? structuredClone(value) : JSON.parse(JSON.stringify(value)));
 const eq = (s, slot) => ITEMS[s.equipment[slot].id];
 const aff = (s, slot, id) => s.equipment[slot].affix === id;
 const gem = (s, slot, id) => s.equipment[slot].gem === id;

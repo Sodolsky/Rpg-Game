@@ -2,18 +2,38 @@
 <html lang="pl">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Konstelacje • Prototyp nowej wyprawy</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Konstelacje • RPG Roguelike (System 3 PA)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=MedievalSharp&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
-    <header>
-      <a href="../index.html">← Dotychczasowa gra</a
-      ><span>NOWE FUNDAMENTY · PROTOTYP 01</span
-      ><button id="new-run">Nowa wyprawa</button>
-    </header>
-    <main id="app"></main>
-    <div id="notice" role="status" aria-live="polite"></div>
+  <body class="rpg-body">
+    <!-- Audio FX -->
+    <audio id="snd-attack" src="../img/audio/knifeSlice.ogg" preload="auto"></audio>
+    <audio id="snd-shield" src="../img/audio/shield_block.ogg" preload="auto"></audio>
+    <audio id="snd-potion" src="../img/audio/potion_drink.ogg" preload="auto"></audio>
+    <audio id="snd-coins" src="../img/audio/coins.ogg" preload="auto"></audio>
+    <audio id="snd-equip" src="../img/audio/equip.ogg" preload="auto"></audio>
+
+    <div class="rpg-app-frame">
+      <header class="rpg-top-header">
+        <div class="nav-brand">
+          <a href="../index.html" class="nav-back-link" title="Powrót do klasycznej gry">⮌ Klasyczna gra</a>
+          <span class="nav-title">⚔ KONSTELACJE · NOWY SYSTEM 3 PA ⚔</span>
+        </div>
+        <div class="nav-controls">
+          <button type="button" id="toggle-audio" class="rpg-btn btn-small" title="Wycisz / Włącz dźwięki">🔊 Dźwięk</button>
+          <button type="button" id="new-run" class="rpg-btn btn-gold btn-small">Nowa wyprawa</button>
+        </div>
+      </header>
+
+      <main id="app" class="rpg-main-container"></main>
+
+      <div id="notice" class="rpg-toast-notice" role="status" aria-live="polite"></div>
+    </div>
+
     <script type="module" src="ui.mjs"></script>
   </body>
 </html>
