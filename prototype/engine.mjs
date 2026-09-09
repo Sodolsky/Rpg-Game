@@ -82,11 +82,31 @@ function log(s, text, type = "info") {
   s.log.unshift({ text, type, id: s.eventId });
   s.log.length = Math.min(s.log.length, 70);
 }
-export function intent(enemy) {
+export function intent(enemy, { savedBlock = enemy.block || 0 } = {}) {
   const d = ENEMIES[enemy.kind];
   const pool = enemy.enraged && d.phase2 ? d.phase2 : d.intents;
   const i = pool[enemy.step % pool.length];
-  return { ...i, damage: i.damage ? Math.round(i.damage * enemy.scale) : 0 };
+  const powerMultiplier = 1 + (enemy.power || 0);
+  const scaledDamage = i.damage
+    ? Math.round(i.damage * enemy.scale * powerMultiplier)
+    : 0;
+  return {
+    ...i,
+    damage: scaledDamage + Math.round(savedBlock * (i.damageFromBlock || 0)),
+    powerMultiplier,
+  };
+}
+export function intentDescription(enemy) {
+  const i = intent(enemy);
+  const parts = [];
+  if (i.damage) parts.push(`${i.damage} obrażeń`);
+  if (i.block) parts.push(`+${i.block} Bloku`);
+  if (i.allyBlock) parts.push(`+${i.allyBlock} Bloku dla rannego sojusznika`);
+  if (i.blockPierce) parts.push(`ignoruje ${Math.round(i.blockPierce * 100)}% Bloku`);
+  if (i.allyPower) parts.push(`następny atak sojusznika +${Math.round(i.allyPower * 100)}%`);
+  if (i.defensePenalty) parts.push(`następna Obrona gracza −${i.defensePenalty} Bloku`);
+  if (i.applySelf?.status === "aimed") parts.push("przygotowuje strzałę przebijającą");
+  return i.description || parts.join(" · ") || "Efekt specjalny";
 }
 function spawn(s, kind, index) {
   const d = ENEMIES[kind],
@@ -103,6 +123,8 @@ function spawn(s, kind, index) {
     block: 0,
     burn: null,
     chill: false,
+    statuses: {},
+    power: 0,
     step: 0,
     scale,
     enraged: false,
@@ -125,6 +147,7 @@ function startFight(s, type) {
     ap: 3,
     block: 0,
     burn: null,
+    defensePenalty: 0,
     used: [],
     potionUsed: false,
     lastAction: null,
@@ -404,14 +427,17 @@ function resolveAction(s, id, targetId) {
     c.weaponUsed = true;
   } else if (id === "defend") {
     const d = eq(s, "defense");
+    const cursePenalty = c.defensePenalty || 0;
     const block = Math.max(
       0,
       d.block +
         (key(s, "bastion") ? 5 : 0) -
         (key(s, "reservoir") ? 4 : 0) +
         (aff(s, "defense", "steady") && !c.used.includes("defend") ? 5 : 0) -
-        (aff(s, "defense", "thorn") ? 2 : 0),
+        (aff(s, "defense", "thorn") ? 2 : 0) -
+        cursePenalty,
     );
+    c.defensePenalty = 0;
     c.block += block;
     c.riposte = Math.max(
       c.riposte,
@@ -419,7 +445,7 @@ function resolveAction(s, id, targetId) {
     );
     log(
       s,
-      `Obrona: +${block} Bloku${c.riposte ? `, następny atak +${c.riposte}` : ""}.`,
+      `Obrona: +${block} Bloku${cursePenalty ? ` (Klątwa −${cursePenalty})` : ""}${c.riposte ? `, następny atak +${c.riposte}` : ""}.`,
       "block",
     );
   } else if (id === "meditate") {
@@ -511,17 +537,19 @@ export function endTurn(s) {
   c.awaitingEnemies = false;
   c.ap = 0;
   log(s, `Tura wrogów — runda ${c.turn}.`);
+  const savedEnemyBlocks = new Map(c.enemies.map((enemy) => [enemy.id, enemy.block || 0]));
+  for (const enemy of c.enemies) enemy.block = 0;
   for (const e of c.enemies) {
     if (e.hp <= 0) continue;
-    e.block = 0;
-    const i = intent(e);
+    const i = intent(e, { savedBlock: savedEnemyBlocks.get(e.id) || 0 });
     if (i.damage) {
       const chill = e.chill ? 0.7 : 1,
         raw = i.damage,
         weak = Math.round(raw * chill),
         armor = s.equipment.defense.id === "plate" ? 2 : 0,
         afterArmor = Math.max(0, weak - armor),
-        blocked = Math.min(c.block, afterArmor),
+        blockCap = Math.round(afterArmor * (1 - (i.blockPierce || 0))),
+        blocked = Math.min(c.block, blockCap),
         damage = afterArmor - blocked,
         loss = Math.min(s.hp, damage);
       c.block -= blocked;
@@ -529,9 +557,10 @@ export function endTurn(s) {
       e.chill = false;
       log(
         s,
-        `${e.name} — ${i.name}: ${raw}${chill < 1 ? " × 70% (Chill)" : ""} − pancerz ${armor} − Blok ${blocked} = ${damage} obrażeń; HP −${loss}.`,
+        `${e.name} — ${i.name}: ${raw}${chill < 1 ? " × 70% (Chill)" : ""} − pancerz ${armor} − Blok ${blocked}${i.blockPierce ? ` (${Math.round(i.blockPierce * 100)}% przebicia)` : ""} = ${damage} obrażeń; HP −${loss}.`,
         "enemy",
       );
+      e.power = 0;
       if (s.hp <= 0) {
         check(s);
         return true;
@@ -546,6 +575,26 @@ export function endTurn(s) {
       e.block = i.block;
       log(s, `${e.name}: +${i.block} Bloku.`, "block");
     }
+    if (i.allyBlock) {
+      const candidates = c.enemies.filter((ally) => ally.hp > 0 && ally.id !== e.id);
+      const ally = candidates.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] || e;
+      ally.block += i.allyBlock;
+      log(s, `${e.name} osłania ${ally.name}: +${i.allyBlock} Bloku.`, "block");
+    }
+    if (i.allyPower) {
+      const ally = c.enemies.find((candidate) => candidate.hp > 0 && candidate.id !== e.id) || e;
+      ally.power = Math.max(ally.power || 0, i.allyPower);
+      log(s, `${e.name} wzmacnia ${ally.name}: następny atak +${Math.round(i.allyPower * 100)}%.`, "danger");
+    }
+    if (i.defensePenalty) {
+      c.defensePenalty = Math.max(c.defensePenalty || 0, i.defensePenalty);
+      log(s, `${e.name}: Klątwa kruszenia — następna Obrona daje o ${i.defensePenalty} mniej Bloku.`, "danger");
+    }
+    if (i.applySelf) {
+      e.statuses[i.applySelf.status] = i.applySelf.value ?? true;
+      log(s, `${e.name}: ${i.name}.`, "enemy");
+    }
+    if (i.consumeSelf) delete e.statuses[i.consumeSelf];
     if (e.hp > 0 && e.burn) {
       hit(s, e, e.burn.damage, {
         pierce: true,

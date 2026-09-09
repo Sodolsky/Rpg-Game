@@ -77,7 +77,9 @@ test("Asset verification: all icon, sprite, audio and image references exist on 
 
   // Sprawdź ścieżki w ui.mjs
   const uiContent = fs.readFileSync("./prototype/ui.mjs", "utf-8");
-  const matches = [...uiContent.matchAll(/"(\.\.\/img\/[^"]+)"/g)].map((m) => m[1]);
+  const matches = [...uiContent.matchAll(/"(\.\.\/img\/[^"]+)"/g)]
+    .map((m) => m[1])
+    .filter((asset) => !asset.includes("${"));
   assert.ok(matches.length > 50, "Should contain comprehensive image references");
 
   for (const rel of matches) {
@@ -87,7 +89,8 @@ test("Asset verification: all icon, sprite, audio and image references exist on 
 
   const { ENEMIES } = await import("../../prototype/data.mjs");
   for (const enemy of Object.values(ENEMIES)) {
-    for (const animation of ["idle", "attack"]) {
+    const animations = enemy.animations ? Object.keys(enemy.animations) : ["idle", "attack"];
+    for (const animation of animations) {
       const asset = `img/enemies/animated/${enemy.sprite}_${animation}.png`;
       assert.ok(fs.existsSync(asset), `Enemy animation should exist on disk: ${asset}`);
     }

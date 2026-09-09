@@ -639,6 +639,25 @@ main {
   animation: EnemyFloat 3.5s ease-in-out infinite alternate;
 }
 
+.enemy-sheet-sprite {
+  width: clamp(140px, 18vh, 190px);
+  aspect-ratio: 1;
+  height: auto;
+  max-width: none;
+  background-image: var(--enemy-sheet);
+  background-repeat: no-repeat;
+  background-size: 500% 100%;
+  background-position: 0 100%;
+}
+
+.enemy-sheet-sprite.is-idle {
+  animation: enemy-sheet-cycle var(--enemy-duration, 900ms) steps(4, end) infinite;
+}
+
+.enemy-sheet-sprite.is-playing {
+  animation: enemy-sheet-cycle var(--enemy-duration, 720ms) steps(4, end) 1 both;
+}
+
 .obrazki.is-boss {
   height: clamp(105px, 16vh, 160px);
   max-width: 95%;
@@ -671,8 +690,11 @@ main {
 }
 
 .obrazki.enemy-preparing-attack {
-  animation: enemy-windup 350ms ease-in-out infinite alternate;
   filter: drop-shadow(0 0 14px rgba(248, 113, 113, 0.75));
+}
+
+.obrazki.enemy-preparing-attack:not(.enemy-sheet-sprite) {
+  animation: enemy-windup 350ms ease-in-out infinite alternate;
 }
 
 @keyframes combat-message-in {
@@ -688,6 +710,11 @@ main {
 @keyframes EnemyFloat {
   0% { transform: translateY(0); }
   100% { transform: translateY(-4px); }
+}
+
+@keyframes enemy-sheet-cycle {
+  from { background-position-x: 0%; }
+  to { background-position-x: 100%; }
 }
 
 /* DYSKRETNY PASEK ZDROWIA POD POTWOREM */
@@ -744,6 +771,8 @@ main {
 .status-chip.block { color: #67e8f9; border-color: #06b6d4; }
 .status-chip.burn { color: #fed7aa; border-color: #f97316; }
 .status-chip.chill { color: #cffafe; border-color: #38bdf8; }
+.status-chip.aimed { color: #fef08a; border-color: #eab308; }
+.status-chip.power { color: #e9d5ff; border-color: #a855f7; }
 
 /* AKTYWNA OBRONA GRACZA W WALCE */
 .player-defense-ribbon {

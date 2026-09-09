@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as E from "../../prototype/engine.mjs";
+import { CAMPAIGN, ENEMIES } from "../../prototype/data.mjs";
+
+function combatState() {
+  const state = E.newRun(41);
+  E.enter(state, 0);
+  state.combat.enemies[0].hp = state.combat.enemies[0].maxHp = 100;
+  state.combat.enemies[0].scale = 1;
+  return state;
+}
+
+function replaceEnemy(enemy, kind, overrides = {}) {
+  const data = ENEMIES[kind];
+  Object.assign(enemy, {
+    kind,
+    name: data.name,
+    hp: data.hp,
+    maxHp: data.hp,
+    armor: data.armor,
+    block: 0,
+    burn: null,
+    chill: false,
+    statuses: {},
+    power: 0,
+    step: 0,
+    scale: 1,
+    enraged: false,
+    ...overrides,
+  });
+  return enemy;
+}
+
+test("Tron Kości contains three distinct themed enemies with animation contracts", () => {
+  const pool = CAMPAIGN.floorDefs[0].enemies;
+  for (const id of ["bone_archer", "crypt_guard", "grave_hexer"]) {
+    assert.ok(pool.includes(id));
+    assert.deepEqual(Object.keys(ENEMIES[id].animations), [
+      "idle",
+      "attack",
+      "special",
+      "hurt",
+      "death",
+    ]);
+  }
+});
+
+test("piercing arrow ignores half of player Block and consumes Aim", () => {
+  const state = combatState();
+  const archer = replaceEnemy(state.combat.enemies[0], "bone_archer", {
+    hp: 100,
+    maxHp: 100,
+    step: 2,
+    statuses: { aimed: 1 },
+  });
+  state.combat.block = 100;
+  E.endTurn(state);
+  assert.equal(state.hp, 93);
+  assert.equal(archer.statuses.aimed, undefined);
+  assert.ok(state.log.some((entry) => entry.text.includes("Blok 8 (50% przebicia)")));
+});
+
+test("crypt guard protects the most wounded ally", () => {
+  const state = combatState();
+  const guard = replaceEnemy(state.combat.enemies[0], "crypt_guard", { step: 1 });
+  const ally = replaceEnemy({ id: 1 }, "bone_archer", { hp: 10 });
+  state.combat.enemies = [guard, ally];
+  state.combat.block = 100;
+  E.endTurn(state);
+  assert.equal(ally.block, 10);
+  assert.ok(state.log.some((entry) => entry.text.includes("osłania Kościany Łucznik")));
+});
+
+test("grave hexer empowers one attack and its curse weakens one Defense", () => {
+  const empowered = combatState();
+  const hexer = replaceEnemy(empowered.combat.enemies[0], "grave_hexer", { step: 1 });
+  const archer = replaceEnemy({ id: 1 }, "bone_archer");
+  empowered.combat.enemies = [hexer, archer];
+  E.endTurn(empowered);
+  assert.equal(empowered.hp, 91);
+  assert.equal(archer.power, 0);
+
+  const cursed = combatState();
+  replaceEnemy(cursed.combat.enemies[0], "grave_hexer", { step: 2 });
+  E.endTurn(cursed);
+  assert.equal(cursed.combat.defensePenalty, 5);
+  E.act(cursed, "defend", 0, { deferEnemyTurn: true });
+  assert.equal(cursed.combat.block, 8);
+  assert.equal(cursed.combat.defensePenalty, 0);
+});

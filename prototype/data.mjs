@@ -1,4 +1,4 @@
-export const VERSION = 3;
+export const VERSION = 4;
 export const CAMPAIGN = {
   act: 1,
   floors: 4,
@@ -15,7 +15,13 @@ export const CAMPAIGN = {
       id: "1-1",
       name: "Tron Kości",
       boss: "boss_skeleton",
-      enemies: ["raider", "guard", "cultist"],
+      enemies: [
+        "bone_archer",
+        "crypt_guard",
+        "grave_hexer",
+        "raider",
+        "guard",
+      ],
       elite: "elite",
       accent: "#c4b5fd",
       background: "../img/backgrounds/prototype/stage-1-1-throne-of-bones.png",
@@ -333,6 +339,105 @@ export const KEYSTONES = {
   },
 };
 export const ENEMIES = {
+  bone_archer: {
+    name: "Kościany Łucznik",
+    role: "Strzelec",
+    floorTags: ["bones", "throne"],
+    hp: 32,
+    armor: 0,
+    sprite: "bone_archer",
+    animations: {
+      idle: { duration: 900, impactAt: 0 },
+      attack: { duration: 720, impactAt: 0.58 },
+      special: { duration: 880, impactAt: 0.64 },
+      hurt: { duration: 420, impactAt: 0 },
+      death: { duration: 700, impactAt: 0 },
+    },
+    intents: [
+      { name: "Szybki strzał", icon: "🏹", animation: "attack", damage: 7 },
+      {
+        name: "Celowanie",
+        icon: "🎯",
+        animation: "special",
+        applySelf: { status: "aimed", value: 1 },
+        description: "Przygotowuje Strzałę Przebijającą.",
+      },
+      {
+        name: "Strzała przebijająca",
+        icon: "🏹",
+        animation: "special",
+        damage: 15,
+        blockPierce: 0.5,
+        consumeSelf: "aimed",
+        description: "Ignoruje 50% Bloku gracza.",
+      },
+    ],
+  },
+  crypt_guard: {
+    name: "Strażnik Krypty",
+    role: "Obrońca",
+    floorTags: ["bones", "throne"],
+    hp: 48,
+    armor: 2,
+    sprite: "crypt_guard",
+    animations: {
+      idle: { duration: 980, impactAt: 0 },
+      attack: { duration: 760, impactAt: 0.55 },
+      special: { duration: 900, impactAt: 0.62 },
+      hurt: { duration: 440, impactAt: 0 },
+      death: { duration: 760, impactAt: 0 },
+    },
+    intents: [
+      { name: "Pchnięcie włócznią", icon: "⚔️", animation: "attack", damage: 8 },
+      {
+        name: "Osłona krypty",
+        icon: "🛡️",
+        animation: "special",
+        allyBlock: 10,
+        description: "Daje 10 Bloku najbardziej rannemu sojusznikowi.",
+      },
+      {
+        name: "Tarczowe rozbicie",
+        icon: "💥",
+        animation: "attack",
+        damage: 10,
+        damageFromBlock: 0.5,
+        description: "Zadaje dodatkowo 50% zachowanego Bloku.",
+      },
+    ],
+  },
+  grave_hexer: {
+    name: "Grobowy Zaklinacz",
+    role: "Wsparcie",
+    floorTags: ["bones", "curse"],
+    hp: 35,
+    armor: 0,
+    sprite: "grave_hexer",
+    animations: {
+      idle: { duration: 1040, impactAt: 0 },
+      attack: { duration: 780, impactAt: 0.6 },
+      special: { duration: 960, impactAt: 0.68 },
+      hurt: { duration: 440, impactAt: 0 },
+      death: { duration: 780, impactAt: 0 },
+    },
+    intents: [
+      { name: "Pocisk kości", icon: "🦴", animation: "attack", damage: 7 },
+      {
+        name: "Mroczny rozkaz",
+        icon: "💀",
+        animation: "special",
+        allyPower: 0.3,
+        description: "Najbliższy żywy sojusznik zada o 30% więcej następnym atakiem.",
+      },
+      {
+        name: "Klątwa kruszenia",
+        icon: "🔮",
+        animation: "special",
+        defensePenalty: 5,
+        description: "Następna Obrona gracza daje o 5 mniej Bloku.",
+      },
+    ],
+  },
   raider: {
     name: "Topornik",
     hp: 38,

@@ -10,7 +10,7 @@ import {
 } from "./data.mjs";
 import * as E from "./engine.mjs";
 
-const SAVE = "rpg-prototype-v3";
+const SAVE = "rpg-prototype-v4";
 let s,
   target = 0,
   selected = "attack",
@@ -67,6 +67,17 @@ function playerSpriteStyle(id) {
   const animation = playerAnimationSpec(id);
   const rowPosition = animation.rows <= 1 ? 0 : (animation.row * 100) / (animation.rows - 1);
   return `--player-sheet: url('${PLAYER_SHEETS[animation.sheet]}'); --player-sheet-rows: ${animation.rows}; --player-row: ${rowPosition}%;`;
+}
+
+function enemySpriteMarkup(enemy, data, animationId, classNames = "") {
+  const animation = data.animations?.[animationId] || data.animations?.idle;
+  if (!animation) {
+    const fallback = animationId === "special" ? "attack" : animationId;
+    return `<img class="obrazki is-animated ${classNames}" src="../img/enemies/animated/${data.sprite}_${fallback}.png" alt="${esc(enemy.name)}" />`;
+  }
+  return `<div class="obrazki enemy-sheet-sprite ${animationId === "idle" ? "is-idle" : "is-playing"} ${classNames}"
+               style="--enemy-sheet: url('../img/enemies/animated/${data.sprite}_${animationId}.png'); --enemy-duration: ${animation.duration}ms;"
+               role="img" aria-label="${esc(enemy.name)}: ${esc(animationId)}"></div>`;
 }
 
 try {
@@ -469,7 +480,7 @@ function renderGora2() {
         </div>
         ${
           intent
-            ? `<div id="solo-enemy-intent" class="enemy-intent-badge" data-tippy-text="Zamierzenie przeciwnika na koniec tej tury: ${esc(intent.name)}">
+            ? `<div id="solo-enemy-intent" class="enemy-intent-badge" data-tippy-text="${esc(intent.name)}: ${esc(E.intentDescription(activeEnemy))}">
                  <img src="${intentIcon}" class="intent-icon-img" alt="Intent" />
                  <span>${esc(intent.name)}</span>
                  ${intent.damage ? `<span class="intent-val">⚔ ${intent.damage}</span>` : ""}
@@ -609,8 +620,10 @@ function renderCombatArena() {
   const activeEnemy = visualEnemies.find((e) => e.id === target) || visualEnemies[0];
   const d = ENEMIES[activeEnemy.kind];
   const isBoss = Boolean(d.isBoss);
-  const spriteFrame = turnPresentation === "enemy" ? "attack" : "idle";
-  const spriteSrc = `../img/enemies/animated/${d.sprite}_${spriteFrame}.png`;
+  const activeIntent = E.intent(activeEnemy);
+  const enemyAnimation = turnPresentation === "enemy"
+    ? activeIntent.animation || (activeIntent.damage ? "attack" : "special")
+    : "idle";
   const shownPlayerAnimation =
     turnPresentation === "enemy" && c.block > 0 ? "defend" : activePlayerAnimation;
   const playerAnimation = playerAnimationSpec(shownPlayerAnimation);
@@ -660,7 +673,7 @@ function renderCombatArena() {
           </div>
 
           <div class="enemy-actor">
-            <img class="obrazki is-animated ${isBoss ? "is-boss" : ""} ${turnPresentation === "enemy" ? "enemy-preparing-attack" : ""}" src="${spriteSrc}" alt="${esc(activeEnemy.name)}" />
+            ${enemySpriteMarkup(activeEnemy, d, enemyAnimation, `${isBoss ? "is-boss" : ""} ${turnPresentation === "enemy" ? "enemy-preparing-attack" : ""}`)}
             <div class="combatant-name enemy-name">${esc(activeEnemy.name)}</div>
             <div class="enemy-hud-container">
               <div class="enemy-hp-track" data-tippy-text="Zdrowie potwora: ${activeEnemy.hp} / ${activeEnemy.maxHp} HP">
@@ -672,6 +685,8 @@ function renderCombatArena() {
                 ${activeEnemy.block ? `<span class="status-chip block" data-tippy-text="Aktywny Blok: pochłania do ${activeEnemy.block} nadchodzących obrażeń"><img src="../img/icons/ui/attack_block.png" alt="Blok" />${activeEnemy.block}</span>` : ""}
                 ${activeEnemy.burn ? `<span class="status-chip burn" data-tippy-text="Podpalenie: zadaje ${activeEnemy.burn.damage} obrażeń na turę przez ${activeEnemy.burn.turns}t. Omija pancerz i blok!"><img src="../img/icons/spells/fireball.png" alt="Ogień" />${activeEnemy.burn.damage}/t</span>` : ""}
                 ${activeEnemy.chill ? `<span class="status-chip chill" data-tippy-text="Chill: następny atak tego wroga zada o 30% mniej obrażeń"><img src="../img/icons/spells/splash.png" alt="Chill" />-30%</span>` : ""}
+                ${activeEnemy.statuses?.aimed ? `<span class="status-chip aimed" data-tippy-text="Celowanie: następna Strzała Przebijająca ignoruje 50% Bloku gracza">🎯</span>` : ""}
+                ${activeEnemy.power ? `<span class="status-chip power" data-tippy-text="Wzmocnienie: następny atak zada o ${Math.round(activeEnemy.power * 100)}% więcej obrażeń">💀+${Math.round(activeEnemy.power * 100)}%</span>` : ""}
               </div>
             </div>
           </div>
@@ -693,6 +708,7 @@ function renderCombatArena() {
         Twój Blok: <b>${c.block}</b>
         ${c.burn ? ` | <span style="color: #f97316; display: inline-flex; align-items: center; gap: 2px;"><img src="../img/icons/spells/fireball.png" style="width: 13px; height: 13px; vertical-align: middle;" alt="Ogień" />Podpalenie na tobie: ${c.burn.damage}/t (${c.burn.turns}t)</span>` : ""}
         ${c.riposte ? ` | <span style="color: #60a5fa; display: inline-flex; align-items: center; gap: 2px;"><img src="../img/icons/ui/attack_sword.png" style="width: 13px; height: 13px; vertical-align: middle;" alt="Miecz" />Kontratak: +${c.riposte} DMG</span>` : ""}
+        ${c.defensePenalty ? ` | <span style="color: #c084fc;">🔮 Klątwa: następna Obrona −${c.defensePenalty} Bloku</span>` : ""}
       </div>
 
       <!-- Czysty, okrągły hotbar akcji (.ataki) bez zaśmiecających napisów wewnątrz kółek -->
