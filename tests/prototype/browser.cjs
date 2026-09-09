@@ -33,15 +33,15 @@ const root = path.resolve(__dirname, "../..");
       });
     });
     await page.goto("http://rpg.test/prototype/index.html");
-    await page.locator('[data-key="furnace"]').click();
+    await page.locator('button[data-key="furnace"]').click();
     await page.screenshot({
       path: path.join(root, "prototype/map-desktop.png"),
       fullPage: true,
     });
     await page.locator('[data-room="0"]:enabled').click();
     assert.equal(
-      (await page.locator(".ap").innerText()).replace(/\s+/g, " "),
-      "●●● 3/3 PA",
+      (await page.locator(".ap-digits").innerText()).replace(/\s+/g, " "),
+      "3 / 3 PA",
     );
     await page.locator('[data-action="spark"]').hover();
     await page.screenshot({
@@ -49,20 +49,18 @@ const root = path.resolve(__dirname, "../..");
       fullPage: true,
     });
     await page.locator('[data-action="spark"]').click();
-    assert.equal(
-      await page.locator('[data-action="spark"]').isDisabled(),
-      true,
-    );
+    assert.equal(await page.locator('[data-action="spark"]').evaluate((el) => el.classList.contains("disabled")), true);
     const saved = await page.evaluate(() =>
-      localStorage.getItem("rpg-prototype-v1"),
+      localStorage.getItem("rpg-prototype-v3"),
     );
     await page.reload();
     assert.equal(
-      await page.evaluate(() => localStorage.getItem("rpg-prototype-v1")),
+      await page.evaluate(() => localStorage.getItem("rpg-prototype-v3")),
       saved,
     );
     await page.locator("[data-end]").click();
-    assert.match(await page.locator(".ledger").innerText(), /HP −/);
+    await page.waitForTimeout(1200);
+    assert.match(await page.locator(".combat-ledger-list").textContent(), /HP −/);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({
       path: path.join(root, "prototype/combat-mobile.png"),
@@ -78,17 +76,18 @@ const root = path.resolve(__dirname, "../..");
     await page.evaluate(async () => {
       const E = await import("/prototype/engine.mjs");
       const s = E.newRun(92);
-      s.floor = 2;
+      s.room = 2;
+      s.reachable = [0];
       s.phase = "map";
       E.enter(s, 0);
       s.equipment.weapon.gem = "ignite";
       s.equipment.defense.gem = "riposte";
       s.combat.enemies[0].burn = { damage: 5, turns: 2 };
       s.combat.enemies[1].chill = true;
-      localStorage.setItem("rpg-prototype-v1", E.serialize(s));
+      localStorage.setItem("rpg-prototype-v3", E.serialize(s));
     });
     await page.reload();
-    assert.equal(await page.locator(".enemy").count(), 2);
+    assert.equal(await page.locator("[data-target]").count(), 2);
     await page.screenshot({
       path: path.join(root, "prototype/group-desktop.png"),
       fullPage: true,

@@ -10,12 +10,17 @@ import {
 } from "./data.mjs";
 import * as E from "./engine.mjs";
 
-const SAVE = "rpg-prototype-v2";
+const SAVE = "rpg-prototype-v3";
 let s,
   target = 0,
   selected = "attack",
   audioMuted = localStorage.getItem("rpg-sound-muted") === "true",
-  draggedData = null;
+  draggedData = null,
+  isResolvingTurn = false,
+  actionFlash = "",
+  resolutionToken = 0,
+  flashToken = 0,
+  turnPresentation = "idle";
 
 try {
   s = E.restore(localStorage.getItem(SAVE));
@@ -122,8 +127,7 @@ function getKeystoneIcon(kId) {
 }
 
 function stageNumber() {
-  const value = s.phase === "map" ? s.floor + 1 : s.floor;
-  return Math.max(1, Math.min(value, CAMPAIGN.floors));
+  return Math.max(1, Math.min(s.floor + 1, CAMPAIGN.floors));
 }
 
 function stageBoss(row = s.floor) {
@@ -132,6 +136,48 @@ function stageBoss(row = s.floor) {
 
 function getRoomName(roomType, row) {
   return roomType === "boss" ? stageBoss(row)?.name || ROOM_NAMES.boss : ROOM_NAMES[roomType] || roomType;
+}
+
+function scheduleEnemyTurn(playerText = "Twoje akcje zostały wykonane.") {
+  if (isResolvingTurn || s.phase !== "combat") return;
+  const token = ++resolutionToken;
+  flashToken++;
+  isResolvingTurn = true;
+  turnPresentation = "player";
+  actionFlash = `✓ ${playerText}`;
+  render();
+  setTimeout(() => {
+    if (token !== resolutionToken || s.phase !== "combat") return;
+    const intents = s.combat.enemies
+      .filter((enemy) => enemy.hp > 0)
+      .map((enemy) => `${enemy.name}: ${E.intent(enemy).name}`)
+      .join(" · ");
+    actionFlash = `⚠ TURA WROGÓW — ${intents}`;
+    turnPresentation = "enemy";
+    render();
+    setTimeout(() => {
+      if (token !== resolutionToken || s.phase !== "combat") return;
+      playSound("attack");
+      E.endTurn(s);
+      isResolvingTurn = false;
+      actionFlash = "";
+      turnPresentation = "idle";
+      render();
+    }, 350);
+  }, 650);
+}
+
+function flashPlayerAction(text) {
+  const token = ++flashToken;
+  turnPresentation = "player";
+  actionFlash = `✓ ${text}`;
+  render();
+  setTimeout(() => {
+    if (token !== flashToken || isResolvingTurn) return;
+    actionFlash = "";
+    turnPresentation = "idle";
+    render();
+  }, 450);
 }
 
 function getRoomIcon(roomType, row) {
@@ -204,10 +250,11 @@ function getStoryLore() {
     if (isElite) {
       return "„Komnata Przeklętych. Ziemia drży pod kopytami potężnego Egzekutora. W powietrzu unosi się zapach spalenizny i krwi!”";
     }
-    return `„Piętro ${s.floor + 1} Katakumb. Z ciemności korytarza wyłaniają się wrodzy wojownicy. Gotuj broń i przygotuj obronę!”`;
+    const floor = CAMPAIGN.floorDefs[s.floor];
+    return `„Stage ${floor.id}, ${floor.name}. Komnata ${s.room + 1}/${CAMPAIGN.roomsPerFloor}: przeciwnicy zastępują ci drogę do ${ENEMIES[floor.boss].name}. Zaplanuj trzy PA.”`;
   }
   const nextBoss = stageBoss();
-  return `„Przed tobą Stage 1-${stageNumber()}: ${nextBoss?.name || "nieznany władca"}. HP i ładunki mikstury pozostają z tobą przez cały boss rush.”`;
+  return `„Przed tobą Stage 1-${stageNumber()}: ${nextBoss?.name || "nieznany władca"}. HP i ładunki mikstury pozostają z tobą przez całe piętro.”`;
 }
 
 /* ==========================================================================
@@ -294,7 +341,7 @@ function renderGora1() {
 
   return `
     <div class="gora1">
-      <span class="stage">Stage: 1-${stageNumber()}</span>
+      <span class="stage">Stage: 1-${stageNumber()} · Komnata ${Math.min(s.room + 1, CAMPAIGN.roomsPerFloor)}/${CAMPAIGN.roomsPerFloor}</span>
       <span class="goldamount" data-tippy-text="Posiadane Yangi (waluta do zakupów u Wędrownego Kupca)">
         <img src="../img/icons/ui/coins.png" alt="Złoto" />
         ${s.gold} Yangów
@@ -345,7 +392,7 @@ function renderGora2() {
 
   const roomTitle =
     s.phase === "map"
-      ? "🗺️ AKT I · PRÓBA CZTERECH WŁADCÓW"
+      ? `🗺️ ${CAMPAIGN.floorDefs[s.floor].id} · ${CAMPAIGN.floorDefs[s.floor].name}`
       : s.phase === "reward"
       ? "🏆 ZWYCIĘSTWO W BITWIE"
       : s.phase === "camp"
@@ -391,7 +438,7 @@ function renderGora3() {
 
 function renderLewo1() {
   const k = KEYSTONES[s.keystone];
-  const ap = s.combat ? s.combat.ap : 3;
+  const ap = s.phase === "combat" && s.combat ? s.combat.ap : 3;
   const kIcon = s.keystone ? getKeystoneIcon(s.keystone) : "";
 
   return `
@@ -463,7 +510,8 @@ function renderCombatArena() {
   const activeEnemy = c.enemies.find((e) => e.id === target) || c.enemies[0];
   const d = ENEMIES[activeEnemy.kind];
   const isBoss = Boolean(d.isBoss);
-  const spriteSrc = `../img/enemies/animated/${d.sprite}_idle.png`;
+  const spriteFrame = turnPresentation === "enemy" ? "attack" : "idle";
+  const spriteSrc = `../img/enemies/animated/${d.sprite}_${spriteFrame}.png`;
 
   const grimoireSpells = ITEMS[s.equipment.grimoire.id].spells;
 
@@ -501,7 +549,9 @@ function renderCombatArena() {
             : ""
         }
 
-        <img class="obrazki is-animated ${isBoss ? "is-boss" : ""}" src="${spriteSrc}" alt="${esc(activeEnemy.name)}" />
+        <img class="obrazki is-animated ${isBoss ? "is-boss" : ""} ${turnPresentation === "enemy" ? "enemy-preparing-attack" : ""}" src="${spriteSrc}" alt="${esc(activeEnemy.name)}" />
+
+        ${actionFlash ? `<div class="turn-resolution-banner ${turnPresentation === "enemy" ? "active" : ""}" role="status">${esc(actionFlash)}</div>` : ""}
 
         <div class="enemy-hud-container">
           <div class="enemy-hp-track" data-tippy-text="Zdrowie potwora: ${activeEnemy.hp} / ${activeEnemy.maxHp} HP">
@@ -531,7 +581,7 @@ function renderCombatArena() {
           .map(([id, iconSrc, name, desc, hotkey]) => {
             if (id === "end") {
               return `
-                <div class="akcjawalka" id="AkcjaKoniecTury" data-end
+                <div class="akcjawalka ${isResolvingTurn ? "disabled" : ""}" id="AkcjaKoniecTury" data-end
                      data-tippy-html="<b>Zakończ Turę [Enter]</b><br>Oddaj ruch przeciwnikowi i rozpocznij nową turę z 3 PA.">
                   <span class="action-hotkey-badge">[Enter]</span>
                   <img src="../img/icons/ui/sheet.png" class="akcjaobrazki" alt="Koniec Tury" />
@@ -541,7 +591,7 @@ function renderCombatArena() {
 
             const a = E.actionInfo(s, id);
             const isSelected = selected === id;
-            const isDisabled = Boolean(a.reason);
+            const isDisabled = Boolean(a.reason) || isResolvingTurn;
             const tipHtml = `
               <div class="tippy-tooltip-title"><img src="${iconSrc}" style="width: 18px; height: 18px; object-fit: contain;"> ${esc(name)} [${hotkey}]</div>
               <div class="tippy-tooltip-desc">${esc(desc)}</div>
@@ -579,29 +629,31 @@ function renderCombatArena() {
 }
 
 function renderMap() {
+  const currentFloor = CAMPAIGN.floorDefs[s.floor];
+  const currentBoss = stageBoss();
   return `
     <main class="map-view-container">
       <div class="map-route-card">
         <h2 class="map-card-header">
           <img src="../img/icons/ui/attack_sword.png" style="width: 20px; height: 20px;" alt="Miecz" />
-          WYBIERZ KOLEJNĄ PRÓBĘ AKTU I
+          STAGE ${esc(currentFloor.id)} · ${esc(currentFloor.name)}
         </h2>
         <p style="text-align: center; color: #94a3b8; font-size: 1.05rem; margin: 0;">
-          Pokonaj kolejno: Króla Szkieletów, Magmowego Kolosa, Cienistego Gargulca i Ignisa. HP oraz ładunki przechodzą między walkami.
+          Wybierz osiągalną komnatę. Na końcu piętra czeka ${esc(currentBoss.name)}. HP oraz ładunki przechodzą między walkami.
         </p>
 
         ${s.map
           .map((nodes, row) => `
-            <div class="floor-row ${row === s.floor ? "current-floor" : ""} ${row < s.floor ? "completed-floor" : ""}">
-              <span class="floor-row-title">STAGE 1-${row + 1}</span>
+            <div class="floor-row ${row === s.room ? "current-floor" : ""} ${row < s.room ? "completed-floor" : ""}">
+              <span class="floor-row-title">KOMNATA ${row + 1}</span>
               <div class="floor-nodes-list">
                 ${nodes
                   .map((n, i) => `
-                    <button type="button" class="node-btn" data-room="${i}" ${row !== s.floor ? "disabled" : ""}
-                            data-tippy-text="Przeciwnik: ${getRoomName(n, row)}">
-                      <img src="${getRoomIcon(n, row)}" class="node-icon-img" alt="${getRoomName(n, row)}" />
-                      <span>${getRoomName(n, row)}</span>
-                      ${row < s.floor && s.visited[row]?.type === n ? " ✓" : ""}
+                    <button type="button" class="node-btn" data-room="${i}" ${row !== s.room || !s.reachable.includes(i) ? "disabled" : ""}
+                            data-tippy-text="Komnata: ${getRoomName(n.type, s.floor)}">
+                      <img src="${getRoomIcon(n.type, s.floor)}" class="node-icon-img" alt="${getRoomName(n.type, s.floor)}" />
+                      <span>${getRoomName(n.type, s.floor)}</span>
+                      ${s.visited.some((visit) => visit.floor === s.floor + 1 && visit.room === row + 1 && visit.index === i) ? " ✓" : ""}
                     </button>
                   `)
                   .join("")}
@@ -1156,6 +1208,7 @@ document.addEventListener("mouseover", (e) => {
 document.addEventListener("click", (e) => {
   // 1. Zmiana celu w walce
   if (s.phase === "combat") {
+    if (isResolvingTurn) return;
     const enemyBtn = e.target.closest("[data-target]");
     if (enemyBtn) {
       target = Number(enemyBtn.dataset.target);
@@ -1175,9 +1228,23 @@ document.addEventListener("click", (e) => {
       else playSound("attack");
 
       try {
-        const success = E.act(s, actId, target);
+        const beforeEvent = s.eventId || 0;
+        const success = E.act(s, actId, target, { deferEnemyTurn: true });
+        const playerEvents = success
+          ? s.log
+              .filter((entry) => entry.id > beforeEvent)
+              .reverse()
+              .map((entry) => entry.text)
+              .join(" ")
+          : "";
         if (!success) {
           notify("Brak zasobów lub limit akcji w tej turze!");
+        } else if (s.phase === "combat" && s.combat.awaitingEnemies) {
+          scheduleEnemyTurn(playerEvents);
+          return;
+        } else if (s.phase === "combat") {
+          flashPlayerAction(playerEvents);
+          return;
         }
       } catch (err) {
         notify(err.message);
@@ -1189,8 +1256,7 @@ document.addEventListener("click", (e) => {
     // Zakończenie tury
     if (e.target.closest("[data-end]")) {
       playSound("defend");
-      E.endTurn(s);
-      render();
+      if (E.queueEndTurn(s)) scheduleEnemyTurn("Kończysz turę i przygotowujesz się na odpowiedź przeciwników.");
       return;
     }
   }
@@ -1369,6 +1435,11 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#new-run") || e.target.closest("#quick-new")) {
     if (confirm("Czy na pewno chcesz zresetować wyprawę i rozpocząć nową?")) {
       s = E.newRun();
+      resolutionToken++;
+      flashToken++;
+      isResolvingTurn = false;
+      actionFlash = "";
+      turnPresentation = "idle";
       render();
     }
     return;
@@ -1421,3 +1492,6 @@ window.addEventListener("keydown", (e) => {
 
 // Pierwsze uruchomienie
 render();
+if (s.phase === "combat" && s.combat?.awaitingEnemies) {
+  scheduleEnemyTurn("Wznowiono oczekującą odpowiedź przeciwników.");
+}

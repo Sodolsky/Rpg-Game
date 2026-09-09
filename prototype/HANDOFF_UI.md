@@ -1,16 +1,18 @@
 # HANDOFF_UI.md — Klasyczny Interfejs Prototypu 3 PA (Drag & Drop + Tippy + Nowy System Socketowania)
 
-Data aktualizacji: 2026-09-08.
+Data aktualizacji: 2026-09-09.
 Branch roboczy: `codex/prototype-atmospheric-ui` (sub-branch od `codex/new-combat-prototype`).
 Status testów:
-- **16/16 testów silnika zaliczonych**: `node tests/prototype/engine.test.mjs`
+- **19/19 testów silnika zaliczonych**: `node tests/prototype/engine.test.mjs`
 - **3/3 testy balansu zaliczone**: `node tests/prototype/balance-smoke.mjs`
 - **2/2 testy przepływu akcji, UI oraz weryfikacji assetów zaliczone**: `node tests/prototype/ui-flow-smoke.mjs`
-- **Łącznie: 21/21 PASS (100%)**
+- **Test Chrome PASS**: mapa, walka, opóźniona odpowiedź wroga, zapis/F5, mobile i dwóch przeciwników.
 
-## Boss rush Aktu I
+## Cztery piętra Aktu I
 
-Prototyp kończy się po czterech kolejnych walkach: **1-1 Król Szkieletów**, **1-2 Magmowy Kolos**, **1-3 Cienisty Gargulec**, **1-4 Ignis**. Każdy boss korzysta z istniejącego animowanego sprite'a, ma własną talię jawnych intencji oraz drugą fazę poniżej 50% HP. HP, ładunki pasa, wyposażenie i zdobyte nagrody przechodzą pomiędzy etapami. Po pokonaniu Ignisa pojawia się ekran końca prototypu.
+Każdy Stage ma pięć kolejnych komnat z osiągalnymi rozgałęzieniami: walka, wydarzenie lub sklep, elita albo obóz i obowiązkowy boss. Finały to **1-1 Król Szkieletów**, **1-2 Magmowy Kolos**, **1-3 Cienisty Gargulec**, **1-4 Ignis**. Każdy boss korzysta z istniejącego animowanego sprite'a, ma własną talię jawnych intencji oraz drugą fazę poniżej 50% HP. HP, ładunki pasa, wyposażenie i zdobyte nagrody przechodzą pomiędzy wszystkimi komnatami. Po pokonaniu Ignisa pojawia się ekran końca prototypu.
+
+Po wydaniu ostatniego PA silnik ustawia `combat.awaitingEnemies`. UI blokuje kolejne wejście, przez 650 ms pokazuje ostatnią akcję gracza, następnie przez 350 ms zapowiedź i sprite ataku przeciwnika, a dopiero potem wywołuje `endTurn`. Bezpośrednie użycie silnika może nadal rozstrzygać turę synchronicznie; opcja `{ deferEnemyTurn: true }` jest kontraktem dla prezentacji UI.
 
 ---
 

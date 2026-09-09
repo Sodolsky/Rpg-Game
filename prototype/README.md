@@ -1,6 +1,6 @@
 # Konstelacje — nowy prototyp
 
-Niezależna gra na branchu `codex/prototype-atmospheric-ui`. Nie importuje starego `scripts/app.js`, astrologii ani kalkulatorów starej gry. Współdzieli wyłącznie assety i klasyczny język wizualny. Obecna wersja to boss rush Aktu I: Stage 1-1 Król Szkieletów, 1-2 Magmowy Kolos, 1-3 Cienisty Gargulec i 1-4 Ignis. Pełne 25 pięter pozostaje celem dalszej wersji.
+Niezależna gra na branchu `codex/prototype-atmospheric-ui`. Nie importuje starego `scripts/app.js`, astrologii ani kalkulatorów starej gry. Współdzieli wyłącznie assety i klasyczny język wizualny. Akt I ma cztery piętra po pięć komnat: Stage 1-1 kończy Król Szkieletów, 1-2 Magmowy Kolos, 1-3 Cienisty Gargulec, a 1-4 Ignis. Pełne 25 pięter pozostaje celem dalszej wersji.
 
 ## Uruchomienie
 
@@ -15,6 +15,7 @@ Otwórz `http://127.0.0.1:8766/prototype/`. Moduły ES wymagają serwera HTTP; s
 ## Zasady
 
 - 3 PA. Atak/Obrona zwykle 1 PA, cięższe akcje 2. Po ostatnim PA automatyczna tura wrogów. Możesz zakończyć wcześniej.
+- UI rozdziela fazy tury: każda akcja gracza dostaje komunikat, po ostatnim PA wejście jest blokowane, następnie pojawia się zapowiedź intencji i animacja ataku wroga. Obrażenia przeciwników są rozliczane po około sekundzie, a stan oczekującej tury przeżywa odświeżenie strony.
 - Dwa czary z grimuaru, każdy raz na turę. Medytacja: 0 Many, 1 PA, +2 Many, raz na turę.
 - Pełna Mana na początku walki, +1 na początku kolejnych tur. HP pozostaje między pokojami.
 - Podpalenie tyka po akcji właściciela statusu, omija pancerz i Blok. Nie kumuluje się: silniejsza aplikacja wygrywa, czas odnawia się do 2 tur. Podpalenie gracza tyka po turze przeciwników.
@@ -28,7 +29,7 @@ Otwórz `http://127.0.0.1:8766/prototype/`. Moduły ES wymagają serwera HTTP; s
 
 ## Kod i dodawanie zawartości
 
-- `data.mjs`: przedmioty, czary, gemy, afiksy, keystony, wrogowie, krzywa siły i boss rush. Kolejność bossów jest jawnie zdefiniowana w `CAMPAIGN.bossOrder`, a UI pobiera z tych samych danych nazwę, opis i sprite.
+- `data.mjs`: przedmioty, czary, gemy, afiksy, keystony, wrogowie, cztery definicje pięter oraz szablon grafu mapy. Każde piętro ma pulę wrogów, motyw i bossa. Węzły przechowują dozwolone połączenia do następnej komnaty.
 - `engine.mjs`: czysty stan wyprawy i komendy. Brak DOM, timerów oraz importów ze starej gry. `preview()` wykonuje akcję na kopii stanu tym samym kalkulatorem. PRNG, nagrody, intencje, limity i zasoby są zapisywane.
 - `ui.mjs`: renderuje stan i wysyła komendy; nie oblicza własnych obrażeń. Podgląd obejmuje ręczną akcję, a nie całą następującą po niej turę wrogów.
 - `style.css`: niezależny, przewijalny interfejs desktop/mobile.
@@ -37,7 +38,7 @@ Nowa broń o istniejącym zachowaniu, czar z istniejącymi polami, przeciwnik al
 
 ## Zapis
 
-Klucz `rpg-prototype-v2`, `version: 2`. Zapis po każdej rozstrzygniętej komendzie, dokładnie z RNG i stanem tury. Stare zapisy nie są odczytywane, migrowane ani kasowane. Prototyp ma jeden lokalny slot. Eksport/import i migracje przyszłych wersji pozostają do rozbudowy.
+Klucz `rpg-prototype-v3`, `version: 3`. Zapis obejmuje seed, cztery wygenerowane mapy, bieżące piętro, komnatę, osiągalne węzły oraz oczekującą turę przeciwników. Stare zapisy nie są odczytywane, migrowane ani kasowane.
 
 ## Sprawdzenie
 

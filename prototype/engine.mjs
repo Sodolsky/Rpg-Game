@@ -29,6 +29,18 @@ function sample(s, list, n) {
     out.push(pool.splice(Math.floor(random(s) * pool.length), 1)[0]);
   return out;
 }
+function generateFloorMap(s, floorIndex) {
+  return CAMPAIGN.mapTemplate.map((row, roomIndex) =>
+    row.map((template, nodeIndex) => ({
+      id: `${floorIndex + 1}-${roomIndex}-${nodeIndex}`,
+      type: Array.isArray(template.type) ? pick(s, template.type) : template.type,
+      next: [...template.next],
+    })),
+  );
+}
+function floorDef(s) {
+  return CAMPAIGN.floorDefs[s.floor] || CAMPAIGN.floorDefs.at(-1);
+}
 export function newRun(seed = Date.now()) {
   const s = {
     version: VERSION,
@@ -36,6 +48,8 @@ export function newRun(seed = Date.now()) {
     rng: seed >>> 0,
     phase: "map",
     floor: 0,
+    room: 0,
+    reachable: [0],
     hp: CAMPAIGN.startingHp,
     maxHp: CAMPAIGN.startingHp,
     mana: CAMPAIGN.startingMana,
@@ -51,15 +65,16 @@ export function newRun(seed = Date.now()) {
     gems: [],
     keystone: null,
     map: [],
+    maps: [],
+    currentNode: null,
     log: [],
     combat: null,
     reward: [],
     shop: [],
     visited: [],
   };
-  s.map = CAMPAIGN.route.map((floor) =>
-    floor.map((node) => (Array.isArray(node) ? pick(s, node) : node)),
-  );
+  s.maps = CAMPAIGN.floorDefs.map((_, index) => generateFloorMap(s, index));
+  s.map = s.maps[0];
   return s;
 }
 function log(s, text, type = "info") {
@@ -75,7 +90,8 @@ export function intent(enemy) {
 }
 function spawn(s, kind, index) {
   const d = ENEMIES[kind],
-    scale = 1 + (s.floor - 1) * CAMPAIGN.enemyGrowthPerFloor,
+    depth = s.floor * CAMPAIGN.roomsPerFloor + s.room,
+    scale = d.isBoss ? 1 : 1 + depth * CAMPAIGN.enemyGrowthPerFloor,
     hp = Math.round(d.hp * scale);
   return {
     id: index,
@@ -93,14 +109,15 @@ function spawn(s, kind, index) {
   };
 }
 function startFight(s, type) {
+  const def = floorDef(s);
   const kinds =
     type === "boss"
-      ? [CAMPAIGN.bossOrder[s.floor - 1] || CAMPAIGN.bossOrder.at(-1)]
+      ? [def.boss]
       : type === "elite"
-        ? ["elite"]
-        : s.floor < 3
-          ? [pick(s, ["raider", "guard", "cultist"])]
-          : sample(s, ["raider", "guard", "cultist"], 2);
+        ? [def.elite]
+        : s.room < 2
+          ? [pick(s, def.enemies)]
+          : sample(s, def.enemies, 2);
   s.phase = "combat";
   s.mana = maxMana(s);
   s.combat = {
@@ -115,20 +132,22 @@ function startFight(s, type) {
     weaponUsed: false,
     triggered: [],
     triggerCount: 0,
+    awaitingEnemies: false,
     enemies: kinds.map((k, i) => spawn(s, k, i)),
   };
   s.log = [];
   log(
     s,
-    `Piętro ${s.floor}: ${type === "boss" ? "boss" : type === "elite" ? "elita" : "walka"}. Mana odnowiona, HP i ładunki zachowane.`,
+    `Stage ${def.id}, komnata ${s.room + 1}/${CAMPAIGN.roomsPerFloor}: ${type === "boss" ? def.name + " — boss" : type === "elite" ? "elita" : "walka"}. Mana odnowiona, HP i ładunki zachowane.`,
   );
 }
 export function enter(s, index) {
   if (s.phase !== "map") return false;
-  const type = s.map[s.floor]?.[index];
-  if (!type) return false;
-  s.floor++;
-  s.visited.push({ floor: s.floor, type });
+  const node = s.map[s.room]?.[index];
+  if (!node || !s.reachable.includes(index)) return false;
+  const type = node.type;
+  s.currentNode = clone(node);
+  s.visited.push({ floor: s.floor + 1, room: s.room + 1, index, type });
   if (["fight", "elite", "boss"].includes(type)) startFight(s, type);
   else {
     s.phase = type;
@@ -137,6 +156,28 @@ export function enter(s, index) {
       s.shopChargeBought = false;
     }
   }
+  return true;
+}
+function completeRoom(s) {
+  const node = s.currentNode;
+  if (!node) return false;
+  if (node.type === "boss") {
+    s.floor++;
+    s.room = 0;
+    s.reachable = [0];
+    s.currentNode = null;
+    if (s.floor >= CAMPAIGN.floors) {
+      s.phase = "won";
+      return true;
+    }
+    s.map = s.maps[s.floor];
+    s.phase = "map";
+    return true;
+  }
+  s.room++;
+  s.reachable = [...node.next];
+  s.currentNode = null;
+  s.phase = "map";
   return true;
 }
 function offers(s, n) {
@@ -165,8 +206,9 @@ function check(s) {
     return;
   }
   if (s.combat.enemies.every((e) => e.hp <= 0)) {
-    s.gold += s.visited.at(-1).type === "elite" ? 35 : 20;
-    s.reward = offers(s, 3);
+    const roomType = s.currentNode?.type;
+    s.gold += roomType === "boss" ? 45 : roomType === "elite" ? 35 : 20;
+    s.reward = offers(s, roomType === "fight" ? 2 : 3);
     s.phase = "reward";
     log(s, "Zwycięstwo! Wybierz jedną nagrodę.", "heal");
   }
@@ -217,6 +259,7 @@ function directBonus(s, family, triggered = false) {
 export function actionInfo(s, id) {
   if (s.phase !== "combat") return { reason: "Poza walką" };
   const c = s.combat;
+  if (c.awaitingEnemies) return { reason: "Trwa odpowiedź przeciwników" };
   let a;
   if (id === "attack")
     a = {
@@ -407,9 +450,18 @@ function resolveAction(s, id, targetId) {
   check(s);
   return true;
 }
-export function act(s, id, targetId) {
+export function act(s, id, targetId, { deferEnemyTurn = false } = {}) {
   if (!resolveAction(s, id, targetId)) return false;
-  if (s.phase === "combat" && s.combat.ap === 0) endTurn(s);
+  if (s.phase === "combat" && s.combat.ap === 0) {
+    s.combat.awaitingEnemies = true;
+    if (!deferEnemyTurn) endTurn(s);
+  }
+  return true;
+}
+export function queueEndTurn(s) {
+  if (s.phase !== "combat" || s.combat.awaitingEnemies) return false;
+  s.combat.ap = 0;
+  s.combat.awaitingEnemies = true;
   return true;
 }
 export function preview(s, id, targetId) {
@@ -456,6 +508,7 @@ function trigger(s, id, e) {
 export function endTurn(s) {
   if (s.phase !== "combat") return false;
   const c = s.combat;
+  c.awaitingEnemies = false;
   c.ap = 0;
   log(s, `Tura wrogów — runda ${c.turn}.`);
   for (const e of c.enemies) {
@@ -545,8 +598,7 @@ export function claim(s, index) {
     grant(s, s.reward[index]);
   }
   s.reward = [];
-  s.phase = s.floor === CAMPAIGN.floors ? "won" : "map";
-  return true;
+  return completeRoom(s);
 }
 export function equip(s, index) {
   if (s.phase === "combat" || ["dead"].includes(s.phase)) return false;
@@ -588,8 +640,7 @@ export function roomAction(s, choice) {
     else if (choice === "gem")
       grant(s, { type: "gem", id: pick(s, Object.keys(GEMS)) });
     else return false;
-    s.phase = "map";
-    return true;
+    return completeRoom(s);
   }
   if (s.phase === "event") {
     if (choice === "risk") {
@@ -598,13 +649,11 @@ export function roomAction(s, choice) {
       grant(s, offers(s, 1)[0]);
     } else if (choice === "gold") s.gold += 15;
     else return false;
-    s.phase = "map";
-    return true;
+    return completeRoom(s);
   }
   if (s.phase === "shop") {
     if (choice === "leave") {
-      s.phase = "map";
-      return true;
+      return completeRoom(s);
     }
     if (choice === "charge") {
       if (s.gold < 30 || s.charges >= 2 || s.shopChargeBought) return false;
@@ -631,6 +680,14 @@ export function restore(raw) {
     s.version !== VERSION ||
     !Number.isFinite(s.hp) ||
     !Array.isArray(s.map) ||
+    !Array.isArray(s.maps) ||
+    !Number.isInteger(s.room) ||
+    !Array.isArray(s.reachable) ||
+    !Number.isInteger(s.floor) ||
+    s.floor < 0 ||
+    s.floor > CAMPAIGN.floors ||
+    s.room < 0 ||
+    s.room >= CAMPAIGN.roomsPerFloor ||
     !s.equipment ||
     ![
       "map",

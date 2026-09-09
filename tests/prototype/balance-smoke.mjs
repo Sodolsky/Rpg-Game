@@ -72,14 +72,24 @@ for (const [
   s.equipment.defense = { id: defense, gem: defenseGem, affix: null };
   s.equipment.grimoire.id = grimoire;
   let rounds = 0;
-  while (!["won", "dead"].includes(s.phase) && rounds < 150) {
-    if (s.phase === "map") E.enter(s, 0);
+  while (!["won", "dead"].includes(s.phase) && rounds < 250) {
+    if (s.phase === "map") {
+      const row = s.map[s.room];
+      const available = row
+        .map((node, index) => ({ node, index }))
+        .filter(({ index }) => s.reachable.includes(index));
+      const preference = ["camp", "event", "shop", "fight", "elite", "boss"];
+      available.sort((a, b) => preference.indexOf(a.node.type) - preference.indexOf(b.node.type));
+      E.enter(s, available[0].index);
+    }
     else if (s.phase === "combat") {
       s = turn(s);
       rounds++;
     } else if (s.phase === "reward") E.claim(s, -1);
     else if (s.phase === "camp")
       E.roomAction(s, s.charges < 2 ? "charge" : "heal");
+    else if (s.phase === "event") E.roomAction(s, "gold");
+    else if (s.phase === "shop") E.roomAction(s, "leave");
   }
   console.log(
     JSON.stringify({

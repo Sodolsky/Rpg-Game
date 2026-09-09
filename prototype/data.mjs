@@ -1,21 +1,66 @@
-export const VERSION = 2;
+export const VERSION = 3;
 export const CAMPAIGN = {
   act: 1,
   floors: 4,
+  roomsPerFloor: 5,
   targetFloors: 25,
   startingHp: 100,
   startingMana: 6,
   startingGold: 25,
   charges: 2,
-  enemyGrowthPerFloor: 0.08,
-  // Prototyp Aktu I jest celowym boss rushem. Każdy etap prezentuje
-  // osobnego bossa i kończy się granicą nagrody przed następną walką.
+  enemyGrowthPerFloor: 0.025,
   bossOrder: ["boss_skeleton", "boss_magma", "boss_shadow", "boss_ignis"],
-  route: [
-    ["boss"],
-    ["boss"],
-    ["boss"],
-    ["boss"],
+  floorDefs: [
+    {
+      id: "1-1",
+      name: "Tron Kości",
+      boss: "boss_skeleton",
+      enemies: ["raider", "guard", "cultist"],
+      elite: "elite",
+      accent: "#c4b5fd",
+    },
+    {
+      id: "1-2",
+      name: "Rozpalone Otchłanie",
+      boss: "boss_magma",
+      enemies: ["cultist", "guard", "raider"],
+      elite: "elite",
+      accent: "#fb923c",
+    },
+    {
+      id: "1-3",
+      name: "Katedra Cienia",
+      boss: "boss_shadow",
+      enemies: ["raider", "cultist", "guard"],
+      elite: "elite",
+      accent: "#a78bfa",
+    },
+    {
+      id: "1-4",
+      name: "Kuźnia Dusz",
+      boss: "boss_ignis",
+      enemies: ["guard", "cultist", "raider"],
+      elite: "elite",
+      accent: "#f97316",
+    },
+  ],
+  // Każdy wiersz jest kolejną komnatą piętra. `next` określa indeksy
+  // osiągalnych węzłów następnego wiersza; tablica w `type` jest losowana z seeda.
+  mapTemplate: [
+    [{ type: "fight", next: [0, 1] }],
+    [
+      { type: "fight", next: [0, 1] },
+      { type: "event", next: [1] },
+    ],
+    [
+      { type: "fight", next: [0] },
+      { type: "shop", next: [0, 1] },
+    ],
+    [
+      { type: "elite", next: [0] },
+      { type: "camp", next: [0] },
+    ],
+    [{ type: "boss", next: [] }],
   ],
 };
 export const ITEMS = {

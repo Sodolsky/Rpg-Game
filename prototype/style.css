@@ -491,6 +491,47 @@ main {
   max-width: 95%;
 }
 
+.turn-resolution-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 3.1rem;
+  z-index: 12;
+  width: min(92%, 680px);
+  transform: translateX(-50%);
+  border: 1px solid #67e8f9;
+  border-radius: 4px;
+  padding: 0.35rem 0.65rem;
+  background: rgba(3, 7, 18, 0.94);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.32);
+  color: #e0f2fe;
+  text-align: center;
+  font-size: clamp(0.9rem, 1.3vw, 1.15rem);
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  animation: combat-message-in 180ms ease-out both;
+}
+
+.turn-resolution-banner.active {
+  border-color: #f59e0b;
+  color: #fde68a;
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.4);
+}
+
+.obrazki.enemy-preparing-attack {
+  animation: enemy-windup 350ms ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 14px rgba(248, 113, 113, 0.75));
+}
+
+@keyframes combat-message-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes enemy-windup {
+  from { transform: translateX(0) scale(1); }
+  to { transform: translateX(-5px) scale(1.035); }
+}
+
 @keyframes EnemyFloat {
   0% { transform: translateY(0); }
   100% { transform: translateY(-4px); }

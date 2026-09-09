@@ -40,7 +40,8 @@ test("Flow test: map -> enter combat -> spawn enemy -> act -> victory -> claim -
   const firstReward = s.reward[0];
   E.claim(s, 0);
   assert.equal(s.phase, "map", "Claiming reward transitions back to map");
-  assert.equal(s.floor, 1, "Floor must increment to 1");
+  assert.equal(s.floor, 0, "A normal room must remain on Stage 1-1");
+  assert.equal(s.room, 1, "Claiming the reward advances to the next room");
 
   if (firstReward.type === "gem") {
     assert.equal(s.gems.length, prevGemsLen + 1, "Gem should be added to gems bag");
@@ -82,5 +83,13 @@ test("Asset verification: all icon, sprite, audio and image references exist on 
   for (const rel of matches) {
     const cleanPath = rel.replace(/^\.\.\//, "");
     assert.ok(fs.existsSync(cleanPath), `Asset file should exist on disk: ${cleanPath}`);
+  }
+
+  const { ENEMIES } = await import("../../prototype/data.mjs");
+  for (const enemy of Object.values(ENEMIES)) {
+    for (const animation of ["idle", "attack"]) {
+      const asset = `img/enemies/animated/${enemy.sprite}_${animation}.png`;
+      assert.ok(fs.existsSync(asset), `Enemy animation should exist on disk: ${asset}`);
+    }
   }
 });

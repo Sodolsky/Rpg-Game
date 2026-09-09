@@ -69,6 +69,7 @@ test("preview is pure and equals actual manual damage log", () => {
 test("fresh enemy has no fabricated status; Chill really reduces next attack", () => {
   const s = fight();
   const e = s.combat.enemies[0];
+  e.kind = "raider";
   assert.equal(e.burn, null);
   assert.equal(e.chill, false);
   s.equipment.weapon.gem = "chill";
@@ -110,15 +111,18 @@ test("victory is a reward boundary, next encounter only after explicit map choic
   s.combat.enemies[0].hp = 1;
   E.act(s, "attack", 0);
   assert.equal(s.phase, "reward");
-  assert.equal(s.floor, 1);
+  assert.equal(s.floor, 0);
+  assert.equal(s.room, 0);
   assert.equal(E.enter(s, 0), false);
   E.claim(s, 0);
   assert.equal(s.phase, "map");
-  assert.equal(s.floor, 1);
+  assert.equal(s.floor, 0);
+  assert.equal(s.room, 1);
   E.enter(s, 0);
-  assert.equal(s.floor, 2);
+  assert.equal(s.floor, 0);
+  assert.equal(s.room, 1);
 });
-test("boss rush uses the requested order and terminates after Ignis reward", () => {
+test("each floor ends with the requested boss and Ignis ends the prototype", () => {
   const s = E.newRun(10);
   const order = [
     "boss_skeleton",
@@ -127,6 +131,8 @@ test("boss rush uses the requested order and terminates after Ignis reward", () 
     "boss_ignis",
   ];
   for (let i = 0; i < order.length; i++) {
+    s.room = 4;
+    s.reachable = [0];
     assert.equal(E.enter(s, 0), true);
     assert.equal(s.combat.enemies[0].kind, order[i]);
     for (const e of s.combat.enemies) e.hp = 1;
@@ -141,6 +147,8 @@ test("every boss has a distinct visible second phase", () => {
   const s = E.newRun(19);
   const phaseIntents = [];
   for (let stage = 0; stage < 4; stage++) {
+    s.room = 4;
+    s.reachable = [0];
     E.enter(s, 0);
     const boss = s.combat.enemies[0];
     boss.hp = Math.floor(boss.maxHp / 2);
@@ -204,6 +212,8 @@ test("blocked enemy hits spend shield, player armor and log actual HP loss", () 
 });
 test("boss phase changes only once and changes visible intent", () => {
   const s = E.newRun(7);
+  s.room = 4;
+  s.reachable = [0];
   E.enter(s, 0);
   const e = s.combat.enemies[0];
   e.hp = Math.floor(e.maxHp / 2);
@@ -213,16 +223,48 @@ test("boss phase changes only once and changes visible intent", () => {
   assert.equal(E.intent(e).name, "Kościana furia");
 });
 test("camp and merchant cannot generate infinite charges", () => {
-  const s = E.newRun(3);
-  s.phase = "camp";
-  s.charges = 0;
-  E.roomAction(s, "charge");
-  assert.equal(s.charges, 1);
-  assert.equal(E.roomAction(s, "charge"), false);
-  s.phase = "shop";
-  s.gold = 100;
-  E.roomAction(s, "charge");
-  assert.equal(s.charges, 2);
-  assert.equal(E.roomAction(s, "charge"), false);
-  assert.equal(s.gold, 70);
+  const camp = E.newRun(3);
+  camp.phase = "camp";
+  camp.currentNode = { type: "camp", next: [0] };
+  camp.charges = 0;
+  assert.equal(E.roomAction(camp, "charge"), true);
+  assert.equal(camp.charges, 1);
+  assert.equal(E.roomAction(camp, "charge"), false);
+
+  const shop = E.newRun(4);
+  shop.phase = "shop";
+  shop.currentNode = { type: "shop", next: [0] };
+  shop.charges = 1;
+  shop.gold = 100;
+  E.roomAction(shop, "charge");
+  assert.equal(shop.charges, 2);
+  assert.equal(E.roomAction(shop, "charge"), false);
+  assert.equal(shop.gold, 70);
+});
+
+test("map advances by rooms, enforces connections and keeps the floor until its boss", () => {
+  const s = E.newRun(91);
+  assert.equal(s.floor, 0);
+  assert.equal(s.room, 0);
+  assert.equal(E.enter(s, 1), false);
+  E.enter(s, 0);
+  for (const enemy of s.combat.enemies) enemy.hp = 1;
+  E.act(s, "attack", 0);
+  E.claim(s, -1);
+  assert.equal(s.floor, 0);
+  assert.equal(s.room, 1);
+  assert.deepEqual(s.reachable, [0, 1]);
+});
+
+test("UI may defer the enemy response after the last AP", () => {
+  const s = fight();
+  E.act(s, "attack", 0, { deferEnemyTurn: true });
+  E.act(s, "attack", 0, { deferEnemyTurn: true });
+  E.act(s, "attack", 0, { deferEnemyTurn: true });
+  assert.equal(s.hp, 100);
+  assert.equal(s.combat.awaitingEnemies, true);
+  assert.equal(E.actionInfo(s, "defend").reason, "Trwa odpowiedź przeciwników");
+  E.endTurn(s);
+  assert.ok(s.hp < 100);
+  assert.equal(s.combat.awaitingEnemies, false);
 });
