@@ -13,10 +13,10 @@ Branch: `codex/prototype-atmospheric-ui`
 
 ## Partia 2 — Rozpalone Otchłanie
 
-- [ ] Żarłoczny Chochlik.
-- [ ] Bazaltowy Golem.
-- [ ] Paszcza Pieca.
-- [ ] Sprite'y, efekty ognia i testy.
+- [x] Żarłoczny Chochlik.
+- [x] Bazaltowy Golem.
+- [x] Paszcza Pieca.
+- [x] Sprite'y, efekty ognia i testy.
 
 ## Partia 3 — Katedra Cienia
 

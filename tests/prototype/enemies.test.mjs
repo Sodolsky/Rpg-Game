@@ -89,3 +89,46 @@ test("grave hexer empowers one attack and its curse weakens one Defense", () => 
   assert.equal(cursed.combat.block, 8);
   assert.equal(cursed.combat.defensePenalty, 0);
 });
+
+test("cinder imp strengthens and detonates player Burn", () => {
+  const state = combatState();
+  replaceEnemy(state.combat.enemies[0], "cinder_imp", { step: 1 });
+  state.combat.burn = { damage: 3, turns: 2 };
+  state.combat.block = 100;
+  E.endTurn(state);
+  assert.deepEqual(state.combat.burn, { damage: 5, turns: 1 });
+
+  state.combat.enemies[0].step = 2;
+  state.combat.block = 100;
+  const hp = state.hp;
+  E.endTurn(state);
+  assert.equal(state.hp, hp - 5);
+  assert.equal(state.combat.burn, null);
+});
+
+test("basalt golem shatters half of Block before dealing damage", () => {
+  const state = combatState();
+  replaceEnemy(state.combat.enemies[0], "basalt_golem", { step: 2 });
+  state.combat.block = 20;
+  E.endTurn(state);
+  assert.equal(state.hp, 98);
+  assert.ok(state.log.some((entry) => entry.text.includes("kruszy 10 Bloku")));
+});
+
+test("furnace maw consumes Burn to heal or attacks when there is no Burn", () => {
+  const fed = combatState();
+  const maw = replaceEnemy(fed.combat.enemies[0], "furnace_maw", {
+    step: 2,
+    hp: 30,
+    maxHp: 50,
+  });
+  fed.combat.burn = { damage: 4, turns: 2 };
+  E.endTurn(fed);
+  assert.equal(maw.hp, 38);
+  assert.equal(fed.combat.burn, null);
+
+  const hungry = combatState();
+  replaceEnemy(hungry.combat.enemies[0], "furnace_maw", { step: 2 });
+  E.endTurn(hungry);
+  assert.equal(hungry.hp, 92);
+});

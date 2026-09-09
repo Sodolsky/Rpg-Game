@@ -106,6 +106,10 @@ export function intentDescription(enemy) {
   if (i.allyPower) parts.push(`następny atak sojusznika +${Math.round(i.allyPower * 100)}%`);
   if (i.defensePenalty) parts.push(`następna Obrona gracza −${i.defensePenalty} Bloku`);
   if (i.applySelf?.status === "aimed") parts.push("przygotowuje strzałę przebijającą");
+  if (i.amplifyPlayerBurn) parts.push(`Podpalenie gracza +${i.amplifyPlayerBurn}/turę`);
+  if (i.detonatePlayerBurn) parts.push("zużywa i detonuje pozostałe Podpalenie gracza");
+  if (i.shatterPlayerBlock) parts.push(`przed ciosem niszczy ${Math.round(i.shatterPlayerBlock * 100)}% Bloku gracza`);
+  if (i.consumePlayerBurnHeal) parts.push(`zużywa Podpalenie, lecząc się za ${i.consumePlayerBurnHeal}× jego mocy`);
   return i.description || parts.join(" · ") || "Efekt specjalny";
 }
 function spawn(s, kind, index) {
@@ -542,6 +546,14 @@ export function endTurn(s) {
   for (const e of c.enemies) {
     if (e.hp <= 0) continue;
     const i = intent(e, { savedBlock: savedEnemyBlocks.get(e.id) || 0 });
+    if (i.consumePlayerBurnHeal && !c.burn) {
+      i.damage = Math.round((i.fallbackDamage || 0) * e.scale * (1 + (e.power || 0)));
+    }
+    if (i.shatterPlayerBlock && c.block > 0) {
+      const shattered = Math.floor(c.block * i.shatterPlayerBlock);
+      c.block -= shattered;
+      log(s, `${e.name} kruszy ${shattered} Bloku przed uderzeniem.`, "danger");
+    }
     if (i.damage) {
       const chill = e.chill ? 0.7 : 1,
         raw = i.damage,
@@ -574,6 +586,29 @@ export function endTurn(s) {
     } else if (i.block) {
       e.block = i.block;
       log(s, `${e.name}: +${i.block} Bloku.`, "block");
+    }
+    if (i.amplifyPlayerBurn) {
+      if (c.burn) {
+        c.burn.damage += i.amplifyPlayerBurn;
+        c.burn.turns = Math.max(c.burn.turns, 2);
+        log(s, `${e.name} podsyca Podpalenie gracza do ${c.burn.damage}/turę.`, "fire");
+      } else burn(s, c, i.amplifyPlayerBurn);
+    }
+    if (i.detonatePlayerBurn && c.burn && s.hp > 0) {
+      const detonation = Math.min(s.hp, c.burn.damage * c.burn.turns);
+      s.hp -= detonation;
+      log(s, `${e.name} detonuje Podpalenie gracza: HP −${detonation}.`, "fire");
+      c.burn = null;
+    }
+    if (i.consumePlayerBurnHeal && c.burn) {
+      const healing = Math.min(e.maxHp - e.hp, c.burn.damage * i.consumePlayerBurnHeal);
+      e.hp += healing;
+      c.burn = null;
+      log(s, `${e.name} pożera Podpalenie: +${healing} HP.`, "heal");
+    }
+    if (s.hp <= 0) {
+      check(s);
+      return true;
     }
     if (i.allyBlock) {
       const candidates = c.enemies.filter((ally) => ally.hp > 0 && ally.id !== e.id);
