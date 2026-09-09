@@ -95,7 +95,7 @@ function spawn(s, kind, index) {
 function startFight(s, type) {
   const kinds =
     type === "boss"
-      ? ["boss"]
+      ? [CAMPAIGN.bossOrder[s.floor - 1] || CAMPAIGN.bossOrder.at(-1)]
       : type === "elite"
         ? ["elite"]
         : s.floor < 3
@@ -503,10 +503,11 @@ export function endTurn(s) {
       if (--e.burn.turns <= 0) e.burn = null;
     }
     e.step++;
-    if (e.kind === "boss" && !e.enraged && e.hp > 0 && e.hp <= e.maxHp / 2) {
+    const enemyData = ENEMIES[e.kind];
+    if (enemyData.phase2 && !e.enraged && e.hp > 0 && e.hp <= e.maxHp / 2) {
       e.enraged = true;
       e.step = 0;
-      log(s, "Król wchodzi w drugą fazę: silniejsze intencje!", "danger");
+      log(s, enemyData.phase2Text || `${e.name} wchodzi w drugą fazę!`, "danger");
     }
   }
   if (c.burn) {

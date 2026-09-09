@@ -118,21 +118,41 @@ test("victory is a reward boundary, next encounter only after explicit map choic
   E.enter(s, 0);
   assert.equal(s.floor, 2);
 });
-test("campaign can reach boss and terminates after final reward without spawning", () => {
+test("boss rush uses the requested order and terminates after Ignis reward", () => {
   const s = E.newRun(10);
-  for (let i = 0; i < 5; i++) {
+  const order = [
+    "boss_skeleton",
+    "boss_magma",
+    "boss_shadow",
+    "boss_ignis",
+  ];
+  for (let i = 0; i < order.length; i++) {
     assert.equal(E.enter(s, 0), true);
-    if (s.phase === "camp") E.roomAction(s, "heal");
-    else {
-      for (const e of s.combat.enemies) e.hp = 1;
-      s.equipment.weapon.gem = "chain";
-      E.act(s, "attack", 0);
-      assert.equal(s.phase, "reward");
-      E.claim(s, -1);
-    }
+    assert.equal(s.combat.enemies[0].kind, order[i]);
+    for (const e of s.combat.enemies) e.hp = 1;
+    E.act(s, "attack", 0);
+    assert.equal(s.phase, "reward");
+    E.claim(s, -1);
   }
   assert.equal(s.phase, "won");
   assert.equal(E.enter(s, 0), false);
+});
+test("every boss has a distinct visible second phase", () => {
+  const s = E.newRun(19);
+  const phaseIntents = [];
+  for (let stage = 0; stage < 4; stage++) {
+    E.enter(s, 0);
+    const boss = s.combat.enemies[0];
+    boss.hp = Math.floor(boss.maxHp / 2);
+    s.combat.block = 999;
+    E.endTurn(s);
+    assert.equal(boss.enraged, true);
+    phaseIntents.push(E.intent(boss).name);
+    boss.hp = 1;
+    E.act(s, "attack", 0);
+    E.claim(s, -1);
+  }
+  assert.equal(new Set(phaseIntents).size, 4);
 });
 test("keystone enforces opportunity costs and cannot be stacked", () => {
   const s = E.newRun(7);
@@ -184,14 +204,13 @@ test("blocked enemy hits spend shield, player armor and log actual HP loss", () 
 });
 test("boss phase changes only once and changes visible intent", () => {
   const s = E.newRun(7);
-  s.floor = 4;
   E.enter(s, 0);
   const e = s.combat.enemies[0];
   e.hp = Math.floor(e.maxHp / 2);
   s.combat.block = 100;
   E.endTurn(s);
   assert.equal(e.enraged, true);
-  assert.equal(E.intent(e).name, "Furia króla");
+  assert.equal(E.intent(e).name, "Kościana furia");
 });
 test("camp and merchant cannot generate infinite charges", () => {
   const s = E.newRun(3);

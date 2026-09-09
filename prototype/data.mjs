@@ -1,18 +1,20 @@
-export const VERSION = 1;
+export const VERSION = 2;
 export const CAMPAIGN = {
-  floors: 5,
+  act: 1,
+  floors: 4,
   targetFloors: 25,
   startingHp: 100,
   startingMana: 6,
   startingGold: 25,
   charges: 2,
-  enemyGrowthPerFloor: 0.1,
-  // Each entry is one floor; nested arrays mean one seeded choice from that pool.
+  enemyGrowthPerFloor: 0.08,
+  // Prototyp Aktu I jest celowym boss rushem. Każdy etap prezentuje
+  // osobnego bossa i kończy się granicą nagrody przed następną walką.
+  bossOrder: ["boss_skeleton", "boss_magma", "boss_shadow", "boss_ignis"],
   route: [
-    ["fight"],
-    ["fight", ["event", "shop", "camp"], "elite"],
-    ["fight", ["event", "shop", "camp"], "elite"],
-    ["camp", "elite", "shop"],
+    ["boss"],
+    ["boss"],
+    ["boss"],
     ["boss"],
   ],
 };
@@ -324,19 +326,77 @@ export const ENEMIES = {
       { name: "Egzekucja", damage: 26 },
     ],
   },
-  boss: {
+  boss_skeleton: {
+    isBoss: true,
     name: "Król Szkieletów",
-    hp: 155,
-    armor: 2,
+    hp: 82,
+    armor: 1,
     sprite: "boss_skeleton_king",
+    intro: "Tron Kości. Król Szkieletów unosi przeklęte ostrze i wydaje na ciebie wyrok.",
+    phase2Text: "Korona pęka. Król Szkieletów wpada w Kościaną Furię!",
     intents: [
-      { name: "Królewskie cięcie", damage: 18 },
-      { name: "Kościana osłona", block: 14 },
-      { name: "Wyrok", damage: 28 },
+      { name: "Królewskie cięcie", damage: 9 },
+      { name: "Kościana osłona", block: 10 },
+      { name: "Wyrok", damage: 13 },
     ],
     phase2: [
-      { name: "Furia króla", damage: 26 },
-      { name: "Płonący wyrok", damage: 20, burn: 4 },
+      { name: "Kościana furia", damage: 14 },
+      { name: "Przeklęty wyrok", damage: 11, burn: 2 },
+    ],
+  },
+  boss_magma: {
+    isBoss: true,
+    name: "Magmowy Kolos",
+    hp: 96,
+    armor: 2,
+    sprite: "boss_magma_colossus",
+    intro: "Kamienna skorupa pęka, a spod niej wypływa magma. Kolos budzi się pod twoimi stopami.",
+    phase2Text: "Skorupa Kolosa rozpada się — rdzeń osiąga temperaturę krytyczną!",
+    intents: [
+      { name: "Magmowa pięść", damage: 10 },
+      { name: "Bazaltowa osłona", block: 12 },
+      { name: "Wyrzut lawy", damage: 8, burn: 3 },
+    ],
+    phase2: [
+      { name: "Erupcja rdzenia", damage: 14, burn: 3 },
+      { name: "Sejsmiczne uderzenie", damage: 17 },
+    ],
+  },
+  boss_shadow: {
+    isBoss: true,
+    name: "Cienisty Gargulec",
+    hp: 108,
+    armor: 1,
+    sprite: "boss_shadow_gargoyle",
+    intro: "Kamienny posąg odrywa się od sklepienia. Jego skrzydła gaszą światło w komnacie.",
+    phase2Text: "Gargulec zrzuca kamienną skórę i stapia się z cieniem!",
+    intents: [
+      { name: "Cięcie skrzydłem", damage: 11 },
+      { name: "Kamienny całun", block: 14 },
+      { name: "Nurkujący szpon", damage: 15 },
+    ],
+    phase2: [
+      { name: "Cios z ciemności", damage: 18 },
+      { name: "Cienista zasłona", block: 18 },
+      { name: "Rozdarcie nocy", damage: 14 },
+    ],
+  },
+  boss_ignis: {
+    isBoss: true,
+    name: "Ignis — Kuźnik Dusz",
+    hp: 128,
+    armor: 2,
+    sprite: "boss_ignis",
+    intro: "Ignis uderza młotem w kowadło dusz. Cała kuźnia odpowiada deszczem iskier.",
+    phase2Text: "Ignis otwiera piec dusz — jego młot staje w żywym ogniu!",
+    intents: [
+      { name: "Cios kuźniczy", damage: 12 },
+      { name: "Żar pieca", damage: 9, burn: 3 },
+      { name: "Hartowanie", block: 16 },
+    ],
+    phase2: [
+      { name: "Młot dusz", damage: 19 },
+      { name: "Fala płomieni", damage: 14, burn: 4 },
     ],
   },
 };

@@ -1,26 +1,20 @@
 /* ==========================================================================
-   RPG ROGUELIKE: KONSTELACJE (System 3 PA) — STYLIZACJA DARK FANTASY
-   Pełna responsywność: Mobile (360px+) / Tablet / Desktop (1920px)
+   RPG GAME • KLASYCZNY INTERFEJS (SYSTEM 3 PA) — ZERO OVERFLOW EDITION
+   Pełne dopasowanie do każdego ekranu (600px–1080p+), motyw Tippy.js,
+   pixel-artowe ikony rynsztunku i czarów oraz intuicyjny socketing kamieni.
    ========================================================================== */
 
 :root {
-  color-scheme: dark;
-  --bg-dark: #080a0f;
-  --panel-bg: rgba(18, 23, 33, 0.94);
-  --panel-border: #4a3a2a;
-  --panel-border-bright: #c29d5b;
-  --gold: #e4bd78;
-  --gold-light: #fef0cd;
-  --gold-dark: #8c6e3b;
-  --text-main: #f3f4f6;
-  --text-muted: #9ca3af;
+  --eqoutline: rgba(161, 128, 128, 0.35);
+  --eqbackground: rgb(66, 65, 66);
+  --eqborder-bright: #b89114;
+  --gold: #ffd700;
+  --gold-glow: 0 0 8px rgba(255, 215, 0, 0.45);
+  --ap-cyan: #22d3ee;
+  --ap-glow: 0 0 8px rgba(34, 211, 238, 0.8);
   --red-hp: #ef4444;
   --blue-mana: #3b82f6;
-  --cyan-ap: #22d3ee;
-  --font-gothic: "Cinzel", "MedievalSharp", Georgia, serif;
-  --font-ui: "Inter", system-ui, sans-serif;
-  --glow-gold: 0 0 15px rgba(228, 189, 120, 0.35);
-  --shadow-deep: 0 12px 35px rgba(0, 0, 0, 0.85), inset 0 0 15px rgba(0, 0, 0, 0.7);
+  --panel-dark: rgba(18, 16, 24, 0.96);
 }
 
 * {
@@ -30,1300 +24,1474 @@
 }
 
 body.rpg-body {
+  background-image: url("../img/background.jpg");
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-attachment: fixed;
+  user-select: none;
+  font-family: "VT323", monospace;
   margin: 0;
   padding: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   min-height: 100vh;
-  background:
-    linear-gradient(rgba(10, 13, 20, 0.84), rgba(7, 9, 14, 0.94)),
-    url("../img/background.jpg") no-repeat center center fixed;
-  background-size: cover;
-  color: var(--text-main);
-  font-family: var(--font-ui);
-  font-size: 14px;
-  line-height: 1.5;
+  min-height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
   overflow-x: hidden;
-}
-
-/* ==========================================================================
-   KONTENERY I UKŁAD GŁÓWNY
-   ========================================================================== */
-
-.rpg-app-frame {
-  max-width: 1240px;
-  margin: 0 auto;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.rpg-top-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 20px;
-  background: rgba(14, 18, 26, 0.92);
-  border-bottom: 2px solid var(--panel-border);
-  backdrop-filter: blur(8px);
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.nav-brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.nav-back-link {
-  color: var(--gold);
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 12px;
-  padding: 4px 10px;
-  background: rgba(228, 189, 120, 0.1);
-  border: 1px solid var(--gold-dark);
-  border-radius: 4px;
-  transition: 0.2s;
-}
-
-.nav-back-link:hover {
-  background: var(--gold);
-  color: #111;
-}
-
-.nav-title {
-  font-family: var(--font-gothic);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: var(--gold-light);
-  text-shadow: var(--glow-gold);
-}
-
-.nav-controls {
-  display: flex;
-  gap: 10px;
-}
-
-.rpg-main-container {
-  flex: 1;
-  padding: 18px 20px 40px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-/* ==========================================================================
-   PRZYCISKI OGÓLNE
-   ========================================================================== */
-
-.rpg-btn {
-  font-family: var(--font-gothic);
-  font-weight: 700;
-  color: var(--text-main);
-  background: linear-gradient(180deg, #2b3545, #1c232e);
-  border: 1px solid #5a4632;
-  border-radius: 6px;
-  padding: 10px 18px;
-  cursor: pointer;
-  transition: all 0.18s ease-in-out;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
-}
-
-.rpg-btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #3a485c, #26303f);
-  border-color: var(--gold);
-  box-shadow: var(--glow-gold);
-  transform: translateY(-1px);
-}
-
-.rpg-btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.rpg-btn:disabled,
-.rpg-btn.disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  filter: grayscale(0.8);
-}
-
-.rpg-btn.btn-gold {
-  background: linear-gradient(180deg, #b8860b, #705204);
-  border-color: #ffd700;
+  overflow-y: auto;
   color: #fff;
 }
 
-.rpg-btn.btn-gold:hover:not(:disabled) {
-  background: linear-gradient(180deg, #d49b0d, #8f6907);
-}
-
-.rpg-btn.btn-small {
-  padding: 5px 10px;
-  font-size: 11px;
-}
-
-.rpg-btn.btn-large {
-  padding: 14px 28px;
-  font-size: 16px;
-}
-
-/* ==========================================================================
-   KRONIKA I FABUŁA (#fabulanapis)
-   ========================================================================== */
-
-.rpg-story-banner {
-  background: linear-gradient(180deg, rgba(30, 24, 18, 0.95), rgba(18, 14, 10, 0.95));
-  border: 2px solid var(--panel-border-bright);
-  border-radius: 8px;
-  padding: 14px 20px;
-  box-shadow: var(--shadow-deep), var(--glow-gold);
+/* GŁÓWNY WRAPPER STRONY */
+.website {
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
   position: relative;
-  text-align: center;
+  padding: 1px 0;
 }
 
-.story-ribbon {
-  display: inline-block;
-  font-family: var(--font-gothic);
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  color: var(--gold);
-  background: rgba(0, 0, 0, 0.6);
-  padding: 3px 12px;
-  border-radius: 20px;
-  border: 1px solid var(--gold-dark);
-  margin-bottom: 6px;
-}
-
-.story-narrative {
-  font-family: "Cinzel", Georgia, serif;
-  font-size: 17px;
-  font-style: italic;
-  color: #fff8e7;
-  line-height: 1.45;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+/* KLASYCZNA SIATKA 3-KOLUMNOWA Z ZABEZPIECZENIEM PRZED OVERFLOW */
+.grid {
+  display: grid;
+  grid-template-areas:
+    "gora1 gora2 gora3"
+    "lewo1 main  prawo3"
+    "dol1  dol2  dol3";
+  grid-template-columns: minmax(160px, 1.15fr) minmax(360px, 2.7fr) minmax(160px, 1.15fr);
+  grid-template-rows: auto 1fr auto;
+  width: 100%;
+  max-width: 1440px;
+  height: 100%;
+  max-height: 100vh;
+  max-height: 100dvh;
+  padding: 2px 10px;
+  gap: clamp(1px, 0.4vh, 4px) clamp(4px, 0.8vw, 12px);
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 /* ==========================================================================
-   PASEK STATYSTYK (HP, Mana, Pas, Złoto, Piętro)
+   GÓRNY PASEK: GORA1, GORA2, GORA3
    ========================================================================== */
 
-.rpg-stats-bar {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
+.gora1 {
+  grid-area: gora1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 1px 2px;
 }
 
-.stat-box {
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  padding: 10px 14px;
+.gora1 .stage {
+  font-size: clamp(1.15rem, 1.4vw, 1.5rem);
+  line-height: 1.1;
+  color: firebrick;
+  font-weight: bold;
+}
+
+.gora1 .goldamount {
   display: flex;
   align-items: center;
-  gap: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  font-size: clamp(1.05rem, 1.25vw, 1.35rem);
+  color: var(--gold);
+  line-height: 1.1;
+  margin-top: 1px;
 }
 
-.stat-icon {
-  width: 32px;
-  height: 32px;
+.gora1 .goldamount img {
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
   object-fit: contain;
-  image-rendering: pixelated;
 }
 
-.dungeon-roman {
-  font-size: 26px;
-}
-
-.stat-label {
-  display: block;
-  font-size: 10px;
-  font-family: var(--font-gothic);
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-}
-
-.stat-val {
-  font-family: var(--font-gothic);
-  font-size: 18px;
+.flexballs {
   display: flex;
-  align-items: baseline;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 4px;
+  margin-top: 1px;
+}
+
+.kolka {
+  width: clamp(10px, 1.1vw, 14px);
+  height: clamp(10px, 1.1vw, 14px);
+  border: 1px solid gold;
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.5);
+  box-sizing: border-box;
+}
+
+.kolka.wypelnione {
+  background-color: orange;
+  box-shadow: 0 0 4px rgba(255, 165, 0, 0.7);
+}
+
+.kolka.kolorowekolka {
+  animation: KoloroweKolka 3s infinite alternate-reverse;
+}
+
+@keyframes KoloroweKolka {
+  0% { background-color: #ffd319; box-shadow: 0 0 5px #ffd319; }
+  50% { background-color: #ff2975; box-shadow: 0 0 5px #ff2975; }
+  100% { background-color: #f222ff; box-shadow: 0 0 5px #f222ff; }
+}
+
+.gora2 {
+  grid-area: gora2;
+  margin: 0 auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 0;
+  width: 100%;
+}
+
+.fight-grid {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: goldenrod;
+  font-size: clamp(1.15rem, 1.5vw, 1.7rem);
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 5px;
+  line-height: 1.1;
+}
+
+.fight-grid .obrazkistats {
+  width: clamp(18px, 2vw, 26px);
+  height: clamp(18px, 2vw, 26px);
+  object-fit: contain;
+}
+
+.enemy-badge {
+  color: #ff7a18;
+  font-size: clamp(0.95rem, 1.15vw, 1.25rem);
+  letter-spacing: 0.05em;
+  margin-top: 1px;
+}
+
+.enemy-intent-badge {
+  background: rgba(14, 18, 30, 0.95);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  color: #fff;
+  font-size: clamp(0.95rem, 1.15vw, 1.25rem);
+  padding: 1px 6px;
+  margin-top: 1px;
+  box-shadow: 0 0 6px rgba(255, 215, 0, 0.3);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
   gap: 4px;
 }
 
-.stat-val em {
-  font-size: 12px;
-  color: var(--text-muted);
-  font-style: normal;
+.enemy-intent-badge .intent-icon-img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
 }
 
-.stat-hp { color: var(--red-hp); text-shadow: 0 0 8px rgba(239, 68, 68, 0.4); }
-.stat-mana { color: var(--blue-mana); text-shadow: 0 0 8px rgba(59, 130, 246, 0.4); }
-.stat-pot { color: #34d399; }
-.stat-gold { color: var(--gold); }
-.stat-floor { color: var(--gold-light); }
-
-/* ==========================================================================
-   PANELE GŁÓWNE
-   ========================================================================== */
-
-.rpg-panel {
-  background: var(--panel-bg);
-  border: 2px solid var(--panel-border);
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: var(--shadow-deep);
-  position: relative;
+.enemy-intent-badge .intent-val {
+  color: #ff5252;
+  font-weight: bold;
 }
 
-.panel-header {
-  margin-bottom: 14px;
+.enemy-intent-badge .intent-blk {
+  color: #60a5fa;
+  font-weight: bold;
 }
 
-.panel-eyebrow {
-  display: block;
-  font-family: var(--font-gothic);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  color: var(--gold);
-  margin-bottom: 4px;
-}
-
-.panel-title {
-  font-family: var(--font-gothic);
-  font-size: 26px;
-  color: #fff;
-  font-weight: 700;
-}
-
-.panel-subtitle {
-  color: var(--text-muted);
-  font-size: 13px;
-  margin-bottom: 20px;
-}
-
-/* ==========================================================================
-   ARENA WALKI & SYSTEM 3 PA
-   ========================================================================== */
-
-.arena-turn-header {
+.gora3 {
+  grid-area: gora3;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid var(--panel-border);
-  padding-bottom: 14px;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.turn-eyebrow {
-  font-family: var(--font-gothic);
-  font-size: 11px;
-  color: var(--gold);
-  letter-spacing: 0.12em;
-}
-
-.turn-title {
-  font-family: var(--font-gothic);
-  font-size: 22px;
-  color: #fff;
-}
-
-/* 3 Krysztaly Punktow Akcji (PA) */
-.ap-display-wrapper {
-  background: rgba(10, 14, 22, 0.85);
-  border: 1px solid var(--panel-border-bright);
-  border-radius: 8px;
-  padding: 8px 16px;
-  text-align: center;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
-}
-
-.ap-title {
-  display: block;
-  font-size: 9px;
-  letter-spacing: 0.14em;
-  color: var(--gold);
-  font-family: var(--font-gothic);
-}
-
-.ap-orbs-container {
-  display: flex;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-end;
   justify-content: center;
-  margin: 4px 0;
+  padding: 1px 2px;
+  gap: 2px;
 }
 
-.ap-orb {
-  font-size: 26px;
+.turninfo {
+  display: flex;
+  align-items: center;
+  font-size: clamp(1.1rem, 1.35vw, 1.45rem);
+  color: #60a5fa;
+  line-height: 1.1;
+}
+
+.turninfo img {
+  width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  object-fit: contain;
+}
+
+.top-actions-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.retro-top-btn {
+  background: rgba(43, 34, 24, 0.9);
+  color: #ffd700;
+  border: 1px solid #775c32;
+  border-radius: 4px;
+  font-family: "VT323", monospace;
+  font-size: 1rem;
+  padding: 1px 6px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.retro-top-btn:hover {
+  background: rgba(75, 55, 30, 0.95);
+  border-color: #ffd700;
+  box-shadow: 0 0 6px rgba(255, 215, 0, 0.4);
+}
+
+.btn-pixel-icon {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+.btn-pixel-icon,
+.fight-grid .obrazkistats,
+.enemy-intent-badge .intent-icon-img,
+.stat-header-icon,
+.keystone-sidebar-badge .keystone-pixel-icon,
+.akcjaobrazki,
+.node-icon-img,
+.choice-icon-img,
+.sloty img.slot-item-icon,
+.socketed-gem-icon,
+.gem-socket-icon,
+.inv-item-icon,
+.gem-bag-slot img,
+.status-chip img {
+  image-rendering: pixelated;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+}
+
+/* ==========================================================================
+   LEWA KOLUMNA: STATYSTYKI (.lewo1)
+   ========================================================================== */
+
+.lewo1 {
+  grid-area: lewo1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  height: 100%;
+  min-height: 0;
+}
+
+.stats {
+  height: auto;
+  max-height: 98%;
+  width: 100%;
+  max-width: 175px;
+  font-size: clamp(0.95rem, 1.1vw, 1.25rem);
+  color: goldenrod;
+  background-color: var(--eqbackground);
+  border: 2px var(--eqoutline) solid;
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 5px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  gap: 2px;
+}
+
+.statystyki-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 1.15em;
+  color: #ffd700;
+  border-bottom: 1px solid var(--eqoutline);
+  padding-bottom: 2px;
+  margin-bottom: 1px;
+}
+
+.stat-header-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.staty {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 1px 1px;
+  line-height: 1.1;
+}
+
+.staty img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.statynr {
+  flex-grow: 1;
+  white-space: nowrap;
+}
+
+/* WSKAŹNIK 3 PUNKTÓW AKCJI (AP) */
+.ap-panel-section {
+  border-top: 1px solid var(--eqoutline);
+  margin-top: 3px;
+  padding-top: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.ap-header {
+  font-size: 0.95em;
+  color: var(--ap-cyan);
+  letter-spacing: 0.05em;
+}
+
+.ap-crystals-row {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+}
+
+.ap-crystal {
+  font-size: 1.35rem;
   line-height: 1;
-  transition: all 0.25s ease;
+  color: #334155;
+  transition: all 0.2s ease;
 }
 
-.ap-orb.active {
-  color: var(--cyan-ap);
-  text-shadow: 0 0 10px #06b6d4, 0 0 20px #0891b2;
-  animation: pulse-ap 2s infinite ease-in-out;
-}
-
-.ap-orb.spent {
-  color: #374151;
-  opacity: 0.4;
-  text-shadow: none;
-}
-
-@keyframes pulse-ap {
-  0%, 100% { transform: scale(1); filter: brightness(1); }
-  50% { transform: scale(1.12); filter: brightness(1.3); }
+.ap-crystal.active {
+  color: var(--ap-cyan);
+  text-shadow: var(--ap-glow);
+  transform: scale(1.1);
 }
 
 .ap-digits {
-  font-size: 11px;
-  color: var(--text-muted);
-  font-weight: 600;
+  font-size: 1.05em;
+  color: var(--ap-cyan);
 }
 
-/* ==========================================================================
-   SCENA POTWORÓW
-   ========================================================================== */
-
-.battle-stage {
-  padding: 24px 0 10px;
-  background: radial-gradient(ellipse at 50% 85%, rgba(60, 42, 28, 0.35) 0%, transparent 70%);
+/* KEYSTONE BADGE */
+.keystone-sidebar-badge {
+  border-top: 1px solid var(--eqoutline);
+  margin-top: 3px;
+  padding-top: 2px;
+  font-size: 0.85em;
+  color: #e2e8f0;
+  cursor: help;
 }
 
-.enemies-row {
+.keystone-sidebar-badge b {
+  color: var(--gold);
   display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 28px;
-  flex-wrap: wrap;
-}
-
-.rpg-enemy-card {
-  background: linear-gradient(180deg, #1d2433, #121722);
-  border: 2px solid var(--panel-border);
-  border-radius: 12px;
-  padding: 16px;
-  width: 280px;
-  max-width: 100%;
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  position: relative;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6);
+  gap: 4px;
 }
 
-.rpg-enemy-card:hover:not(:disabled) {
-  border-color: var(--gold);
-  transform: translateY(-2px);
-  box-shadow: var(--glow-gold);
-}
-
-.rpg-enemy-card.is-target {
-  border-color: #f59e0b;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3), var(--glow-gold);
-}
-
-.rpg-enemy-card.is-dead {
-  filter: grayscale(1);
-  opacity: 0.25;
-  cursor: not-allowed;
-}
-
-.enemy-intent-bubble {
-  background: rgba(36, 21, 16, 0.95);
-  border: 1px solid #f97316;
-  border-radius: 6px;
-  padding: 6px 12px;
-  width: 100%;
-  margin-bottom: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-}
-
-.intent-dmg {
-  display: block;
-  font-family: var(--font-gothic);
-  font-size: 15px;
-  font-weight: 700;
-  color: #fed7aa;
-}
-
-.intent-label {
-  font-size: 11px;
-  color: #fdba74;
-}
-
-.enemy-pedestal {
-  position: relative;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 180px;
-}
-
-.enemy-pedestal::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  width: 150px;
-  height: 24px;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.9) 0%, transparent 75%);
-  z-index: 1;
-}
-
-.enemy-sprite-img {
-  width: 170px;
-  height: 170px;
+.keystone-sidebar-badge .keystone-pixel-icon {
+  width: 14px;
+  height: 14px;
   object-fit: contain;
-  image-rendering: pixelated;
-  z-index: 2;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.8));
 }
-
-.enemy-name {
-  font-family: var(--font-gothic);
-  font-size: 18px;
-  color: #fff;
-  margin: 8px 0 6px;
-}
-
-.enrage-tag {
-  color: #ef4444;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-}
-
-.enemy-hp-bar {
-  width: 100%;
-  height: 12px;
-  background: #272f3d;
-  border-radius: 6px;
-  overflow: hidden;
-  border: 1px solid #475468;
-  margin-bottom: 4px;
-}
-
-.hp-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #dc2626, #ef4444);
-  transition: width 0.3s ease;
-}
-
-.enemy-hp-text {
-  font-family: var(--font-gothic);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-main);
-  margin-bottom: 8px;
-}
-
-.enemy-defense-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: center;
-}
-
-.pill {
-  font-size: 10px;
-  padding: 3px 8px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid #4b5563;
-}
-
-.pill-armor { color: #93c5fd; border-color: #3b82f6; }
-.pill-block { color: #cbd5e1; border-color: #64748b; }
-.pill-burn { color: #fb923c; border-color: #ea580c; background: rgba(234, 88, 12, 0.15); }
-.pill-chill { color: #67e8f9; border-color: #06b6d4; background: rgba(6, 182, 212, 0.15); }
 
 /* ==========================================================================
-   OBRONA GRACZA
+   ŚRODKOWA ARENA: MAIN / BLOK-WALKI (ZERO OVERFLOW)
    ========================================================================== */
 
-.player-active-defense {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  justify-content: center;
-  margin: 16px 0;
-}
-
-.defense-badge {
-  background: rgba(30, 41, 59, 0.85);
-  border: 1px solid var(--panel-border-bright);
-  border-radius: 6px;
-  padding: 6px 14px;
-  font-size: 12px;
-  color: var(--text-main);
-}
-
-.badge-burn { border-color: #f97316; color: #fdba74; }
-.badge-riposte { border-color: #a855f7; color: #d8b4fe; }
-
-/* ==========================================================================
-   PASEK AKCJI (HOTBAR)
-   ========================================================================== */
-
-.rpg-action-hotbar {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 12px;
-  margin: 16px 0;
-}
-
-.hotbar-action-btn {
-  background: linear-gradient(180deg, #242c3b, #171d27);
-  border: 2px solid #524233;
-  border-radius: 8px;
-  padding: 10px 8px;
+main {
+  grid-area: main;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: center;
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  min-height: 110px;
   position: relative;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
-}
-
-.hotbar-action-btn:hover:not(:disabled) {
-  border-color: var(--gold);
-  background: linear-gradient(180deg, #323d52, #1e2633);
-  transform: translateY(-2px);
-  box-shadow: var(--glow-gold);
-}
-
-.hotbar-action-btn.is-selected {
-  border-color: #f59e0b;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.4), var(--glow-gold);
-}
-
-.hotbar-action-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-  filter: grayscale(0.85);
-}
-
-.btn-top-info {
+  height: 100%;
+  min-height: 0;
   width: 100%;
+  overflow: hidden;
+}
+
+.blok-walki {
   display: flex;
+  flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  padding: 1px 0;
+  gap: 1px;
 }
 
-.hotkey-hint {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--gold);
-  background: rgba(0, 0, 0, 0.5);
-  padding: 1px 5px;
-  border-radius: 3px;
-}
-
-.ap-cost-pill {
-  font-size: 10px;
-  font-weight: 700;
-  color: #22d3ee;
-  background: rgba(6, 182, 212, 0.15);
-  border: 1px solid rgba(6, 182, 212, 0.4);
-  padding: 1px 5px;
-  border-radius: 3px;
-}
-
-.action-icon-wrapper {
-  width: 44px;
-  height: 44px;
+/* POTWÓR W CENTRUM — ZMNIEJSZONY ABY NIE PRZEPYCHAĆ DOŁU */
+.arena-center-stage {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin: 4px 0;
+  position: relative;
+  flex-grow: 1;
+  min-height: 0;
 }
 
-.action-pixel-icon {
-  width: 38px;
-  height: 38px;
+.obrazki {
+  height: clamp(85px, 14vh, 140px);
+  max-width: 85%;
+  width: auto;
   object-fit: contain;
+  margin: 0 auto;
   image-rendering: pixelated;
-  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6));
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+  filter: drop-shadow(0 0 10px rgba(0, 0, 0, 0.85));
 }
 
-.action-btn-name {
-  font-family: var(--font-gothic);
-  font-size: 13px;
-  color: #fff;
-  margin-bottom: 4px;
+.obrazki.is-animated {
+  animation: EnemyFloat 3.5s ease-in-out infinite alternate;
 }
 
-.cost-badges {
+.obrazki.is-boss {
+  height: clamp(105px, 16vh, 160px);
+  max-width: 95%;
+}
+
+@keyframes EnemyFloat {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-4px); }
+}
+
+/* DYSKRETNY PASEK ZDROWIA POD POTWOREM */
+.enemy-hud-container {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 1px;
+}
+
+.enemy-hp-track {
+  width: clamp(160px, 20vw, 240px);
+  height: 6px;
+  background-color: #1a1a24;
+  border: 1px solid var(--eqoutline);
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: inset 0 0 3px #000;
+}
+
+.enemy-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #b91c1c, #ef4444);
+  transition: width 0.3s ease-out;
+}
+
+.enemy-status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  justify-content: center;
+}
+
+.status-chip {
+  font-size: 0.85rem;
+  padding: 0 4px;
+  border-radius: 3px;
+  border: 1px solid var(--eqoutline);
+  background: rgba(15, 20, 32, 0.9);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.status-chip img {
+  width: 11px;
+  height: 11px;
+  object-fit: contain;
+}
+
+.status-chip.armor { color: #93c5fd; border-color: #3b82f6; }
+.status-chip.block { color: #67e8f9; border-color: #06b6d4; }
+.status-chip.burn { color: #fed7aa; border-color: #f97316; }
+.status-chip.chill { color: #cffafe; border-color: #38bdf8; }
+
+/* AKTYWNA OBRONA GRACZA W WALCE */
+.player-defense-ribbon {
+  font-size: 0.95rem;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid #334155;
+  border-radius: 4px;
+  padding: 1px 6px;
+  display: flex;
+  align-items: center;
   gap: 4px;
-  font-size: 10px;
+  line-height: 1.1;
 }
 
-.cost-mana { color: #60a5fa; }
-.cost-hp { color: #f87171; }
-
-.action-disabled-reason {
-  font-size: 9px;
-  color: #f87171;
-  margin-top: 4px;
+.player-defense-ribbon b {
+  color: var(--gold);
 }
 
-/* ==========================================================================
-   PROGNOZA / FORECAST
-   ========================================================================== */
+/* OKRĄGŁE PRZYCISKI AKCJI WALKI (.ataki & .akcjawalka) — BEZ ZAŚMIECANIA TEKSTEM */
+.ataki {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(3px, 0.5vw, 6px);
+  margin: 1px auto;
+  width: auto;
+  max-width: 100%;
+  background-color: var(--eqbackground);
+  border: 2px solid var(--eqoutline);
+  border-radius: 0.6rem;
+  padding: 2px clamp(4px, 0.6vw, 8px);
+  box-sizing: border-box;
+}
 
-.rpg-forecast-box {
-  background: rgba(15, 20, 30, 0.9);
-  border: 1px solid var(--panel-border-bright);
-  border-radius: 8px;
-  padding: 12px 18px;
-  margin: 12px 0 16px;
+.akcjawalka {
+  width: clamp(32px, 3.4vw, 40px);
+  aspect-ratio: 1 / 1;
+  height: auto;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: black;
+  border: 2px solid var(--eqoutline);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+  position: relative;
+  overflow: visible;
+}
+
+.akcjawalka:hover:not(:disabled) {
+  transform: scale(1.12);
+  border-color: #ffd700;
+  box-shadow: 0 0 8px rgba(255, 215, 0, 0.5);
+}
+
+.akcjawalka:disabled,
+.akcjawalka.disabled {
+  opacity: 0.45;
+  filter: grayscale(80%);
+  cursor: not-allowed;
+  transform: none;
+  border-color: #475569;
+}
+
+.akcjaobrazki {
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* KOSZT MANY I SKRÓT KLAWISZOWY NA PRZYCISKU */
+.action-cost-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 15px;
+  padding: 0 2px;
+  border: 1px solid #60a5fa;
+  border-radius: 4px;
+  background: rgba(9, 18, 38, 0.96);
+  color: #93c5fd;
+  font-size: 0.7rem;
+  line-height: 1;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 0 3px rgba(59, 130, 246, 0.65);
+}
+
+.action-hotkey-badge {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  min-width: 14px;
+  padding: 0 2px;
+  border: 1px solid #ffd700;
+  border-radius: 3px;
+  background: #111;
+  color: #ffd700;
+  font-size: 0.65rem;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* PASEK PROGNOZY CIOSU / FORECAST BOX */
+.forecast-box {
+  width: min(560px, 98%);
+  background: rgba(12, 16, 28, 0.92);
+  border: 1px solid #4a3a2a;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 0.95rem;
+  line-height: 1.1;
+  color: #cbd5e1;
+  text-align: center;
+  margin-top: 1px;
 }
 
 .forecast-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid rgba(228, 189, 120, 0.2);
-  padding-bottom: 6px;
-  margin-bottom: 8px;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.forecast-title {
-  font-family: var(--font-gothic);
-  font-size: 12px;
-  font-weight: 700;
   color: var(--gold);
+  font-weight: bold;
 }
 
-.forecast-hint {
-  font-size: 11px;
-  color: var(--text-muted);
+/* EXPANDABLE COMBAT LEDGER */
+.combat-ledger-details {
+  width: min(560px, 98%);
+  margin-top: 1px;
+  background: rgba(8, 12, 22, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 3px;
+  color: #94a3b8;
+  font-size: 0.85rem;
 }
 
-.forecast-body {
-  font-size: 13px;
-  color: #e2e8f0;
-  line-height: 1.4;
+.combat-ledger-details summary {
+  padding: 1px 4px;
+  cursor: pointer;
+  color: #ffd700;
 }
 
-.arena-footer-controls {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.btn-end-turn {
-  background: linear-gradient(180deg, #c2410c, #7c2d12);
-  border-color: #fb923c;
-  font-size: 14px;
-  padding: 12px 24px;
-}
-
-.btn-end-turn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #ea580c, #9a3412);
-  box-shadow: 0 0 15px rgba(249, 115, 22, 0.4);
-}
-
-/* ==========================================================================
-   MAPA DRÓG (Slay the Spire DAG)
-   ========================================================================== */
-
-.dungeon-map-route {
+.combat-ledger-list {
+  max-height: 60px;
+  overflow-y: auto;
+  padding: 2px 4px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin-top: 18px;
+  gap: 1px;
+}
+
+.combat-ledger-row {
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.2);
+  padding: 1px 0;
+}
+
+.combat-ledger-row.player { color: #86efac; }
+.combat-ledger-row.enemy { color: #fca5a5; }
+.combat-ledger-row.info { color: #93c5fd; }
+
+/* ==========================================================================
+   WIDOK MAPY LOCHU W CENTRUM EKRANU
+   ========================================================================== */
+
+.map-view-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  height: 100%;
+  gap: 4px;
+  overflow-y: auto;
+  padding: 2px;
+  scrollbar-width: thin;
+}
+
+.map-route-card {
+  background: var(--panel-dark);
+  border: 2px solid var(--eqoutline);
+  border-radius: 6px;
+  padding: 6px 12px;
+  width: min(580px, 98%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 0 14px rgba(0, 0, 0, 0.85);
+}
+
+.map-card-header {
+  font-size: 1.35rem;
+  color: var(--gold);
+  border-bottom: 1px solid var(--eqoutline);
+  padding-bottom: 2px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }
 
 .floor-row {
   display: flex;
   align-items: center;
-  gap: 16px;
-  background: rgba(22, 28, 40, 0.6);
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  padding: 10px 16px;
-  flex-wrap: wrap;
-}
-
-.floor-row.floor-current {
-  border-color: var(--gold);
-  background: rgba(228, 189, 120, 0.08);
-  box-shadow: var(--glow-gold);
-}
-
-.floor-row.floor-completed {
-  opacity: 0.6;
-}
-
-.floor-badge {
-  font-family: var(--font-gothic);
-  font-weight: 700;
-  font-size: 12px;
-  color: var(--gold);
-  min-width: 90px;
-}
-
-.floor-nodes {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.rpg-node {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: #1f2736;
-  border: 1px solid #4a5568;
-  border-radius: 6px;
-  padding: 8px 14px;
-  color: var(--text-main);
-  font-family: var(--font-gothic);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.rpg-node:hover:not(:disabled) {
-  border-color: var(--gold);
-  background: #2d384c;
-  box-shadow: var(--glow-gold);
-  transform: translateY(-1px);
-}
-
-.node-icon { font-size: 15px; }
-.node-checked { color: #34d399; font-weight: 900; }
-
-.node-boss { border-color: #ef4444; color: #fca5a5; }
-.node-elite { border-color: #f59e0b; color: #fde68a; }
-.node-camp { border-color: #10b981; color: #a7f3d0; }
-.node-shop { border-color: #38bdf8; color: #bae6fd; }
-
-/* ==========================================================================
-   KEYSTONES & KONSTELACJE
-   ========================================================================== */
-
-.active-keystone-ribbon {
-  background: rgba(20, 24, 34, 0.9);
-  border: 1px solid var(--panel-border-bright);
-  border-radius: 6px;
-  padding: 8px 16px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.keystone-tag {
-  font-size: 10px;
-  font-family: var(--font-gothic);
-  color: var(--gold);
-  font-weight: 700;
-}
-
-.keystone-title {
-  color: #fff;
-  font-family: var(--font-gothic);
-  font-size: 13px;
-}
-
-.keystone-desc {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.keystones-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
-  margin-top: 14px;
-}
-
-.keystone-card {
-  background: linear-gradient(180deg, #1c2230, #131822);
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
-}
-
-.keystone-path {
-  font-size: 11px;
-  color: var(--gold);
-  font-family: var(--font-gothic);
-  font-weight: 700;
-}
-
-.keystone-name {
-  font-family: var(--font-gothic);
-  font-size: 16px;
-  color: #fff;
-  margin: 4px 0 8px;
-}
-
-.keystone-desc {
-  font-size: 12px;
-  color: #cbd5e1;
-  line-height: 1.4;
-}
-
-/* ==========================================================================
-   EKWIPUNEK: 4 SLOTY & GNIAZDA NA GEMY
-   ========================================================================== */
-
-.equipment-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-.rpg-card {
-  background: linear-gradient(180deg, #1b212d, #111620);
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  padding: 14px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
-}
-
-.item-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.item-icon-frame {
-  width: 44px;
-  height: 44px;
-  background: #0f141d;
-  border: 1px solid var(--panel-border);
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.item-pixel-icon {
-  width: 36px;
-  height: 36px;
-  object-fit: contain;
-  image-rendering: pixelated;
-}
-
-.slot-badge {
-  font-size: 10px;
-  font-family: var(--font-gothic);
-  color: var(--gold);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.item-name {
-  font-family: var(--font-gothic);
-  font-size: 15px;
-  color: #fff;
-}
-
-.item-desc {
-  font-size: 12px;
-  color: #cbd5e1;
-  margin-bottom: 8px;
-}
-
-.affix-badge {
-  background: rgba(168, 85, 247, 0.12);
-  border: 1px solid rgba(168, 85, 247, 0.35);
+  padding: 3px 6px;
   border-radius: 4px;
-  padding: 4px 8px;
-  margin-bottom: 8px;
+  background: rgba(30, 32, 48, 0.6);
+  border: 1px solid #334155;
 }
 
-.affix-title {
-  display: block;
-  font-size: 11px;
-  font-weight: 700;
-  color: #c084fc;
+.floor-row.current-floor {
+  background: rgba(85, 60, 20, 0.7);
+  border-color: var(--gold);
+  box-shadow: 0 0 6px rgba(255, 215, 0, 0.35);
 }
 
-.affix-text {
-  font-size: 11px;
-  color: #e9d5ff;
+.floor-row.completed-floor {
+  opacity: 0.5;
 }
 
-.gem-socket {
+.floor-row-title {
+  font-size: 1.15rem;
+  color: #fff;
+  min-width: 75px;
+}
+
+.floor-nodes-list {
+  display: flex;
+  gap: 5px;
+}
+
+.node-btn {
+  background: #111;
+  color: #fff;
+  border: 1px solid var(--eqoutline);
+  border-radius: 4px;
+  font-family: "VT323", monospace;
+  font-size: 1.1rem;
+  padding: 2px 7px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.node-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: #2a2010;
+  transform: scale(1.04);
+  box-shadow: 0 0 6px rgba(255, 215, 0, 0.4);
+}
+
+.node-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.node-icon-img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+
+/* KEYSTONE SELECTION OVERLAY */
+.keystone-prompt-box {
+  background: var(--panel-dark);
+  border: 2px solid var(--gold);
   border-radius: 6px;
   padding: 6px 10px;
-  margin-top: 6px;
+  width: min(580px, 98%);
+  text-align: center;
+  box-shadow: 0 0 14px rgba(255, 215, 0, 0.25);
 }
 
-.socket-empty {
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px dashed #475468;
+.keystones-options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 5px;
+  margin-top: 4px;
 }
 
-.empty-socket-label {
-  font-size: 11px;
-  color: var(--text-muted);
+.keystone-choice-card {
+  background: #181928;
+  border: 1px solid #4a3a2a;
+  border-radius: 4px;
+  padding: 5px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.12s ease;
 }
 
-.socket-filled {
-  background: rgba(34, 211, 238, 0.08);
-  border: 1px solid rgba(34, 211, 238, 0.4);
+.keystone-choice-card:hover {
+  border-color: var(--gold);
+  transform: translateY(-2px);
+  box-shadow: 0 0 8px rgba(255, 215, 0, 0.4);
 }
 
-.gem-content {
+.keystone-choice-title {
+  font-size: 1.15rem;
+  color: var(--gold);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
-.gem-pixel-icon {
-  width: 24px;
-  height: 24px;
+.keystone-choice-title img {
+  width: 15px;
+  height: 15px;
   object-fit: contain;
-  image-rendering: pixelated;
 }
 
-.gem-content b {
-  display: block;
-  font-size: 12px;
-  color: #67e8f9;
-}
-
-.gem-content small {
-  font-size: 10px;
+.keystone-choice-desc {
+  font-size: 0.95rem;
   color: #cbd5e1;
+  margin: 1px 0 3px 0;
+  line-height: 1.1;
 }
 
-.item-card-actions {
-  margin-top: 10px;
+/* ==========================================================================
+   WIDOK POKOI / ROOMS (OBÓZ, KUPIEC, SKRZYNIA, OŁTARZ, FINISH)
+   ========================================================================== */
+
+.room-dialog-box {
+  background: var(--panel-dark);
+  border: 2px solid var(--eqoutline);
+  border-radius: 6px;
+  padding: 8px 14px;
+  width: min(600px, 98%);
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.socket-quick-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.btn-gem {
-  background: #192736;
-  border-color: #2563eb;
-  color: #93c5fd;
-  text-align: left;
-}
-
-/* Plecak (Backpack) */
-.backpack-details {
-  background: rgba(15, 20, 28, 0.8);
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  padding: 12px;
-}
-
-.backpack-summary {
-  font-family: var(--font-gothic);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--gold);
-  cursor: pointer;
-  padding: 4px 0;
-}
-
-.backpack-content {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.gem-bag-card {
-  padding: 10px;
-}
-
-/* ==========================================================================
-   OBÓZ, KRAMIK, WYDARZENIA
-   ========================================================================== */
-
-.camp-choices-grid,
-.event-choices-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
-}
-
-.camp-choice-card,
-.event-choice-card {
-  background: linear-gradient(180deg, #222b3a, #151c26);
-  border: 2px solid var(--panel-border);
-  border-radius: 10px;
-  padding: 20px;
+  box-shadow: 0 0 16px rgba(0, 0, 0, 0.9);
   text-align: center;
-  cursor: pointer;
-  transition: all 0.2s;
-  color: var(--text-main);
 }
 
-.camp-choice-card:hover:not(:disabled),
-.event-choice-card:hover:not(:disabled) {
-  border-color: var(--gold);
-  background: linear-gradient(180deg, #2c384c, #1d2634);
-  transform: translateY(-2px);
-  box-shadow: var(--glow-gold);
-}
-
-.choice-icon {
-  font-size: 36px;
-  display: block;
-  margin-bottom: 8px;
-}
-
-.camp-choice-card h3,
-.event-choice-card h3 {
-  font-family: var(--font-gothic);
-  font-size: 16px;
-  color: #fff;
-  margin-bottom: 6px;
-}
-
-.rewards-grid,
-.shop-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 16px;
-}
-
-.reward-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.reward-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.reward-icon-frame {
-  width: 44px;
-  height: 44px;
-  background: #0d121b;
-  border: 1px solid var(--panel-border);
-  border-radius: 6px;
+.room-dialog-title {
+  font-size: 1.5rem;
+  color: var(--gold);
+  border-bottom: 1px solid var(--eqoutline);
+  padding-bottom: 2px;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
 }
 
-.reward-pixel-icon {
-  width: 34px;
-  height: 34px;
-  object-fit: contain;
-  image-rendering: pixelated;
+.room-dialog-desc {
+  font-size: 1.1rem;
+  color: #cbd5e1;
+  line-height: 1.1;
 }
 
-.reward-name {
-  font-family: var(--font-gothic);
-  font-size: 15px;
+.room-options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.room-choice-card {
+  background: #1b1e2e;
+  border: 1px solid var(--eqoutline);
+  border-radius: 4px;
+  padding: 6px;
+  cursor: pointer;
   color: #fff;
+  font-family: "VT323", monospace;
+  font-size: 1.1rem;
+  transition: all 0.12s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
 }
 
-.shop-footer,
-.panel-footer-actions {
+.room-choice-card:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: #2b2518;
+  transform: translateY(-2px);
+  box-shadow: 0 0 8px rgba(255, 215, 0, 0.4);
+}
+
+.room-choice-card:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.choice-icon-img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+/* ==========================================================================
+   PRAWA KOLUMNA: UBRANE / WYPOSAŻENIE (#prawo3) & INTUICYJNY SOCKETING
+   ========================================================================== */
+
+#prawo3 {
+  grid-area: prawo3;
   display: flex;
-  gap: 12px;
-  margin-top: 20px;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
+}
+
+.Ubrane {
+  width: 100%;
+  max-width: 145px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(2px, 0.6vh, 6px);
+  box-sizing: border-box;
+}
+
+.sloty-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+}
+
+.slot-label {
+  font-size: 0.9rem;
+  color: #ffd700;
+  line-height: 1;
+}
+
+.sloty {
+  border: 2px var(--eqoutline) solid;
+  background-color: var(--eqbackground);
+  border-radius: 4px;
+  width: clamp(36px, 3.6vw, 48px);
+  aspect-ratio: 1 / 1;
+  height: auto;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.sloty:hover {
+  border-color: #ffd700;
+  box-shadow: 0 0 6px rgba(255, 215, 0, 0.35);
+}
+
+/* DROP TARGET DLA DRAG AND DROP */
+.sloty.valid-drop-target {
+  border-color: #22c55e !important;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.6) !important;
+  animation: DropPulse 1s infinite alternate;
+}
+
+.sloty.drag-over {
+  border-color: #ffd700 !important;
+  background-color: rgba(75, 60, 20, 0.85) !important;
+  box-shadow: 0 0 12px rgba(255, 215, 0, 0.8) !important;
+  transform: scale(1.08);
+}
+
+@keyframes DropPulse {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.04); }
+}
+
+.sloty img.slot-item-icon {
+  width: 76%;
+  height: 76%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* DEDYKOWANY INTUICYJNY PASEK GNIAZDA NA GEM POD SLOTEM */
+.slot-gem-bar {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+.socketed-gem-chip {
+  background: rgba(20, 16, 32, 0.95);
+  border: 1px solid #a855f7;
+  border-radius: 3px;
+  padding: 1px 4px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.8rem;
+  color: #e9d5ff;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.socketed-gem-chip:hover {
+  border-color: #ef4444;
+  background: rgba(45, 12, 18, 0.95);
+  color: #fecaca;
+}
+
+.socketed-gem-icon {
+  width: 12px;
+  height: 12px;
+  object-fit: contain;
+}
+
+.socket-remove-x {
+  color: #f87171;
+  font-weight: bold;
+  font-size: 0.75rem;
+  margin-left: 2px;
+}
+
+.empty-gem-socket-btn {
+  background: rgba(12, 14, 24, 0.8);
+  border: 1px dashed rgba(161, 128, 128, 0.5);
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-size: 0.75rem;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.empty-gem-socket-btn:hover {
+  border-color: #ffd700;
+  color: #ffd700;
+  background: rgba(30, 24, 12, 0.9);
+}
+
+.empty-gem-socket-btn.is-locked {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.gem-socket-icon {
+  width: 11px;
+  height: 11px;
+  object-fit: contain;
+}
+
+/* ==========================================================================
+   DOLNY WIERSZ: DOL1 (KRONIKA FABULI)
+   ========================================================================== */
+
+.dol1 {
+  grid-area: dol1;
+  display: flex;
+  flex-direction: column;
   justify-content: flex-end;
+  align-items: flex-start;
+  padding: 1px 2px;
+}
+
+.fabulanapisy {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  width: 100%;
+}
+
+#fabulanapis {
+  opacity: 1;
+  color: #ffd700;
+  text-shadow: 0 0 6px rgba(255, 215, 0, 0.45), 1px 1px 2px #000;
+  word-break: break-word;
+  max-width: 100%;
+  font-size: clamp(0.9rem, 1.05vw, 1.15rem);
+  line-height: 1.15;
+  margin: 0;
+  max-height: 38px;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   DOLNY WIERSZ: DOL2 (STATYSTYKI GRACZA & 10-SLOTOWY PLECAK)
+   ========================================================================== */
+
+.dol2 {
+  grid-area: dol2;
+  color: salmon;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 1px;
+}
+
+/* 10-SLOTOWY PLECAK Z PRZECIĄGANIEM */
+.inventory {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  justify-content: center;
+  gap: clamp(2px, 0.3vw, 4px);
+  width: auto;
+  max-width: 320px;
+  margin: 1px auto 0 auto;
+  box-sizing: border-box;
+}
+
+.inventory-slots {
+  border: 2px solid var(--eqoutline);
+  border-radius: 4px;
+  background-color: rgb(66, 65, 66);
+  width: clamp(28px, 3vw, 38px);
+  aspect-ratio: 1 / 1;
+  height: auto;
+  cursor: pointer;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.inventory-slots:hover {
+  border-color: #ffd700;
+  box-shadow: 0 0 6px rgba(255, 215, 0, 0.4);
+  transform: scale(1.05);
+}
+
+.inv-item {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: grab;
+  position: relative;
+}
+
+.inv-item:active {
+  cursor: grabbing;
+}
+
+.inv-item.is-dragging {
+  opacity: 0.4;
+  transform: scale(0.9);
+}
+
+.inv-item-icon {
+  width: 76%;
+  height: 76%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.affix-indicator {
+  position: absolute;
+  top: 0;
+  left: 2px;
+  font-size: 0.65rem;
+  color: #67e8f9;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.gem-indicator {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  font-size: 0.65rem;
+  color: #ffd700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* PÓŁKA Z KAMIENIAMI WSPARCIA W PLECAKU */
+.gem-shelf {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
   flex-wrap: wrap;
 }
 
+.gem-shelf-label {
+  font-size: 0.85rem;
+  color: #ffd700;
+  line-height: 1;
+}
+
+.gem-bag-slot {
+  width: clamp(20px, 2.2vw, 26px);
+  aspect-ratio: 1 / 1;
+  background: #1e1b2e;
+  border: 1px solid #7c3aed;
+  border-radius: 3px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: grab;
+  box-shadow: 0 0 4px rgba(124, 58, 237, 0.4);
+  transition: transform 0.12s ease;
+}
+
+.gem-bag-slot:hover {
+  transform: scale(1.15);
+  border-color: #a78bfa;
+}
+
+.gem-bag-slot img {
+  width: 75%;
+  height: 75%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 /* ==========================================================================
-   DZIENNIK WALKI (LEDGER)
+   DOLNY WIERSZ: DOL3 (SZYBKIE AKCJE & POTION)
    ========================================================================== */
 
-.combat-log-panel {
-  padding: 14px 20px;
-}
-
-.log-summary {
-  font-family: var(--font-gothic);
-  font-size: 13px;
-  color: var(--gold);
-  cursor: pointer;
-}
-
-.log-content {
-  max-height: 180px;
-  overflow-y: auto;
-  margin-top: 10px;
-  font-size: 12px;
+.dol3 {
+  grid-area: dol3;
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 1px 2px;
+  min-height: 0;
+}
+
+.healthpotion {
+  width: clamp(34px, 3.6vw, 44px);
+  aspect-ratio: 1 / 1;
+  height: auto;
+  border: 2px var(--eqoutline) solid;
+  border-radius: 4px;
+  background-color: rgb(183, 191, 214);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.healthpotion:hover:not(:disabled) {
+  transform: scale(1.08);
+  box-shadow: 0 0 8px rgba(231, 76, 60, 0.6);
+}
+
+.healthpotion:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  filter: grayscale(80%);
+}
+
+.healthpotion img {
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+}
+
+.potion-charges-pill {
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 0.7rem;
+  border-radius: 3px;
+  padding: 0 2px;
+  border: 1px solid #f87171;
+  line-height: 1.1;
+}
+
+.flexicons {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
   gap: 4px;
 }
 
-.log-entry {
-  padding: 3px 6px;
-  border-radius: 3px;
-  background: rgba(0, 0, 0, 0.25);
+.ikonki {
+  border: 2px var(--eqoutline) solid;
+  border-radius: 4px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: clamp(28px, 3vw, 36px);
+  aspect-ratio: 1 / 1;
+  height: auto;
+  background-color: var(--eqbackground);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+  cursor: pointer;
 }
 
-.log-player { color: #86efac; }
-.log-enemy { color: #fca5a5; }
-.log-trigger { color: #fde047; }
-.log-status { color: #fdba74; }
+.ikonki:hover {
+  transform: scale(1.1);
+  border-color: #ffd700;
+}
+
+.ikonki img {
+  width: 65%;
+  height: 65%;
+  object-fit: contain;
+}
 
 /* ==========================================================================
-   TOAST NOTICES & FOOTER
+   TIPPY.JS MOTYW RETRO (.tippy-box[data-theme~="informacja"])
    ========================================================================== */
 
-.rpg-toast-notice {
+.tippy-box[data-theme~="informacja"] {
+  background-color: rgba(14, 16, 26, 0.98);
+  font-family: "VT323", monospace;
+  font-size: 1.2rem;
+  color: #f1f5f9;
+  border: 2px solid #b89114;
+  border-radius: 5px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.9), 0 0 10px rgba(255, 215, 0, 0.35);
+  line-height: 1.15;
+  box-sizing: border-box;
+  max-width: 360px;
+}
+
+.tippy-box[data-theme~="informacja"] .tippy-content {
+  padding: 5px 8px;
+}
+
+.tippy-tooltip-title {
+  font-size: 1.3rem;
+  color: #ffd700;
+  border-bottom: 1px solid rgba(184, 145, 20, 0.4);
+  padding-bottom: 2px;
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tippy-tooltip-desc {
+  color: #cbd5e1;
+  font-size: 1.1rem;
+}
+
+.tippy-tooltip-affix {
+  color: #67e8f9;
+  font-size: 1.05rem;
+  margin-top: 2px;
+}
+
+.tippy-tooltip-gem {
+  color: #c084fc;
+  font-size: 1.05rem;
+  margin-top: 2px;
+  border-top: 1px dashed rgba(192, 132, 252, 0.3);
+  padding-top: 2px;
+}
+
+.tippy-tooltip-hint {
+  color: #94a3b8;
+  font-size: 0.9rem;
+  margin-top: 3px;
+  font-style: italic;
+}
+
+/* ==========================================================================
+   TOAST NOTICES
+   ========================================================================== */
+
+.toast-notice {
   position: fixed;
-  bottom: 24px;
+  bottom: 20px;
   left: 50%;
-  transform: translateX(-50%) translateY(100px);
-  background: rgba(15, 20, 28, 0.95);
+  transform: translateX(-50%) translateY(20px);
+  background: rgba(14, 18, 28, 0.96);
   border: 2px solid var(--gold);
-  color: #fff;
-  padding: 10px 24px;
-  border-radius: 30px;
-  font-family: var(--font-gothic);
-  font-size: 13px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.9), var(--glow-gold);
-  opacity: 0;
+  border-radius: 6px;
+  color: #ffd700;
+  font-family: "VT323", monospace;
+  font-size: 1.35rem;
+  padding: 5px 14px;
+  box-shadow: 0 0 16px rgba(0, 0, 0, 0.9), 0 0 8px rgba(255, 215, 0, 0.35);
   pointer-events: none;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 0;
+  transition: all 0.25s ease-out;
   z-index: 9999;
 }
 
-.rpg-toast-notice.visible {
-  transform: translateX(-50%) translateY(0);
+.toast-notice.visible {
   opacity: 1;
-}
-
-.rpg-footer {
-  text-align: center;
-  font-size: 11px;
-  color: var(--text-muted);
-  padding: 16px 0 24px;
+  transform: translateX(-50%) translateY(0);
 }
 
 /* ==========================================================================
-   RESPONSYWNOŚĆ I SKALOWANIE (MOBILE & TABLET)
+   RESPONSYWNOŚĆ I SKALOWANIE NA MNIEJSZE EKRANY
    ========================================================================== */
 
-@media (max-width: 768px) {
-  .rpg-top-header {
-    flex-direction: column;
-    align-items: stretch;
-    text-align: center;
+@media (max-width: 900px) {
+  body.rpg-body {
+    overflow-y: auto;
+    height: auto;
+    min-height: 100vh;
   }
-
-  .nav-brand {
-    justify-content: space-between;
+  .website {
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
   }
-
-  .rpg-main-container {
-    padding: 12px 10px 60px;
+  .grid {
+    grid-template-areas:
+      "gora1 gora2 gora3"
+      "lewo1 lewo1 prawo3"
+      "main  main  main"
+      "dol1  dol2  dol3";
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: auto auto 1fr auto;
+    height: auto;
+    max-height: none;
+    overflow: visible;
   }
-
-  .rpg-panel {
-    padding: 16px;
+  .Ubrane {
+    flex-direction: row;
+    max-width: 100%;
+    justify-content: flex-end;
   }
-
-  .panel-title {
-    font-size: 20px;
-  }
-
-  .rpg-stats-bar {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .stat-box.floor-box {
-    grid-column: span 2;
-  }
-
-  .arena-turn-header {
-    flex-direction: column;
-    align-items: stretch;
-    text-align: center;
-  }
-
-  .ap-display-wrapper {
-    align-self: center;
-    width: 100%;
-  }
-
-  .enemies-row {
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .rpg-enemy-card {
-    width: 100%;
-  }
-
-  .enemy-sprite-img {
-    width: 140px;
-    height: 140px;
-  }
-
-  .rpg-action-hotbar {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-  }
-
-  .hotbar-action-btn {
-    min-height: 90px;
-    padding: 8px 6px;
-  }
-
-  .action-icon-wrapper {
-    width: 32px;
-    height: 32px;
-  }
-
-  .action-pixel-icon {
-    width: 28px;
-    height: 28px;
-  }
-
-  .action-btn-name {
-    font-size: 11px;
-  }
-
-  .forecast-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .btn-end-turn {
-    width: 100%;
+  .stats {
+    max-width: 100%;
   }
 }

@@ -1,6 +1,6 @@
 # Konstelacje — nowy prototyp
 
-Niezależna gra na branchu `codex/new-combat-prototype`. Nie importuje starego `scripts/app.js`, astrologii ani kalkulatorów starej gry. Współdzieli wyłącznie sprity. Pięć pięter to przekrój pierwszego aktu; 25 pięter to cel, nie obecna zawartość.
+Niezależna gra na branchu `codex/prototype-atmospheric-ui`. Nie importuje starego `scripts/app.js`, astrologii ani kalkulatorów starej gry. Współdzieli wyłącznie assety i klasyczny język wizualny. Obecna wersja to boss rush Aktu I: Stage 1-1 Król Szkieletów, 1-2 Magmowy Kolos, 1-3 Cienisty Gargulec i 1-4 Ignis. Pełne 25 pięter pozostaje celem dalszej wersji.
 
 ## Uruchomienie
 
@@ -24,11 +24,11 @@ Otwórz `http://127.0.0.1:8766/prototype/`. Moduły ES wymagają serwera HTTP; s
 - 4 sloty, każdy jedno gniazdo. Ekwipunek i gemy można zmieniać bezpłatnie poza walką. Kupiony/zdobyty przedmiot trafia do plecaka.
 - 3 konstelacje, po 2 alternatywne keystony. Jeden aktywny na wyprawę. Można wybrać na mapie; wybór jest nieodwracalny do nowej wyprawy.
 - Obronne triggery: najwyżej raz na źródło na rundę, wspólny limit 2. Uruchamia je tylko rzeczywiste pochłonięcie obrażeń przeciwnika. Wyzwolony czar zużywa limit czaru i Manę, działa z 50% siły; nie emituje następnych triggerów. Magia Krwi nie jest automatycznie rzucana.
-- Boss zmienia intencje poniżej połowy HP. Po śmierci bossa następuje nagroda i ekran końca aktu; nie powstaje kolejna walka.
+- Każdy z czterech bossów ma własne statystyki, intencje, tekst wejścia i drugą fazę poniżej połowy HP. Po śmierci zawsze następuje ekran nagrody; kolejna walka wymaga świadomego wejścia z mapy.
 
 ## Kod i dodawanie zawartości
 
-- `data.mjs`: przedmioty, czary, gemy, afiksy, keystony, wrogowie, krzywa siły i szablon mapy. Kolejne piętra dopisuj do `CAMPAIGN.route`, aktualizując `floors`. Wewnętrzna tablica oznacza losowanie jednego rodzaju komnaty z podanej puli.
+- `data.mjs`: przedmioty, czary, gemy, afiksy, keystony, wrogowie, krzywa siły i boss rush. Kolejność bossów jest jawnie zdefiniowana w `CAMPAIGN.bossOrder`, a UI pobiera z tych samych danych nazwę, opis i sprite.
 - `engine.mjs`: czysty stan wyprawy i komendy. Brak DOM, timerów oraz importów ze starej gry. `preview()` wykonuje akcję na kopii stanu tym samym kalkulatorem. PRNG, nagrody, intencje, limity i zasoby są zapisywane.
 - `ui.mjs`: renderuje stan i wysyła komendy; nie oblicza własnych obrażeń. Podgląd obejmuje ręczną akcję, a nie całą następującą po niej turę wrogów.
 - `style.css`: niezależny, przewijalny interfejs desktop/mobile.
@@ -37,7 +37,7 @@ Nowa broń o istniejącym zachowaniu, czar z istniejącymi polami, przeciwnik al
 
 ## Zapis
 
-Klucz `rpg-prototype-v1`, `version: 1`. Zapis po każdej rozstrzygniętej komendzie, dokładnie z RNG i stanem tury. Stare zapisy nie są odczytywane, migrowane ani kasowane. Prototyp ma jeden lokalny slot. Eksport/import, migracje przyszłych wersji oraz odporność na ręcznie uszkodzony zapis pozostają do rozbudowy.
+Klucz `rpg-prototype-v2`, `version: 2`. Zapis po każdej rozstrzygniętej komendzie, dokładnie z RNG i stanem tury. Stare zapisy nie są odczytywane, migrowane ani kasowane. Prototyp ma jeden lokalny slot. Eksport/import i migracje przyszłych wersji pozostają do rozbudowy.
 
 ## Sprawdzenie
 

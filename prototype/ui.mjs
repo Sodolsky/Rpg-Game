@@ -10,11 +10,12 @@ import {
 } from "./data.mjs";
 import * as E from "./engine.mjs";
 
-const SAVE = "rpg-prototype-v1";
+const SAVE = "rpg-prototype-v2";
 let s,
   target = 0,
   selected = "attack",
-  audioMuted = localStorage.getItem("rpg-sound-muted") === "true";
+  audioMuted = localStorage.getItem("rpg-sound-muted") === "true",
+  draggedData = null;
 
 try {
   s = E.restore(localStorage.getItem(SAVE));
@@ -23,6 +24,7 @@ try {
 }
 
 const $ = (q) => document.querySelector(q),
+  $$ = (q) => document.querySelectorAll(q),
   esc = (x) =>
     String(x ?? "").replace(
       /[&<>"']/g,
@@ -37,36 +39,45 @@ const $ = (q) => document.querySelector(q),
     );
 
 const ITEM_ICONS = {
-  sword: "../img/icons/swords/rare/sword_1.png",
-  axe: "../img/icons/swords/legendary/ignis_hammer.png",
-  wand: "../img/icons/staves/rare/staff_1.png",
+  sword: "../img/icons/weapons/swords/rare/sword_1.png",
+  axe: "../img/icons/weapons/swords/ignis_hammer.png",
+  wand: "../img/icons/weapons/staves/rare/staff_1.png",
   shield: "../img/icons/shields/rare/shield_1.png",
   cloak: "../img/icons/armor/rare/armor_1.png",
   plate: "../img/icons/shields/epic/shield_1.png",
   ember: "../img/icons/ui/spellbook.png",
   frost: "../img/icons/ui/spellbook.png",
-  blood: "../img/icons/ui/spellbook.png",
+  blood: "../img/icons/spells/blood_magic.png",
   belt: "../img/icons/potions/healpot.png",
 };
 
 const SPELL_ICONS = {
-  spark: "../img/icons/ui/spark_chaos.png",
-  fireball: "../img/icons/ui/attack_magic.png",
-  frostbolt: "../img/icons/ui/mana.png",
+  spark: "../img/icons/spells/spark.png",
+  fireball: "../img/icons/spells/fireball.png",
+  frostbolt: "../img/icons/spells/splash.png",
   detonate: "../img/icons/ui/spark_chaos.png",
-  blood: "../img/icons/ui/heart.png",
+  blood: "../img/icons/spells/blood_magic.png",
   ward: "../img/icons/shields/rare/shield_1.png",
 };
 
 const GEM_ICONS = {
-  ignite: "../img/icons/ui/attack_magic.png",
+  ignite: "../img/icons/spells/fireball.png",
   echo: "../img/icons/ui/attack_sword.png",
-  chain: "../img/icons/ui/spark_chaos.png",
-  chill: "../img/icons/ui/mana.png",
+  chain: "../img/icons/spells/spark.png",
+  chill: "../img/icons/spells/splash.png",
   riposte: "../img/icons/ui/attack_block.png",
   cast: "../img/icons/ui/spellbook.png",
   focus: "../img/icons/ui/mana.png",
   cleanse: "../img/icons/potions/healpot.png",
+};
+
+const KEYSTONE_ICONS = {
+  furnace: "../img/icons/spells/fireball.png",
+  ash: "../img/icons/ui/spark_chaos.png",
+  bastion: "../img/icons/shields/rare/shield_1.png",
+  counter: "../img/icons/ui/attack_block.png",
+  weave: "../img/icons/ui/mana.png",
+  reservoir: "../img/icons/ui/spellbook.png",
 };
 
 const ROOM_NAMES = {
@@ -75,17 +86,60 @@ const ROOM_NAMES = {
   camp: "Obozowisko",
   shop: "Kupiec",
   event: "Wydarzenie",
-  boss: "Boss (Król Szkieletów)",
+  boss: "Boss etapu",
 };
 
 const ROOM_ICONS = {
-  fight: "⚔️",
-  elite: "👑",
-  camp: "⛺",
-  shop: "⚖️",
-  event: "◇",
-  boss: "☠️",
+  fight: "../img/icons/ui/attack_sword.png",
+  elite: "../img/icons/weapons/swords/ignis_hammer.png",
+  camp: "../img/icons/potions/healpot.png",
+  shop: "../img/icons/ui/shop.png",
+  event: "../img/icons/spells/spark.png",
+  boss: "../img/icons/weapons/swords/rare/sword_1.png",
 };
+
+function getItemIcon(itemId) {
+  if (ITEM_ICONS[itemId]) return ITEM_ICONS[itemId];
+  const item = ITEMS[itemId];
+  if (!item) return "../img/icons/ui/attack_sword.png";
+  if (item.slot === "weapon") return "../img/icons/weapons/swords/rare/sword_1.png";
+  if (item.slot === "defense") return "../img/icons/shields/rare/shield_1.png";
+  if (item.slot === "grimoire") return "../img/icons/ui/spellbook.png";
+  if (item.slot === "belt") return "../img/icons/potions/healpot.png";
+  return "../img/icons/ui/attack_sword.png";
+}
+
+function getSpellIcon(spellId) {
+  return SPELL_ICONS[spellId] || "../img/icons/ui/spellbook.png";
+}
+
+function getGemIcon(gemId) {
+  return GEM_ICONS[gemId] || "../img/icons/ui/spark_chaos.png";
+}
+
+function getKeystoneIcon(kId) {
+  return KEYSTONE_ICONS[kId] || "../img/icons/ui/spark_chaos.png";
+}
+
+function stageNumber() {
+  const value = s.phase === "map" ? s.floor + 1 : s.floor;
+  return Math.max(1, Math.min(value, CAMPAIGN.floors));
+}
+
+function stageBoss(row = s.floor) {
+  return ENEMIES[CAMPAIGN.bossOrder[row]];
+}
+
+function getRoomName(roomType, row) {
+  return roomType === "boss" ? stageBoss(row)?.name || ROOM_NAMES.boss : ROOM_NAMES[roomType] || roomType;
+}
+
+function getRoomIcon(roomType, row) {
+  if (roomType === "boss" && stageBoss(row)?.sprite) {
+    return `../img/enemies/animated/${stageBoss(row).sprite}_idle.png`;
+  }
+  return ROOM_ICONS[roomType] || "../img/icons/ui/attack_sword.png";
+}
 
 function playSound(type) {
   if (audioMuted) return;
@@ -109,7 +163,7 @@ function notify(text) {
   if (!el) return;
   el.textContent = text;
   el.classList.add("visible");
-  setTimeout(() => el.classList.remove("visible"), 3200);
+  setTimeout(() => el.classList.remove("visible"), 2800);
 }
 
 function persist() {
@@ -122,7 +176,7 @@ function persist() {
 
 function getStoryLore() {
   if (s.phase === "won") {
-    return "„Król Szkieletów obraca się w proch. Pradawne wrota pieczętujące niższe poziomy otwierają się z głuchym łomotem. Odniosłeś wielkie zwycięstwo!”";
+    return "„Ignis pada przy wygasającym kowadle. Cztery pieczęcie Aktu I zostały przełamane — boss rush ukończony!”";
   }
   if (s.phase === "dead") {
     return "„Mrok katakumb pochłonął twoje ciało. Zgasła ostatnia iskra nadziei... lecz loch nigdy nie zapomina poległych.”";
@@ -137,185 +191,417 @@ function getStoryLore() {
     return "„Kramik Wędrownego Kupca. 'Witaj śmiertelniku... Złoto jest bezużyteczne w grobie, ale u mnie kupisz za nie przetrwanie i potęgę.' ”";
   }
   if (s.phase === "event") {
-    return "„Krwawy Ołtarz Pradawnych. Pradawne runy płoną szkarłatnym ogniem, domagając się ofiary w zamian za zapomniany relikt.”";
+    return "„Krwawy Ołtarz Pradawnych. Szkarłatne runy płoną pradawnym ogniem, domagając się ofiary z krwi w zamian za zapomniany relikt.”";
   }
   if (s.phase === "combat" && s.combat) {
-    const isBoss = s.combat.enemies.some((e) => e.kind === "boss");
-    const boss = s.combat.enemies.find((e) => e.kind === "boss");
+    const isBoss = s.combat.enemies.some((e) => ENEMIES[e.kind]?.isBoss);
+    const boss = s.combat.enemies.find((e) => ENEMIES[e.kind]?.isBoss);
     if (isBoss && boss) {
-      if (boss.enraged) {
-        return "„'MOJA FURIA ROZSZARPIE TWE KOŚCI!' — Król Szkieletów wpada w morderczy szał, a jego ostrze płonie piekielnym żarem!”";
-      }
-      return "„Tron Kości. 'Kolejny robak przekroczył próg mojego królestwa!' — grzmi Król Szkieletów, unosząc przeklęty oręż!”";
+      const data = ENEMIES[boss.kind];
+      return `„${boss.enraged ? data.phase2Text : data.intro}”`;
     }
     const isElite = s.combat.enemies.some((e) => e.kind === "elite");
     if (isElite) {
       return "„Komnata Przeklętych. Ziemia drży pod kopytami potężnego Egzekutora. W powietrzu unosi się zapach spalenizny i krwi!”";
     }
-    return `„Piętro ${s.floor} Katakumb. Z ciemności korytarza wyłaniają się wrodzy wojownicy. Gotuj broń i przygotuj obronę!”`;
+    return `„Piętro ${s.floor + 1} Katakumb. Z ciemności korytarza wyłaniają się wrodzy wojownicy. Gotuj broń i przygotuj obronę!”`;
   }
-  return `„Wkraczasz na Piętro ${s.floor + 1} Katakumb. Spójrz na mapę i wybierz drogę. Pamiętaj: każdy punkt zdrowia i ładunek mikstury decyduje o przetrwaniu.”`;
+  const nextBoss = stageBoss();
+  return `„Przed tobą Stage 1-${stageNumber()}: ${nextBoss?.name || "nieznany władca"}. HP i ładunki mikstury pozostają z tobą przez cały boss rush.”`;
 }
 
-function renderStoryBanner() {
-  return `
-    <div class="rpg-story-banner" aria-label="Kronika fabuły">
-      <div class="story-ribbon">⚔ KRONIKA WYPRAWY ⚔</div>
-      <h2 class="story-narrative" id="fabulanapis">${esc(getStoryLore())}</h2>
-    </div>
-  `;
-}
+/* ==========================================================================
+   TIPPY.JS TOOLTIP INITIALIZER & HTML HELPERS
+   ========================================================================== */
 
-function stats() {
-  return `
-    <div class="rpg-stats-bar">
-      <div class="stat-box hp-box" title="Punkty Życia (nie odnawiają się po walce)">
-        <img src="../img/icons/ui/heart.png" class="stat-icon" alt="HP" />
-        <div>
-          <span class="stat-label">ZDROWIE</span>
-          <b class="stat-val stat-hp">${s.hp} <em>/ ${s.maxHp}</em></b>
-        </div>
-      </div>
-
-      <div class="stat-box mana-box" title="Mana (odnawia się na początku każdej walki)">
-        <img src="../img/icons/ui/mana.png" class="stat-icon" alt="Mana" />
-        <div>
-          <span class="stat-label">MANA</span>
-          <b class="stat-val stat-mana">${s.mana} <em>/ ${E.maxMana(s)}</em></b>
-        </div>
-      </div>
-
-      <div class="stat-box potion-box" title="Ładunki Pasa (Odnawiane tylko w Obozie i u Kupca)">
-        <img src="../img/icons/potions/healpot.png" class="stat-icon" alt="Pas" />
-        <div>
-          <span class="stat-label">ŁADUNKI PASA</span>
-          <b class="stat-val stat-pot">${s.charges} <em>/ 2</em></b>
-        </div>
-      </div>
-
-      <div class="stat-box gold-box" title="Zgromadzone Yangi / Złoto">
-        <img src="../img/icons/ui/coins.png" class="stat-icon" alt="Złoto" />
-        <div>
-          <span class="stat-label">ZŁOTO</span>
-          <b class="stat-val stat-gold">${s.gold}</b>
-        </div>
-      </div>
-
-      <div class="stat-box floor-box" title="Bieżące piętro wyprawy">
-        <span class="dungeon-roman">🏰</span>
-        <div>
-          <span class="stat-label">PIĘTRO</span>
-          <b class="stat-val stat-floor">${s.floor} <em>/ ${CAMPAIGN.floors}</em></b>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function itemCard(item, extra = "") {
+function itemTooltipHtml(item, isEquipped = false) {
   const d = ITEMS[item.id];
-  const iconSrc = ITEM_ICONS[item.id] || "../img/icons/ui/attack_sword.png";
-  const hasGem = Boolean(item.gem);
-  const gemData = hasGem ? GEMS[item.gem] : null;
+  const iconSrc = getItemIcon(item.id);
+  const affix = item.affix ? AFFIXES[item.affix] : null;
+  const gem = item.gem ? GEMS[item.gem] : null;
 
   return `
-    <article class="rpg-card item-card slot-${d.slot}">
-      <div class="item-header">
-        <div class="item-icon-frame">
-          <img src="${iconSrc}" class="item-pixel-icon" alt="${esc(d.name)}" />
-        </div>
-        <div class="item-titles">
-          <span class="slot-badge">${SLOT_NAMES[d.slot]}</span>
-          <h3 class="item-name">${esc(d.name)}</h3>
-        </div>
+    <div class="tippy-tooltip-title">
+      <img src="${iconSrc}" style="width: 20px; height: 20px; object-fit: contain;">
+      ${esc(d.name)} <small>(${SLOT_NAMES[d.slot]})</small>
+    </div>
+    <div class="tippy-tooltip-desc">${esc(d.description)}</div>
+    ${affix ? `<div class="tippy-tooltip-affix">✦ Afiks: <b>${esc(affix.name)}</b> — ${esc(affix.text)}</div>` : ""}
+    ${gem ? `<div class="tippy-tooltip-gem">💎 Gem: <b>${esc(gem.name)}</b> — ${esc(gem.text)}</div>` : ""}
+    <div class="tippy-tooltip-hint">${isEquipped ? "Założony w rynsztunku" : "Przeciągnij na slot po prawej lub kliknij, aby założyć"}</div>
+  `;
+}
+
+function gemTooltipHtml(gemId) {
+  const g = GEMS[gemId];
+  const iconSrc = getGemIcon(gemId);
+  const slotNames = g.slots.map((s) => SLOT_NAMES[s]).join(", ");
+
+  return `
+    <div class="tippy-tooltip-title">
+      <img src="${iconSrc}" style="width: 20px; height: 20px; object-fit: contain;">
+      ${esc(g.name)} <small>(Kamień Wsparcia)</small>
+    </div>
+    <div class="tippy-tooltip-desc">Pasuje do slotów: <b>${slotNames}</b></div>
+    <div class="tippy-tooltip-gem">Efekt: ${esc(g.text)}</div>
+    <div class="tippy-tooltip-hint">Przeciągnij na pasujący slot lub kliknij, aby osadzić w wolnym gnieździe</div>
+  `;
+}
+
+function initTooltips() {
+  if (typeof window.tippy !== "function") return;
+
+  // Zniszcz stare instancje jeśli istnieją
+  $$("[data-tippy-root]").forEach((el) => el._tippy?.destroy());
+
+  window.tippy("[data-tippy-html]", {
+    allowHTML: true,
+    theme: "informacja",
+    placement: "top",
+    animation: "fade",
+    content(reference) {
+      return reference.getAttribute("data-tippy-html");
+    },
+  });
+
+  window.tippy("[data-tippy-text]", {
+    allowHTML: false,
+    theme: "informacja",
+    placement: "top",
+    animation: "fade",
+    content(reference) {
+      return reference.getAttribute("data-tippy-text");
+    },
+  });
+}
+
+/* ==========================================================================
+   RENDERERY OBSZARÓW SIATKI .grid
+   ========================================================================== */
+
+function renderGora1() {
+  const currentFloor = s.floor;
+  let ballsHtml = "";
+  for (let i = 0; i < CAMPAIGN.floors; i++) {
+    if (i < currentFloor) {
+      ballsHtml += '<div class="kolka wypelnione" data-tippy-text="Piętro ukończone"></div>';
+    } else if (i === currentFloor) {
+      ballsHtml += '<div class="kolka kolorowekolka" data-tippy-text="Bieżące piętro lochu"></div>';
+    } else {
+      ballsHtml += '<div class="kolka" data-tippy-text="Nadchodzące piętro"></div>';
+    }
+  }
+
+  return `
+    <div class="gora1">
+      <span class="stage">Stage: 1-${stageNumber()}</span>
+      <span class="goldamount" data-tippy-text="Posiadane Yangi (waluta do zakupów u Wędrownego Kupca)">
+        <img src="../img/icons/ui/coins.png" alt="Złoto" />
+        ${s.gold} Yangów
+      </span>
+      <div class="flexballs" data-tippy-text="Postęp 4 walk z bossami Aktu I">
+        ${ballsHtml}
       </div>
-      <p class="item-desc">${esc(d.description)}</p>
-      ${
-        item.affix
-          ? `<div class="affix-badge">
-               <span class="affix-title">✦ ${esc(AFFIXES[item.affix].name)}</span>
-               <span class="affix-text">${esc(AFFIXES[item.affix].text)}</span>
-             </div>`
-          : ""
-      }
-      <div class="gem-socket ${hasGem ? "socket-filled" : "socket-empty"}">
+    </div>
+  `;
+}
+
+function renderGora2() {
+  if (s.phase === "combat" && s.combat) {
+    const activeEnemy = s.combat.enemies.find((e) => e.id === target) || s.combat.enemies.find((e) => e.hp > 0);
+    const intent = activeEnemy ? E.intent(activeEnemy) : null;
+    const intentIcon = intent?.burn
+      ? "../img/icons/spells/fireball.png"
+      : intent?.block
+      ? "../img/icons/ui/attack_block.png"
+      : "../img/icons/ui/attack_sword.png";
+
+    return `
+      <div class="gora2">
+        <div class="fight-grid">
+          <img src="../img/icons/ui/heart.png" class="obrazkistats" alt="HP" />
+          <span class="hp2">${activeEnemy ? `${activeEnemy.hp} / ${activeEnemy.maxHp}` : "0 / 0"}</span>
+          <img src="../img/icons/ui/attack_sword.png" class="obrazkistats" alt="Atak" />
+          <span class="atak2">${intent?.damage ? `${intent.damage} DMG` : intent?.block ? `${intent.block} BLK` : "Specjalny"}</span>
+        </div>
+        <div id="EnemyBadge" class="enemy-badge">
+          ${activeEnemy ? `${activeEnemy.enraged ? "🔥 WŚCIEKŁY " : ""}${esc(activeEnemy.name)}` : "Pole Bitwy"}
+        </div>
         ${
-          hasGem
-            ? `<div class="gem-content">
-                 <img src="${GEM_ICONS[item.gem] || "../img/icons/ui/spark_chaos.png"}" class="gem-pixel-icon" alt="Gem" />
-                 <div>
-                   <b>${esc(gemData.name)}</b>
-                   <small>${esc(gemData.text)}</small>
-                 </div>
+          intent
+            ? `<div id="solo-enemy-intent" class="enemy-intent-badge" data-tippy-text="Zamierzenie przeciwnika na koniec tej tury: ${esc(intent.name)}">
+                 <img src="${intentIcon}" class="intent-icon-img" alt="Intent" />
+                 <span>${esc(intent.name)}</span>
+                 ${intent.damage ? `<span class="intent-val">⚔ ${intent.damage}</span>` : ""}
+                 ${intent.block ? `<span class="intent-blk">🛡 ${intent.block}</span>` : ""}
+                 ${intent.burn ? `<span class="intent-val">🔥 ${intent.burn}</span>` : ""}
+                 ${activeEnemy.chill && intent.damage ? `<small>[Chill -30%]</small>` : ""}
                </div>`
-            : `<div class="empty-socket-label">○ Puste gniazdo wsparcia</div>`
+            : ""
         }
       </div>
-      ${extra}
-    </article>
-  `;
-}
-
-function rewardCard(r, index, shop = false) {
-  if (!r) return '<article class="rpg-card reward-card empty">Wykupione</article>';
-  const isGem = r.type === "gem";
-  const data = isGem ? GEMS[r.id] : ITEMS[r.id];
-  const iconSrc = isGem
-    ? GEM_ICONS[r.id] || "../img/icons/ui/spark_chaos.png"
-    : ITEM_ICONS[r.id] || "../img/icons/ui/attack_sword.png";
-
-  return `
-    <article class="rpg-card reward-card ${isGem ? "gem-reward" : "gear-reward"}">
-      <div class="reward-header">
-        <div class="reward-icon-frame">
-          <img src="${iconSrc}" class="reward-pixel-icon" alt="${esc(data.name)}" />
-        </div>
-        <div>
-          <span class="slot-badge">${isGem ? "KAMIEŃ WSPARCIA" : SLOT_NAMES[data.slot]}</span>
-          <h3 class="reward-name">${esc(data.name)}</h3>
-        </div>
-      </div>
-      <p class="reward-desc">${esc(data.text || data.description)}</p>
-      ${r.affix ? `<div class="affix-badge"><span class="affix-title">✦ ${esc(AFFIXES[r.affix].name)}</span><span class="affix-text">${esc(AFFIXES[r.affix].text)}</span></div>` : ""}
-      <button type="button" class="rpg-btn btn-gold ${shop && s.gold < 35 ? "disabled" : ""}" data-${shop ? "buy" : "reward"}="${index}" ${shop && s.gold < 35 ? "disabled" : ""}>
-        ${shop ? "Kup (35 Yangów)" : "Wybierz nagrodę"}
-      </button>
-    </article>
-  `;
-}
-
-function renderApOrbs(ap) {
-  const orbs = [];
-  for (let i = 0; i < 3; i++) {
-    const active = i < ap;
-    orbs.push(
-      `<span class="ap-orb ${active ? "active" : "spent"}" title="${active ? "Gotowy punkt akcji" : "Wykorzystany punkt akcji"}">◆</span>`
-    );
+    `;
   }
-  return orbs.join("");
+
+  const roomTitle =
+    s.phase === "map"
+      ? "🗺️ AKT I · PRÓBA CZTERECH WŁADCÓW"
+      : s.phase === "reward"
+      ? "🏆 ZWYCIĘSTWO W BITWIE"
+      : s.phase === "camp"
+      ? "⛺ SPOKOJNE OBOZOWISKO"
+      : s.phase === "shop"
+      ? "⚖️ KRAMIK WĘDROWNEGO KUPCA"
+      : s.phase === "event"
+      ? "🩸 KRWAWY OŁTARZ"
+      : s.phase === "won"
+      ? "👑 TRIUMF WYPRAWY"
+      : "☠️ KLĘSKA W KATAKUMBACH";
+
+  return `
+    <div class="gora2">
+      <div class="fight-grid">
+        <span style="color: #ffd700; font-size: 1.35rem;">${roomTitle}</span>
+      </div>
+      <div id="EnemyBadge" class="enemy-badge">Stage 1-${stageNumber()}</div>
+    </div>
+  `;
 }
 
-function map() {
+function renderGora3() {
   return `
-    <section class="rpg-panel map-panel">
-      <div class="panel-header">
-        <span class="panel-eyebrow">AKT I · DROGA DO TRONU</span>
-        <h1 class="panel-title">Wybierz kolejną komnatę</h1>
+    <div class="gora3">
+      <div class="turninfo" data-tippy-text="Twoja Mana — odnawia się w pełni na początku każdej walki">
+        <span>Mana: <b>${s.mana} / ${E.maxMana(s)}</b></span>
+        <img src="../img/icons/ui/mana.png" alt="Mana" />
       </div>
-      <p class="panel-subtitle">Zdrowie i ładunki pasa przenoszą się między piętrami. Elity dają sowite nagrody, a w Obozie zregenerujesz siły.</p>
-      
-      <div class="dungeon-map-route">
+      <div class="top-actions-row">
+        <button type="button" id="toggle-audio" class="retro-top-btn" data-tippy-text="Wycisz / Włącz efekty dźwiękowe">
+          <img src="../img/mute.svg" class="btn-pixel-icon" alt="Audio" />
+          ${audioMuted ? "Dźwięk: Wył" : "Dźwięk: Wł"}
+        </button>
+        <button type="button" id="new-run" class="retro-top-btn" data-tippy-text="Zresetuj obecną wyprawę i rozpocznij nową">
+          <img src="../img/icons/ui/anvil.png" class="btn-pixel-icon" alt="Nowa gra" />
+          Nowa Gra
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderLewo1() {
+  const k = KEYSTONES[s.keystone];
+  const ap = s.combat ? s.combat.ap : 3;
+  const kIcon = s.keystone ? getKeystoneIcon(s.keystone) : "";
+
+  return `
+    <div class="lewo1">
+      <div class="stats">
+        <span class="statystyki-header" data-tippy-text="Panel statystyk i punktów akcji bohatera">
+          <img src="../img/icons/ui/sheet.png" class="stat-header-icon" alt="Karta" />
+          Statystyki
+        </span>
+
+        <span class="staty" data-tippy-text="Punkty Życia bohatera. Nie odnawiają się po walce — lecz się w Obozie lub miksturą!">
+          <img src="../img/icons/ui/heart.png" alt="Zdrowie" />
+          <span class="statynr">Zdrowie: <b>${s.hp} / ${s.maxHp}</b></span>
+        </span>
+
+        <span class="staty" data-tippy-text="Zasób Many — wykorzystywany przez zaklęcia z grimuaru.">
+          <img src="../img/icons/ui/mana.png" alt="Mana" />
+          <span class="statynr">Mana: <b>${s.mana} / ${E.maxMana(s)}</b></span>
+        </span>
+
+        <span class="staty" data-tippy-text="Ładunki mikstury leczniczej w pasie. Odnawiane w Obozie lub u Kupca.">
+          <img src="../img/icons/potions/healpot.png" alt="Pas" />
+          <span class="statynr">Pas: <b>${s.charges} / 2</b></span>
+        </span>
+
+        <span class="staty" data-tippy-text="Zgromadzone Yangi (złoto).">
+          <img src="../img/icons/ui/coins.png" alt="Złoto" />
+          <span class="statynr">Złoto: <b>${s.gold}</b></span>
+        </span>
+
+        <div class="ap-panel-section" data-tippy-text="System 3 Punktów Akcji (PA). Każdy atak, obrona lub czar zużywa 1 lub 2 PA. Wydanie ostatniego PA kończy twoją turę.">
+          <span class="ap-header">PUNKTY AKCJI (3 PA)</span>
+          <div class="ap-crystals-row">
+            <span class="ap-crystal ${ap >= 1 ? "active" : ""}">◆</span>
+            <span class="ap-crystal ${ap >= 2 ? "active" : ""}">◆</span>
+            <span class="ap-crystal ${ap >= 3 ? "active" : ""}">◆</span>
+          </div>
+          <span class="ap-digits">${ap} / 3 PA</span>
+        </div>
+
+        ${
+          k
+            ? `
+          <div class="keystone-sidebar-badge" data-tippy-html="<b>${esc(k.name)} (${esc(k.path)})</b><br>${esc(k.text)}">
+            <b>
+              <img src="${kIcon}" class="keystone-pixel-icon" alt="${esc(k.name)}" />
+              ${esc(k.name)}
+            </b>
+            <small>${esc(k.path)}: ${esc(k.text)}</small>
+          </div>
+        `
+            : `
+          <div class="keystone-sidebar-badge" style="color: #94a3b8;">
+            <small>Wybierz Keystone na mapie</small>
+          </div>
+        `
+        }
+      </div>
+    </div>
+  `;
+}
+
+function renderCombatArena() {
+  const c = s.combat;
+  if (!c.enemies.some((e) => e.id === target && e.hp > 0)) {
+    target = c.enemies.find((e) => e.hp > 0)?.id ?? 0;
+  }
+
+  const activeEnemy = c.enemies.find((e) => e.id === target) || c.enemies[0];
+  const d = ENEMIES[activeEnemy.kind];
+  const isBoss = Boolean(d.isBoss);
+  const spriteSrc = `../img/enemies/animated/${d.sprite}_idle.png`;
+
+  const grimoireSpells = ITEMS[s.equipment.grimoire.id].spells;
+
+  const actions = [
+    ["attack", getItemIcon(s.equipment.weapon.id), "Atak Bronią", ITEMS[s.equipment.weapon.id].description, "Spacja"],
+    [grimoireSpells[0], getSpellIcon(grimoireSpells[0]), SPELLS[grimoireSpells[0]].name, SPELLS[grimoireSpells[0]].text, "1"],
+    [grimoireSpells[1], getSpellIcon(grimoireSpells[1]), SPELLS[grimoireSpells[1]].name, SPELLS[grimoireSpells[1]].text, "2"],
+    ["defend", getItemIcon(s.equipment.defense.id), "Obrona", ITEMS[s.equipment.defense.id].description, "B"],
+    ["potion", "../img/icons/potions/healpot.png", "Mikstura Zdrowia", "Leczy 50% Max HP. Koszt: 1 PA, 1 ładunek. Raz na walkę.", "H"],
+    ["meditate", "../img/icons/spells/meditation.png", "Medytacja", "Odzyskaj 2 Many. Koszt: 1 PA, 0 Many. Raz na turę.", "3"],
+    ["end", "../img/icons/ui/sheet.png", "Zakończ Turę", "Oddaj inicjatywę potworowi i rozpocznij nową turę z 3 PA.", "Enter"],
+  ];
+
+  const p = E.preview(s, selected, target);
+
+  return `
+    <main class="blok-walki">
+      <!-- Scena potwora z dyskretnym paskiem HP pod spodem -->
+      <div class="arena-center-stage">
+        ${
+          c.enemies.length > 1
+            ? `
+          <div style="display: flex; gap: 6px; margin-bottom: 2px;">
+            ${c.enemies
+              .map(
+                (e) => `
+              <button type="button" class="retro-top-btn ${e.id === target ? "active" : ""}" data-target="${e.id}" ${e.hp <= 0 ? "disabled" : ""}>
+                ${e.hp <= 0 ? "☠️" : "🎯"} ${esc(e.name)} (${e.hp} HP)
+              </button>
+            `,
+              )
+              .join("")}
+          </div>
+        `
+            : ""
+        }
+
+        <img class="obrazki is-animated ${isBoss ? "is-boss" : ""}" src="${spriteSrc}" alt="${esc(activeEnemy.name)}" />
+
+        <div class="enemy-hud-container">
+          <div class="enemy-hp-track" data-tippy-text="Zdrowie potwora: ${activeEnemy.hp} / ${activeEnemy.maxHp} HP">
+            <div class="enemy-hp-fill" style="width: ${Math.max(0, Math.min(100, (100 * activeEnemy.hp) / activeEnemy.maxHp))}%"></div>
+          </div>
+
+          <div class="enemy-status-chips">
+            ${activeEnemy.armor ? `<span class="status-chip armor" data-tippy-text="Stały Pancerz: redukuje każde trafienie bezpośrednie o ${activeEnemy.armor}"><img src="../img/icons/shields/rare/shield_1.png" alt="Pancerz" />${activeEnemy.armor}</span>` : ""}
+            ${activeEnemy.block ? `<span class="status-chip block" data-tippy-text="Aktywny Blok: pochłania do ${activeEnemy.block} nadchodzących obrażeń"><img src="../img/icons/ui/attack_block.png" alt="Blok" />${activeEnemy.block}</span>` : ""}
+            ${activeEnemy.burn ? `<span class="status-chip burn" data-tippy-text="Podpalenie: zadaje ${activeEnemy.burn.damage} obrażeń na turę przez ${activeEnemy.burn.turns}t. Omija pancerz i blok!"><img src="../img/icons/spells/fireball.png" alt="Ogień" />${activeEnemy.burn.damage}/t</span>` : ""}
+            ${activeEnemy.chill ? `<span class="status-chip chill" data-tippy-text="Chill: następny atak tego wroga zada o 30% mniej obrażeń"><img src="../img/icons/spells/splash.png" alt="Chill" />-30%</span>` : ""}
+          </div>
+        </div>
+      </div>
+
+      <!-- Wskaźnik obrony gracza w tej turze -->
+      <div class="player-defense-ribbon" data-tippy-text="Twój Blok sumuje się i pochłania ciosy potwora. Zanika z początkiem twojej kolejnej tury.">
+        <img src="../img/icons/ui/attack_block.png" style="width: 16px; height: 16px; object-fit: contain;" alt="Blok" />
+        Twój Blok: <b>${c.block}</b>
+        ${c.burn ? ` | <span style="color: #f97316; display: inline-flex; align-items: center; gap: 2px;"><img src="../img/icons/spells/fireball.png" style="width: 13px; height: 13px; vertical-align: middle;" alt="Ogień" />Podpalenie na tobie: ${c.burn.damage}/t (${c.burn.turns}t)</span>` : ""}
+        ${c.riposte ? ` | <span style="color: #60a5fa; display: inline-flex; align-items: center; gap: 2px;"><img src="../img/icons/ui/attack_sword.png" style="width: 13px; height: 13px; vertical-align: middle;" alt="Miecz" />Kontratak: +${c.riposte} DMG</span>` : ""}
+      </div>
+
+      <!-- Czysty, okrągły hotbar akcji (.ataki) bez zaśmiecających napisów wewnątrz kółek -->
+      <div class="ataki">
+        ${actions
+          .map(([id, iconSrc, name, desc, hotkey]) => {
+            if (id === "end") {
+              return `
+                <div class="akcjawalka" id="AkcjaKoniecTury" data-end
+                     data-tippy-html="<b>Zakończ Turę [Enter]</b><br>Oddaj ruch przeciwnikowi i rozpocznij nową turę z 3 PA.">
+                  <span class="action-hotkey-badge">[Enter]</span>
+                  <img src="../img/icons/ui/sheet.png" class="akcjaobrazki" alt="Koniec Tury" />
+                </div>
+              `;
+            }
+
+            const a = E.actionInfo(s, id);
+            const isSelected = selected === id;
+            const isDisabled = Boolean(a.reason);
+            const tipHtml = `
+              <div class="tippy-tooltip-title"><img src="${iconSrc}" style="width: 18px; height: 18px; object-fit: contain;"> ${esc(name)} [${hotkey}]</div>
+              <div class="tippy-tooltip-desc">${esc(desc)}</div>
+              <div class="tippy-tooltip-hint">Koszt: <b>${a.ap} PA</b>${a.mana ? `, <b>${a.mana} Many</b>` : ""}${a.hp ? `, <b>${a.hp} HP</b>` : ""}${a.reason ? `<br><span style="color: #f87171;">⚠️ Niedostępne: ${a.reason}</span>` : ""}</div>
+            `;
+
+            return `
+              <div class="akcjawalka ${isSelected ? "selected" : ""} ${isDisabled ? "disabled" : ""}"
+                   data-action="${id}"
+                   data-tippy-html="${esc(tipHtml)}">
+                <span class="action-hotkey-badge">[${hotkey}]</span>
+                <img src="${iconSrc}" class="akcjaobrazki" alt="${esc(name)}" />
+                ${a.mana ? `<span class="action-cost-badge">${a.mana}M</span>` : ""}
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+
+      <!-- Kompaktowy pasek prognozy akcji -->
+      <div class="forecast-box">
+        <span class="forecast-header" id="forecast-label">🎯 PODGLĄD: ${esc(E.actionInfo(s, selected).name || selected)}</span>
+        <div id="forecast-text">${esc(p.text)}</div>
+      </div>
+
+      <!-- Zwięzły dziennik bitwy -->
+      <details class="combat-ledger-details">
+        <summary>📜 Dziennik bitwy (${s.log.length} wpisów)</summary>
+        <div class="combat-ledger-list">
+          ${s.log.map((r) => `<div class="combat-ledger-row ${r.type}">${esc(r.text)}</div>`).join("")}
+        </div>
+      </details>
+    </main>
+  `;
+}
+
+function renderMap() {
+  return `
+    <main class="map-view-container">
+      <div class="map-route-card">
+        <h2 class="map-card-header">
+          <img src="../img/icons/ui/attack_sword.png" style="width: 20px; height: 20px;" alt="Miecz" />
+          WYBIERZ KOLEJNĄ PRÓBĘ AKTU I
+        </h2>
+        <p style="text-align: center; color: #94a3b8; font-size: 1.05rem; margin: 0;">
+          Pokonaj kolejno: Króla Szkieletów, Magmowego Kolosa, Cienistego Gargulca i Ignisa. HP oraz ładunki przechodzą między walkami.
+        </p>
+
         ${s.map
           .map((nodes, row) => `
-            <div class="floor-row ${row === s.floor ? "floor-current" : ""} ${row < s.floor ? "floor-completed" : ""}">
-              <div class="floor-badge">PIĘTRO ${row + 1}</div>
-              <div class="floor-nodes">
+            <div class="floor-row ${row === s.floor ? "current-floor" : ""} ${row < s.floor ? "completed-floor" : ""}">
+              <span class="floor-row-title">STAGE 1-${row + 1}</span>
+              <div class="floor-nodes-list">
                 ${nodes
                   .map((n, i) => `
-                    <button type="button" data-room="${i}" ${row !== s.floor ? "disabled" : ""} class="rpg-node node-${n}">
-                      <span class="node-icon">${ROOM_ICONS[n] || "⚔"}</span>
-                      <span class="node-name">${ROOM_NAMES[n] || n}</span>
-                      ${row < s.floor && s.visited[row]?.type === n ? ' <span class="node-checked">✓</span>' : ""}
+                    <button type="button" class="node-btn" data-room="${i}" ${row !== s.floor ? "disabled" : ""}
+                            data-tippy-text="Przeciwnik: ${getRoomName(n, row)}">
+                      <img src="${getRoomIcon(n, row)}" class="node-icon-img" alt="${getRoomName(n, row)}" />
+                      <span>${getRoomName(n, row)}</span>
+                      ${row < s.floor && s.visited[row]?.type === n ? " ✓" : ""}
                     </button>
                   `)
                   .join("")}
@@ -324,425 +610,551 @@ function map() {
           `)
           .join("")}
       </div>
-    </section>
 
-    ${
-      !s.keystone
-        ? `
-        <section class="rpg-panel keystone-selection">
-          <div class="panel-header">
-            <span class="panel-eyebrow">MISTRZOSTWO ASTROLOGII</span>
-            <h2 class="panel-title">Wybierz jeden Keystone swojego buildu</h2>
-          </div>
-          <p class="panel-subtitle">Jeden aktywny keystone na wyprawę. Kształtuje reguły ekonomii PA i synergie gemów.</p>
-          <div class="keystones-grid">
+      ${
+        !s.keystone
+          ? `
+        <div class="keystone-prompt-box">
+          <h3 style="color: #ffd700; font-size: 1.35rem; margin-bottom: 2px;">
+            ⭐ WYBIERZ KEYSTONE ASTROLOGII (1 NA WYPRAWĘ)
+          </h3>
+          <p style="color: #94a3b8; font-size: 1.05rem; margin-bottom: 4px;">Kształtuje reguły ekonomii 3 PA i synergie kamieni wsparcia.</p>
+          <div class="keystones-options-grid">
             ${Object.entries(KEYSTONES)
               .map(
                 ([id, k]) => `
-                <article class="rpg-card keystone-card">
-                  <div class="keystone-header">
-                    <span class="keystone-path">${esc(k.path)}</span>
-                    <h3 class="keystone-name">${k.icon} ${esc(k.name)}</h3>
+                <div class="keystone-choice-card" data-key="${id}"
+                     data-tippy-html="<b>${esc(k.name)} (${esc(k.path)})</b><br>${esc(k.text)}">
+                  <div class="keystone-choice-title">
+                    <img src="${getKeystoneIcon(id)}" alt="${esc(k.name)}" />
+                    ${esc(k.name)}
                   </div>
-                  <p class="keystone-desc">${esc(k.text)}</p>
-                  <button type="button" class="rpg-btn btn-gold" data-key="${id}">Przyjmij konstelację</button>
-                </article>
-              `
+                  <div class="keystone-choice-desc">${esc(k.text)}</div>
+                  <button type="button" class="retro-top-btn" data-key="${id}" style="width: 100%; justify-content: center;">Przyjmij konstelację</button>
+                </div>
+              `,
               )
               .join("")}
           </div>
-        </section>
+        </div>
       `
-        : ""
-    }
+          : ""
+      }
+    </main>
   `;
 }
 
-function combat() {
-  const c = s.combat;
-  if (!c.enemies.some((e) => e.id === target && e.hp > 0)) {
-    target = c.enemies.find((e) => e.hp > 0)?.id;
-  }
-
-  const actions = [
-    ["attack", ITEM_ICONS[s.equipment.weapon.id] || "../img/icons/ui/attack_sword.png", "Atak", ITEMS[s.equipment.weapon.id].description, "Spacja"],
-    ["defend", ITEM_ICONS[s.equipment.defense.id] || "../img/icons/ui/attack_block.png", "Obrona", ITEMS[s.equipment.defense.id].description, "B"],
-    ...ITEMS[s.equipment.grimoire.id].spells.map((id, idx) => [
-      id,
-      SPELL_ICONS[id] || "../img/icons/ui/spellbook.png",
-      SPELLS[id].name,
-      SPELLS[id].text,
-      String(idx + 1),
-    ]),
-    ["meditate", "../img/icons/spells/meditation.png", "Medytacja", "Odzyskaj 2 Many. Koszt: 1 PA, 0 Many. Raz na turę.", "3"],
-    ["potion", "../img/icons/potions/healpot.png", "Mikstura", "Leczy 50% Max HP. Koszt: 1 PA, 1 ładunek. Raz na walkę.", "H"],
-  ];
-
-  const p = E.preview(s, selected, target);
-
-  return `
-    <section class="rpg-panel arena-panel">
-      <!-- Pasek stanu tury i AP -->
-      <div class="arena-turn-header">
-        <div class="turn-indicator">
-          <span class="turn-eyebrow">TURA GRACZA #${c.turn}</span>
-          <h1 class="turn-title">Twoja kolej na działanie</h1>
-        </div>
-
-        <div class="ap-display-wrapper">
-          <span class="ap-title">PUNKTY AKCJI</span>
-          <div class="ap-orbs-container">
-            ${renderApOrbs(c.ap)}
-          </div>
-          <span class="ap-digits">${c.ap} / 3 PA</span>
-        </div>
-      </div>
-
-      <!-- Scena z potworami -->
-      <div class="battle-stage">
-        <div class="enemies-row">
-          ${c.enemies
-            .map((e) => {
-              const i = E.intent(e);
-              const d = ENEMIES[e.kind];
-              const isTarget = e.id === target;
-              const isDead = e.hp <= 0;
-              const spriteSrc = `../img/enemies/animated/${d.sprite}_idle.png`;
-
-              return `
-                <button type="button" class="rpg-enemy-card ${isTarget ? "is-target" : ""} ${isDead ? "is-dead" : ""}" data-target="${e.id}" ${isDead ? "disabled" : ""}>
-                  <div class="enemy-intent-bubble">
-                    <span class="intent-dmg">${i.damage ? "⚔ " + i.damage : "🛡 " + i.block}${i.burn ? " 🔥" + i.burn : ""}</span>
-                    <span class="intent-label">${esc(i.name)}${e.chill && i.damage ? ` (Chill: ${Math.round(i.damage * 0.7)})` : ""}</span>
-                  </div>
-
-                  <div class="enemy-pedestal">
-                    <img src="${spriteSrc}" class="enemy-sprite-img" alt="${esc(e.name)}" />
-                  </div>
-
-                  <h3 class="enemy-name">${esc(e.name)}${e.enraged ? ' <span class="enrage-tag">FURIA</span>' : ""}</h3>
-                  
-                  <div class="enemy-hp-bar">
-                    <div class="hp-fill" style="width: ${Math.max(0, Math.min(100, (100 * e.hp) / e.maxHp))}%"></div>
-                  </div>
-                  <div class="enemy-hp-text">${e.hp} / ${e.maxHp} HP</div>
-
-                  <div class="enemy-defense-pills">
-                    <span class="pill pill-armor">🛡 ${e.armor} Pancerza</span>
-                    <span class="pill pill-block">🧱 ${e.block} Bloku</span>
-                    ${e.burn ? `<span class="pill pill-burn">🔥 ${e.burn.damage}/t (${e.burn.turns}t)</span>` : ""}
-                    ${e.chill ? '<span class="pill pill-chill">❄ Chill −30%</span>' : ""}
-                  </div>
-                </button>
-              `;
-            })
-            .join("")}
-        </div>
-      </div>
-
-      <!-- Wskaźnik obrony gracza w tej turze -->
-      <div class="player-active-defense">
-        <span class="defense-badge">🛡️ Twój Aktywny Blok: <b>${c.block}</b> (zanika na początku twojej kolejnej tury)</span>
-        ${c.burn ? `<span class="defense-badge badge-burn">🔥 Podpalenie na tobie: ${c.burn.damage}/turę (${c.burn.turns}t)</span>` : ""}
-        ${c.riposte ? `<span class="defense-badge badge-riposte">↩ Przygotowany Kontratak: +${c.riposte} DMG</span>` : ""}
-      </div>
-
-      <!-- Pasek Akcji (Hotbar) -->
-      <div class="rpg-action-hotbar">
-        ${actions
-          .map(([id, iconSrc, name, desc, hotkey]) => {
-            const a = E.actionInfo(s, id);
-            const isSelected = selected === id;
-            const isDisabled = Boolean(a.reason);
-
-            return `
-              <button type="button" class="hotbar-action-btn ${isSelected ? "is-selected" : ""} ${isDisabled ? "is-disabled" : ""}" data-action="${id}" ${isDisabled ? "disabled" : ""} title="${esc(desc)}${a.reason ? " · " + a.reason : ""}">
-                <div class="btn-top-info">
-                  <span class="hotkey-hint">[${hotkey}]</span>
-                  <span class="ap-cost-pill">${a.ap} PA</span>
-                </div>
-                <div class="action-icon-wrapper">
-                  <img src="${iconSrc}" class="action-pixel-icon" alt="${esc(name)}" />
-                </div>
-                <b class="action-btn-name">${esc(name)}</b>
-                <div class="cost-badges">
-                  ${a.mana ? `<span class="cost-mana">🔷 ${a.mana} M</span>` : ""}
-                  ${a.hp ? `<span class="cost-hp">♥ ${a.hp} HP</span>` : ""}
-                </div>
-                ${a.reason ? `<span class="action-disabled-reason">${esc(a.reason)}</span>` : ""}
-              </button>
-            `;
-          })
-          .join("")}
-      </div>
-
-      <!-- Pasek prognozy / Tactical Forecast -->
-      <div class="rpg-forecast-box">
-        <div class="forecast-header">
-          <span class="forecast-title" id="forecast-label">🎯 PODGLĄD AKCJI: ${esc(E.actionInfo(s, selected).name || selected)}</span>
-          <span class="forecast-hint">Wskazówka: Ostatni wydany punkt PA automatycznie zakończy turę.</span>
-        </div>
-        <p class="forecast-body" id="forecast-text">${esc(p.text)}</p>
-      </div>
-
-      <div class="arena-footer-controls">
-        <button type="button" class="rpg-btn btn-end-turn" data-end>Zakończ turę teraz ➔</button>
-      </div>
-    </section>
-  `;
-}
-
-function rooms() {
+function renderRooms() {
   if (s.phase === "reward") {
     return `
-      <section class="rpg-panel reward-panel">
-        <div class="panel-header">
-          <span class="panel-eyebrow">ZWYCIĘSTWO W WALCE</span>
-          <h1 class="panel-title">${s.floor === 5 ? "Król Szkieletów Poległ!" : "Zbierz nagrodę z pola bitwy"}</h1>
+      <main class="map-view-container">
+        <div class="room-dialog-box">
+          <h2 class="room-dialog-title">
+            <img src="../img/icons/ui/coins.png" style="width: 24px; height: 24px;" alt="Puchar" />
+            ZWYCIĘSTWO! WYBIERZ NAGRODĘ
+          </h2>
+          <p class="room-dialog-desc">Wybierz jeden rynsztunek lub kamień wsparcia do swojego plecaka:</p>
+          <div class="room-options-grid">
+            ${s.reward
+              .map((r, i) => {
+                if (!r) return "";
+                const isGem = r.type === "gem";
+                const data = isGem ? GEMS[r.id] : ITEMS[r.id];
+                const iconSrc = isGem
+                  ? getGemIcon(r.id)
+                  : getItemIcon(r.id);
+
+                return `
+                  <button type="button" class="room-choice-card" data-reward="${i}"
+                          data-tippy-text="Kliknij, aby dodać ${data.name} do ekwipunku">
+                    <img src="${iconSrc}" class="choice-icon-img" alt="${esc(data.name)}" />
+                    <b style="color: #ffd700;">${isGem ? "💎 " : ""}${esc(data.name)}</b>
+                    <small style="color: #cbd5e1;">${esc(data.text || data.description)}</small>
+                    ${r.affix ? `<span style="color: #67e8f9; font-size: 0.9em;">✦ ${esc(AFFIXES[r.affix].name)}</span>` : ""}
+                  </button>
+                `;
+              })
+              .join("")}
+          </div>
+          <div>
+            <button type="button" class="retro-top-btn" data-reward="-1">
+              <img src="../img/icons/ui/attack_sword.png" class="btn-pixel-icon" alt="" />
+              Pomiń nagrodę ➔
+            </button>
+          </div>
         </div>
-        <p class="panel-subtitle">Wybierz jeden przedmiot lub gem wsparcia. Nowe przedmioty trafiają do twojego ekwipunku.</p>
-        <div class="rewards-grid">
-          ${s.reward.map((r, i) => rewardCard(r, i)).join("")}
-        </div>
-        <div class="panel-footer-actions">
-          <button type="button" class="rpg-btn btn-small" data-reward="-1">Pomiń nagrodę</button>
-        </div>
-      </section>
+      </main>
     `;
   }
 
   if (s.phase === "camp") {
     return `
-      <section class="rpg-panel camp-panel">
-        <div class="panel-header">
-          <span class="panel-eyebrow">OBÓZ W GŁĘBINACH</span>
-          <h1 class="panel-title">Odpoczynek ma swoją cenę</h1>
+      <main class="map-view-container">
+        <div class="room-dialog-box">
+          <h2 class="room-dialog-title">
+            <img src="../img/icons/potions/healpot.png" style="width: 24px; height: 24px;" alt="Ognisko" />
+            OBOZOWISKO W GŁĘBINACH
+          </h2>
+          <p class="room-dialog-desc">Blask ogniska daje wytchnienie. Wybierz dokładnie jedną korzyść:</p>
+          <div class="room-options-grid">
+            <button type="button" class="room-choice-card" data-choice="heal"
+                    data-tippy-text="Natychmiast ulecz +25 Punktów Życia">
+              <img src="../img/icons/ui/heart.png" class="choice-icon-img" alt="Leczenie" />
+              <b style="color: #ef4444;">Opatrz Rany</b>
+              <small>Odzyskaj +25 Zdrowia (HP)</small>
+            </button>
+            <button type="button" class="room-choice-card" data-choice="charge" ${s.charges >= 2 ? "disabled" : ""}
+                    data-tippy-text="Odnawia 1 ładunek mikstury zdrowia (maksymalnie 2)">
+              <img src="../img/icons/potions/healpot.png" class="choice-icon-img" alt="Mikstura" />
+              <b style="color: #22c55e;">Napełnij Miksturę</b>
+              <small>Odnów 1 ładunek w pasie (${s.charges}/2)</small>
+            </button>
+            <button type="button" class="room-choice-card" data-choice="gem"
+                    data-tippy-text="Przeszukaj ruiny w poszukiwaniu rzadkiego kamienia wsparcia">
+              <img src="../img/icons/ui/spark_chaos.png" class="choice-icon-img" alt="Gem" />
+              <b style="color: #a855f7;">Wydobądź Kamień</b>
+              <small>Zdobądź losowy Kamień Wsparcia</small>
+            </button>
+          </div>
         </div>
-        <p class="panel-subtitle">Zasoby są ściśle ograniczone. Możesz wybrać dokładnie jedną korzyść z poniższych:</p>
-        <div class="camp-choices-grid">
-          <button type="button" class="camp-choice-card" data-choice="heal">
-            <span class="choice-icon">❤️</span>
-            <h3>Opatrz rany</h3>
-            <p>Odzyskaj <b>+25 HP</b>, zabezpieczając się przed kolejną potyczką.</p>
-          </button>
-          <button type="button" class="camp-choice-card ${s.charges >= 2 ? "disabled" : ""}" data-choice="charge" ${s.charges >= 2 ? "disabled" : ""}>
-            <span class="choice-icon">🧪</span>
-            <h3>Napełnij miksturę</h3>
-            <p>Odnów <b>1 ładunek</b> mikstury zdrowia (maks. 2 ładunki).</p>
-          </button>
-          <button type="button" class="camp-choice-card" data-choice="gem">
-            <span class="choice-icon">💠</span>
-            <h3>Przeszukaj ruiny</h3>
-            <p>Wydobądź <b>losowy Kamień Wsparcia</b> do włożenia w gniazdo.</p>
-          </button>
-        </div>
-      </section>
+      </main>
     `;
   }
 
   if (s.phase === "event") {
     return `
-      <section class="rpg-panel event-panel">
-        <div class="panel-header">
-          <span class="panel-eyebrow">WYDARZENIE · KRWAWY OŁTARZ</span>
-          <h1 class="panel-title">Co jesteś gotów zaryzykować?</h1>
+      <main class="map-view-container">
+        <div class="room-dialog-box">
+          <h2 class="room-dialog-title">
+            <img src="../img/icons/spells/blood_magic.png" style="width: 24px; height: 24px;" alt="Krew" />
+            KRWAWY OŁTARZ PRADAWNYCH
+          </h2>
+          <p class="room-dialog-desc">Mroczny monolit żąda ofiary z twojej krwi w zamian za pradawne trofeum.</p>
+          <div class="room-options-grid">
+            <button type="button" class="room-choice-card" data-choice="risk" ${s.hp <= 12 ? "disabled" : ""}
+                    data-tippy-text="Oddaj 12 HP w zamian za potężny przedmiot lub kamień wsparcia">
+              <img src="../img/icons/spells/blood_magic.png" class="choice-icon-img" alt="Ofiara" />
+              <b style="color: #ef4444;">Złóż Ofiarę (-12 HP)</b>
+              <small>Oddaj krew w zamian za rzadki rynsztunek</small>
+            </button>
+            <button type="button" class="room-choice-card" data-choice="gold"
+                    data-tippy-text="Zachowaj zdrowie i bezpiecznie zbierz złoto">
+              <img src="../img/icons/ui/coins.png" class="choice-icon-img" alt="Złoto" />
+              <b style="color: #ffd700;">Przeszukaj Otoczenie</b>
+              <small>Bezpiecznie zabierz ze skrzyń +15 Yangów</small>
+            </button>
+          </div>
         </div>
-        <p class="panel-subtitle">Mroczny monolit żąda ofiary z twojej krwi w zamian za pradawną potęgę.</p>
-        <div class="event-choices-grid">
-          <button type="button" class="event-choice-card ${s.hp <= 12 ? "disabled" : ""}" data-choice="risk" ${s.hp <= 12 ? "disabled" : ""}>
-            <span class="choice-icon">🩸</span>
-            <h3>Złóż ofiarę z krwi</h3>
-            <p>Oddaj <b>12 HP</b> w zamian za losowy ekwipunek lub rzadki gem.</p>
-          </button>
-          <button type="button" class="event-choice-card" data-choice="gold">
-            <span class="choice-icon">🪙</span>
-            <h3>Przeszukaj otoczenie</h3>
-            <p>Zachowaj zdrowie i zbierz bezpiecznie <b>+15 Yangów</b> ze skrzyń.</p>
-          </button>
-        </div>
-      </section>
+      </main>
     `;
   }
 
   if (s.phase === "shop") {
     return `
-      <section class="rpg-panel shop-panel">
-        <div class="panel-header">
-          <span class="panel-eyebrow">KRAMIK WĘDROWNEGO KUPCA</span>
-          <h1 class="panel-title">Wzmocnij swój rynsztunek</h1>
+      <main class="map-view-container">
+        <div class="room-dialog-box">
+          <h2 class="room-dialog-title">
+            <img src="../img/icons/ui/shop.png" style="width: 24px; height: 24px;" alt="Sklep" />
+            KRAMIK WĘDROWNEGO KUPCA
+          </h2>
+          <p class="room-dialog-desc">„Kupujesz za złoto, płacisz życiem...” (Posiadasz: <b>${s.gold} Yangów</b>)</p>
+          <div class="room-options-grid">
+            ${s.shop
+              .map((r, i) => {
+                if (!r) return '<div class="room-choice-card disabled">Wykupione</div>';
+                const isGem = r.type === "gem";
+                const data = isGem ? GEMS[r.id] : ITEMS[r.id];
+                const iconSrc = isGem
+                  ? getGemIcon(r.id)
+                  : getItemIcon(r.id);
+                const canAfford = s.gold >= 35;
+
+                return `
+                  <button type="button" class="room-choice-card" data-buy="${i}" ${!canAfford ? "disabled" : ""}
+                          data-tippy-text="${canAfford ? "Kup ten przedmiot za 35 Yangów" : "Za mało Yangów (wymagane 35)"}">
+                    <img src="${iconSrc}" class="choice-icon-img" alt="${esc(data.name)}" />
+                    <b style="color: #ffd700;">${esc(data.name)}</b>
+                    <small style="color: #cbd5e1;">${esc(data.text || data.description)}</small>
+                    <span style="color: ${canAfford ? "#ffd700" : "#ef4444"}; font-weight: bold; margin-top: 2px;">Kup: 35 Yangów</span>
+                  </button>
+                `;
+              })
+              .join("")}
+          </div>
+          <div style="display: flex; justify-content: center; gap: 10px; margin-top: 6px;">
+            <button type="button" class="retro-top-btn" data-choice="charge" ${s.gold < 30 || s.charges >= 2 || s.shopChargeBought ? "disabled" : ""}
+                    data-tippy-text="Kup odnowienie mikstury zdrowia za 30 Yangów">
+              <img src="../img/icons/potions/healpot.png" class="btn-pixel-icon" alt="Mikstura" />
+              Napełnij Miksturę (30 Yangów)
+            </button>
+            <button type="button" class="retro-top-btn" data-choice="leave"
+                    data-tippy-text="Opuść kram i ruszaj w dalszą drogę">
+              <img src="../img/icons/ui/attack_sword.png" class="btn-pixel-icon" alt="" />
+              Ruszaj w Dalszą Drogę ➔
+            </button>
+          </div>
         </div>
-        <div class="shop-grid">
-          ${s.shop.map((r, i) => rewardCard(r, i, true)).join("")}
-        </div>
-        <div class="shop-footer">
-          <button type="button" class="rpg-btn btn-gold ${s.gold < 30 || s.charges >= 2 || s.shopChargeBought ? "disabled" : ""}" data-choice="charge" ${s.gold < 30 || s.charges >= 2 || s.shopChargeBought ? "disabled" : ""}>
-            Kup 1 ładunek eliksiru (30 Yangów)
-          </button>
-          <button type="button" class="rpg-btn" data-choice="leave">Ruszaj w dalszą drogę ➔</button>
-        </div>
-      </section>
+      </main>
     `;
   }
 
+  // Won / Dead
+  const won = s.phase === "won";
   return `
-    <section class="rpg-panel finish-panel">
-      <div class="panel-header">
-        <span class="panel-eyebrow">${s.phase === "won" ? "AKT I UKOŃCZONY" : "KLĘSKA WYPRAWY"}</span>
-        <h1 class="panel-title">${s.phase === "won" ? "Król poległ. Wyprawa zakończona sukcesem!" : "Zginąłeś w mroku katakumb"}</h1>
+    <main class="map-view-container">
+      <div class="room-dialog-box" style="border-color: ${won ? "#ffd700" : "#ef4444"};">
+        <h2 class="room-dialog-title" style="color: ${won ? "#ffd700" : "#ef4444"};">
+          ${won ? "👑 WYPRAWA ZAKOŃCZONA SUKCESEM!" : "☠️ ZGINĄŁEŚ W MROKU KATAKUMB"}
+        </h2>
+        <p class="room-dialog-desc">
+          ${
+            won
+              ? "Pokonałeś Króla Szkieletów, Magmowego Kolosa, Cienistego Gargulca oraz Ignisa w systemie 3 Punktów Akcji. Prototyp Aktu I został ukończony."
+              : "Twoje serce przestało bić. W nowej wyprawie wylosujesz inną mapę, odmienne gemy i keystone. Spróbuj ponownie!"
+          }
+        </p>
+        <div style="margin-top: 8px;">
+          <button type="button" class="retro-top-btn" data-new style="font-size: 1.35rem; padding: 6px 16px;">
+            <img src="../img/icons/ui/anvil.png" class="btn-pixel-icon" alt="" />
+            Rozpocznij Nową Wyprawę
+          </button>
+        </div>
       </div>
-      <p class="panel-subtitle">
-        ${
-          s.phase === "won"
-            ? "Pokonałeś Króla Szkieletów w nowym systemie 3 PA. Kampania zostanie rozszerzona o kolejne akty i bossów."
-            : "W nowej wyprawie wylosujesz inną mapę, odmienne gemy i keystone. Wyciągnij wnioski i spróbuj ponownie!"
-        }
-      </p>
-      <button type="button" class="rpg-btn btn-gold btn-large" data-new>Rozpocznij nową wyprawę</button>
-    </section>
+    </main>
   `;
 }
 
-function equipment() {
+function renderPrawo3() {
   const locked = s.phase === "combat" || s.phase === "dead";
+  const slots = [
+    { key: "weapon", name: "Broń", id: "slot-weapon" },
+    { key: "defense", name: "Obrona", id: "slot-defense" },
+    { key: "grimoire", name: "Grimuar", id: "slot-grimoire" },
+    { key: "belt", name: "Pas", id: "slot-belt" },
+  ];
 
   return `
-    <section class="rpg-panel equipment-panel">
-      <div class="panel-header">
-        <span class="panel-eyebrow">4 FILARY EKWEPUNKU & SUPPORT GEMY</span>
-        <h2 class="panel-title">Rynsztunek i gniazda wsparcia</h2>
-      </div>
-      <p class="panel-subtitle">${locked ? "⚠️ Ekwipunek i gemy są zablokowane podczas toczącej się walki." : "Poza walką możesz swobodnie przekładać gemy wsparcia i zakładać znaleziony rynsztunek."}</p>
-      
-      <div class="equipment-grid">
-        ${Object.entries(s.equipment)
-          .map(([slot, item]) =>
-            itemCard(
-              item,
-              `
-              <div class="item-card-actions">
-                ${!locked && item.gem ? `<button type="button" class="rpg-btn btn-small" data-unsocket="${slot}">Wyjmij gem</button>` : ""}
-                ${
-                  !locked
-                    ? `
-                  <div class="socket-quick-picker">
-                    ${s.gems
-                      .map((id, i) =>
-                        GEMS[id].slots.includes(slot)
-                          ? `<button type="button" class="rpg-btn btn-small btn-gem" data-socket="${slot}:${i}" title="${esc(GEMS[id].text)}">
-                               Włóż: ${GEMS[id].icon} ${esc(GEMS[id].name)}
-                             </button>`
-                          : ""
-                      )
-                      .join("")}
-                  </div>
-                `
-                    : ""
-                }
+    <div id="prawo3">
+      <div class="Ubrane" data-tippy-text="Aktualnie założony rynsztunek bohatera. Przeciągnij przedmiot z plecaka, aby go założyć!">
+        ${slots
+          .map(({ key, name, id }) => {
+            const item = s.equipment[key];
+            const data = ITEMS[item.id];
+            const iconSrc = getItemIcon(item.id);
+            const hasGem = Boolean(item.gem);
+            const gemData = hasGem ? GEMS[item.gem] : null;
+            const tooltipHtml = itemTooltipHtml(item, true);
+
+            return `
+              <div class="sloty-wrapper">
+                <span class="slot-label">${name}</span>
+                <div class="sloty" id="${id}" data-eq-slot="${key}" data-tippy-html="${esc(tooltipHtml)}">
+                  ${iconSrc ? `<img src="${iconSrc}" class="slot-item-icon" alt="${esc(data.name)}" />` : ""}
+                </div>
+
+                <!-- Intuicyjny pasek gniazda na gem z opcją włożenia/wyjęcia -->
+                <div class="slot-gem-bar">
+                  ${
+                    hasGem
+                      ? `
+                    <div class="socketed-gem-chip" data-unsocket="${key}"
+                         data-tippy-html="Osadzony gem: <b>${esc(gemData.name)}</b><br>${esc(gemData.text)}<br><span style='color: #f87171;'>${locked ? "Zablokowane w walce" : "Kliknij, aby wyjąć kamień"}</span>">
+                      <img src="${getGemIcon(item.gem)}" class="socketed-gem-icon" alt="Gem" />
+                      <span>${esc(gemData.name)}</span>
+                      ${!locked ? '<span class="socket-remove-x">✕</span>' : ""}
+                    </div>
+                  `
+                      : `
+                    <div class="empty-gem-socket-btn" data-open-socket-picker="${key}"
+                         data-tippy-html="Puste gniazdo wsparcia.<br>${locked ? "Zablokowane w walce" : "Kliknij, aby wybrać kamień z plecaka, lub upuść gem tutaj."}">
+                      <img src="../img/icons/ui/spark_chaos.png" class="gem-socket-icon" alt="" />
+                      + Włóż Gem
+                    </div>
+                  `
+                  }
+                </div>
               </div>
-            `
-            )
-          )
+            `;
+          })
           .join("")}
       </div>
-
-      <details class="backpack-details" ${s.inventory.length > 0 ? "open" : ""}>
-        <summary class="backpack-summary">🎒 Plecak podróżnika (${s.inventory.length} przedmiotów, ${s.gems.length} wolnych gemów)</summary>
-        <div class="backpack-content">
-          ${s.inventory
-            .map((it, i) =>
-              itemCard(
-                it,
-                `<button type="button" class="rpg-btn btn-gold btn-small" data-equip="${i}" ${locked ? "disabled" : ""}>Załóż przedmiot</button>`
-              )
-            )
-            .join("")}
-          ${s.gems
-            .map(
-              (id) => `
-              <article class="rpg-card gem-bag-card">
-                <div class="gem-content">
-                  <img src="${GEM_ICONS[id] || "../img/icons/ui/spark_chaos.png"}" class="gem-pixel-icon" alt="Gem" />
-                  <div>
-                    <b>${GEMS[id].icon} ${esc(GEMS[id].name)}</b>
-                    <small>${esc(GEMS[id].text)}</small>
-                  </div>
-                </div>
-              </article>
-            `
-            )
-            .join("")}
-          ${!s.inventory.length && !s.gems.length ? '<p class="empty-muted">Twój plecak jest obecnie pusty.</p>' : ""}
-        </div>
-      </details>
-    </section>
+    </div>
   `;
 }
 
-function render() {
-  const k = KEYSTONES[s.keystone];
-
-  $("#app").innerHTML = `
-    ${renderStoryBanner()}
-    ${stats()}
-    ${
-      k
-        ? `
-      <div class="active-keystone-ribbon">
-        <span class="keystone-tag">AKTYWNY KEYSTONE:</span>
-        <b class="keystone-title">${k.icon} ${esc(k.name)} (${esc(k.path)})</b>
-        <span class="keystone-desc">${esc(k.text)}</span>
+function renderDol1() {
+  return `
+    <div class="dol1">
+      <div class="fabulanapisy">
+        <h2 id="fabulanapis">${esc(getStoryLore())}</h2>
       </div>
-    `
-        : ""
-    }
-    ${s.phase === "map" ? map() : s.phase === "combat" ? combat() : rooms()}
-    ${
-      s.combat
-        ? `
-      <details class="rpg-panel combat-log-panel" open>
-        <summary class="log-summary">📜 Dziennik bitwy (${s.log.length} wpisów)</summary>
-        <div class="log-content">
-          ${s.log.map((r) => `<p class="log-entry log-${r.type}">${esc(r.text)}</p>`).join("")}
+    </div>
+  `;
+}
+
+function renderDol2() {
+  const locked = s.phase === "combat" || s.phase === "dead";
+  const weaponDamage = ITEMS[s.equipment.weapon.id]?.damage || 0;
+
+  // 10 slotów plecaka (2 rzędy po 5)
+  const slotsHtml = [];
+  for (let i = 0; i < 10; i++) {
+    const it = s.inventory[i];
+    if (it) {
+      const d = ITEMS[it.id];
+      const iconSrc = getItemIcon(it.id);
+      const tipHtml = itemTooltipHtml(it, false);
+
+      slotsHtml.push(`
+        <div class="inventory-slots" id="inventory-slot${i}" data-inv-slot="${i}">
+          <div class="inv-item" draggable="${!locked}" data-inv-index="${i}" data-slot-type="${d.slot}"
+               data-tippy-html="${esc(tipHtml)}">
+            <img src="${iconSrc}" class="inv-item-icon" alt="${esc(d.name)}" />
+            ${it.affix ? `<span class="affix-indicator" title="Afiks">✦</span>` : ""}
+            ${it.gem ? `<span class="gem-indicator" title="Włożony gem">💠</span>` : ""}
+          </div>
         </div>
-      </details>
-    `
-        : ""
+      `);
+    } else {
+      slotsHtml.push(`
+        <div class="inventory-slots" id="inventory-slot${i}" data-inv-slot="${i}" data-tippy-text="Pusty slot w plecaku"></div>
+      `);
     }
-    ${equipment()}
-    <footer class="rpg-footer">
-      <span>Konstelacje RPG · System 3 Punktów Akcji · Stan zapisany w pamięci lokalnej (Ziarno: ${s.seed})</span>
-    </footer>
+  }
+
+  return `
+    <div class="dol2">
+      <!-- Pasek stanu gracza -->
+      <div class="fight-grid" style="margin-bottom: 1px;">
+        <img src="../img/icons/ui/heart.png" class="obrazkistats" alt="HP" />
+        <span class="hp1">${s.hp} / ${s.maxHp}</span>
+        <img src="../img/icons/ui/attack_sword.png" class="obrazkistats" alt="Atak" />
+        <span class="atak1">${weaponDamage} DMG</span>
+      </div>
+
+      <!-- 10 Klasycznych Slotów Plecaka z Przeciąganiem Drag & Drop -->
+      <div class="inventory">
+        ${slotsHtml.join("")}
+      </div>
+
+      <!-- Półka z wolnymi Kamieniami Wsparcia w plecaku -->
+      ${
+        s.gems.length > 0
+          ? `
+        <div class="gem-shelf">
+          <span class="gem-shelf-label">💎 Gemy:</span>
+          ${s.gems
+            .map((id, idx) => {
+              const tipHtml = gemTooltipHtml(id);
+              return `
+                <div class="gem-bag-slot" draggable="${!locked}" data-gem-index="${idx}" data-gem-id="${id}"
+                     data-tippy-html="${esc(tipHtml)}">
+                  <img src="${getGemIcon(id)}" alt="${esc(GEMS[id].name)}" />
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `
+          : ""
+      }
+    </div>
+  `;
+}
+
+function renderDol3() {
+  const canUsePotion = s.phase === "combat" && s.charges > 0 && !s.combat?.used?.includes("potion");
+
+  return `
+    <div class="dol3">
+      <!-- Duża ikona mikstury leczącej z ładunkami -->
+      <div class="ikonki healthpotion ${!canUsePotion && s.phase === "combat" ? "disabled" : ""}"
+           id="quick-potion-btn"
+           data-tippy-text="Mikstura Zdrowia: Leczy 50% Max HP. Koszt: 1 PA, 1 ładunek w pasie. Klawisz: H. Pozostało ładunków: ${s.charges}/2">
+        <img src="../img/icons/potions/healpot.png" alt="Mikstura Zdrowia" />
+        <span class="potion-charges-pill">${s.charges}/2</span>
+      </div>
+
+      <!-- Pasek szybkich skrótów -->
+      <div class="flexicons">
+        <div class="ikonki" id="quick-mute" data-tippy-text="Wycisz / Włącz dźwięki w grze">
+          <img src="../img/mute.svg" alt="Audio" />
+        </div>
+        <div class="ikonki" id="quick-new" data-tippy-text="Resetuj wyprawę i zacznij nową">
+          <img src="../img/icons/ui/anvil.png" alt="Restart" />
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   GŁÓWNY RENDER I INTEGRACJA SIATKI
+   ========================================================================== */
+
+function render() {
+  const grid = $("#game-grid");
+  if (!grid) return;
+
+  grid.innerHTML = `
+    ${renderGora1()}
+    ${renderGora2()}
+    ${renderGora3()}
+    ${renderLewo1()}
+    ${s.phase === "combat" ? renderCombatArena() : s.phase === "map" ? renderMap() : renderRooms()}
+    ${renderPrawo3()}
+    ${renderDol1()}
+    ${renderDol2()}
+    ${renderDol3()}
   `;
 
+  attachDragAndDropHandlers();
+  initTooltips();
   persist();
 }
 
-// Interakcja i sterowanie myszką / klawiaturą
-$("#app").addEventListener("mouseover", (e) => {
+/* ==========================================================================
+   OBSŁUGA PRZECIĄGANIA I UPUSZCZANIA (DRAG & DROP)
+   ========================================================================== */
+
+function attachDragAndDropHandlers() {
+  if (s.phase === "combat" || s.phase === "dead") return;
+
+  // 1. Elementy z plecaka
+  $$(".inv-item").forEach((el) => {
+    el.addEventListener("dragstart", (e) => {
+      const index = Number(el.dataset.invIndex);
+      const slotType = el.dataset.slotType;
+      draggedData = { source: "inventory", index, slotType };
+
+      try {
+        e.dataTransfer.setData("text/plain", JSON.stringify(draggedData));
+        e.dataTransfer.effectAllowed = "move";
+      } catch {}
+
+      el.classList.add("is-dragging");
+
+      // Podświetl pasujący slot w .Ubrane
+      $$(".sloty").forEach((slotEl) => {
+        if (slotEl.dataset.eqSlot === slotType) {
+          slotEl.classList.add("valid-drop-target");
+        }
+      });
+    });
+
+    el.addEventListener("dragend", () => {
+      el.classList.remove("is-dragging");
+      clearDropHighlights();
+      draggedData = null;
+    });
+  });
+
+  // 2. Gemy z półki w plecaku
+  $$(".gem-bag-slot").forEach((el) => {
+    el.addEventListener("dragstart", (e) => {
+      const index = Number(el.dataset.gemIndex);
+      const gemId = el.dataset.gemId;
+      const validSlots = GEMS[gemId]?.slots || [];
+      draggedData = { source: "gem", index, gemId, validSlots };
+
+      try {
+        e.dataTransfer.setData("text/plain", JSON.stringify(draggedData));
+        e.dataTransfer.effectAllowed = "move";
+      } catch {}
+
+      el.classList.add("is-dragging");
+
+      // Podświetl pasujące sloty w .Ubrane
+      $$(".sloty").forEach((slotEl) => {
+        if (validSlots.includes(slotEl.dataset.eqSlot)) {
+          slotEl.classList.add("valid-drop-target");
+        }
+      });
+    });
+
+    el.addEventListener("dragend", () => {
+      el.classList.remove("is-dragging");
+      clearDropHighlights();
+      draggedData = null;
+    });
+  });
+
+  // 3. Sloty w .Ubrane jako cele upuszczenia
+  $$(".sloty").forEach((slotEl) => {
+    slotEl.addEventListener("dragover", (e) => {
+      if (!draggedData) return;
+      const targetSlot = slotEl.dataset.eqSlot;
+
+      let isValid = false;
+      if (draggedData.source === "inventory" && draggedData.slotType === targetSlot) {
+        isValid = true;
+      } else if (draggedData.source === "gem" && draggedData.validSlots.includes(targetSlot)) {
+        isValid = true;
+      }
+
+      if (isValid) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        slotEl.classList.add("drag-over");
+      }
+    });
+
+    slotEl.addEventListener("dragleave", () => {
+      slotEl.classList.remove("drag-over");
+    });
+
+    slotEl.addEventListener("drop", (e) => {
+      e.preventDefault();
+      slotEl.classList.remove("drag-over");
+      if (!draggedData) return;
+
+      const targetSlot = slotEl.dataset.eqSlot;
+
+      if (draggedData.source === "inventory" && draggedData.slotType === targetSlot) {
+        playSound("equip");
+        E.equip(s, draggedData.index);
+        notify("Założono przedmiot!");
+        render();
+      } else if (draggedData.source === "gem" && draggedData.validSlots.includes(targetSlot)) {
+        playSound("equip");
+        E.socket(s, targetSlot, draggedData.index);
+        notify(`Osadzono Kamień Wsparcia w ${SLOT_NAMES[targetSlot]}!`);
+        render();
+      }
+
+      clearDropHighlights();
+      draggedData = null;
+    });
+  });
+}
+
+function clearDropHighlights() {
+  $$(".sloty").forEach((slotEl) => {
+    slotEl.classList.remove("valid-drop-target", "drag-over");
+  });
+}
+
+/* ==========================================================================
+   GLOBALNE INTERAKCJE KLIKNIĘĆ I KONTROLERÓW
+   ========================================================================== */
+
+document.addEventListener("mouseover", (e) => {
   const b = e.target.closest("[data-action]");
-  if (b) {
+  if (b && s.phase === "combat") {
     selected = b.dataset.action;
     const p = E.preview(s, selected, target);
     const forecastText = $("#forecast-text");
     const forecastLabel = $("#forecast-label");
     if (forecastText) forecastText.textContent = p.text;
-    if (forecastLabel) forecastLabel.textContent = "🎯 PODGLĄD AKCJI: " + (E.actionInfo(s, selected).name || selected);
+    if (forecastLabel) {
+      const a = E.actionInfo(s, selected);
+      forecastLabel.textContent = "🎯 PODGLĄD: " + (a.name || selected);
+    }
   }
 });
 
-$("#app").addEventListener("focusin", (e) => {
-  const b = e.target.closest("[data-action]");
-  if (b) {
-    selected = b.dataset.action;
-    const p = E.preview(s, selected, target);
-    const forecastText = $("#forecast-text");
-    const forecastLabel = $("#forecast-label");
-    if (forecastText) forecastText.textContent = p.text;
-    if (forecastLabel) forecastLabel.textContent = "🎯 PODGLĄD AKCJI: " + (E.actionInfo(s, selected).name || selected);
-  }
-});
-
-$("#app").addEventListener("click", (e) => {
+document.addEventListener("click", (e) => {
+  // 1. Zmiana celu w walce
   if (s.phase === "combat") {
     const enemyBtn = e.target.closest("[data-target]");
     if (enemyBtn) {
@@ -751,17 +1163,22 @@ $("#app").addEventListener("click", (e) => {
       return;
     }
 
+    // Wykonanie akcji walki
     const actionBtn = e.target.closest("[data-action]");
     if (actionBtn) {
-      const act = actionBtn.dataset.action;
-      selected = act;
-      if (act === "attack") playSound("attack");
-      else if (act === "defend") playSound("defend");
-      else if (act === "potion") playSound("potion");
+      const actId = actionBtn.dataset.action;
+      selected = actId;
+
+      if (actId === "attack") playSound("attack");
+      else if (actId === "defend") playSound("defend");
+      else if (actId === "potion") playSound("potion");
       else playSound("attack");
 
       try {
-        E.step(s, act, target);
+        const success = E.act(s, actId, target);
+        if (!success) {
+          notify("Brak zasobów lub limit akcji w tej turze!");
+        }
       } catch (err) {
         notify(err.message);
       }
@@ -769,19 +1186,22 @@ $("#app").addEventListener("click", (e) => {
       return;
     }
 
+    // Zakończenie tury
     if (e.target.closest("[data-end]")) {
       playSound("defend");
-      E.step(s, "end");
+      E.endTurn(s);
       render();
       return;
     }
   }
 
+  // 2. Wejście do komnaty na mapie lochu
   if (s.phase === "map") {
     const roomBtn = e.target.closest("[data-room]");
     if (roomBtn) {
+      const roomIdx = Number(roomBtn.dataset.room);
       playSound("equip");
-      E.enterRoom(s, Number(roomBtn.dataset.room));
+      E.enter(s, roomIdx);
       render();
       return;
     }
@@ -790,60 +1210,72 @@ $("#app").addEventListener("click", (e) => {
     if (keyBtn) {
       playSound("equip");
       E.chooseKeystone(s, keyBtn.dataset.key);
+      notify("Przyjęto konstelację!");
       render();
       return;
     }
   }
 
+  // 3. Zbieranie nagrody
   if (s.phase === "reward") {
     const rewardBtn = e.target.closest("[data-reward]");
     if (rewardBtn) {
       playSound("coins");
-      E.pickReward(s, Number(rewardBtn.dataset.reward));
+      E.claim(s, Number(rewardBtn.dataset.reward));
       render();
       return;
     }
   }
 
+  // 4. Wybory w Obozowisku
   if (s.phase === "camp") {
     const choiceBtn = e.target.closest("[data-choice]");
     if (choiceBtn) {
       playSound("potion");
-      E.campChoice(s, choiceBtn.dataset.choice);
+      E.roomAction(s, choiceBtn.dataset.choice);
       render();
       return;
     }
   }
 
+  // 5. Wybory przy Krwawym Ołtarzu
   if (s.phase === "event") {
     const choiceBtn = e.target.closest("[data-choice]");
     if (choiceBtn) {
       playSound("attack");
-      E.eventChoice(s, choiceBtn.dataset.choice);
+      E.roomAction(s, choiceBtn.dataset.choice);
       render();
       return;
     }
   }
 
+  // 6. Zakupy u Kupca
   if (s.phase === "shop") {
     const buyBtn = e.target.closest("[data-buy]");
     if (buyBtn) {
       playSound("coins");
-      E.buyItem(s, Number(buyBtn.dataset.buy));
+      const success = E.roomAction(s, Number(buyBtn.dataset.buy));
+      if (!success) notify("Za mało Yangów!");
       render();
       return;
     }
 
     const choiceBtn = e.target.closest("[data-choice]");
     if (choiceBtn) {
-      if (choiceBtn.dataset.choice === "charge") playSound("potion");
-      else playSound("equip");
-      E.shopChoice(s, choiceBtn.dataset.choice);
+      if (choiceBtn.dataset.choice === "charge") {
+        playSound("potion");
+        const success = E.roomAction(s, "charge");
+        if (!success) notify("Za mało Yangów lub pas jest pełny!");
+      } else {
+        playSound("equip");
+        E.roomAction(s, "leave");
+      }
       render();
       return;
     }
   }
 
+  // 7. Nowa gra po wygranej / przegranej
   if (s.phase === "won" || s.phase === "dead") {
     if (e.target.closest("[data-new]")) {
       s = E.newRun();
@@ -852,87 +1284,140 @@ $("#app").addEventListener("click", (e) => {
     }
   }
 
-  // Obsługa ekwipunku poza walką
-  const equipBtn = e.target.closest("[data-equip]");
-  if (equipBtn) {
-    playSound("equip");
-    E.equip(s, Number(equipBtn.dataset.equip));
-    render();
+  // 8. Kliknięcie "+ Włóż Gem" pod slotem wyposażenia
+  const openSocketBtn = e.target.closest("[data-open-socket-picker]");
+  if (openSocketBtn && s.phase !== "combat" && s.phase !== "dead") {
+    const targetSlot = openSocketBtn.dataset.openSocketPicker;
+    // Znajdź kompatybilne gemy w plecaku
+    const compatibleIdx = s.gems.findIndex((gId) => GEMS[gId]?.slots?.includes(targetSlot));
+    if (compatibleIdx !== -1) {
+      const gemId = s.gems[compatibleIdx];
+      playSound("equip");
+      E.socket(s, targetSlot, compatibleIdx);
+      notify(`Osadzono ${GEMS[gemId].name} w ${SLOT_NAMES[targetSlot]}!`);
+      render();
+    } else {
+      notify(`Brak w plecaku kamienia pasującego do ${SLOT_NAMES[targetSlot]}!`);
+    }
     return;
   }
 
-  const socketBtn = e.target.closest("[data-socket]");
-  if (socketBtn) {
-    playSound("equip");
-    const [slot, gemIdx] = socketBtn.dataset.socket.split(":");
-    E.socket(s, slot, Number(gemIdx));
-    render();
-    return;
-  }
-
+  // 9. Wyjmowanie kamienia ze slotu rynsztunku (kliknięcie w chip gemu lub ✕)
   const unsocketBtn = e.target.closest("[data-unsocket]");
-  if (unsocketBtn) {
+  if (unsocketBtn && s.phase !== "combat" && s.phase !== "dead") {
     playSound("equip");
     E.unsocket(s, unsocketBtn.dataset.unsocket);
+    notify("Wyjęto Kamień Wsparcia z gniazda.");
     render();
+    return;
+  }
+
+  // 10. Kliknięcie gemu na półce w plecaku (automatyczne osadzenie w pierwszym pasującym gnieździe)
+  const gemBagEl = e.target.closest(".gem-bag-slot");
+  if (gemBagEl && s.phase !== "combat" && s.phase !== "dead") {
+    const index = Number(gemBagEl.dataset.gemIndex);
+    const gemId = gemBagEl.dataset.gemId;
+    const validSlots = GEMS[gemId]?.slots || [];
+    const availableSlot = validSlots.find((sl) => !s.equipment[sl]?.gem);
+
+    if (availableSlot) {
+      playSound("equip");
+      E.socket(s, availableSlot, index);
+      notify(`Osadzono ${GEMS[gemId].name} w ${SLOT_NAMES[availableSlot]}!`);
+      render();
+    } else {
+      notify("Brak pustego pasującego gniazda! Wyjmij najpierw stary gem ze slotu.");
+    }
+    return;
+  }
+
+  // 11. Kliknięcie przedmiotu w plecaku poza walką (szybkie zakładanie / alternatywa dla drag-and-drop)
+  const invItemEl = e.target.closest(".inv-item");
+  if (invItemEl && s.phase !== "combat" && s.phase !== "dead") {
+    const index = Number(invItemEl.dataset.invIndex);
+    playSound("equip");
+    E.equip(s, index);
+    notify("Założono przedmiot!");
+    render();
+    return;
+  }
+
+  // 12. Szybki przycisk mikstury w dol3
+  if (e.target.closest("#quick-potion-btn")) {
+    if (s.phase === "combat") {
+      const btn = $('[data-action="potion"]');
+      if (btn && !btn.classList.contains("disabled")) {
+        btn.click();
+      } else {
+        notify("Mikstura niedostępna w tej turze!");
+      }
+    } else {
+      notify(`Posiadasz ${s.charges} ładunków mikstury. Możesz użyć w walce lub odnowić w Obozie.`);
+    }
+    return;
+  }
+
+  // 13. Przełączniki dźwięku i nowej gry
+  if (e.target.closest("#toggle-audio") || e.target.closest("#quick-mute")) {
+    audioMuted = !audioMuted;
+    localStorage.setItem("rpg-sound-muted", String(audioMuted));
+    notify(audioMuted ? "Dźwięki wyciszone" : "Dźwięki włączone");
+    render();
+    return;
+  }
+
+  if (e.target.closest("#new-run") || e.target.closest("#quick-new")) {
+    if (confirm("Czy na pewno chcesz zresetować wyprawę i rozpocząć nową?")) {
+      s = E.newRun();
+      render();
+    }
     return;
   }
 });
 
-// Obsługa klawiatury w walce (Skróty Spacja, B, 1-3, H)
+/* ==========================================================================
+   SKRÓTY KLAWIATUROWE W WALCE (Spacja, 1, 2, B, H, 3, Enter)
+   ========================================================================== */
+
 window.addEventListener("keydown", (e) => {
   if (s.phase !== "combat" || !s.combat) return;
 
   if (e.code === "Space") {
     e.preventDefault();
     const btn = $('[data-action="attack"]');
-    if (btn && !btn.disabled) btn.click();
+    if (btn && !btn.classList.contains("disabled")) btn.click();
   } else if (e.key === "b" || e.key === "B") {
     e.preventDefault();
     const btn = $('[data-action="defend"]');
-    if (btn && !btn.disabled) btn.click();
+    if (btn && !btn.classList.contains("disabled")) btn.click();
   } else if (e.key === "1") {
     e.preventDefault();
     const spells = ITEMS[s.equipment.grimoire.id]?.spells || [];
     if (spells[0]) {
       const btn = $(`[data-action="${spells[0]}"]`);
-      if (btn && !btn.disabled) btn.click();
+      if (btn && !btn.classList.contains("disabled")) btn.click();
     }
   } else if (e.key === "2") {
     e.preventDefault();
     const spells = ITEMS[s.equipment.grimoire.id]?.spells || [];
     if (spells[1]) {
       const btn = $(`[data-action="${spells[1]}"]`);
-      if (btn && !btn.disabled) btn.click();
+      if (btn && !btn.classList.contains("disabled")) btn.click();
     }
   } else if (e.key === "3") {
     e.preventDefault();
     const btn = $('[data-action="meditate"]');
-    if (btn && !btn.disabled) btn.click();
+    if (btn && !btn.classList.contains("disabled")) btn.click();
   } else if (e.key === "h" || e.key === "H") {
     e.preventDefault();
     const btn = $('[data-action="potion"]');
-    if (btn && !btn.disabled) btn.click();
+    if (btn && !btn.classList.contains("disabled")) btn.click();
   } else if (e.key === "Enter") {
     e.preventDefault();
     const btn = $("[data-end]");
-    if (btn && !btn.disabled) btn.click();
+    if (btn) btn.click();
   }
 });
 
-// Kontrola dźwięku
-$("#toggle-audio")?.addEventListener("click", () => {
-  audioMuted = !audioMuted;
-  localStorage.setItem("rpg-sound-muted", String(audioMuted));
-  $("#toggle-audio").textContent = audioMuted ? "🔇 Wyciszono" : "🔊 Dźwięk";
-  notify(audioMuted ? "Dźwięki wyciszone" : "Dźwięki włączone");
-});
-
-$("#new-run")?.addEventListener("click", () => {
-  if (confirm("Czy na pewno chcesz rozpocząć nową wyprawę?")) {
-    s = E.newRun();
-    render();
-  }
-});
-
+// Pierwsze uruchomienie
 render();
