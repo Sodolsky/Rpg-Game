@@ -26,9 +26,16 @@ Branch: `codex/prototype-atmospheric-ui`
 
 ## Partia 4 — Kuźnia Dusz
 
-- [ ] Ogar Kuźni.
-- [ ] Automat Dusz.
-- [ ] Sprite'y, piętno, adaptacja obrażeń i testy wszystkich par.
+- [x] Ogar Kuźni.
+- [x] Automat Dusz.
+- [x] Sprite'y, piętno, adaptacja obrażeń i testy wszystkich par.
+
+## Integracja końcowa
+
+- [x] Każdy z 10 przeciwników jest przypisany do właściwego piętra.
+- [x] Każdy ma pięć stanów animacji i istniejące assety dla każdego stanu.
+- [x] Grupy wykonują działania kolejno: osobna zapowiedź, animacja i moment trafienia każdego wroga.
+- [x] Natychmiastowe rozliczenie silnika oraz prezentacja etapowa dają ten sam wynik walki.
 
 ## Wspólny kontrakt
 

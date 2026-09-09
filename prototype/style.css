@@ -775,6 +775,8 @@ main {
 .status-chip.power { color: #e9d5ff; border-color: #a855f7; }
 .status-chip.dodge { color: #ddd6fe; border-color: #7c3aed; }
 .status-chip.bell { color: #f5d0fe; border-color: #c026d3; }
+.status-chip.adapt { color: #67e8f9; border-color: #0891b2; }
+.status-chip.stagger { color: #fde68a; border-color: #eab308; }
 
 /* AKTYWNA OBRONA GRACZA W WALCE */
 .player-defense-ribbon {

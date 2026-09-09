@@ -82,8 +82,18 @@ function log(s, text, type = "info") {
   s.log.unshift({ text, type, id: s.eventId });
   s.log.length = Math.min(s.log.length, 70);
 }
-export function intent(enemy, { savedBlock = enemy.block || 0 } = {}) {
+export function intent(enemy, { savedBlock = enemy.block || 0, combat = null } = {}) {
   const d = ENEMIES[enemy.kind];
+  if (enemy.statuses?.stagger) {
+    return {
+      name: "Przeciążenie",
+      icon: "💫",
+      animation: "hurt",
+      skip: true,
+      damage: 0,
+      description: "Automat traci tę akcję po przełamaniu Adaptacji.",
+    };
+  }
   const pool = enemy.enraged && d.phase2 ? d.phase2 : d.intents;
   const i = pool[enemy.step % pool.length];
   const powerMultiplier = 1 + (enemy.power || 0);
@@ -93,17 +103,21 @@ export function intent(enemy, { savedBlock = enemy.block || 0 } = {}) {
   const scaledDamage = i.damage
     ? Math.round(i.damage * enemy.scale * powerMultiplier)
     : 0;
+  const playerStatusBonus = i.bonusIfPlayerStatus && combat?.statuses?.[i.bonusIfPlayerStatus.status]
+    ? i.bonusIfPlayerStatus.value
+    : 0;
   return {
     ...i,
     damage:
       scaledDamage +
+      Math.round(playerStatusBonus * enemy.scale) +
       Math.round(statusDamage * enemy.scale) +
       Math.round(savedBlock * (i.damageFromBlock || 0)),
     powerMultiplier,
   };
 }
-export function intentDescription(enemy) {
-  const i = intent(enemy);
+export function intentDescription(enemy, combat = null) {
+  const i = intent(enemy, { combat });
   const parts = [];
   if (i.damage) parts.push(`${i.damage} obrażeń`);
   if (i.block) parts.push(`+${i.block} Bloku`);
@@ -118,6 +132,9 @@ export function intentDescription(enemy) {
   if (i.consumePlayerBurnHeal) parts.push(`zużywa Podpalenie, lecząc się za ${i.consumePlayerBurnHeal}× jego mocy`);
   if (i.applySelf?.status === "dodge") parts.push("unika następnego bezpośredniego trafienia");
   if (i.incrementSelf) parts.push(`dodaje ${i.incrementSelf.value} do licznika ${i.incrementSelf.status}`);
+  if (i.applyPlayerStatus) parts.push(`nakłada status ${i.applyPlayerStatus.status}`);
+  if (i.bonusIfPlayerStatus) parts.push(`+${i.bonusIfPlayerStatus.value} przeciw oznaczonemu graczowi`);
+  if (i.applyAdaptation) parts.push("35% redukcji przeciw ostatniemu typowi obrażeń");
   return i.description || parts.join(" · ") || "Efekt specjalny";
 }
 function spawn(s, kind, index) {
@@ -161,6 +178,7 @@ function startFight(s, type) {
     block: 0,
     burn: null,
     defensePenalty: 0,
+    statuses: {},
     used: [],
     potionUsed: false,
     lastAction: null,
@@ -273,18 +291,34 @@ function hit(
     log(s, `${label} → ${e.name}: UNIK. Zniknięcie zostało przełamane.`, "magic");
     return 0;
   }
+  const reaction = ENEMIES[e.kind]?.passives?.onDirectHitTaken;
+  const damageType = type === "damage" || type === "block" ? "physical" : type;
+  let adjustedRaw = raw;
+  if (!bypassBlock && reaction?.type === "adaptDamage" && e.statuses?.adaptType) {
+    if (e.statuses.adaptType === damageType) {
+      adjustedRaw *= 1 - reaction.reduction;
+      log(s, `${e.name}: Adaptacja redukuje ${damageType} o ${Math.round(reaction.reduction * 100)}%.`, "block");
+    } else {
+      delete e.statuses.adaptType;
+      e.statuses.stagger = 1;
+      log(s, `${e.name}: zmiana typu obrażeń przełamuje Adaptację — następna akcja przepada.`, "magic");
+    }
+    e.lastDamageType = damageType;
+  }
   const armor = pierce ? 0 : e.armor,
-    after = Math.max(0, Math.round(raw) - armor),
+    after = Math.max(0, Math.round(adjustedRaw) - armor),
     blocked = bypassBlock ? 0 : Math.min(e.block, after),
     loss = Math.min(e.hp, after - blocked);
   e.block -= blocked;
   e.hp -= loss;
   log(
     s,
-    `${label} → ${e.name}: ${Math.round(raw)} − pancerz ${armor} − Blok ${blocked} = ${after - blocked} obrażeń; HP −${loss}.`,
+    `${label} → ${e.name}: ${Math.round(adjustedRaw)} − pancerz ${armor} − Blok ${blocked} = ${after - blocked} obrażeń; HP −${loss}.`,
     type,
   );
-  const reaction = ENEMIES[e.kind]?.passives?.onDirectHitTaken;
+  if (!bypassBlock && loss > 0 && reaction?.type === "adaptDamage") {
+    e.lastDamageType = damageType;
+  }
   if (!bypassBlock && loss > 0 && reaction?.type === "reduceCounter") {
     const alreadyUsed = reaction.oncePerTurn && e.reactions?.[reaction.status] === s.combat.turn;
     const current = e.statuses?.[reaction.status] || 0;
@@ -559,17 +593,60 @@ function trigger(s, id, e) {
     hit(s, e, id === "riposte" ? 5 : 4, { label: "Kontratak", type: "block" });
   }
 }
-export function endTurn(s) {
+export function beginEnemyTurn(s) {
   if (s.phase !== "combat") return false;
   const c = s.combat;
+  if (c.enemyTurn) return true;
   c.awaitingEnemies = false;
   c.ap = 0;
   log(s, `Tura wrogów — runda ${c.turn}.`);
-  const savedEnemyBlocks = new Map(c.enemies.map((enemy) => [enemy.id, enemy.block || 0]));
+  c.enemyTurn = {
+    cursor: 0,
+    savedBlocks: Object.fromEntries(c.enemies.map((enemy) => [enemy.id, enemy.block || 0])),
+  };
   for (const enemy of c.enemies) enemy.block = 0;
-  for (const e of c.enemies) {
-    if (e.hp <= 0) continue;
-    const i = intent(e, { savedBlock: savedEnemyBlocks.get(e.id) || 0 });
+  return true;
+}
+
+function nextLivingEnemy(c) {
+  if (!c.enemyTurn) return null;
+  while (c.enemyTurn.cursor < c.enemies.length) {
+    const enemy = c.enemies[c.enemyTurn.cursor];
+    if (enemy.hp > 0) return enemy;
+    c.enemyTurn.cursor++;
+  }
+  return null;
+}
+
+export function currentEnemyAction(s) {
+  if (s.phase !== "combat" || !s.combat.enemyTurn) return null;
+  const c = s.combat;
+  const enemy = nextLivingEnemy(c);
+  if (!enemy) return null;
+  return {
+    enemyId: enemy.id,
+    intent: intent(enemy, {
+      savedBlock: c.enemyTurn.savedBlocks[enemy.id] || 0,
+      combat: c,
+    }),
+  };
+}
+
+export function resolveEnemyAction(s) {
+  if (s.phase !== "combat") return null;
+  if (!s.combat.enemyTurn) beginEnemyTurn(s);
+  const c = s.combat;
+  const e = nextLivingEnemy(c);
+  if (!e) return null;
+  const hpBefore = s.hp;
+  const i = intent(e, {
+    savedBlock: c.enemyTurn.savedBlocks[e.id] || 0,
+    combat: c,
+  });
+    if (i.skip) {
+      delete e.statuses.stagger;
+      log(s, `${e.name}: Przeciążenie — akcja przepada.`, "magic");
+    }
     if (i.consumePlayerBurnHeal && !c.burn) {
       i.damage = Math.round((i.fallbackDamage || 0) * e.scale * (1 + (e.power || 0)));
     }
@@ -578,7 +655,7 @@ export function endTurn(s) {
       c.block -= shattered;
       log(s, `${e.name} kruszy ${shattered} Bloku przed uderzeniem.`, "danger");
     }
-    if (i.damage) {
+    if (!i.skip && i.damage) {
       const chill = e.chill ? 0.7 : 1,
         raw = i.damage,
         weak = Math.round(raw * chill),
@@ -599,7 +676,8 @@ export function endTurn(s) {
       e.power = 0;
       if (s.hp <= 0) {
         check(s);
-        return true;
+        c.enemyTurn.cursor++;
+        return { enemyId: e.id, intent: i, damageTaken: hpBefore - s.hp };
       }
       if (i.burn && damage > 0) burn(s, c, i.burn);
       if (blocked > 0) {
@@ -632,7 +710,8 @@ export function endTurn(s) {
     }
     if (s.hp <= 0) {
       check(s);
-      return true;
+      c.enemyTurn.cursor++;
+      return { enemyId: e.id, intent: i, damageTaken: hpBefore - s.hp };
     }
     if (i.allyBlock) {
       const candidates = c.enemies.filter((ally) => ally.hp > 0 && ally.id !== e.id);
@@ -653,6 +732,15 @@ export function endTurn(s) {
       e.statuses[i.applySelf.status] = i.applySelf.value ?? true;
       log(s, `${e.name}: ${i.name}.`, "enemy");
     }
+    if (i.applyPlayerStatus) {
+      c.statuses[i.applyPlayerStatus.status] = i.applyPlayerStatus.value ?? true;
+      log(s, `${e.name}: ${i.name} nakłada ${i.applyPlayerStatus.status}.`, "danger");
+    }
+    if (i.consumePlayerStatus) delete c.statuses[i.consumePlayerStatus];
+    if (i.applyAdaptation) {
+      e.statuses.adaptType = e.lastDamageType || "physical";
+      log(s, `${e.name}: Adaptacja na ${e.statuses.adaptType} — 35% redukcji.`, "block");
+    }
     if (i.incrementSelf) {
       const current = e.statuses[i.incrementSelf.status] || 0;
       e.statuses[i.incrementSelf.status] = Math.min(
@@ -671,20 +759,29 @@ export function endTurn(s) {
       });
       if (--e.burn.turns <= 0) e.burn = null;
     }
-    e.step++;
+    if (!i.skip) e.step++;
     const enemyData = ENEMIES[e.kind];
     if (enemyData.phase2 && !e.enraged && e.hp > 0 && e.hp <= e.maxHp / 2) {
       e.enraged = true;
       e.step = 0;
       log(s, enemyData.phase2Text || `${e.name} wchodzi w drugą fazę!`, "danger");
     }
-  }
+  c.enemyTurn.cursor++;
+  check(s);
+  return { enemyId: e.id, intent: i, damageTaken: Math.max(0, hpBefore - s.hp) };
+}
+
+export function finishEnemyTurn(s) {
+  if (s.phase !== "combat") return false;
+  const c = s.combat;
+  if (!c.enemyTurn || nextLivingEnemy(c)) return false;
   if (c.burn) {
     const loss = Math.min(s.hp, c.burn.damage);
     s.hp -= loss;
     log(s, `Podpalenie gracza: −${loss} HP (omija Blok).`, "fire");
     if (--c.burn.turns <= 0) c.burn = null;
   }
+  delete c.enemyTurn;
   check(s);
   if (s.phase !== "combat") return true;
   c.turn++;
@@ -701,6 +798,13 @@ export function endTurn(s) {
     s,
     `Twoja tura ${c.turn}: ${c.ap} PA, +${key(s, "reservoir") ? 2 : 1} Many.`,
   );
+  return true;
+}
+
+export function endTurn(s) {
+  if (!beginEnemyTurn(s)) return false;
+  while (s.phase === "combat" && currentEnemyAction(s)) resolveEnemyAction(s);
+  if (s.phase === "combat") finishEnemyTurn(s);
   return true;
 }
 function grant(s, reward) {

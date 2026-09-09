@@ -233,41 +233,85 @@ function scheduleEnemyTurn(playerText = "Twoje akcje zostały wykonane.") {
   isResolvingTurn = true;
   playQueuedPlayerActions(token, playerText, () => {
     if (token !== resolutionToken || s.phase !== "combat") return;
-    const intents = s.combat.enemies
-      .filter((enemy) => enemy.hp > 0)
-      .map((enemy) => `${enemy.name}: ${E.intent(enemy).name}`)
-      .join(" · ");
-    actionFlash = `⚠ TURA WROGÓW — ${intents}`;
-    turnPresentation = "enemy";
-    activePlayerAnimation = s.combat.block > 0 ? "defend" : "idle";
-    render();
-    setTimeout(() => {
-      if (token !== resolutionToken || s.phase !== "combat") return;
-      playSound("attack");
-      const hpBeforeEnemyTurn = s.hp;
-      E.endTurn(s);
-      const damageTaken = Math.max(0, hpBeforeEnemyTurn - s.hp);
-      const finishResolution = () => {
-        isResolvingTurn = false;
-        actionFlash = "";
-        turnPresentation = "idle";
-        activePlayerAnimation = s.phase === "dead" ? "defeat" : "idle";
-        queuedTurnActions = [];
-        turnEnemyFrames = [];
-        resolutionActionIndex = -1;
-        render();
-      };
-      if (s.phase === "combat" && damageTaken > 0) {
-        activePlayerAnimation = "hurt";
-        turnPresentation = "player";
-        actionFlash = `💥 Wędrowiec otrzymuje ${damageTaken} obrażeń.`;
-        turnEnemyFrames = [];
-        render();
-        setTimeout(finishResolution, 520);
-      } else {
+    E.beginEnemyTurn(s);
+
+    const finishResolution = () => {
+      isResolvingTurn = false;
+      actionFlash = "";
+      turnPresentation = "idle";
+      activePlayerAnimation = s.phase === "dead" ? "defeat" : "idle";
+      queuedTurnActions = [];
+      turnEnemyFrames = [];
+      resolutionActionIndex = -1;
+      target = s.phase === "combat" ? s.combat.enemies.find((enemy) => enemy.hp > 0)?.id ?? 0 : 0;
+      render();
+    };
+
+    const playNextEnemy = () => {
+      if (token !== resolutionToken || s.phase !== "combat") {
         finishResolution();
+        return;
       }
-    }, 520);
+      const action = E.currentEnemyAction(s);
+      if (!action) {
+        const hpBeforeBurn = s.hp;
+        E.finishEnemyTurn(s);
+        const burnDamage = Math.max(0, hpBeforeBurn - s.hp);
+        if (s.phase === "combat" && burnDamage > 0) {
+          activePlayerAnimation = "hurt";
+          turnPresentation = "player";
+          actionFlash = `🔥 Podpalenie zadaje Wędrowcowi ${burnDamage} obrażeń.`;
+          render();
+          setTimeout(finishResolution, 480);
+        } else finishResolution();
+        return;
+      }
+
+      const enemy = s.combat.enemies.find((candidate) => candidate.id === action.enemyId);
+      if (!enemy) {
+        E.resolveEnemyAction(s);
+        playNextEnemy();
+        return;
+      }
+      target = enemy.id;
+      const animationName = action.intent.animation || (action.intent.damage ? "attack" : "special");
+      const animation = ENEMIES[enemy.kind].animations?.[animationName] || {
+        duration: 720,
+        impactAt: 0.6,
+      };
+      const duration = Math.max(520, animation.duration || 720);
+      const impactDelay = Math.max(220, Math.round(duration * (animation.impactAt || 0.6)));
+      activePlayerAnimation = s.combat.block > 0 ? "defend" : "idle";
+      turnPresentation = "enemy";
+      actionFlash = `⚠ ${enemy.name} — ${action.intent.name}`;
+      render();
+
+      setTimeout(() => {
+        if (token !== resolutionToken || s.phase !== "combat") {
+          finishResolution();
+          return;
+        }
+        if (action.intent.damage) playSound("attack");
+        const result = E.resolveEnemyAction(s);
+        const damageTaken = result?.damageTaken || 0;
+        if (s.phase !== "combat") {
+          finishResolution();
+          return;
+        }
+        if (damageTaken > 0) {
+          activePlayerAnimation = "hurt";
+          turnPresentation = "player";
+          actionFlash = `💥 ${enemy.name}: ${action.intent.name} — Wędrowiec traci ${damageTaken} HP.`;
+          render();
+        } else {
+          actionFlash = `✓ ${enemy.name}: ${action.intent.name}`;
+          render();
+        }
+        setTimeout(playNextEnemy, Math.max(260, duration - impactDelay));
+      }, impactDelay);
+    };
+
+    playNextEnemy();
   });
 }
 
@@ -460,7 +504,7 @@ function renderGora1() {
 function renderGora2() {
   if (s.phase === "combat" && s.combat) {
     const activeEnemy = s.combat.enemies.find((e) => e.id === target) || s.combat.enemies.find((e) => e.hp > 0);
-    const intent = activeEnemy ? E.intent(activeEnemy) : null;
+    const intent = activeEnemy ? E.intent(activeEnemy, { combat: s.combat }) : null;
     const intentIcon = intent?.burn
       ? "../img/icons/spells/fireball.png"
       : intent?.block
@@ -480,7 +524,7 @@ function renderGora2() {
         </div>
         ${
           intent
-            ? `<div id="solo-enemy-intent" class="enemy-intent-badge" data-tippy-text="${esc(intent.name)}: ${esc(E.intentDescription(activeEnemy))}">
+            ? `<div id="solo-enemy-intent" class="enemy-intent-badge" data-tippy-text="${esc(intent.name)}: ${esc(E.intentDescription(activeEnemy, s.combat))}">
                  <img src="${intentIcon}" class="intent-icon-img" alt="Intent" />
                  <span>${esc(intent.name)}</span>
                  ${intent.damage ? `<span class="intent-val">⚔ ${intent.damage}</span>` : ""}
@@ -620,7 +664,7 @@ function renderCombatArena() {
   const activeEnemy = visualEnemies.find((e) => e.id === target) || visualEnemies[0];
   const d = ENEMIES[activeEnemy.kind];
   const isBoss = Boolean(d.isBoss);
-  const activeIntent = E.intent(activeEnemy);
+  const activeIntent = E.intent(activeEnemy, { combat: c });
   const enemyAnimation = turnPresentation === "enemy"
     ? activeIntent.animation || (activeIntent.damage ? "attack" : "special")
     : "idle";
@@ -688,6 +732,8 @@ function renderCombatArena() {
                 ${activeEnemy.statuses?.aimed ? `<span class="status-chip aimed" data-tippy-text="Celowanie: następna Strzała Przebijająca ignoruje 50% Bloku gracza">🎯</span>` : ""}
                 ${activeEnemy.statuses?.dodge ? `<span class="status-chip dodge" data-tippy-text="Zniknięcie: następne bezpośrednie trafienie zostanie uniknięte. Podpalenie nadal zadaje obrażenia.">🌑 1</span>` : ""}
                 ${activeEnemy.statuses?.bell ? `<span class="status-chip bell" data-tippy-text="Tony Pustki: Requiem zada +6 obrażeń za każdy ton. Jedno bezpośrednie trafienie na turę usuwa 1 ton.">🔔 ${activeEnemy.statuses.bell}/2</span>` : ""}
+                ${activeEnemy.statuses?.adaptType ? `<span class="status-chip adapt" data-tippy-text="Adaptacja: 35% redukcji obrażeń typu ${esc(activeEnemy.statuses.adaptType)}. Trafienie innym typem przełamuje ją i przeciąża Automat.">◈ ${esc(activeEnemy.statuses.adaptType)}</span>` : ""}
+                ${activeEnemy.statuses?.stagger ? `<span class="status-chip stagger" data-tippy-text="Przeciążenie: następna akcja Automatu przepada.">💫</span>` : ""}
                 ${activeEnemy.power ? `<span class="status-chip power" data-tippy-text="Wzmocnienie: następny atak zada o ${Math.round(activeEnemy.power * 100)}% więcej obrażeń">💀+${Math.round(activeEnemy.power * 100)}%</span>` : ""}
               </div>
             </div>
@@ -711,6 +757,7 @@ function renderCombatArena() {
         ${c.burn ? ` | <span style="color: #f97316; display: inline-flex; align-items: center; gap: 2px;"><img src="../img/icons/spells/fireball.png" style="width: 13px; height: 13px; vertical-align: middle;" alt="Ogień" />Podpalenie na tobie: ${c.burn.damage}/t (${c.burn.turns}t)</span>` : ""}
         ${c.riposte ? ` | <span style="color: #60a5fa; display: inline-flex; align-items: center; gap: 2px;"><img src="../img/icons/ui/attack_sword.png" style="width: 13px; height: 13px; vertical-align: middle;" alt="Miecz" />Kontratak: +${c.riposte} DMG</span>` : ""}
         ${c.defensePenalty ? ` | <span style="color: #c084fc;">🔮 Klątwa: następna Obrona −${c.defensePenalty} Bloku</span>` : ""}
+        ${c.statuses?.heatedMark ? ` | <span style="color: #fb923c;">♨️ Rozgrzane Piętno: następne Rozpalone Kły +6 obrażeń</span>` : ""}
       </div>
 
       <!-- Czysty, okrągły hotbar akcji (.ataki) bez zaśmiecających napisów wewnątrz kółek -->

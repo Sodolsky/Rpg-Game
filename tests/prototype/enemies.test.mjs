@@ -24,6 +24,7 @@ function replaceEnemy(enemy, kind, overrides = {}) {
     chill: false,
     statuses: {},
     power: 0,
+    reactions: {},
     step: 0,
     scale: 1,
     enraged: false,
@@ -32,10 +33,16 @@ function replaceEnemy(enemy, kind, overrides = {}) {
   return enemy;
 }
 
-test("Tron Kości contains three distinct themed enemies with animation contracts", () => {
-  const pool = CAMPAIGN.floorDefs[0].enemies;
-  for (const id of ["bone_archer", "crypt_guard", "grave_hexer"]) {
-    assert.ok(pool.includes(id));
+test("all ten new enemies belong to their floor and expose complete animation contracts", () => {
+  const expectedByFloor = [
+    ["bone_archer", "crypt_guard", "grave_hexer"],
+    ["cinder_imp", "basalt_golem", "furnace_maw"],
+    ["shadow_stalker", "void_bellkeeper"],
+    ["forge_hound", "soul_automaton"],
+  ];
+  assert.equal(expectedByFloor.flat().length, 10);
+  expectedByFloor.forEach((ids, floorIndex) => ids.forEach((id) => {
+    assert.ok(CAMPAIGN.floorDefs[floorIndex].enemies.includes(id));
     assert.deepEqual(Object.keys(ENEMIES[id].animations), [
       "idle",
       "attack",
@@ -43,7 +50,29 @@ test("Tron Kości contains three distinct themed enemies with animation contract
       "hurt",
       "death",
     ]);
-  }
+  }));
+});
+
+test("staged enemy turn resolves each group member separately and matches endTurn", () => {
+  const staged = combatState();
+  staged.combat.enemies = [
+    replaceEnemy(staged.combat.enemies[0], "bone_archer", { step: 0 }),
+    replaceEnemy({ id: 1 }, "forge_hound", { step: 0 }),
+  ];
+  const immediate = JSON.parse(JSON.stringify(staged));
+
+  assert.equal(E.beginEnemyTurn(staged), true);
+  assert.equal(E.currentEnemyAction(staged).enemyId, staged.combat.enemies[0].id);
+  E.resolveEnemyAction(staged);
+  assert.equal(E.currentEnemyAction(staged).enemyId, staged.combat.enemies[1].id);
+  E.resolveEnemyAction(staged);
+  assert.equal(E.currentEnemyAction(staged), null);
+  assert.equal(E.finishEnemyTurn(staged), true);
+
+  E.endTurn(immediate);
+  assert.equal(staged.hp, immediate.hp);
+  assert.equal(staged.combat.turn, immediate.combat.turn);
+  assert.equal(staged.combat.ap, immediate.combat.ap);
 });
 
 test("piercing arrow ignores half of player Block and consumes Aim", () => {
@@ -162,4 +191,42 @@ test("bellkeeper Requiem scales with tones and one direct hit per turn removes o
   E.act(state, "attack", bellkeeper.id, { deferEnemyTurn: true });
   assert.equal(bellkeeper.statuses.bell, 1);
   assert.equal(E.intent(bellkeeper).damage, 14);
+});
+
+test("forge hound mark makes the next fangs hit for 20 and is consumed", () => {
+  const state = combatState();
+  const hound = replaceEnemy(state.combat.enemies[0], "forge_hound", { step: 1 });
+  E.endTurn(state);
+  assert.equal(state.combat.statuses.heatedMark, 1);
+  hound.step = 2;
+  assert.equal(E.intent(hound, { combat: state.combat }).damage, 20);
+  const hp = state.hp;
+  E.endTurn(state);
+  assert.equal(state.hp, hp - 20);
+  assert.equal(state.combat.statuses.heatedMark, undefined);
+});
+
+test("soul automaton resists repeated damage type and a new type staggers it", () => {
+  const state = combatState();
+  const automaton = replaceEnemy(state.combat.enemies[0], "soul_automaton", {
+    hp: 100,
+    maxHp: 100,
+    step: 1,
+    lastDamageType: "physical",
+  });
+  state.combat.block = 100;
+  E.endTurn(state);
+  assert.equal(automaton.statuses.adaptType, "physical");
+
+  E.act(state, "attack", automaton.id, { deferEnemyTurn: true });
+  assert.equal(automaton.hp, 94);
+  E.act(state, "spark", automaton.id, { deferEnemyTurn: true });
+  assert.equal(automaton.hp, 81);
+  assert.equal(automaton.statuses.adaptType, undefined);
+  assert.equal(automaton.statuses.stagger, 1);
+  assert.equal(E.intent(automaton).skip, true);
+  const hp = state.hp;
+  E.endTurn(state);
+  assert.equal(state.hp, hp);
+  assert.equal(automaton.statuses.stagger, undefined);
 });
