@@ -103,7 +103,9 @@ const root = path.resolve(__dirname, "../..");
     });
     await page.reload();
     assert.equal(await page.locator("[data-target]").count(), 2);
+    const hpBeforeQueuedAttack = await page.locator('[data-target="0"]').textContent();
     await page.locator('[data-action="attack"]').click();
+    assert.equal(await page.locator('[data-target="0"]').textContent(), hpBeforeQueuedAttack);
     await page.locator('[data-action="defend"]').click();
     await page.locator('[data-action="spark"]').click();
     assert.match(
@@ -112,6 +114,7 @@ const root = path.resolve(__dirname, "../..");
     );
     await page.waitForTimeout(90);
     assert.match(await page.locator(".turn-resolution-banner").textContent(), /Atak bronią/);
+    assert.notEqual(await page.locator('[data-target="0"]').textContent(), hpBeforeQueuedAttack);
     await page.waitForTimeout(640);
     assert.match(await page.locator(".turn-resolution-banner").textContent(), /Obrona tarczą/);
     await page.waitForTimeout(620);

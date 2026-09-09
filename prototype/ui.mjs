@@ -22,6 +22,7 @@ let s,
   flashToken = 0,
   turnPresentation = "idle",
   queuedTurnActions = [],
+  turnEnemyFrames = [],
   resolutionActionIndex = -1,
   activePlayerAnimation = "idle";
 
@@ -53,6 +54,13 @@ const PLAYER_ANIMATIONS = {
 
 function playerAnimationSpec(id) {
   return PLAYER_ANIMATIONS[id] || PLAYER_ANIMATIONS.idle;
+}
+
+function snapshotEnemies(enemies) {
+  return enemies.map((enemy) => ({
+    ...enemy,
+    burn: enemy.burn ? { ...enemy.burn } : null,
+  }));
 }
 
 function playerSpriteStyle(id) {
@@ -225,14 +233,29 @@ function scheduleEnemyTurn(playerText = "Twoje akcje zostały wykonane.") {
     setTimeout(() => {
       if (token !== resolutionToken || s.phase !== "combat") return;
       playSound("attack");
+      const hpBeforeEnemyTurn = s.hp;
       E.endTurn(s);
-      isResolvingTurn = false;
-      actionFlash = "";
-      turnPresentation = "idle";
-      activePlayerAnimation = s.phase === "dead" ? "defeat" : "idle";
-      queuedTurnActions = [];
-      resolutionActionIndex = -1;
-      render();
+      const damageTaken = Math.max(0, hpBeforeEnemyTurn - s.hp);
+      const finishResolution = () => {
+        isResolvingTurn = false;
+        actionFlash = "";
+        turnPresentation = "idle";
+        activePlayerAnimation = s.phase === "dead" ? "defeat" : "idle";
+        queuedTurnActions = [];
+        turnEnemyFrames = [];
+        resolutionActionIndex = -1;
+        render();
+      };
+      if (s.phase === "combat" && damageTaken > 0) {
+        activePlayerAnimation = "hurt";
+        turnPresentation = "player";
+        actionFlash = `💥 Wędrowiec otrzymuje ${damageTaken} obrażeń.`;
+        turnEnemyFrames = [];
+        render();
+        setTimeout(finishResolution, 520);
+      } else {
+        finishResolution();
+      }
     }, 520);
   });
 }
@@ -577,7 +600,13 @@ function renderCombatArena() {
     target = c.enemies.find((e) => e.hp > 0)?.id ?? 0;
   }
 
-  const activeEnemy = c.enemies.find((e) => e.id === target) || c.enemies[0];
+  const visualEnemies =
+    turnEnemyFrames.length && turnPresentation === "player"
+      ? turnEnemyFrames[Math.min(resolutionActionIndex + 1, turnEnemyFrames.length - 1)]
+      : turnEnemyFrames.length && !isResolvingTurn
+        ? turnEnemyFrames[0]
+        : c.enemies;
+  const activeEnemy = visualEnemies.find((e) => e.id === target) || visualEnemies[0];
   const d = ENEMIES[activeEnemy.kind];
   const isBoss = Boolean(d.isBoss);
   const spriteFrame = turnPresentation === "enemy" ? "attack" : "idle";
@@ -605,10 +634,10 @@ function renderCombatArena() {
       <!-- Scena potwora z dyskretnym paskiem HP pod spodem -->
       <div class="arena-center-stage">
         ${
-          c.enemies.length > 1
+          visualEnemies.length > 1
             ? `
           <div style="display: flex; gap: 6px; margin-bottom: 2px;">
-            ${c.enemies
+            ${visualEnemies
               .map(
                 (e) => `
               <button type="button" class="retro-top-btn ${e.id === target ? "active" : ""}" data-target="${e.id}" ${e.hp <= 0 ? "disabled" : ""}>
@@ -1141,6 +1170,7 @@ function render() {
 
   if (s.phase !== "combat") {
     queuedTurnActions = [];
+    turnEnemyFrames = [];
     resolutionActionIndex = -1;
     activePlayerAnimation = s.phase === "dead" ? "defeat" : "idle";
   }
@@ -1326,6 +1356,7 @@ document.addEventListener("click", (e) => {
 
       try {
         const beforeEvent = s.eventId || 0;
+        const enemiesBefore = snapshotEnemies(s.combat.enemies);
         const success = E.act(s, actId, target, { deferEnemyTurn: true });
         const playerEvents = success
           ? s.log
@@ -1337,10 +1368,12 @@ document.addEventListener("click", (e) => {
         if (!success) {
           notify("Brak zasobów lub limit akcji w tej turze!");
         } else if (s.phase === "combat") {
+          if (!queuedTurnActions.length) turnEnemyFrames = [enemiesBefore];
           queuedTurnActions.push({
             id: actId,
             text: playerEvents || playerAnimationSpec(actId).label,
           });
+          turnEnemyFrames.push(snapshotEnemies(s.combat.enemies));
         }
         if (success && s.phase === "combat" && s.combat.awaitingEnemies) {
           scheduleEnemyTurn(playerEvents);
