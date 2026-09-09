@@ -96,4 +96,13 @@ test("Asset verification: all icon, sprite, audio and image references exist on 
     const asset = floor.background.replace(/^\.\.\//, "");
     assert.ok(fs.existsSync(asset), `Stage background should exist on disk: ${asset}`);
   }
+  for (const name of [
+    "hero-combat-sheet.png",
+    "hero-offensive-magic-sheet.png",
+    "hero-utility-sheet.png",
+    "hero-reactions-sheet.png",
+  ]) {
+    const asset = `img/player/prototype/${name}`;
+    assert.ok(fs.existsSync(asset), `Player sprite sheet should exist on disk: ${asset}`);
+  }
 });

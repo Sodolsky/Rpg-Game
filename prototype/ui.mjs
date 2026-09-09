@@ -20,7 +20,46 @@ let s,
   actionFlash = "",
   resolutionToken = 0,
   flashToken = 0,
-  turnPresentation = "idle";
+  turnPresentation = "idle",
+  queuedTurnActions = [],
+  resolutionActionIndex = -1,
+  activePlayerAnimation = "idle";
+
+const PLAYER_SHEETS = {
+  combat: "../img/player/prototype/hero-combat-sheet.png",
+  offensive: "../img/player/prototype/hero-offensive-magic-sheet.png",
+  utility: "../img/player/prototype/hero-utility-sheet.png",
+  reactions: "../img/player/prototype/hero-reactions-sheet.png",
+};
+
+const PLAYER_ANIMATIONS = {
+  idle: { sheet: "combat", row: 0, rows: 4, label: "Gotowy" },
+  attack: { sheet: "combat", row: 1, rows: 4, label: "Atak bronią" },
+  defend: { sheet: "combat", row: 2, rows: 4, label: "Obrona tarczą" },
+  riposte: { sheet: "combat", row: 3, rows: 4, label: "Riposta" },
+  spark: { sheet: "offensive", row: 0, rows: 4, label: "Iskra" },
+  fireball: { sheet: "offensive", row: 1, rows: 4, label: "Kula Ognia" },
+  frostbolt: { sheet: "offensive", row: 2, rows: 4, label: "Szron" },
+  detonate: { sheet: "offensive", row: 3, rows: 4, label: "Detonacja" },
+  blood: { sheet: "utility", row: 0, rows: 4, label: "Magia Krwi" },
+  ward: { sheet: "utility", row: 1, rows: 4, label: "Osłona" },
+  meditate: { sheet: "utility", row: 2, rows: 4, label: "Medytacja" },
+  potion: { sheet: "utility", row: 3, rows: 4, label: "Mikstura" },
+  hurt: { sheet: "reactions", row: 1, rows: 5, label: "Trafienie" },
+  dodge: { sheet: "reactions", row: 2, rows: 5, label: "Unik" },
+  defeat: { sheet: "reactions", row: 3, rows: 5, label: "Porażka" },
+  victory: { sheet: "reactions", row: 4, rows: 5, label: "Zwycięstwo" },
+};
+
+function playerAnimationSpec(id) {
+  return PLAYER_ANIMATIONS[id] || PLAYER_ANIMATIONS.idle;
+}
+
+function playerSpriteStyle(id) {
+  const animation = playerAnimationSpec(id);
+  const rowPosition = animation.rows <= 1 ? 0 : (animation.row * 100) / (animation.rows - 1);
+  return `--player-sheet: url('${PLAYER_SHEETS[animation.sheet]}'); --player-sheet-rows: ${animation.rows}; --player-row: ${rowPosition}%;`;
+}
 
 try {
   s = E.restore(localStorage.getItem(SAVE));
@@ -138,15 +177,42 @@ function getRoomName(roomType, row) {
   return roomType === "boss" ? stageBoss(row)?.name || ROOM_NAMES.boss : ROOM_NAMES[roomType] || roomType;
 }
 
+function playQueuedPlayerActions(token, fallbackText, done) {
+  const sequence = queuedTurnActions.length
+    ? queuedTurnActions
+    : [{ id: "idle", text: fallbackText }];
+  let index = 0;
+
+  const playNext = () => {
+    if (token !== resolutionToken || s.phase !== "combat") return;
+    if (index >= sequence.length) {
+      activePlayerAnimation = s.combat.block > 0 ? "defend" : "idle";
+      resolutionActionIndex = sequence.length;
+      done();
+      return;
+    }
+    const action = sequence[index];
+    resolutionActionIndex = index;
+    activePlayerAnimation = action.id;
+    turnPresentation = "player";
+    actionFlash = `▶ ${playerAnimationSpec(action.id).label} — ${action.text || "wykonano akcję"}`;
+    if (action.id === "attack") playSound("attack");
+    else if (action.id === "defend") playSound("defend");
+    else if (action.id === "potion") playSound("potion");
+    render();
+    index += 1;
+    setTimeout(playNext, 620);
+  };
+
+  playNext();
+}
+
 function scheduleEnemyTurn(playerText = "Twoje akcje zostały wykonane.") {
   if (isResolvingTurn || s.phase !== "combat") return;
   const token = ++resolutionToken;
   flashToken++;
   isResolvingTurn = true;
-  turnPresentation = "player";
-  actionFlash = `✓ ${playerText}`;
-  render();
-  setTimeout(() => {
+  playQueuedPlayerActions(token, playerText, () => {
     if (token !== resolutionToken || s.phase !== "combat") return;
     const intents = s.combat.enemies
       .filter((enemy) => enemy.hp > 0)
@@ -154,6 +220,7 @@ function scheduleEnemyTurn(playerText = "Twoje akcje zostały wykonane.") {
       .join(" · ");
     actionFlash = `⚠ TURA WROGÓW — ${intents}`;
     turnPresentation = "enemy";
+    activePlayerAnimation = s.combat.block > 0 ? "defend" : "idle";
     render();
     setTimeout(() => {
       if (token !== resolutionToken || s.phase !== "combat") return;
@@ -162,9 +229,12 @@ function scheduleEnemyTurn(playerText = "Twoje akcje zostały wykonane.") {
       isResolvingTurn = false;
       actionFlash = "";
       turnPresentation = "idle";
+      activePlayerAnimation = s.phase === "dead" ? "defeat" : "idle";
+      queuedTurnActions = [];
+      resolutionActionIndex = -1;
       render();
-    }, 350);
-  }, 650);
+    }, 520);
+  });
 }
 
 function flashPlayerAction(text) {
@@ -512,6 +582,9 @@ function renderCombatArena() {
   const isBoss = Boolean(d.isBoss);
   const spriteFrame = turnPresentation === "enemy" ? "attack" : "idle";
   const spriteSrc = `../img/enemies/animated/${d.sprite}_${spriteFrame}.png`;
+  const shownPlayerAnimation =
+    turnPresentation === "enemy" && c.block > 0 ? "defend" : activePlayerAnimation;
+  const playerAnimation = playerAnimationSpec(shownPlayerAnimation);
 
   const grimoireSpells = ITEMS[s.equipment.grimoire.id].spells;
 
@@ -549,21 +622,39 @@ function renderCombatArena() {
             : ""
         }
 
-        <img class="obrazki is-animated ${isBoss ? "is-boss" : ""} ${turnPresentation === "enemy" ? "enemy-preparing-attack" : ""}" src="${spriteSrc}" alt="${esc(activeEnemy.name)}" />
+        <div class="combatants-stage">
+          <div class="player-actor ${turnPresentation === "enemy" && c.block > 0 ? "is-blocking-hit" : ""}">
+            <div class="player-combat-sprite ${isResolvingTurn && shownPlayerAnimation !== "idle" ? "is-playing" : "is-idle"}"
+                 style="${playerSpriteStyle(shownPlayerAnimation)}"
+                 role="img" aria-label="Bohater: ${esc(playerAnimation.label)}"></div>
+            <div class="combatant-name player-name">Wędrowiec · ${esc(playerAnimation.label)}</div>
+          </div>
+
+          <div class="enemy-actor">
+            <img class="obrazki is-animated ${isBoss ? "is-boss" : ""} ${turnPresentation === "enemy" ? "enemy-preparing-attack" : ""}" src="${spriteSrc}" alt="${esc(activeEnemy.name)}" />
+            <div class="combatant-name enemy-name">${esc(activeEnemy.name)}</div>
+            <div class="enemy-hud-container">
+              <div class="enemy-hp-track" data-tippy-text="Zdrowie potwora: ${activeEnemy.hp} / ${activeEnemy.maxHp} HP">
+                <div class="enemy-hp-fill" style="width: ${Math.max(0, Math.min(100, (100 * activeEnemy.hp) / activeEnemy.maxHp))}%"></div>
+              </div>
+
+              <div class="enemy-status-chips">
+                ${activeEnemy.armor ? `<span class="status-chip armor" data-tippy-text="Stały Pancerz: redukuje każde trafienie bezpośrednie o ${activeEnemy.armor}"><img src="../img/icons/shields/rare/shield_1.png" alt="Pancerz" />${activeEnemy.armor}</span>` : ""}
+                ${activeEnemy.block ? `<span class="status-chip block" data-tippy-text="Aktywny Blok: pochłania do ${activeEnemy.block} nadchodzących obrażeń"><img src="../img/icons/ui/attack_block.png" alt="Blok" />${activeEnemy.block}</span>` : ""}
+                ${activeEnemy.burn ? `<span class="status-chip burn" data-tippy-text="Podpalenie: zadaje ${activeEnemy.burn.damage} obrażeń na turę przez ${activeEnemy.burn.turns}t. Omija pancerz i blok!"><img src="../img/icons/spells/fireball.png" alt="Ogień" />${activeEnemy.burn.damage}/t</span>` : ""}
+                ${activeEnemy.chill ? `<span class="status-chip chill" data-tippy-text="Chill: następny atak tego wroga zada o 30% mniej obrażeń"><img src="../img/icons/spells/splash.png" alt="Chill" />-30%</span>` : ""}
+              </div>
+            </div>
+          </div>
+        </div>
 
         ${actionFlash ? `<div class="turn-resolution-banner ${turnPresentation === "enemy" ? "active" : ""}" role="status">${esc(actionFlash)}</div>` : ""}
 
-        <div class="enemy-hud-container">
-          <div class="enemy-hp-track" data-tippy-text="Zdrowie potwora: ${activeEnemy.hp} / ${activeEnemy.maxHp} HP">
-            <div class="enemy-hp-fill" style="width: ${Math.max(0, Math.min(100, (100 * activeEnemy.hp) / activeEnemy.maxHp))}%"></div>
-          </div>
-
-          <div class="enemy-status-chips">
-            ${activeEnemy.armor ? `<span class="status-chip armor" data-tippy-text="Stały Pancerz: redukuje każde trafienie bezpośrednie o ${activeEnemy.armor}"><img src="../img/icons/shields/rare/shield_1.png" alt="Pancerz" />${activeEnemy.armor}</span>` : ""}
-            ${activeEnemy.block ? `<span class="status-chip block" data-tippy-text="Aktywny Blok: pochłania do ${activeEnemy.block} nadchodzących obrażeń"><img src="../img/icons/ui/attack_block.png" alt="Blok" />${activeEnemy.block}</span>` : ""}
-            ${activeEnemy.burn ? `<span class="status-chip burn" data-tippy-text="Podpalenie: zadaje ${activeEnemy.burn.damage} obrażeń na turę przez ${activeEnemy.burn.turns}t. Omija pancerz i blok!"><img src="../img/icons/spells/fireball.png" alt="Ogień" />${activeEnemy.burn.damage}/t</span>` : ""}
-            ${activeEnemy.chill ? `<span class="status-chip chill" data-tippy-text="Chill: następny atak tego wroga zada o 30% mniej obrażeń"><img src="../img/icons/spells/splash.png" alt="Chill" />-30%</span>` : ""}
-          </div>
+        <div class="turn-action-queue" aria-label="Kolejka akcji tej tury">
+          <b>SEKWENCJA:</b>
+          ${queuedTurnActions.length
+            ? queuedTurnActions.map((action, index) => `<span class="queued-action ${index < resolutionActionIndex ? "done" : ""} ${index === resolutionActionIndex ? "active" : ""}">${index + 1}. ${esc(playerAnimationSpec(action.id).label)}</span>`).join("")
+            : `<span class="queued-action empty">wybierz akcje</span>`}
         </div>
       </div>
 
@@ -1048,6 +1139,12 @@ function render() {
   const grid = $("#game-grid");
   if (!grid) return;
 
+  if (s.phase !== "combat") {
+    queuedTurnActions = [];
+    resolutionActionIndex = -1;
+    activePlayerAnimation = s.phase === "dead" ? "defeat" : "idle";
+  }
+
   const floorTheme = CAMPAIGN.floorDefs[Math.min(s.floor, CAMPAIGN.floors - 1)];
   document.body.style.setProperty("--stage-bg", `url("${floorTheme.background}")`);
   document.body.style.setProperty("--stage-accent", floorTheme.accent);
@@ -1227,11 +1324,6 @@ document.addEventListener("click", (e) => {
       const actId = actionBtn.dataset.action;
       selected = actId;
 
-      if (actId === "attack") playSound("attack");
-      else if (actId === "defend") playSound("defend");
-      else if (actId === "potion") playSound("potion");
-      else playSound("attack");
-
       try {
         const beforeEvent = s.eventId || 0;
         const success = E.act(s, actId, target, { deferEnemyTurn: true });
@@ -1244,11 +1336,18 @@ document.addEventListener("click", (e) => {
           : "";
         if (!success) {
           notify("Brak zasobów lub limit akcji w tej turze!");
-        } else if (s.phase === "combat" && s.combat.awaitingEnemies) {
+        } else if (s.phase === "combat") {
+          queuedTurnActions.push({
+            id: actId,
+            text: playerEvents || playerAnimationSpec(actId).label,
+          });
+        }
+        if (success && s.phase === "combat" && s.combat.awaitingEnemies) {
           scheduleEnemyTurn(playerEvents);
           return;
-        } else if (s.phase === "combat") {
-          flashPlayerAction(playerEvents);
+        } else if (success && s.phase === "combat") {
+          actionFlash = `SEKWENCJA ${queuedTurnActions.length}/3 — ${playerAnimationSpec(actId).label} czeka na wykonanie.`;
+          render();
           return;
         }
       } catch (err) {

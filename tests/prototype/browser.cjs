@@ -46,6 +46,13 @@ const root = path.resolve(__dirname, "../..");
       fullPage: true,
     });
     await page.locator('[data-room="0"]:enabled').click();
+    assert.equal(await page.locator(".player-combat-sprite").count(), 1);
+    assert.match(
+      await page.locator(".player-combat-sprite").evaluate((el) =>
+        getComputedStyle(el).backgroundImage,
+      ),
+      /hero-combat-sheet\.png/,
+    );
     assert.equal(
       (await page.locator(".ap-digits").innerText()).replace(/\s+/g, " "),
       "3 / 3 PA",
@@ -57,6 +64,7 @@ const root = path.resolve(__dirname, "../..");
     });
     await page.locator('[data-action="spark"]').click();
     assert.equal(await page.locator('[data-action="spark"]').evaluate((el) => el.classList.contains("disabled")), true);
+    assert.match(await page.locator(".turn-action-queue").textContent(), /Iskra/);
     const saved = await page.evaluate(() =>
       localStorage.getItem("rpg-prototype-v3"),
     );
@@ -66,7 +74,7 @@ const root = path.resolve(__dirname, "../..");
       saved,
     );
     await page.locator("[data-end]").click();
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(1900);
     assert.match(await page.locator(".combat-ledger-list").textContent(), /HP −/);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({
@@ -95,6 +103,33 @@ const root = path.resolve(__dirname, "../..");
     });
     await page.reload();
     assert.equal(await page.locator("[data-target]").count(), 2);
+    await page.locator('[data-action="attack"]').click();
+    await page.locator('[data-action="defend"]').click();
+    await page.locator('[data-action="spark"]').click();
+    assert.match(
+      (await page.locator(".turn-action-queue").textContent()).replace(/\s+/g, " "),
+      /Atak bronią.*Obrona tarczą.*Iskra/,
+    );
+    await page.waitForTimeout(90);
+    assert.match(await page.locator(".turn-resolution-banner").textContent(), /Atak bronią/);
+    await page.waitForTimeout(640);
+    assert.match(await page.locator(".turn-resolution-banner").textContent(), /Obrona tarczą/);
+    await page.waitForTimeout(620);
+    assert.match(await page.locator(".turn-resolution-banner").textContent(), /Iskra/);
+    await page.waitForTimeout(620);
+    assert.equal(await page.locator(".player-actor.is-blocking-hit").count(), 1);
+    assert.equal(
+      await page.locator(".player-combat-sprite").evaluate((el) =>
+        getComputedStyle(el).backgroundPositionX,
+      ),
+      "75%",
+    );
+    assert.match(await page.locator(".turn-resolution-banner").textContent(), /TURA WROGÓW/);
+    await page.screenshot({
+      path: path.join(root, "prototype/player-block-desktop.png"),
+      fullPage: true,
+    });
+    await page.waitForTimeout(650);
     await page.screenshot({
       path: path.join(root, "prototype/group-desktop.png"),
       fullPage: true,
@@ -109,12 +144,19 @@ const root = path.resolve(__dirname, "../..");
         localStorage.setItem("rpg-prototype-v3", E.serialize(state));
       }, floor);
       await page.reload();
+      await page.waitForFunction(
+        (stage) => document.body.dataset.stage === stage,
+        `1-${floor + 1}`,
+      );
       assert.equal(await page.evaluate(() => document.body.dataset.stage), `1-${floor + 1}`);
+      const backgroundState = await page.evaluate(() => ({
+        inline: document.body.style.getPropertyValue("--stage-bg"),
+        computed: getComputedStyle(document.body, "::before").backgroundImage,
+      }));
       assert.match(
-        await page.evaluate(() =>
-          getComputedStyle(document.body, "::before").backgroundImage,
-        ),
+        backgroundState.inline,
         new RegExp(`stage-1-${floor + 1}-.*\\.png`),
+        JSON.stringify(backgroundState),
       );
     }
     assert.deepEqual(errors, []);
