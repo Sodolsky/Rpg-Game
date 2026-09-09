@@ -20,9 +20,9 @@ Branch: `codex/prototype-atmospheric-ui`
 
 ## Partia 3 — Katedra Cienia
 
-- [ ] Cienisty Prześladowca.
-- [ ] Dzwonnik Pustki.
-- [ ] Sprite'y, unik, odliczanie i testy.
+- [x] Cienisty Prześladowca.
+- [x] Dzwonnik Pustki.
+- [x] Sprite'y, unik, odliczanie i testy.
 
 ## Partia 4 — Kuźnia Dusz
 

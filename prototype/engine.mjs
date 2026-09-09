@@ -87,12 +87,18 @@ export function intent(enemy, { savedBlock = enemy.block || 0 } = {}) {
   const pool = enemy.enraged && d.phase2 ? d.phase2 : d.intents;
   const i = pool[enemy.step % pool.length];
   const powerMultiplier = 1 + (enemy.power || 0);
+  const statusDamage = i.damagePerStatus
+    ? (enemy.statuses?.[i.damagePerStatus.status] || 0) * i.damagePerStatus.value
+    : 0;
   const scaledDamage = i.damage
     ? Math.round(i.damage * enemy.scale * powerMultiplier)
     : 0;
   return {
     ...i,
-    damage: scaledDamage + Math.round(savedBlock * (i.damageFromBlock || 0)),
+    damage:
+      scaledDamage +
+      Math.round(statusDamage * enemy.scale) +
+      Math.round(savedBlock * (i.damageFromBlock || 0)),
     powerMultiplier,
   };
 }
@@ -110,6 +116,8 @@ export function intentDescription(enemy) {
   if (i.detonatePlayerBurn) parts.push("zużywa i detonuje pozostałe Podpalenie gracza");
   if (i.shatterPlayerBlock) parts.push(`przed ciosem niszczy ${Math.round(i.shatterPlayerBlock * 100)}% Bloku gracza`);
   if (i.consumePlayerBurnHeal) parts.push(`zużywa Podpalenie, lecząc się za ${i.consumePlayerBurnHeal}× jego mocy`);
+  if (i.applySelf?.status === "dodge") parts.push("unika następnego bezpośredniego trafienia");
+  if (i.incrementSelf) parts.push(`dodaje ${i.incrementSelf.value} do licznika ${i.incrementSelf.status}`);
   return i.description || parts.join(" · ") || "Efekt specjalny";
 }
 function spawn(s, kind, index) {
@@ -129,6 +137,7 @@ function spawn(s, kind, index) {
     chill: false,
     statuses: {},
     power: 0,
+    reactions: {},
     step: 0,
     scale,
     enraged: false,
@@ -259,6 +268,11 @@ function hit(
     type = "damage",
   } = {},
 ) {
+  if (!bypassBlock && e.statuses?.dodge) {
+    delete e.statuses.dodge;
+    log(s, `${label} → ${e.name}: UNIK. Zniknięcie zostało przełamane.`, "magic");
+    return 0;
+  }
   const armor = pierce ? 0 : e.armor,
     after = Math.max(0, Math.round(raw) - armor),
     blocked = bypassBlock ? 0 : Math.min(e.block, after),
@@ -270,6 +284,16 @@ function hit(
     `${label} → ${e.name}: ${Math.round(raw)} − pancerz ${armor} − Blok ${blocked} = ${after - blocked} obrażeń; HP −${loss}.`,
     type,
   );
+  const reaction = ENEMIES[e.kind]?.passives?.onDirectHitTaken;
+  if (!bypassBlock && loss > 0 && reaction?.type === "reduceCounter") {
+    const alreadyUsed = reaction.oncePerTurn && e.reactions?.[reaction.status] === s.combat.turn;
+    const current = e.statuses?.[reaction.status] || 0;
+    if (!alreadyUsed && current > 0) {
+      e.statuses[reaction.status] = Math.max(0, current - reaction.amount);
+      e.reactions[reaction.status] = s.combat.turn;
+      log(s, `${e.name}: trafienie cofa licznik ${reaction.status} do ${e.statuses[reaction.status]}.`, "magic");
+    }
+  }
   return loss;
 }
 function directBonus(s, family, triggered = false) {
@@ -628,6 +652,14 @@ export function endTurn(s) {
     if (i.applySelf) {
       e.statuses[i.applySelf.status] = i.applySelf.value ?? true;
       log(s, `${e.name}: ${i.name}.`, "enemy");
+    }
+    if (i.incrementSelf) {
+      const current = e.statuses[i.incrementSelf.status] || 0;
+      e.statuses[i.incrementSelf.status] = Math.min(
+        i.incrementSelf.max ?? Infinity,
+        current + i.incrementSelf.value,
+      );
+      log(s, `${e.name}: ${i.incrementSelf.status} ${e.statuses[i.incrementSelf.status]}/${i.incrementSelf.max}.`, "danger");
     }
     if (i.consumeSelf) delete e.statuses[i.consumeSelf];
     if (e.hp > 0 && e.burn) {

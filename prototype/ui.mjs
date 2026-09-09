@@ -686,6 +686,8 @@ function renderCombatArena() {
                 ${activeEnemy.burn ? `<span class="status-chip burn" data-tippy-text="Podpalenie: zadaje ${activeEnemy.burn.damage} obrażeń na turę przez ${activeEnemy.burn.turns}t. Omija pancerz i blok!"><img src="../img/icons/spells/fireball.png" alt="Ogień" />${activeEnemy.burn.damage}/t</span>` : ""}
                 ${activeEnemy.chill ? `<span class="status-chip chill" data-tippy-text="Chill: następny atak tego wroga zada o 30% mniej obrażeń"><img src="../img/icons/spells/splash.png" alt="Chill" />-30%</span>` : ""}
                 ${activeEnemy.statuses?.aimed ? `<span class="status-chip aimed" data-tippy-text="Celowanie: następna Strzała Przebijająca ignoruje 50% Bloku gracza">🎯</span>` : ""}
+                ${activeEnemy.statuses?.dodge ? `<span class="status-chip dodge" data-tippy-text="Zniknięcie: następne bezpośrednie trafienie zostanie uniknięte. Podpalenie nadal zadaje obrażenia.">🌑 1</span>` : ""}
+                ${activeEnemy.statuses?.bell ? `<span class="status-chip bell" data-tippy-text="Tony Pustki: Requiem zada +6 obrażeń za każdy ton. Jedno bezpośrednie trafienie na turę usuwa 1 ton.">🔔 ${activeEnemy.statuses.bell}/2</span>` : ""}
                 ${activeEnemy.power ? `<span class="status-chip power" data-tippy-text="Wzmocnienie: następny atak zada o ${Math.round(activeEnemy.power * 100)}% więcej obrażeń">💀+${Math.round(activeEnemy.power * 100)}%</span>` : ""}
               </div>
             </div>

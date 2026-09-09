@@ -132,3 +132,34 @@ test("furnace maw consumes Burn to heal or attacks when there is no Burn", () =>
   E.endTurn(hungry);
   assert.equal(hungry.hp, 92);
 });
+
+test("shadow stalker dodges one direct hit but not Burn and loses Backstab bonus", () => {
+  const state = combatState();
+  const stalker = replaceEnemy(state.combat.enemies[0], "shadow_stalker", {
+    hp: 100,
+    maxHp: 100,
+    statuses: { dodge: 1 },
+  });
+  E.act(state, "attack", stalker.id, { deferEnemyTurn: true });
+  assert.equal(stalker.hp, 100);
+  assert.equal(stalker.statuses.dodge, undefined);
+  stalker.step = 2;
+  const intent = E.intent(stalker);
+  assert.equal(intent.damage, 17);
+});
+
+test("bellkeeper Requiem scales with tones and one direct hit per turn removes one", () => {
+  const state = combatState();
+  const bellkeeper = replaceEnemy(state.combat.enemies[0], "void_bellkeeper", {
+    hp: 100,
+    maxHp: 100,
+    statuses: { bell: 2 },
+    step: 3,
+  });
+  assert.equal(E.intent(bellkeeper).damage, 20);
+  E.act(state, "attack", bellkeeper.id, { deferEnemyTurn: true });
+  assert.equal(bellkeeper.statuses.bell, 1);
+  E.act(state, "attack", bellkeeper.id, { deferEnemyTurn: true });
+  assert.equal(bellkeeper.statuses.bell, 1);
+  assert.equal(E.intent(bellkeeper).damage, 14);
+});
