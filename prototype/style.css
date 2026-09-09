@@ -15,6 +15,8 @@
   --red-hp: #ef4444;
   --blue-mana: #3b82f6;
   --panel-dark: rgba(18, 16, 24, 0.96);
+  --stage-bg: url("../img/background.jpg");
+  --stage-accent: #c4b5fd;
 }
 
 * {
@@ -24,11 +26,7 @@
 }
 
 body.rpg-body {
-  background-image: url("../img/background.jpg");
-  background-size: cover;
-  background-repeat: no-repeat;
-  background-position: center center;
-  background-attachment: fixed;
+  background: #07070b;
   user-select: none;
   font-family: "VT323", monospace;
   margin: 0;
@@ -45,6 +43,44 @@ body.rpg-body {
   color: #fff;
 }
 
+body.rpg-body::before,
+body.rpg-body::after {
+  content: "";
+  position: fixed;
+  inset: -3%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+body.rpg-body::before {
+  background-image: var(--stage-bg);
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center center;
+  filter: saturate(0.9) brightness(0.66) contrast(1.06);
+  transform: scale(1.04);
+  animation: stage-background-drift 18s ease-in-out infinite alternate;
+  transition: background-image 350ms ease, filter 350ms ease;
+}
+
+body.rpg-body::after {
+  background:
+    radial-gradient(circle at 50% 47%, transparent 0 20%, rgba(0, 0, 0, 0.16) 55%, rgba(0, 0, 0, 0.58) 100%),
+    linear-gradient(115deg, color-mix(in srgb, var(--stage-accent) 12%, transparent), transparent 32% 68%, color-mix(in srgb, var(--stage-accent) 10%, transparent));
+  opacity: 0.9;
+  animation: stage-atmosphere 8s ease-in-out infinite alternate;
+}
+
+@keyframes stage-background-drift {
+  from { transform: scale(1.04) translate3d(-0.35%, -0.2%, 0); }
+  to { transform: scale(1.075) translate3d(0.45%, 0.3%, 0); }
+}
+
+@keyframes stage-atmosphere {
+  from { opacity: 0.72; filter: brightness(0.95); }
+  to { opacity: 0.96; filter: brightness(1.08); }
+}
+
 /* GŁÓWNY WRAPPER STRONY */
 .website {
   width: 100%;
@@ -58,7 +94,15 @@ body.rpg-body {
   overflow-x: hidden;
   overflow-y: auto;
   position: relative;
+  z-index: 1;
   padding: 1px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.rpg-body::before,
+  body.rpg-body::after {
+    animation: none;
+  }
 }
 
 /* KLASYCZNA SIATKA 3-KOLUMNOWA Z ZABEZPIECZENIEM PRZED OVERFLOW */

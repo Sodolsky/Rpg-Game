@@ -33,6 +33,13 @@ const root = path.resolve(__dirname, "../..");
       });
     });
     await page.goto("http://rpg.test/prototype/index.html");
+    assert.match(
+      await page.evaluate(() =>
+        getComputedStyle(document.body, "::before").backgroundImage,
+      ),
+      /stage-1-1-throne-of-bones\.png/,
+    );
+    assert.equal(await page.evaluate(() => document.body.dataset.stage), "1-1");
     await page.locator('button[data-key="furnace"]').click();
     await page.screenshot({
       path: path.join(root, "prototype/map-desktop.png"),
@@ -92,9 +99,27 @@ const root = path.resolve(__dirname, "../..");
       path: path.join(root, "prototype/group-desktop.png"),
       fullPage: true,
     });
+    for (let floor = 0; floor < 4; floor += 1) {
+      await page.evaluate(async (floorIndex) => {
+        const E = await import("/prototype/engine.mjs");
+        const state = E.newRun(200 + floorIndex);
+        state.floor = floorIndex;
+        state.room = 0;
+        state.phase = "map";
+        localStorage.setItem("rpg-prototype-v3", E.serialize(state));
+      }, floor);
+      await page.reload();
+      assert.equal(await page.evaluate(() => document.body.dataset.stage), `1-${floor + 1}`);
+      assert.match(
+        await page.evaluate(() =>
+          getComputedStyle(document.body, "::before").backgroundImage,
+        ),
+        new RegExp(`stage-1-${floor + 1}-.*\\.png`),
+      );
+    }
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: map, combat, spell limit, save/reload, enemy ledger, mobile overflow, group view",
+      "PASS: map, combat, spell limit, save/reload, enemy ledger, mobile overflow, group view, four stage backgrounds",
     );
   } finally {
     await browser.close();

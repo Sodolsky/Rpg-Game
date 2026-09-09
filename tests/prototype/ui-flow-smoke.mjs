@@ -92,4 +92,8 @@ test("Asset verification: all icon, sprite, audio and image references exist on 
       assert.ok(fs.existsSync(asset), `Enemy animation should exist on disk: ${asset}`);
     }
   }
+  for (const floor of CAMPAIGN.floorDefs) {
+    const asset = floor.background.replace(/^\.\.\//, "");
+    assert.ok(fs.existsSync(asset), `Stage background should exist on disk: ${asset}`);
+  }
 });

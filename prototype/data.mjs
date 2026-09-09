@@ -18,6 +18,7 @@ export const CAMPAIGN = {
       enemies: ["raider", "guard", "cultist"],
       elite: "elite",
       accent: "#c4b5fd",
+      background: "../img/backgrounds/prototype/stage-1-1-throne-of-bones.png",
     },
     {
       id: "1-2",
@@ -26,6 +27,7 @@ export const CAMPAIGN = {
       enemies: ["cultist", "guard", "raider"],
       elite: "elite",
       accent: "#fb923c",
+      background: "../img/backgrounds/prototype/stage-1-2-burning-abyss.png",
     },
     {
       id: "1-3",
@@ -34,6 +36,7 @@ export const CAMPAIGN = {
       enemies: ["raider", "cultist", "guard"],
       elite: "elite",
       accent: "#a78bfa",
+      background: "../img/backgrounds/prototype/stage-1-3-shadow-cathedral.png",
     },
     {
       id: "1-4",
@@ -42,6 +45,7 @@ export const CAMPAIGN = {
       enemies: ["guard", "cultist", "raider"],
       elite: "elite",
       accent: "#f97316",
+      background: "../img/backgrounds/prototype/stage-1-4-forge-of-souls.png",
     },
   ],
   // Każdy wiersz jest kolejną komnatą piętra. `next` określa indeksy

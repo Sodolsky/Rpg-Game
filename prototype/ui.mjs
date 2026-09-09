@@ -1048,6 +1048,11 @@ function render() {
   const grid = $("#game-grid");
   if (!grid) return;
 
+  const floorTheme = CAMPAIGN.floorDefs[Math.min(s.floor, CAMPAIGN.floors - 1)];
+  document.body.style.setProperty("--stage-bg", `url("${floorTheme.background}")`);
+  document.body.style.setProperty("--stage-accent", floorTheme.accent);
+  document.body.dataset.stage = floorTheme.id;
+
   grid.innerHTML = `
     ${renderGora1()}
     ${renderGora2()}
