@@ -1,0 +1,3154 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const H = require("../scripts/horde_game.js");
+const ContentCatalog = require("../scripts/content_catalog.js");
+
+function makeRng(seed = 1234) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+
+test("horde_game v0.8.0 starts with 0 spells & 0 gems, 4 chains (unlocked at Lv 1/5/10/25), 8 gear slots, and exports version/WORLD/ZOOM/HIDEOUT/v0.8.0 progression", () => {
+  assert.equal(H.GAME_VERSION, "v0.8.0");
+  assert.equal(H.MAX_PLAYER_LEVEL, 50);
+  assert.equal(H.MAX_GEM_TIER, 5);
+  assert.deepEqual(H.SPELL_UNLOCK_LEVELS, [1, 5, 10, 25]);
+  assert.equal(H.CAMERA_ZOOM, 0.76);
+  assert.equal(H.WORLD_W, 3420);
+  assert.equal(H.WORLD_H, 1860);
+  assert.ok(H.WORLD_W > H.CANVAS_W * 1.5 && H.WORLD_H > H.CANVAS_H * 1.5);
+  assert.ok(H.ARENA_BOX && H.ARENA_BOX.minX > 0 && H.ARENA_BOX.maxX < H.WORLD_W);
+  assert.ok(H.ARENA_BOX.minY >= 380 && H.ARENA_BOX.maxY < H.WORLD_H, "Hero floor must stay strictly below wall horizon");
+  assert.ok(H.ARENA_SPAWN_CONFIG && H.ARENA_SPAWN_CONFIG.baseAliveCap >= 18 && H.ARENA_SPAWN_CONFIG.baseAliveCap <= 24);
+  assert.ok(H.HIDEOUT_BOX && H.HIDEOUT_PORTAL_POS && H.HIDEOUT_STATION_POS, "Hideout geometry must be exported");
+  assert.equal(H.WAVE_PLAN.length, 5, "v0.8.0 map pacing has 4 tactical waves + 1 Boss");
+  assert.equal(H.FEATURES.mapEnhancement, true, "Map Device modifiers enabled");
+  assert.equal(H.FEATURES.lobby, true, "2.5D Hideout sanctuary enabled");
+  assert.equal(H.FEATURES.forging, true, "v0.8.0 unlocks Kuźnia Ignisa crafting system");
+  assert.ok(H.DIFFICULTIES.normal && H.DIFFICULTIES.hard && H.DIFFICULTIES.nightmare);
+  assert.deepEqual(H.GEAR_SLOT_KEYS, ["weapon", "shield", "helmet", "armor", "boots", "amulet", "ring", "ring2"]);
+
+  const eng = new H.HordeEngine({ rng: makeRng(10) });
+  assert.equal(eng.difficulty, "normal");
+  assert.equal(eng.hasChosenStarter, false);
+  assert.equal(eng.gemStash.length, 0, "Player must start with 0 gems");
+  assert.equal(eng.unlockedSpells.length, 0, "Player must start with 0 spells");
+  assert.equal(eng.spellSlots.length, 4, "Must have 4 PoE Spell Link Chains");
+  assert.equal(eng.spellSlots[0].unlocked, true, "Chain 1 unlocks at Lv 1");
+  assert.equal(eng.spellSlots[1].unlocked, false, "Chain 2 unlocks at Lv 5");
+  assert.equal(eng.spellSlots[2].unlocked, false, "Chain 3 unlocks at Lv 10");
+  assert.equal(eng.spellSlots[3].unlocked, false, "Chain 4 unlocks at Lv 25");
+  assert.equal(eng.spellSlots[0].spellId, null);
+  assert.deepEqual(eng.spellSlots[0].supportUids, [null, null, null]);
+
+  eng.gold = 500;
+  eng.ignisEmbers = 0;
+  assert.equal(eng.upgradeEquipped("weapon").ok, false, "Tempering without Żar Ignisa must fail cleanly");
+  eng.ignisEmbers = 20;
+  assert.equal(eng.upgradeEquipped("weapon").ok, true, "v0.8.0 Kuźnia Ignisa tempering succeeds with Żar Ignisa + Gold");
+});
+
+test("v0.3.5 starter weapon selection gives 5 distinct weapons, matching offhands, and unique classPassive perks", () => {
+  const statsByClass = {};
+  for (const cls of H.WEAPON_CLASS_IDS) {
+    const eng = new H.HordeEngine({ rng: makeRng(100 + cls.length) });
+    assert.equal(eng.selectStarterWeapon(cls), true);
+    assert.equal(eng.hasChosenStarter, true);
+    assert.equal(eng.equipment.weapon.weaponClass, cls);
+    assert.equal(eng.gemStash.length, 0, "Choosing starter weapon must keep 0 gems");
+    assert.equal(eng.unlockedSpells.length, 0, "Choosing starter weapon must keep 0 spells");
+    statsByClass[cls] = eng.getHeroStats();
+
+    if (cls === "sword") {
+      assert.ok(eng.equipment.shield && eng.equipment.shield.offhandSubtype === "shield");
+      eng.triggerGuard();
+      assert.ok(eng.hero.guardCd <= 4.3, `Sword Blade Bulwark guard CD must be ~4.2s, got ${eng.hero.guardCd}`);
+    } else if (cls === "bow") {
+      assert.ok(eng.equipment.shield && eng.equipment.shield.offhandSubtype === "quiver");
+    } else if (cls === "staff") {
+      assert.ok(eng.equipment.shield && eng.equipment.shield.offhandSubtype === "focus");
+    } else if (cls === "daggers") {
+      assert.equal(eng.equipment.shield, null);
+      eng.triggerGuard();
+      assert.ok(eng.hero.shadowStepBuff >= 2.4, `Daggers Shadowstep Guard must grant +35% speed buff (2.5s), got ${eng.hero.shadowStepBuff}`);
+    } else if (cls === "warhammer") {
+      assert.equal(eng.equipment.shield, null);
+    }
+  }
+  assert.ok(statsByClass.bow.moveSpeed > statsByClass.sword.moveSpeed * 1.1, "Bow Windrunner must give +15% move speed");
+  assert.ok(statsByClass.warhammer.maxHp > statsByClass.daggers.maxHp * 1.15, "Warhammer Juggernaut must give +20% max HP");
+  assert.ok(statsByClass.staff.spellPower > statsByClass.sword.spellPower * 1.4, "Staff Arcane Echo must give massive spell power");
+});
+
+test("WASD movement moves hero smoothly with parallax background and dodges red hazard slams", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(20) });
+  const startX = eng.hero.x;
+  const startY = eng.hero.y;
+  const startCam = eng.cameraX;
+
+  eng.keys.KeyD = true;
+  eng.keys.KeyW = true;
+  for (let i = 0; i < 20; i++) eng.step(1 / 30);
+  assert.ok(eng.hero.x > startX + 80, "KeyD should move hero right");
+  assert.ok(eng.hero.y < startY - 40, "KeyW should move hero up");
+  assert.ok(eng.cameraX > startCam + 30, "Background camera should scroll smoothly with hero movement");
+  assert.equal(eng.hero.facing, 1);
+
+  eng.hero.barrier = 0;
+  eng.hero.invulnTimer = 0;
+  const hpBefore = eng.hero.hp;
+  eng.hazardZones.push({ x: eng.hero.x, y: eng.hero.y, radius: 90, charge: 0, duration: 1.2, dmg: 80, label: "TEST", color: "#ef4444" });
+  eng.keys = { KeyA: true };
+  for (let i = 0; i < 45; i++) eng.step(1 / 30);
+  assert.ok(eng.hero.hp >= hpBefore, "Walking out of red hazard zone with WASD should dodge all damage");
+});
+
+test("Invisible Arena Box keeps entered mobs inside playable bounds even under heavy Guard knockback", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(25) });
+  eng.startMap(1, false);
+
+  const archer = eng.spawnEnemy("bone_archer", "normal", H.WORLD_W + 90, 760);
+  assert.equal(archer.enteredArena, false);
+  for (let i = 0; i < 60; i++) eng.step(1 / 30);
+  assert.equal(archer.enteredArena, true);
+  assert.ok(archer.x >= H.ARENA_BOX.minX && archer.x <= H.ARENA_BOX.maxX, `Archer should enter ARENA_BOX, got x=${archer.x}`);
+
+  eng.hero.x = H.ARENA_BOX.minX + 60;
+  eng.hero.y = 760;
+  const mob = eng.spawnEnemy("crypt_guard", "normal", H.ARENA_BOX.minX + 10, 760);
+  mob.vx = -600;
+  eng.triggerGuard();
+  for (let i = 0; i < 30; i++) eng.step(1 / 30);
+  assert.ok(mob.x >= H.ARENA_BOX.minX, `Mob must stay >= ARENA_BOX.minX (${H.ARENA_BOX.minX}), got ${mob.x}`);
+  assert.ok(mob.x <= H.ARENA_BOX.maxX, `Mob must stay <= ARENA_BOX.maxX (${H.ARENA_BOX.maxX}), got ${mob.x}`);
+});
+
+test("v0.6.0 seamless Lv 1-50 level-ups bank Skill Points without pausing combat and unlock Chains at Lv 5 / 10 / 25", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(30) });
+
+  // Lv 1 -> 2 (seamless, no blocking levelup modal!)
+  eng.grantXp(eng.xpToNext);
+  assert.equal(eng.state, "running", "v0.6.0 level-up must NOT pause combat");
+  assert.equal(eng.level, 2);
+  assert.equal(eng.skillPoints, 1, "Lv 2 must bank +1 Skill Point");
+  assert.equal(eng.spellSlots[1].unlocked, false);
+  assert.equal(eng.unlockedSpells.length, 0, "Level-up must NOT grant free spells");
+
+  // Level up to Lv 5 -> unlocks Chain 2
+  while (eng.level < 5) eng.grantXp(eng.xpToNext);
+  assert.equal(eng.level, 5);
+  assert.equal(eng.skillPoints, 4);
+  assert.equal(eng.spellSlots[1].unlocked, true, "Level 5 must unlock Spell Chain 2");
+  assert.equal(eng.spellSlots[2].unlocked, false);
+
+  // Level up to Lv 10 -> unlocks Chain 3
+  while (eng.level < 10) eng.grantXp(eng.xpToNext);
+  assert.equal(eng.level, 10);
+  assert.equal(eng.spellSlots[2].unlocked, true, "Level 10 must unlock Spell Chain 3");
+  assert.equal(eng.spellSlots[3].unlocked, false);
+
+  // Level up to Lv 25 -> unlocks Chain 4
+  while (eng.level < 25) eng.grantXp(eng.xpToNext);
+  assert.equal(eng.level, 25);
+  assert.equal(eng.spellSlots[3].unlocked, true, "Level 25 must unlock Spell Chain 4");
+});
+
+test("v0.3.5 PoE Auto-Cooldown Gems: duplicate Skill Gems in separate chains, cooldown-cutting Triggers, 10 unique Spells, & Gem Fusion", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(35) });
+  while (eng.level < 5) eng.grantXp(eng.xpToNext); // Unlock Chain 2 at Lv 5
+  eng.startMap(1, false);
+
+  // Grant TWO separate copies of Fireball + different supports!
+  const fb1 = eng.grantGem("skill", "fireball", false, 1);
+  const fb2 = eng.grantGem("skill", "fireball", false, 1);
+  const trigAtk = eng.grantGem("trigger", "trig_atk_cdr", false, 1);
+  const delMulti = eng.grantGem("delivery", "del_multi", false, 1);
+  const effIce = eng.grantGem("effect", "eff_ice_boom", false, 1);
+
+  // First Skill Gem auto-socketed into Chain 0
+  assert.equal(eng.spellSlots[0].skillUid, fb1.uid);
+  // Socket second Fireball into Chain 1 with different delivery/effect!
+  assert.equal(eng.socketGemUid(1, "skill", fb2.uid).ok, true);
+  assert.equal(eng.socketGemUid(0, "trigger", trigAtk.uid).ok, true);
+  assert.equal(eng.socketGemUid(1, "delivery", delMulti.uid).ok, true);
+  assert.equal(eng.socketGemUid(1, "effect", effIce.uid).ok, true);
+  assert.equal(eng.spellSlots[0].spellId, "fireball");
+  assert.equal(eng.spellSlots[1].spellId, "fireball");
+  assert.notEqual(eng.spellSlots[0].skillUid, eng.spellSlots[1].skillUid);
+
+  // Verify auto-cooldown casting + trig_atk_cdr cutting remaining CD on basic attack
+  const dummy = eng.spawnEnemy("crypt_guard", "normal", eng.hero.x + 120, eng.hero.y);
+  dummy.hp = 9000;
+  dummy.maxHp = 9000;
+  eng.spellSlots[0].cd = 0.01;
+  eng.step(1 / 30);
+  assert.ok(eng.spellSlots[0].cd > 1.0, "Auto-cast on cooldown must put Chain 0 back on cooldown");
+  const cdBeforeAtk = eng.spellSlots[0].cd;
+  eng.performBasicAttack(dummy, eng.getHeroStats());
+  assert.ok(eng.spellSlots[0].cd < cdBeforeAtk * 0.88, `trig_atk_cdr must cut remaining CD by >=16% (before=${cdBeforeAtk.toFixed(2)}, after=${eng.spellSlots[0].cd.toFixed(2)})`);
+
+  // Verify new unique spells spawn their custom visual entities
+  const orb = eng.grantGem("skill", "orbit_blades", false, 1);
+  const met = eng.grantGem("skill", "meteor_rain", false, 1);
+  const beam = eng.grantGem("skill", "light_beam", false, 1);
+  const blood = eng.grantGem("skill", "blood_magic", false, 1);
+  const pois = eng.grantGem("skill", "poison_orb", false, 1);
+
+  eng.hero.mana = eng.hero.maxMana;
+  eng.socketGemUid(0, "skill", orb.uid);
+  eng.spellSlots[0].cd = 0;
+  eng.tryCastSpellSlot(eng.spellSlots[0], eng.getHeroStats(), dummy, {});
+  assert.ok(eng.orbitals.length >= 3, "orbit_blades must create orbiting blades");
+
+  eng.hero.mana = eng.hero.maxMana;
+  eng.socketGemUid(0, "skill", met.uid);
+  eng.spellSlots[0].cd = 0;
+  eng.tryCastSpellSlot(eng.spellSlots[0], eng.getHeroStats(), dummy, {});
+  assert.ok(eng.skyMeteors.length >= 2, "meteor_rain must spawn falling sky meteors");
+
+  eng.hero.mana = eng.hero.maxMana;
+  eng.socketGemUid(0, "skill", beam.uid);
+  eng.spellSlots[0].cd = 0;
+  eng.tryCastSpellSlot(eng.spellSlots[0], eng.getHeroStats(), dummy, {});
+  assert.ok(eng.beams.length >= 1, "light_beam must create piercing light beam");
+
+  eng.hero.mana = eng.hero.maxMana;
+  eng.socketGemUid(0, "skill", blood.uid);
+  eng.spellSlots[0].cd = 0;
+  eng.tryCastSpellSlot(eng.spellSlots[0], eng.getHeroStats(), dummy, {});
+  assert.ok(eng.projectiles.some((p) => p.boomerang), "blood_magic must fire boomerang scythe");
+
+  eng.hero.mana = eng.hero.maxMana;
+  eng.socketGemUid(0, "skill", pois.uid);
+  eng.spellSlots[0].cd = 0;
+  eng.tryCastSpellSlot(eng.spellSlots[0], eng.getHeroStats(), dummy, {});
+  assert.ok(eng.projectiles.some((p) => p.spawnPoisonPool), "poison_orb must fire pool-spawning orb");
+
+  // Gem Fusion: 2 identical T1 gems -> 1 T2 gem
+  const gA = eng.grantGem("trigger", "trig_kill_cdr", false, 1);
+  const gB = eng.grantGem("trigger", "trig_kill_cdr", false, 1);
+  const resFuse = eng.fuseDuplicateGems(gA.uid);
+  assert.equal(resFuse.ok, true);
+  assert.equal(resFuse.gem.tier, 2);
+  assert.equal(eng.getGemByUid(gB.uid), null, "Consumed mate gem must be removed from stash");
+});
+
+test("v0.3.5 dense horde full Tier 1 run from 0 gems yields 500+ kills, drops Skill & Support Gems, and has zero out-of-box violations", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(4099) });
+  eng.selectStarterWeapon("sword");
+  let events = 0;
+  let maxMobs = 0;
+  let oobViolations = 0;
+
+  for (let tick = 0; tick < 30 * 360; tick++) {
+    if (eng.state === "levelup") eng.chooseLevelUp(eng.pendingLevelUp.cards[0].id);
+    if (eng.state === "altar") {
+      events++;
+      eng.chooseAltar(events === 1 ? "shrine" : "breach");
+    }
+    if (eng.state === "portal_pause") eng.reenterThroughPortal();
+    if (eng.state === "map_complete" || eng.state === "map_failed") break;
+
+    // Auto-socket newly dropped free gems into unlocked empty sockets
+    if (tick % 30 === 0 && eng.gemStash.length > 0) {
+      for (const g of eng.gemStash) {
+        if (g.equippedChain !== null) continue;
+        const field = g.kind === "skill" ? "skillUid" : g.kind === "trigger" ? "triggerUid" : g.kind === "delivery" ? "deliveryUid" : "effectUid";
+        const targetIdx = eng.spellSlots.findIndex((s) => s.unlocked && !s[field]);
+        if (targetIdx >= 0) eng.socketGemUid(targetIdx, g.kind, g.uid);
+      }
+    }
+
+    eng.keys = {};
+    const hz = eng.hazardZones.find((z) => Math.hypot(z.x - eng.hero.x, z.y - eng.hero.y) < z.radius + 35);
+    if (hz) {
+      if (eng.hero.x <= hz.x) eng.keys.KeyA = true; else eng.keys.KeyD = true;
+      if (eng.hero.y <= hz.y) eng.keys.KeyW = true; else eng.keys.KeyS = true;
+    } else if (eng.enemies.length > 0) {
+      const t = eng.pickTarget();
+      if (t) {
+        const d = Math.hypot(t.x - eng.hero.x, t.y - eng.hero.y);
+        if (d < 85) {
+          if (eng.hero.x <= t.x) eng.keys.KeyA = true; else eng.keys.KeyD = true;
+          if (eng.hero.y <= t.y) eng.keys.KeyW = true; else eng.keys.KeyS = true;
+        } else {
+          if (t.x - eng.hero.x > 135) eng.keys.KeyD = true;
+          else if (eng.hero.x - t.x > 135) eng.keys.KeyA = true;
+          if (t.y - eng.hero.y > 40) eng.keys.KeyS = true;
+          else if (eng.hero.y - t.y > 40) eng.keys.KeyW = true;
+        }
+      }
+    }
+    if (eng.hero.hp < eng.hero.maxHp * 0.72 && eng.hero.lifeFlask >= 50) eng.useLifeFlask();
+    if (eng.hero.speedFlask >= 50 && eng.hero.speedBuff <= 0 && eng.enemies.length >= 10) eng.useSpeedFlask();
+    if (eng.hero.guardCd <= 0 && (eng.hazardZones.length > 0 || eng.enemies.length >= 10)) eng.triggerGuard();
+
+    eng.step(1 / 30);
+    if (eng.enemies.length > maxMobs) maxMobs = eng.enemies.length;
+    for (const e of eng.enemies) {
+      if (e.enteredArena && (e.x < H.ARENA_BOX.minX - 0.1 || e.x > H.ARENA_BOX.maxX + 0.1)) {
+        oobViolations++;
+      }
+    }
+  }
+
+  assert.equal(eng.state, "map_complete", "Active WASD player starting with 0 gems should clear Tier 1 map");
+  assert.ok(eng.mapKills >= 140 && eng.mapKills <= 340, `Expected punchy v0.5.5 tactical 4-wave horde (140..340 kills), got ${eng.mapKills}`);
+  assert.ok(maxMobs >= 8 && maxMobs <= 48, `Expected ZERO mob-soup density (8..48 simultaneous mobs), got ${maxMobs}`);
+  assert.equal(oobViolations, 0, "Zero entered enemies may ever escape ARENA_BOX");
+  assert.ok(eng.gemStash.some((g) => g.kind === "skill"), "Player must loot at least 1 Skill Gem during Map 1");
+  assert.ok(eng.gemStash.some((g) => g.kind !== "skill"), "Player must loot at least 1 Support Gem during Map 1");
+});
+
+test("v0.3.5 8-slot gear equip (including helmet/boots/amulet/ring2), ultra-rare Legendaries, and 3-portal safety", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(50) });
+  eng.spawnItemDrop(400, 480, true, false);
+  eng.spawnGemDrop(450, 480, "skill");
+  eng.spawnGoldDrop(500, 480, 25);
+
+  assert.equal(eng.lootDrops.length, 3);
+  for (const drop of eng.lootDrops) {
+    assert.ok(drop.icon && drop.icon.endsWith(".png"), `Loot drop missing sprite icon: ${JSON.stringify(drop)}`);
+    assert.ok(drop.rarityKey, "Loot drop must carry rarityKey for AudioEngine");
+  }
+
+  // Test equipping all 8 slots including smart ring -> ring2 placement (with compatible Sword + Shield)
+  eng.level = 10; // Satisfy Tier 2 item reqLevel
+  for (const sl of ["helmet", "armor", "boots", "amulet", "weapon", "shield"]) {
+    const genOpts = sl === "weapon" ? { forcedWeaponClass: "sword" } : sl === "shield" ? { forcedOffhandSubtype: "shield" } : {};
+    const it = H.generateItem(2, sl, true, false, makeRng(50 + sl.length), genOpts);
+    eng.backpack.push(it);
+    assert.equal(eng.equipItemById(it.id), true, `Should equip ${sl}`);
+    assert.equal(eng.equipment[sl].id, it.id);
+  }
+  const r1 = H.generateItem(2, "ring", true, false, makeRng(61));
+  const r2 = H.generateItem(2, "ring", true, false, makeRng(62));
+  eng.backpack.push(r1, r2);
+  assert.equal(eng.equipItemById(r1.id), true);
+  assert.equal(eng.equipment.ring.id, r1.id);
+  assert.equal(eng.equipItemById(r2.id), true);
+  assert.equal(eng.equipment.ring2.id, r2.id, "Second ring must auto-equip into empty ring2 slot");
+
+  // Ultra-rare Legendaries: 0% from normal & magic mobs!
+  const legRng = makeRng(777);
+  for (let i = 0; i < 400; i++) {
+    const normItem = H.generateItem(5, null, false, false, legRng);
+    const magItem = H.generateItem(5, null, true, false, legRng, { isMagicOnly: true });
+    assert.notEqual(normItem.rarityKey, "legendary", "Normal mob must NEVER drop Legendary");
+    assert.notEqual(magItem.rarityKey, "legendary", "Magic mob must NEVER drop Legendary");
+  }
+
+  // Portal death preserves gear and gold
+  eng.hero.invulnTimer = 0;
+  eng.hero.barrier = 0;
+  const goldBefore = eng.gold;
+  eng.damageHero(9999, "physical", false, false);
+  assert.equal(eng.portals, 2);
+  assert.equal(eng.state, "portal_pause");
+  assert.equal(eng.gold, goldBefore);
+  assert.equal(eng.reenterThroughPortal(), true);
+  assert.equal(eng.state, "running");
+});
+
+test("all referenced v0.3.5 biome, 20 v2 enemy sheets, hero walk sheet, spell, rune, and 28 new icon assets exist on disk", () => {
+  const root = path.resolve(__dirname, "..");
+  for (const b of H.BIOMES) {
+    assert.ok(fs.existsSync(path.join(root, b.bg)), `Missing ${b.bg}`);
+    assert.ok(fs.existsSync(path.join(root, b.boss.idle)), `Missing ${b.boss.idle}`);
+  }
+  assert.equal(H.BIOMES[4].bg, "img/backgrounds/v2/arena_5_orbit.png");
+
+  for (const k of Object.keys(H.ENEMIES)) {
+    for (const st of ["idle", "attack", "hurt", "death", "special"]) {
+      const rel = `img/enemies/animated/${k}_${st}.png`;
+      assert.ok(fs.existsSync(path.join(root, rel)), `Missing ${rel}`);
+    }
+  }
+  const expEnemies = Object.values(ContentCatalog.EXPANSION_ENEMIES);
+  assert.equal(expEnemies.length, 34, "Must have 34 v2/v3 expansion enemies (25 tactical roster + 9 legacy v2)");
+  for (const e of expEnemies) {
+    assert.ok(e.sprites.sheet.startsWith("img/enemies/v2/"), `${e.key} must use img/enemies/v2/ sheet`);
+    assert.ok(fs.existsSync(path.join(root, e.sprites.sheet)), `Missing ${e.sprites.sheet}`);
+  }
+  for (const sp of Object.values(H.SPELLS)) {
+    assert.ok(fs.existsSync(path.join(root, sp.icon)), `Missing ${sp.icon}`);
+  }
+  for (const r of Object.values(H.RUNES)) {
+    assert.ok(fs.existsSync(path.join(root, r.icon)), `Missing ${r.icon}`);
+  }
+  assert.ok(fs.existsSync(path.join(root, "img/player/prototype/hero-weapons-sheet.png")), "Missing hero-weapons-sheet.png");
+  assert.ok(fs.existsSync(path.join(root, "img/player/prototype/hero-walk-weapons-sheet.png")), "Missing hero-walk-weapons-sheet.png");
+  assert.ok(fs.existsSync(path.join(root, "img/projectiles/arrow01.png")), "Missing arrow01.png");
+});
+
+test("v0.3.5 5 weapon classes produce distinct attacks, animations, and statuses (bow, daggers, warhammer, staff, sword)", () => {
+  const rng = makeRng(777);
+  for (const wClass of H.WEAPON_CLASS_IDS) {
+    const eng = new H.HordeEngine({ rng: makeRng(700 + wClass.length) });
+    const wpn = H.generateItem(3, "weapon", true, false, rng, { forcedWeaponClass: wClass });
+    assert.equal(wpn.weaponClass, wClass);
+    eng.equipment.weapon = wpn;
+    const dummy = eng.spawnEnemy("basalt_golem", "normal", eng.hero.x + 100, eng.hero.y);
+    dummy.hp = 5000;
+    dummy.maxHp = 5000;
+
+    eng.performBasicAttack(dummy, eng.getHeroStats());
+    if (wClass === "bow") {
+      assert.equal(eng.hero.anim, "attack_bow");
+      assert.ok(eng.projectiles.some((p) => p.sprite === "img/projectiles/arrow01.png" && p.pierce), "Bow must fire piercing arrow01 sprite");
+    } else if (wClass === "daggers") {
+      assert.equal(eng.hero.anim, "attack_daggers");
+      assert.ok(eng.particles.some((p) => p.kind === "dagger_x"), "Daggers must spawn dagger_x VFX");
+    } else if (wClass === "warhammer") {
+      assert.equal(eng.hero.anim, "attack_warhammer");
+      assert.ok(eng.particles.some((p) => p.kind === "hammer_slam"), "Warhammer must spawn hammer_slam VFX");
+    } else if (wClass === "staff") {
+      assert.equal(eng.hero.anim, "cast_arcane");
+      assert.ok(eng.projectiles.length > 0, "Staff must fire arcane bolt");
+    } else {
+      assert.ok(["slash", "thrust"].includes(eng.hero.anim));
+    }
+  }
+});
+
+test("v0.3.5 shock (+25% dmg), sunder (armor break), rare progressive gems, and unlimited backpack", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(888) });
+  // Shock amplifies damage taken by 25%
+  const e1 = eng.spawnEnemy("crypt_guard", "normal", 500, 500);
+  e1.hp = 2000; e1.maxHp = 2000; e1.armor = 0;
+  const rBase = eng.damageEnemy(e1, 100, { allowCrit: false });
+  e1.shockTimer = 3.5;
+  const rShock = eng.damageEnemy(e1, 100, { allowCrit: false });
+  assert.equal(rShock.dealt, Math.round(rBase.dealt * 1.25));
+
+  // Sunder reduces enemy armor
+  const e2 = eng.spawnEnemy("basalt_golem", "normal", 520, 500);
+  e2.hp = 2000; e2.maxHp = 2000; e2.armor = 0.24;
+  const rArmored = eng.damageEnemy(e2, 100, { allowCrit: false });
+  e2.sunderStacks = 3; e2.sunderTimer = 5;
+  const rSundered = eng.damageEnemy(e2, 100, { allowCrit: false });
+  assert.ok(rSundered.dealt > rArmored.dealt, "Sunder must increase damage against armored targets");
+
+  // Gem discovery banner event + socketRune / unsocketRune backwards-compatible API
+  let discoveredEvent = null;
+  eng.on("gem_discovered", (ev) => { discoveredEvent = ev; });
+  eng.grantRune("del_multi", true);
+  assert.ok(discoveredEvent && discoveredEvent.runeId === "del_multi" && discoveredEvent.isNew === true);
+
+  const sockOk = eng.socketRune(0, "deliveryId", "del_multi");
+  assert.equal(sockOk.ok, true);
+  assert.equal(eng.spellSlots[0].deliveryId, "del_multi");
+  const sockBad = eng.socketRune(0, "triggerId", "del_multi");
+  assert.equal(sockBad.ok, false, "Mismatched gem socket type must be rejected");
+  assert.equal(eng.unsocketRune(0, "deliveryId").ok, true);
+  assert.equal(eng.spellSlots[0].deliveryId, null);
+
+  // Unlimited backpack (> 12 items!) + equipItemById
+  eng.level = 10; // Satisfy Tier 2 ring reqLevel
+  eng.autoSellCommon = false;
+  for (let i = 0; i < 18; i++) {
+    const it = H.generateItem(2, "ring", false, false, makeRng(900 + i));
+    eng.collectLoot({ kind: "item", item: it, label: it.name, color: it.color, x: 500, y: 500 });
+  }
+  assert.equal(eng.backpack.length, 18, "Equipment 2.5 backpack must have no 12-item cap");
+  const targetId = eng.backpack[5].id;
+  assert.equal(eng.equipItemById(targetId, "ring"), true);
+  assert.equal(eng.equipment.ring.id, targetId);
+});
+
+test("v0.3.5 new v2 enemies (crypt_necromancer totem_summoner, ripper_ghoul, orbital_drone) & destructible totems work cleanly", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(999) });
+  const summoner = eng.spawnEnemy("crypt_necromancer", "normal", 640, 500);
+  summoner.enteredArena = true;
+  summoner.totemCd = 0.05;
+  for (let i = 0; i < 10; i++) eng.step(1 / 30);
+  assert.ok(eng.totems.length >= 1, "Crypt Necromancer (totem_summoner) should plant a destructible Totem");
+  const tm = eng.totems[0];
+  assert.equal(eng.damageTotem(tm, tm.maxHp + 50), true, "Hero should be able to smash Totems");
+  assert.equal(eng.totems.length, 0);
+
+  // Orbital Drone spawns cleanly
+  const drone = eng.spawnEnemy("orbital_drone", "normal", 700, 500);
+  assert.equal(drone.key, "orbital_drone");
+  assert.equal(drone.isExpansion, true);
+
+  // Difficulty scaling check
+  eng.setDifficulty("nightmare");
+  assert.equal(eng.getDifficulty().id, "nightmare");
+  const nmMob = eng.spawnEnemy("ripper_ghoul", "normal", 600, 720);
+  eng.setDifficulty("normal");
+  const normMob = eng.spawnEnemy("ripper_ghoul", "normal", 600, 720);
+  assert.ok(nmMob.maxHp > normMob.maxHp * 2.1, "Nightmare v0.4.0 mobs must have ~+135% HP over Normal");
+  assert.ok(nmMob.dmg > normMob.dmg * 2.0, "Nightmare v0.4.0 mobs must deal ~+125% DMG over Normal");
+});
+
+test("v0.4.0 Free-Form 3 Universal Support Sockets: stack 3x CDR, move/swap between sockets, and respect 0.35s CD floor", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(4001) });
+  while (eng.level < 5) eng.grantXp(eng.xpToNext); // Unlock Chain 2 at Lv 5
+  eng.startMap(1, false);
+
+  const fb = eng.grantGem("skill", "fireball", false, 1);
+  const sp = eng.grantGem("skill", "spark", false, 1);
+  const c1 = eng.grantGem("trigger", "trig_atk_cdr", false, 2);
+  const c2 = eng.grantGem("trigger", "trig_atk_cdr", false, 2);
+  const c3 = eng.grantGem("trigger", "trig_atk_cdr", false, 2);
+  const m1 = eng.grantGem("delivery", "del_multi", false, 1);
+
+  assert.equal(eng.spellSlots[0].skillUid, fb.uid);
+  assert.equal(eng.socketGemUid(1, "skill", sp.uid).ok, true);
+
+  // Stack 3 identical trigger gems into ALL 3 universal support sockets of Chain 0!
+  assert.equal(eng.socketGemUid(0, 0, c1.uid).ok, true);
+  assert.equal(eng.socketGemUid(0, 1, c2.uid).ok, true);
+  assert.equal(eng.socketGemUid(0, 2, c3.uid).ok, true);
+  assert.deepEqual(eng.spellSlots[0].supportUids, [c1.uid, c2.uid, c3.uid]);
+  assert.equal(eng.getGemByUid(c1.uid).equippedChain, 0);
+  assert.equal(eng.getGemByUid(c2.uid).equippedChain, 0);
+  assert.equal(eng.getGemByUid(c3.uid).equippedChain, 0);
+
+  // Check CD reduction stacking & 0.35s floor
+  const effCd = eng.getEffectiveSpellCd(eng.spellSlots[0], eng.getHeroStats());
+  assert.ok(effCd >= 0.35, `Effective CD must respect 0.35s floor, got ${effCd}`);
+
+  // Socket m1 into Chain 1 support 0, then SWAP Chain 0 support 2 (c3) with Chain 1 support 0 (m1)!
+  assert.equal(eng.socketGemUid(1, 0, m1.uid).ok, true);
+  const swapRes = eng.socketGemUid(1, 0, c3.uid);
+  assert.equal(swapRes.ok, true);
+  assert.equal(eng.spellSlots[1].supportUids[0], c3.uid, "c3 must move into Chain 1 support 0");
+  assert.equal(eng.spellSlots[0].supportUids[2], m1.uid, "m1 must swap back into Chain 0 support 2");
+  assert.equal(eng.getGemByUid(c3.uid).equippedChain, 1);
+  assert.equal(eng.getGemByUid(m1.uid).equippedChain, 0);
+
+  // Unsocket returns gem to stash (equippedChain = null)
+  assert.equal(eng.unsocketGem(1, 0).ok, true);
+  assert.equal(eng.getGemByUid(c3.uid).equippedChain, null);
+  assert.equal(eng.spellSlots[1].supportUids[0], null);
+});
+
+test("v0.4.0 Offhand Compatibility Rules: Sword/Bow/Staff rules, 2H Daggers/Warhammer auto-unequip + 18% ATK bonus", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(4002) });
+  eng.selectStarterWeapon("sword");
+  eng.level = 10; // Satisfy Tier 2 reqLevel for compatibility testing
+  assert.equal(eng.equipment.weapon.weaponClass, "sword");
+  assert.equal(eng.equipment.shield.offhandSubtype, "shield");
+
+  // Sword rejects Quiver and Focus
+  const quiver = H.generateItem(2, "shield", false, false, makeRng(11), { forcedOffhandSubtype: "quiver" });
+  const focus = H.generateItem(2, "shield", false, false, makeRng(12), { forcedOffhandSubtype: "focus" });
+  const shield = H.generateItem(2, "shield", false, false, makeRng(13), { forcedOffhandSubtype: "shield" });
+  eng.backpack.push(quiver, focus, shield);
+  assert.equal(eng.equipItemById(quiver.id), false, "Sword must reject Quiver");
+  assert.ok(eng.lastEquipError && eng.lastEquipError.length > 5);
+  assert.equal(eng.equipItemById(focus.id), false, "Sword must reject Focus");
+  assert.equal(eng.equipItemById(shield.id), true, "Sword must accept Shield");
+
+  // Equip Bow -> Shield auto-unequips to backpack, Quiver succeeds, Focus rejected
+  const bow = H.generateItem(2, "weapon", false, false, makeRng(14), { forcedWeaponClass: "bow" });
+  eng.backpack.push(bow);
+  assert.equal(eng.equipItemById(bow.id), true);
+  assert.equal(eng.equipment.shield, null, "Switching to Bow must auto-unequip incompatible Shield");
+  assert.ok(eng.backpack.some((i) => i.id === shield.id), "Auto-unequipped Shield must be safely in backpack");
+  assert.equal(eng.equipItemById(quiver.id), true, "Bow must accept Quiver");
+  assert.equal(eng.equipItemById(focus.id), false, "Bow must reject Focus");
+
+  // Equip Staff -> accepts BOTH Focus and Shield, rejects Quiver
+  const staff = H.generateItem(2, "weapon", false, false, makeRng(15), { forcedWeaponClass: "staff" });
+  eng.backpack.push(staff);
+  assert.equal(eng.equipItemById(staff.id), true);
+  assert.equal(eng.equipment.shield, null, "Switching to Staff must auto-unequip Quiver");
+  assert.equal(eng.equipItemById(focus.id), true, "Staff must accept Focus");
+  assert.equal(eng.equipItemById(shield.id), true, "Staff must also accept Shield");
+
+  // Equip Warhammer (2H) -> auto-unequips Shield & rejects ALL offhands
+  const hammer = H.generateItem(2, "weapon", false, false, makeRng(16), { forcedWeaponClass: "warhammer" });
+  eng.backpack.push(hammer);
+  assert.equal(eng.equipItemById(hammer.id), true);
+  assert.equal(eng.equipment.shield, null, "2H Warhammer must auto-unequip offhand");
+  assert.equal(eng.equipItemById(shield.id), false, "2H Warhammer must reject Shield");
+  assert.equal(eng.equipItemById(quiver.id), false, "2H Warhammer must reject Quiver");
+  assert.equal(eng.equipItemById(focus.id), false, "2H Warhammer must reject Focus");
+});
+
+test("v0.4.0 Post-Map Damage Log tracks weapon + per-spell breakdown and v0.4.0 VFX/Hero/v2 assets exist", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(4003) });
+  eng.selectStarterWeapon("sword");
+  const fb = eng.grantGem("skill", "fireball", false, 1);
+  eng.socketGemUid(0, "skill", fb.uid);
+
+  const mob = eng.spawnEnemy("basalt_golem", "normal", eng.hero.x + 100, eng.hero.y);
+  mob.hp = 8000; mob.maxHp = 8000;
+  eng.performBasicAttack(mob, eng.getHeroStats());
+  eng.damageEnemy(mob, 250, { source: "spell", spellId: "fireball", element: "fire", allowCrit: false });
+  eng.damageEnemy(mob, 60, { source: "burn", isDot: true, element: "fire", allowCrit: false });
+
+  const bd = eng.getDamageBreakdown();
+  assert.ok(bd.totalDmg > 250, `Total tracked damage should exceed 250, got ${bd.totalDmg}`);
+  assert.ok(bd.rows.some((e) => e.key === "basic_weapon" && e.total > 0), "Must track basic weapon damage");
+  assert.ok(bd.rows.some((e) => e.key === "spell_fireball" && e.total > 0), "Must track Fireball damage separately");
+  assert.ok(bd.rows.some((e) => e.key === "dot_burn" && e.total > 0), "Must track DoT damage");
+  const pctSum = bd.rows.reduce((acc, e) => acc + e.pct, 0);
+  assert.ok(pctSum >= 98 && pctSum <= 102, `Damage breakdown percentages should sum near 100%, got ${pctSum}`);
+
+  // Verify v0.4.0/v0.4.1 VFX sheets, 8-directional Hero sheets & 5 wide-floor v2 arena backgrounds exist on disk
+  const root = path.resolve(__dirname, "..");
+  for (const rel of [
+    "img/vfx/spell_vfx_1.png",
+    "img/vfx/spell_vfx_2.png",
+    "img/player/prototype/hero-run-se-sheet.png",
+    "img/player/prototype/hero-run-ne-sheet.png",
+    "img/backgrounds/v2/arena_1_throne.png",
+    "img/backgrounds/v2/arena_2_abyss.png",
+    "img/backgrounds/v2/arena_3_cathedral.png",
+    "img/backgrounds/v2/arena_4_forge.png",
+    "img/backgrounds/v2/arena_5_orbit.png"
+  ]) {
+    assert.ok(fs.existsSync(path.join(root, rel)), `Missing v0.4.1 asset: ${rel}`);
+  }
+  for (const b of H.BIOMES) {
+    assert.ok(/^img\/backgrounds\/v2\/arena_[1-5]_[a-z]+\.png$/.test(b.bg), `Biome ${b.id} must use v2 wide-floor arena background, got ${b.bg}`);
+  }
+});
+
+test("v0.7.0 smooth follow-camera clamps strictly inside 3420x1860 world bounds", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(410) });
+  eng.selectStarterWeapon("sword");
+  const viewW = H.CANVAS_W / H.CAMERA_ZOOM;
+  const viewH = H.CANVAS_H / H.CAMERA_ZOOM;
+  const maxCamX = H.WORLD_W - viewW;
+  const maxCamY = H.WORLD_H - viewH;
+
+  // Starts centered on arena
+  assert.ok(Math.abs(eng.hero.x - H.WORLD_W * 0.5) < 1);
+  assert.ok(eng.cameraX >= 0 && eng.cameraX <= maxCamX);
+  assert.ok(eng.cameraY >= 0 && eng.cameraY <= maxCamY);
+
+  // Move hero to far top-left corner and step camera
+  eng.hero.x = H.ARENA_BOX.minX;
+  eng.hero.y = H.ARENA_BOX.minY;
+  for (let i = 0; i < 40; i++) eng.updateCamera(0.05, false);
+  assert.ok(eng.cameraX >= 0 && eng.cameraX < 10, `Expected cameraX near 0 at left edge, got ${eng.cameraX}`);
+  assert.ok(eng.cameraY >= 0 && eng.cameraY < 10, `Expected cameraY near 0 at top edge, got ${eng.cameraY}`);
+
+  // Move hero to far bottom-right corner and step camera
+  eng.hero.x = H.ARENA_BOX.maxX;
+  eng.hero.y = H.ARENA_BOX.maxY;
+  for (let i = 0; i < 40; i++) eng.updateCamera(0.05, false);
+  assert.ok(Math.abs(eng.cameraX - maxCamX) < 10, `Expected cameraX near ${maxCamX}, got ${eng.cameraX}`);
+  assert.ok(Math.abs(eng.cameraY - maxCamY) < 10, `Expected cameraY near ${maxCamY}, got ${eng.cameraY}`);
+});
+
+test("v0.4.1 unequipSlot moves non-weapon gear back to backpack and refuses to unequip weapon", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(411) });
+  eng.selectStarterWeapon("sword");
+  assert.ok(eng.equipment.weapon, "Starter weapon must be equipped");
+  assert.ok(eng.equipment.shield, "Sword starter must equip shield");
+
+  // Cannot unequip weapon
+  assert.equal(eng.unequipSlot("weapon"), false);
+  assert.ok(eng.lastEquipError && eng.lastEquipError.length > 5);
+  assert.ok(eng.equipment.weapon, "Weapon must remain equipped");
+
+  // Can unequip shield back to backpack
+  const shieldId = eng.equipment.shield.id;
+  const beforeBag = eng.backpack.length;
+  assert.equal(eng.unequipSlot("shield"), true);
+  assert.equal(eng.equipment.shield, null);
+  assert.equal(eng.backpack.length, beforeBag + 1);
+  assert.ok(eng.backpack.some((it) => it.id === shieldId));
+});
+
+test("v0.4.1 Breach completion triggers a staggered PoE-style loot fountain inside ARENA_BOX", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(412) });
+  eng.selectStarterWeapon("bow");
+  eng.startBreach();
+  assert.ok(eng.breach, "Breach should be active");
+  eng.breach.kills = 22;
+  eng.breach.timeLeft = 0.01;
+  eng.updateBreach(0.05);
+
+  assert.equal(eng.breach, null, "Breach should complete when timer hits 0");
+  assert.ok(eng.lootFountain.length >= 6, `Expected >= 6 staggered fountain drops, got ${eng.lootFountain.length}`);
+  assert.ok(eng.lootFountain.some((d) => d.kind === "gold"));
+  assert.ok(eng.lootFountain.some((d) => d.kind === "item"));
+
+  // Drain fountain via updateLootFountain and verify all spawned drops lie inside ARENA_BOX
+  for (let i = 0; i < 30; i++) eng.updateLootFountain(0.1);
+  assert.equal(eng.lootFountain.length, 0, "Fountain should drain completely");
+  assert.ok(eng.lootDrops.length >= 6, `Expected >= 6 spawned lootDrops, got ${eng.lootDrops.length}`);
+  for (const drop of eng.lootDrops) {
+    assert.ok(drop.x >= H.ARENA_BOX.minX && drop.x <= H.ARENA_BOX.maxX, `Drop x=${drop.x} outside ARENA_BOX`);
+    assert.ok(drop.y >= H.ARENA_BOX.minY && drop.y <= H.ARENA_BOX.maxY, `Drop y=${drop.y} outside ARENA_BOX`);
+  }
+});
+
+test("v0.4.1 renderer maintains zero ctx.shadowBlur and zero ctx.filter for steady 60 FPS", () => {
+  const src = fs.readFileSync(path.resolve(__dirname, "../scripts/horde_game.js"), "utf8");
+  assert.equal(/ctx\.shadowBlur\s*=/.test(src), false, "Must NOT set ctx.shadowBlur in horde_game.js");
+  assert.equal(/ctx\.filter\s*=/.test(src), false, "Must NOT set ctx.filter in horde_game.js");
+});
+
+test("v0.6.0 economy rebalance: Boss drops 1-2 curated items (never 3+), Breach drops 1 curated item avoiding Legendary inflation, and Gems favor Support ~3:1", () => {
+  // 1. Boss kill (rollLoot + handleBossDefeated) must yield 1-2 curated gear items, never 3+!
+  const bossEng = new H.HordeEngine({ rng: makeRng(777) });
+  bossEng.selectStarterWeapon("sword");
+  bossEng.lootDrops = [];
+  const fakeBoss = { rarity: "boss", x: 1100, y: 760, bossData: bossEng.getBiome().boss };
+  bossEng.rollLoot(fakeBoss, {});
+  bossEng.handleBossDefeated(fakeBoss);
+  const bossGear = bossEng.lootDrops.filter((d) => d.kind === "item");
+  assert.ok(bossGear.length >= 1 && bossGear.length <= 2, `Boss must drop 1-2 curated gear items (got ${bossGear.length})`);
+
+  // 2. Breach drops on T1 Normal must NOT use Boss-tier inflation and follow v0.6.0 -90% loot scarcity (1 guaranteed >= Rare item)
+  const rng = makeRng(888);
+  let breachEpics = 0;
+  let breachLegs = 0;
+  const N = 400;
+  for (let i = 0; i < N; i++) {
+    const eng = new H.HordeEngine({ rng });
+    eng.selectStarterWeapon("bow");
+    eng.startBreach();
+    eng.breach.kills = 25;
+    eng.breach.timeLeft = 0.01;
+    eng.updateBreach(0.05);
+    eng.updateLootFountain(99);
+    const items = eng.lootDrops.filter((d) => d.kind === "item");
+    assert.ok(items.length >= 1 && items.length <= 2, `Breach fountain on T1 Normal (25 kills) should drop 1-2 curated items, got ${items.length}`);
+    for (const d of items) {
+      if (d.rarityKey === "epic") breachEpics++;
+      if (d.rarityKey === "legendary") breachLegs++;
+    }
+  }
+  const totalBreachItems = Math.max(1, N);
+  assert.ok(breachEpics / totalBreachItems <= 0.25, `Breach Epic rate too high: ${(breachEpics / totalBreachItems * 100).toFixed(1)}%`);
+  assert.ok(breachLegs / totalBreachItems <= 0.05, `Breach Legendary rate too high: ${(breachLegs / totalBreachItems * 100).toFixed(1)}%`);
+
+  // 3. Random Gem Drops must heavily favor Support Gems (~78% Support vs ~22% Skill for 1:3 chains!)
+  const gemEng = new H.HordeEngine({ rng: makeRng(999) });
+  gemEng.selectStarterWeapon("staff");
+  gemEng.grantGem("skill", "fireball", false, 1);
+  gemEng.grantGem("skill", "spark", false, 1);
+  let skills = 0;
+  let supports = 0;
+  for (let i = 0; i < 400; i++) {
+    gemEng.lootDrops = [];
+    gemEng.spawnGemDrop(1100, 760);
+    const drop = gemEng.lootDrops[0];
+    if (drop.gemKind === "skill") skills++;
+    else supports++;
+  }
+  const supportRatio = supports / (skills + supports);
+  assert.ok(supportRatio >= 0.70 && supportRatio <= 0.88, `Expected ~78% Support Gems, got ${(supportRatio * 100).toFixed(1)}% (${skills} skill vs ${supports} support)`);
+});
+
+
+// ============================================================================
+// v0.5.0 TESTS: RUNNING ANIMATION, 2.5D HIDEOUT, 14 MAP MODS, 6 EVENTS,
+//               6 ELEMENTAL REACTIONS, BREAKTHROUGHS, ARENA PROPS & BOSS PATTERNS
+// ============================================================================
+
+test("v0.5.0 Hero Running Fix: distance-driven walkPhase, footstep dust, and anti-moonwalk bodyFacing", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(5001) });
+  eng.selectStarterWeapon("bow");
+  const startPhase = eng.hero.walkPhase;
+  // Move left while attacking an enemy to the right (classic kiting!)
+  const enemy = eng.spawnEnemy("skeleton", 1, false);
+  enemy.x = eng.hero.x + 220;
+  enemy.y = eng.hero.y;
+  eng.keys.KeyA = true;
+  for (let i = 0; i < 20; i++) eng.step(1 / 30);
+
+  assert.ok(eng.hero.walkPhase > startPhase + 1.5, `walkPhase must advance with travel distance (got ${eng.hero.walkPhase})`);
+  assert.equal(eng.hero.isMoving, true, "Hero must be flagged as moving");
+  assert.equal(eng.hero.bodyFacing, -1, "Anti-moonwalk: bodyFacing must match movement direction (-1 left), even when shooting right");
+  assert.ok(eng.particles.some((p) => p.kind === "dust"), "Running hero must kick up footstep dust particles");
+});
+
+test("v0.5.0 Interactive 2.5D Hideout: movement, Training Dummy 3 modes & DPS, Portal suction launch", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(5002), startInHideout: true });
+  eng.selectStarterWeapon("sword");
+  assert.equal(eng.state, "hideout", "Browser startInHideout enters Hideout after starter selection");
+  assert.ok(eng.hideout && eng.hideoutDummy, "Hideout state and Training Dummy must exist");
+
+  // Move hero right next to Training Dummy and verify attacks register live DPS
+  eng.hero.x = H.HIDEOUT_STATION_POS.training_dummy.x - 55;
+  eng.hero.y = H.HIDEOUT_STATION_POS.training_dummy.y;
+  eng.setDummyMode("armored");
+  assert.equal(eng.hideoutDummy.mode, "armored");
+  assert.equal(eng.hideoutDummy.armor, 0.25);
+  eng.hero.focusEnemyId = eng.hideoutDummy.id;
+  for (let i = 0; i < 60; i++) eng.step(1 / 30);
+  assert.ok(eng.getCurrentDps() > 0 && eng.hideoutDummy.totalDamageTaken > 0, `Training Dummy must record live DPS (got ${eng.getCurrentDps()})`);
+  eng.resetDummyDps();
+  assert.equal(eng.getCurrentDps(), 0, "resetDummyDps must zero out DPS meter");
+
+  // Open Map Portal and walk into it -> 0.45s suction transition -> starts map!
+  eng.setMapDeviceTier(1);
+  eng.openPortalFromHideout();
+  assert.equal(eng.activeMapConfig.portalOpen, true);
+  eng.hero.x = H.HIDEOUT_PORTAL_POS.x;
+  eng.hero.y = H.HIDEOUT_PORTAL_POS.y;
+  for (let i = 0; i < 30; i++) eng.step(1 / 30);
+  assert.equal(eng.state, "running", "Walking into active Hideout Portal must launch the map");
+});
+
+test("v0.5.0 Hideout Stations: Stash, Vendor + Gamble, Bounty Contracts, and Locked Ignis Forge Teaser", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(5003), startInHideout: true });
+  eng.selectStarterWeapon("staff");
+  eng.gold = 600;
+
+  // 1. Stash move/take/stashAll
+  const item = H.generateItem(1, "weapon", false, false, eng.rng);
+  eng.backpack.push(item);
+  assert.equal(eng.moveToStash(item.id), true);
+  assert.equal(eng.stash.length, 1);
+  assert.equal(eng.takeFromStash(item.id), true);
+  assert.equal(eng.stash.length, 0);
+  const moved = eng.stashAllBackpack();
+  assert.ok(moved >= 1);
+
+  // 2. Vendor stock, buy, and gamble
+  assert.ok(eng.vendorStock.length >= 4, "Vendor should stock at least 4 items");
+  const buyRes = eng.buyVendorOffer(0);
+  assert.equal(buyRes.ok, true);
+  const gamRes = eng.gambleVendorSlot("weapon");
+  assert.equal(gamRes.ok, true);
+  assert.ok(gamRes.item && gamRes.item.slot === "weapon");
+
+  // 3. Bounty Contracts progress & claim
+  assert.equal(eng.activeContracts.length, 3, "Must always have 3 active Bounty Contracts");
+  const c = eng.activeContracts[0];
+  const cDef = ContentCatalog.BOUNTY_CONTRACTS.find((d) => d.id === c.id);
+  assert.ok(cDef, "Contract definition must exist in ContentCatalog");
+  eng.trackContractProgress(cDef.goalType, cDef.target, {
+    statusId: cDef.filter?.statusId || "bleed",
+    reactionId: cDef.filter?.reactionId || "frost_shatter",
+    eventId: cDef.filter?.eventId || "blood_ritual",
+    modCount: cDef.filter?.minMods || 5,
+    portalsLost: 0
+  });
+  assert.ok(eng.getClaimableContractsCount() >= 1);
+  const goldBefore = eng.gold;
+  const claimRes = eng.claimContract(c.id);
+  assert.equal(claimRes.ok, true);
+  assert.ok(eng.gold > goldBefore, "Claiming contract must reward gold");
+
+  // 4. Ignis Forge is active in v0.8.0 (requires Żar Ignisa + Gold to temper!)
+  const teaser = eng.getIgnisTeaser();
+  assert.ok(teaser.line && teaser.line.length > 5);
+  eng.ignisEmbers = 0;
+  const noEmbRes = eng.upgradeEquipped("weapon");
+  assert.equal(noEmbRes.ok, false, "Tempering without Żar Ignisa must fail cleanly");
+  assert.ok(String(noEmbRes.msg).includes("Żar"), "Error message should specify missing Żar Ignisa");
+});
+
+test("v0.5.0 Map Device: 4 rarities, 14 rollable mods, lock-1-mod preservation, and runtime map hazards", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(5004), startInHideout: true });
+  eng.selectStarterWeapon("warhammer");
+  eng.gold = 500;
+
+  eng.rollMapDevice("rare");
+  assert.equal(eng.activeMapConfig.rarity, "rare");
+  assert.equal(eng.activeMapConfig.mods.length, 4, "Rare map must roll 4 modifiers");
+
+  const lockId = eng.activeMapConfig.mods[0].id;
+  eng.toggleLockMapMod(lockId);
+  assert.equal(eng.activeMapConfig.lockedModId, lockId);
+  const rerollRes = eng.rerollMapDeviceMods();
+  assert.equal(rerollRes.ok, true);
+  assert.ok(eng.activeMapConfig.mods.some((m) => m.id === lockId), "Locked modifier must survive reroll");
+
+  // Force environmental & escort mods and launch map
+  const allMods = ContentCatalog.MAP_MODS_V2;
+  eng.activeMapConfig.mods = ["meteor_shower", "acid_fissures", "solar_pylons", "immortal_escort"]
+    .map((id) => ({ ...allMods.find((m) => m.id === id) }));
+  eng.startMap(1);
+  assert.equal(eng.mapMods.length, 4);
+  for (let i = 0; i < 120; i++) eng.step(1 / 30);
+  assert.ok((eng.mapModState.pylonAngle || 0) > 0.5, "Solar Pylons mod must rotate laser beams during combat");
+  assert.ok(eng.enemies.length >= 1, "Map should run cleanly with 4 active modifiers");
+});
+
+test("v0.5.0 All 6 Elemental / Status Reactions trigger burst combos cleanly", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(5005) });
+  eng.selectStarterWeapon("staff");
+  const st = eng.getHeroStats();
+
+  const makeTarget = (offsetX = 120) => {
+    const e = eng.spawnEnemy("orc_warrior", 1, false);
+    e.hp = 5000;
+    e.maxHp = 5000;
+    e.x = eng.hero.x + offsetX;
+    e.y = eng.hero.y;
+    return e;
+  };
+
+  // 1. Kruszenie Mrozu (Chill + Crit)
+  const e1 = makeTarget(110);
+  e1.chillTimer = 4;
+  assert.ok(eng.tryTriggerElementalReactions(e1, true, {}, st).includes("frost_shatter"));
+
+  // 2. Rozbłysk Piekieł (Burn + Shock)
+  const e2 = makeTarget(120);
+  e2.burnTimer = 4;
+  e2.shockTimer = 4;
+  assert.ok(eng.tryTriggerElementalReactions(e2, false, {}, st).includes("hellfire_burst"));
+
+  // 3. Kwasowy Wybuch (Poison >= 3 + Burn)
+  const e3 = makeTarget(130);
+  e3.poisonStacks = 3;
+  e3.burnTimer = 4;
+  assert.ok(eng.tryTriggerElementalReactions(e3, false, {}, st).includes("acid_detonation"));
+
+  // 4. Otwarta Żyła (Bleed + Sunder)
+  const e4 = makeTarget(140);
+  e4.bleedTimer = 4;
+  e4.sunderStacks = 2;
+  assert.ok(eng.tryTriggerElementalReactions(e4, false, {}, st).includes("open_vein"));
+
+  // 5. Burza Krwi (Shock + Bleed)
+  const e5 = makeTarget(150);
+  e5.shockTimer = 4;
+  e5.bleedTimer = 4;
+  assert.ok(eng.tryTriggerElementalReactions(e5, false, {}, st).includes("blood_storm"));
+
+  // 6. Mroźne Okowy (Chill + Bleed)
+  const e6 = makeTarget(160);
+  e6.chillTimer = 4;
+  e6.bleedTimer = 4;
+  assert.ok(eng.tryTriggerElementalReactions(e6, false, {}, st).includes("frozen_chains"));
+});
+
+test("v0.5.0 Physical Mid-Map Events, Interactive Arena Props, Breakthrough Cards + Reroll, and 5 Boss Signature Patterns", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(5006) });
+  eng.selectStarterWeapon("daggers");
+  eng.gold = 300;
+
+  // 1. Arena Props exist & explosive barrel detonates
+  assert.ok(eng.arenaProps.length >= 3, `Expected 3-5 interactive arena props, got ${eng.arenaProps.length}`);
+  const barrel = eng.arenaProps.find((p) => p.kind === "barrel");
+  if (barrel) {
+    const foe = eng.spawnEnemy("skeleton", 1, false);
+    foe.x = barrel.x + 25;
+    foe.y = barrel.y;
+    const hpBefore = foe.hp;
+    eng.detonateBarrel(barrel);
+    assert.equal(barrel.active, false);
+    assert.ok(foe.hp < hpBefore, "Explosive Barrel must blast nearby enemies");
+  }
+
+  // 2. Physical Mid-Map Events spawn without blocking modal
+  for (const evId of ["blood_ritual", "storm_obelisk", "treasure_goblin", "twin_shrines", "executioner_contract"]) {
+    eng.activeMapEvent = null;
+    eng.spawnPhysicalMapEvent(evId);
+    assert.equal(eng.state, "running", `Physical event ${evId} must NOT pause/block combat`);
+    assert.equal(eng.activeMapEvent.id, evId);
+    for (let i = 0; i < 10; i++) eng.updatePhysicalMapEvent(0.1);
+  }
+
+  // 3. v0.6.0 Seamless Level-Up (non-blocking combat flow + Skill Points banking)
+  const spBefore = eng.skillPoints;
+  eng.grantXp(eng.xpToNext);
+  assert.equal(eng.state, "running", "v0.6.0 level-up must keep combat running without blocking modal");
+  assert.equal(eng.skillPoints, spBefore + 1, "Level-up must bank +1 Skill Point");
+
+  // 4. All 5 Bosses execute both Signature Attack Patterns cleanly
+  for (let tier = 1; tier <= 5; tier++) {
+    eng.startMap(tier);
+    eng.spawnMapBoss();
+    const boss = eng.enemies.find((e) => e.rarity === "boss");
+    assert.ok(boss, `Boss must spawn for tier ${tier}`);
+    eng.triggerBossSignatureAttack(boss, 0);
+    eng.triggerBossSignatureAttack(boss, 1);
+    assert.ok(eng.hazardZones.length > 0 || eng.enemyProjectiles.length > 0 || eng.enemies.length > 1,
+      `Tier ${tier} boss signature attacks must spawn hazards, projectiles, or adds`);
+  }
+});
+
+test("v0.5.0 All new Hideout, Hero Run, and 12 Prop visual assets exist & index.html preserves DOM Contract", () => {
+  const root = path.resolve(__dirname, "..");
+  const v5Assets = [
+    "img/player/prototype/hero-run-side-sheet.png",
+    "img/backgrounds/v2/hideout_main.png",
+    "img/props/stash_chest.png",
+    "img/props/ignis_forge.png",
+    "img/props/vendor_cart.png",
+    "img/props/training_dummy.png",
+    "img/props/contract_board.png",
+    "img/props/weapon_rack.png",
+    "img/props/explosive_barrel.png",
+    "img/props/stone_pillar.png",
+    "img/props/haste_crystal.png",
+    "img/props/treasure_goblin.png",
+    "img/props/storm_obelisk.png",
+    "img/props/twin_shrine.png"
+  ];
+  for (const rel of v5Assets) {
+    assert.ok(fs.existsSync(path.join(root, rel)), `Missing v0.5.0 visual asset: ${rel}`);
+  }
+
+  // Verify ALL 46 DOM Contract IDs in index.html
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const requiredIds = [
+    "game-canvas", "center-overlay", "modal-backdrop", "modal-content", "danger-vignette", "hud-toast-layer",
+    "hud-biome", "hud-portals", "hud-timer", "hud-level", "hud-gold", "hud-progress-fill", "hud-wave-label", "hud-dps", "hud-kills", "hud-version",
+    "btn-gear", "btn-spells", "btn-maps", "btn-gamespeed", "btn-pause", "btn-mute",
+    "bar-hp", "bar-hp-trail", "bar-shield", "bar-mana", "bar-xp", "txt-hp", "txt-mana", "txt-xp",
+    "btn-guard", "cd-guard", "btn-life", "fill-life", "cd-life", "btn-speed", "fill-speed", "cd-speed", "hud-spell-slots",
+    "sfx-sword", "sfx-block", "sfx-fire", "sfx-electric", "sfx-splash", "sfx-blood", "sfx-potion", "sfx-coins", "sfx-equip", "sfx-monster", "sfx-gameover",
+    "hideout-dock"
+  ];
+  for (const id of requiredIds) {
+    assert.ok(html.includes(`id="${id}"`), `DOM Contract broken: missing #${id} in index.html`);
+  }
+});
+
+
+test("v0.6.0 Glowing Empowered Item Powers roll exclusively on Empowered items and execute live in combat (Frost Nova, Fire Wave, Corpse Boom)", () => {
+  const empWpn = H.generateItem(2, "weapon", true, false, makeRng(101), { forcedWeaponClass: "sword", forceEmpowered: true });
+  assert.equal(empWpn.isEmpowered, true, "Forced Empowered item must have isEmpowered === true");
+  assert.ok(empWpn.power && empWpn.power.id && empWpn.power.bgArt, "Empowered weapon must roll a build-changing Item Power");
+
+  const plainRare = H.generateItem(2, "weapon", true, false, makeRng(101), { forcedWeaponClass: "sword", forceEmpowered: false });
+  assert.equal(plainRare.isEmpowered, false, "Non-Empowered Rare item must have isEmpowered === false");
+  assert.equal(plainRare.power, null, "Non-Empowered Rare item must be a clean stat base with power === null");
+
+  const eng = new H.HordeEngine({ rng: makeRng(202) });
+  eng.selectStarterWeapon("sword");
+  eng.startMap(1, true);
+  eng.enemies = [];
+
+  // Equip Frost Nova (every 3rd basic attack) + Guard Fire Wave + Corpse Explosion
+  eng.equipment.weapon.power = ContentCatalog.getItemPower("frost_nova_3rd");
+  eng.equipment.armor = {
+    ...H.generateItem(1, "armor", true, false, makeRng(203)),
+    power: ContentCatalog.getItemPower("guard_fire_wave")
+  };
+  eng.equipment.ring = {
+    ...H.generateItem(1, "ring", true, false, makeRng(204)),
+    power: ContentCatalog.getItemPower("corpse_explosion_30")
+  };
+  assert.equal(eng.hasItemPower("frost_nova_3rd"), true);
+  assert.equal(eng.hasItemPower("guard_fire_wave"), true);
+  assert.equal(eng.hasItemPower("corpse_explosion_30"), true);
+
+  // 1. Frost Nova on 3rd basic attack emits vfx_sprite "frost_nova" & chills nearby enemy!
+  const target = eng.spawnEnemy("goblin", "normal", eng.hero.x + 80, eng.hero.y);
+  eng.hero.attackCount = 2;
+  eng.particles = [];
+  eng.performBasicAttack(target, eng.getHeroStats());
+  assert.ok(eng.particles.some((p) => p.kind === "vfx_sprite" && p.vfxKey === "frost_nova"), "3rd attack must emit frost_nova VFX sprite");
+
+  // 2. Guard Fire Wave emits vfx_sprite "fire_wave" & grants barrier!
+  eng.hero.guardCd = 0;
+  eng.hero.barrier = 0;
+  eng.particles = [];
+  eng.triggerGuard();
+  assert.ok(eng.particles.some((p) => p.kind === "vfx_sprite" && p.vfxKey === "fire_wave"), "Guard with guard_fire_wave must emit fire_wave VFX sprite");
+  assert.ok(eng.hero.barrier > 0, "guard_fire_wave must grant barrier");
+
+  // 3. Corpse Explosion emits vfx_sprite "corpse_boom" and damages neighbor on death!
+  const dying = eng.spawnEnemy("goblin", "normal", eng.hero.x + 120, eng.hero.y);
+  const neighbor = eng.spawnEnemy("goblin", "normal", eng.hero.x + 160, eng.hero.y);
+  const beforeHp = neighbor.hp;
+  eng.particles = [];
+  eng.handleEnemyDeath(dying, { source: "basic" }, eng.getHeroStats());
+  assert.ok(eng.particles.some((p) => p.kind === "vfx_sprite" && p.vfxKey === "corpse_boom"), "corpse_explosion_30 must emit corpse_boom VFX sprite");
+  assert.ok(neighbor.hp < beforeHp, "corpse_explosion_30 must damage nearby monsters on death");
+});
+
+test("v0.5.5 Clean New Adventure Reset, 3-Dummy AoE Trio Mode, and Interactive Hideout Wall Torches", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(303), startInHideout: true });
+  eng.selectStarterWeapon("bow");
+  eng.highestTier = 5;
+  eng.tier = 5;
+  eng.clearedTiers = { 1: true, 2: true, 3: true, 4: true };
+  eng.bossTrophies = { kościotrup_boss: 2 };
+  eng.stash.push(H.generateItem(3, "amulet", true, false, makeRng(304)));
+  eng.gold = 999;
+
+  // Clean full reset!
+  eng.resetNewAdventure("warhammer");
+  assert.equal(eng.highestTier, 1, "resetNewAdventure must reset highestTier to 1");
+  assert.equal(eng.tier, 1, "resetNewAdventure must reset tier to 1");
+  assert.equal(Object.keys(eng.clearedTiers).length, 0, "resetNewAdventure must clear clearedTiers");
+  assert.equal(eng.stash.length, 0, "resetNewAdventure must wipe stash");
+  assert.equal(Object.keys(eng.bossTrophies).length, 0, "resetNewAdventure must wipe bossTrophies");
+  assert.equal(eng.equipment.weapon.weaponClass, "warhammer");
+  assert.equal(eng.state, "hideout", "Clean new adventure spawns hero in Living Hideout");
+
+  // 3-Dummy AoE Trio Mode!
+  eng.setDummyMode("trio");
+  assert.equal(eng.hideoutDummies.length, 3, "Trio mode must spawn 3 simultaneous Training Dummies");
+  assert.equal(eng.hideoutDummy.mode, "trio");
+
+  // Interactive clickable Hideout Wall Torches!
+  assert.equal(eng.hideout.torches.length, 4);
+  assert.equal(eng.hideout.torches[0].lit, true);
+  eng.toggleHideoutTorch(0);
+  assert.equal(eng.hideout.torches[0].lit, false, "Clicking wall torch must extinguish it");
+  eng.toggleHideoutTorch(0);
+  assert.equal(eng.hideout.torches[0].lit, true, "Clicking wall torch again must relight it");
+});
+
+test("v0.5.5 Advanced Pre-Map Build DPS, Gem Damage Preview, Support Scaling & Combo Scanner", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(505), startInHideout: true });
+  eng.selectStarterWeapon("staff");
+
+  // Give Fireball [T2] + Overcharge [T2] + Shock Effect [T1] + Multi-Proj [T2]
+  const fb = eng.grantGem("skill", "fireball", true, 2);
+  const ov = eng.grantGem("trigger", "trig_overcharge", true, 2);
+  const sh = eng.grantGem("effect", "eff_shock", true, 1);
+  const mp = eng.grantGem("delivery", "del_multi", true, 2);
+
+  // Socket Fireball into Chain #1 and verify standalone vs supported DPS
+  assert.equal(eng.socketGemUid(0, "skill", fb.uid).ok, true);
+  const baseChain = eng.computeSpellChainReport(0);
+  assert.ok(baseChain && !baseChain.empty, "Chain #1 must compute valid spell math");
+  assert.ok(baseChain.rawHit > 0 && baseChain.critHit > baseChain.rawHit && baseChain.dpsSingle > 0, "Skill gem must compute live hit, crit & DPS");
+
+  // Preview Overcharge support gem BEFORE socketing -> must show positive Boss DPS delta on Chain #1!
+  const ovPreview = eng.computeGemDamagePreview(ov);
+  assert.ok(ovPreview && ovPreview.chainImpacts.length >= 1, "Support gem preview must simulate impact on active chains");
+  assert.ok(ovPreview.chainImpacts[0].deltaSingle > 0, "Overcharge must increase single-target DPS on Fireball");
+
+  // Socket Overcharge + Shock + Multi-Proj
+  assert.equal(eng.socketGemUid(0, 0, ov.uid).ok, true);
+  assert.equal(eng.socketGemUid(0, 1, sh.uid).ok, true);
+  assert.equal(eng.socketGemUid(0, 2, mp.uid).ok, true);
+  const boostedChain = eng.computeSpellChainReport(0);
+  assert.ok(boostedChain.rawHit > baseChain.rawHit, "Overcharge must boost raw hit damage");
+  assert.ok(boostedChain.dpsAoe > baseChain.dpsAoe, "Multi-proj + Overcharge must boost AoE DPS");
+  assert.ok(boostedChain.statuses.includes("burn") && boostedChain.statuses.includes("shock"), "Chain must track both Burn and Shock statuses");
+
+  // Equip Frost Nova item power + crit ring so Kruszenie Mrozu + Rozbłysk Piekieł combos trigger!
+  eng.equipment.armor = {
+    ...H.generateItem(2, "armor", true, false, makeRng(506)),
+    power: ContentCatalog.getItemPower("frost_nova_3rd")
+  };
+  eng.equipment.ring = {
+    ...H.generateItem(2, "ring", true, false, makeRng(507)),
+    stats: { crit: 12 }
+  };
+
+  const report = eng.computeBuildDpsReport(1);
+  assert.ok(report.totals.dpsSingle > 0 && report.totals.dpsAoe >= report.totals.dpsSingle, "Build report must compute positive Boss & AoE DPS");
+  assert.ok(report.powers.some((p) => p.id === "frost_nova_3rd" && p.dpsSingle > 0), "Equipped Item Power must show exact DPS contribution");
+  assert.ok(report.activeCombos.some((c) => c.id === "hellfire_burst"), "Burn + Shock must detect Rozbłysk Piekieł reaction combo");
+  assert.ok(report.activeCombos.some((c) => c.id === "frost_shatter"), "Frost Nova + Crit must detect Kruszenie Mrozu reaction combo");
+  assert.ok(report.activeCombos.some((c) => c.id === "syn_staff_echo"), "Staff + active spell chain must detect Rezonans Kostura synergy");
+  assert.ok(report.readiness.bossHp > 0 && report.readiness.estBossTtk > 0, "Boss readiness must estimate Boss HP and Time-to-Kill");
+});
+
+test("v0.5.5 Exhaustive 1,050-Combo Matrix (5 Weapons x 10 Skills x 21 Supports x 8 Item Powers) — Zero Dead Combos, Live VFX & Recalc", () => {
+  const root = path.resolve(__dirname, "..");
+  // Verify all 11 multi-frame VFX spritesheets exist on disk
+  for (const [k, meta] of Object.entries(ContentCatalog.V055_ASSETS.vfx)) {
+    assert.ok(fs.existsSync(path.join(root, meta.src)), `Missing V055 VFX sheet ${k}: ${meta.src}`);
+  }
+
+  const weapons = ["sword", "bow", "daggers", "warhammer", "staff"];
+  const skillIds = Object.keys(H.SPELLS);
+  const supportIds = Object.keys(H.RUNES);
+  const powerIds = Object.keys(ContentCatalog.ITEM_POWERS || {});
+  assert.equal(weapons.length, 5);
+  assert.equal(skillIds.length, 10);
+  assert.equal(supportIds.length, 21);
+  assert.ok(powerIds.length >= 8);
+
+  const eng = new H.HordeEngine({ rng: makeRng(777) });
+  const deadCombos = [];
+  let testedCombos = 0;
+
+  // 1. Verify all 5 weapons x 10 skills x 21 supports = 1,050 combinations
+  for (const wClass of weapons) {
+    eng.selectStarterWeapon(wClass);
+    const st = eng.getHeroStats();
+    for (const skId of skillIds) {
+      const baseMath = eng._computeSpellMath(skId, 1, [], st);
+      assert.ok(baseMath, `Base math failed for ${wClass}/${skId}`);
+      for (const supId of supportIds) {
+        testedCombos++;
+        const modMath = eng._computeSpellMath(skId, 1, [{ gemId: supId, tier: 1 }], st);
+        assert.ok(modMath && Number.isFinite(modMath.dpsSingle) && Number.isFinite(modMath.dpsAoe),
+          `Invalid/NaN math for ${wClass}/${skId}/${supId}`);
+        if (skId !== "heal") {
+          const changed =
+            modMath.dpsSingle !== baseMath.dpsSingle ||
+            modMath.dpsAoe !== baseMath.dpsAoe ||
+            modMath.rawHit !== baseMath.rawHit ||
+            modMath.realCdSingle !== baseMath.realCdSingle ||
+            modMath.deliverySummary !== baseMath.deliverySummary ||
+            modMath.shieldAmt !== baseMath.shieldAmt ||
+            modMath.leechPct !== baseMath.leechPct ||
+            modMath.goldBonusPct !== baseMath.goldBonusPct ||
+            JSON.stringify(modMath.statuses) !== JSON.stringify(baseMath.statuses);
+          if (!changed) deadCombos.push(`${wClass}:${skId}+${supId}`);
+        }
+      }
+    }
+  }
+  assert.equal(testedCombos, 1050, "Must test all 1,050 weapon x skill x support combinations");
+  assert.deepEqual(deadCombos, [], `Found dead skill+support combinations: ${deadCombos.join(", ")}`);
+
+  // 2. Verify live combat execution & distinct animated VFX spawning across all 9 damaging skills x 6 delivery supports
+  eng.selectStarterWeapon("staff");
+  eng.startMap(1, true);
+  const deliveryIds = ["del_single", "del_multi", "del_chain", "del_nova", "del_pierce", "del_orbit"];
+  for (const skId of skillIds) {
+    if (skId === "heal") continue;
+    for (const delId of deliveryIds) {
+      eng.enemies = [];
+      eng.projectiles = [];
+      eng.orbitals = [];
+      eng.skyMeteors = [];
+      eng.beams = [];
+      eng.lightningBolts = [];
+      eng.particles = [];
+      eng.hero.mana = eng.hero.maxMana;
+      const e1 = eng.spawnEnemy("goblin", "normal", eng.hero.x + 120, eng.hero.y);
+      eng.spawnEnemy("goblin", "normal", eng.hero.x + 180, eng.hero.y + 18);
+      eng.spawnEnemy("goblin", "normal", eng.hero.x + 220, eng.hero.y - 16);
+      eng.gemStash = [];
+      eng.spellSlots[0] = { unlocked: true, spellId: null, skillUid: null, supportUids: [null, null, null], cd: 0, maxCd: 2, lastProcAt: -99 };
+      const gSk = eng.grantGem("skill", skId, true, 1);
+      const gDel = eng.grantGem("delivery", delId, true, 1);
+      assert.equal(eng.socketGemUid(0, "skill", gSk.uid).ok, true);
+      assert.equal(eng.socketGemUid(0, 0, gDel.uid).ok, true);
+      eng.spellSlots[0].cd = 0;
+      const casted = eng.tryCastSpellSlot(eng.spellSlots[0], eng.getHeroStats(), e1, { forceFreeCast: true });
+      assert.equal(casted, true, `Failed live cast for ${skId} + ${delId}`);
+      const spawnedVfx = eng.projectiles.length + eng.orbitals.length + eng.skyMeteors.length + eng.beams.length + eng.lightningBolts.length + eng.particles.length;
+      assert.ok(spawnedVfx > 0, `No live VFX entity spawned for ${skId} + ${delId}`);
+
+      // Specifically confirm bonus combo VFX on newly wired synergies:
+      if (delId === "del_chain" && (skId === "orbit_blades" || skId === "light_beam" || skId === "blood_magic" || skId === "arcane_nova")) {
+        assert.ok(eng.lightningBolts.length > 0, `${skId} + del_chain must arc visible lightningBolts`);
+      }
+      if (delId === "del_chain" && skId === "meteor_rain") {
+        assert.ok(eng.skyMeteors.every((m) => m.chainJumps > 0), `meteor_rain + del_chain must set chainJumps on skyMeteors`);
+        eng.skyMeteors[0].delay = 0.01;
+        eng.updateSkyMeteors(0.05, eng.getHeroStats());
+        assert.ok(eng.lightningBolts.length > 0, `meteor_rain + del_chain impact must arc lightningBolts`);
+      }
+      if (delId === "del_nova" && (skId === "orbit_blades" || skId === "light_beam" || skId === "blood_magic")) {
+        assert.ok(eng.particles.some((p) => p.kind === "ring"), `${skId} + del_nova must unleash 360° nova ring`);
+      }
+      if (delId === "del_multi" && skId === "arcane_nova") {
+        assert.ok(eng.projectiles.length >= 2, `arcane_nova + del_multi must launch radial echoing projectiles`);
+      }
+    }
+  }
+
+  // 3. Verify live DPS report recalculation across all 5 weapons & all 8 Item Powers
+  const weaponDpsSnapshots = new Set();
+  for (const wClass of weapons) {
+    eng.selectStarterWeapon(wClass);
+    const rep = eng.computeBuildDpsReport(1);
+    assert.ok(rep.totals.dpsSingle > 0 && rep.totals.dpsAoe > 0);
+    weaponDpsSnapshots.add(`${wClass}:${rep.weapon.dpsSingle}:${rep.weapon.dpsAoe}`);
+  }
+  assert.equal(weaponDpsSnapshots.size, 5, "Each of the 5 weapons must compute its own distinct live DPS profile");
+
+  for (const pId of powerIds) {
+    eng.equipment.armor = {
+      ...H.generateItem(2, "armor", true, false, makeRng(808)),
+      power: ContentCatalog.getItemPower(pId)
+    };
+    const rep = eng.computeBuildDpsReport(1);
+    assert.ok(rep.powers.some((p) => p.id === pId), `Item power ${pId} must appear in live DPS report`);
+  }
+
+  // 4. Verify Expandable Post-Map Damage Attribution (sub-sources + exact equipped origins) & Longer Boom VFX
+  eng.dmgLog = {};
+  eng.mapTime = 20;
+  eng.equipment.armor = {
+    ...H.generateItem(2, "armor", true, false, makeRng(809)),
+    name: "Płaszcz Denata",
+    power: ContentCatalog.getItemPower("corpse_explosion_30"),
+    traits: [{ id: "death_detonation", name: "Wybuch Śmierci" }]
+  };
+  eng.recordDamage(5000, { source: "ice_boom", element: "cold" });
+  eng.recordDamage(3000, { source: "blood_boom", element: "blood" });
+  eng.recordDamage(2000, { source: "death_detonation", element: "fire" });
+  eng.recordDamage(1500, { source: "arena_barrel", element: "fire" });
+  eng.recordDamage(4000, { source: "power_corpse_boom", element: "blood" });
+  eng.recordDamage(1200, { source: "reaction_frost_shatter", element: "cold" });
+
+  const bd = eng.getDamageBreakdown();
+  const expRow = bd.rows.find((r) => r.key === "chain_explosions");
+  assert.ok(expRow && expRow.children.length === 4, "Explosions group must break down into all 4 sub-causes");
+  assert.ok(expRow.children.some((c) => c.key === "ice_boom" && c.origin.includes("Wybuch Lodu")), "ice_boom must explain Gem source");
+  assert.ok(expRow.children.some((c) => c.key === "death_detonation" && c.origin.includes("Płaszcz Denata")), "death_detonation must name equipped armor");
+  assert.ok(expRow.children.some((c) => c.key === "arena_barrel" && c.origin.includes("Beczka Prochu")), "arena_barrel must explain Arena Barrel");
+  const corpRow = bd.rows.find((r) => r.key === "power_corpse_boom");
+  assert.ok(corpRow && corpRow.origin.includes("Płaszcz Denata"), "Item Power row must attribute exact equipped item name");
+
+  // Longer, punchier explosions (>= 0.78s)
+  eng.particles = [];
+  eng.spawnVfxSprite("corpse_boom", 500, 300, { radius: 165, life: 0.44 });
+  assert.ok(eng.particles[0].life >= 0.80, "Explosion VFX must linger >= 0.80s so players clearly see the boom");
+});
+
+// ============================================================================
+// v0.6.0 TESTS: LV 1-50 ARPG PROGRESSION, mLvl SCALING, iLvl/reqLevel,
+//               GLOWING EMPOWERED ITEMS, 10-ITEM VENDOR [R] & BOUNTY BOARD
+// ============================================================================
+
+test("v0.6.0 Lv 1-50 progression caps at Lv 50, scales mLvl smoothly, and enforces iLvl/reqLevel on equip", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(6001) });
+  eng.selectStarterWeapon("sword");
+
+  // 1. v0.7.1 mLvl scaling: decoupled from difficulty (Map 1=1, Map 2=5, Map 3=10, ...), scales strictly by Tier!
+  assert.equal(H.getMapMonsterLevel(1, "normal"), 1);
+  assert.equal(H.getMapMonsterLevel(1, "hard"), 1);
+  assert.equal(H.getMapMonsterLevel(1, "nightmare"), 1);
+  assert.equal(H.getMapMonsterLevel(2, "normal"), 5);
+  assert.equal(H.getMapMonsterLevel(3, "nightmare"), 10);
+  assert.ok(H.getMapMonsterLevel(5, "normal") > H.getMapMonsterLevel(2, "normal"));
+
+  // 2. High-tier item reqLevel must block equip at Lv 1 with clear Polish error
+  const hiArmor = H.generateItem(4, "armor", true, false, makeRng(6002), { forceEmpowered: true });
+  assert.ok(hiArmor.itemLevel >= 10, `Expected high iLvl on T4 item, got ${hiArmor.itemLevel}`);
+  assert.ok(hiArmor.reqLevel > 1, `Expected reqLevel > 1 on T4 item, got ${hiArmor.reqLevel}`);
+  assert.equal(hiArmor.isEmpowered, true);
+  assert.ok(hiArmor.maxForgeTier >= 3 && hiArmor.forgeTier === 0, "Empowered item must carry Ignis Forge metadata");
+  eng.backpack.push(hiArmor);
+  assert.equal(eng.equipItemById(hiArmor.id), false, "Lv 1 hero must NOT be able to equip high reqLevel item");
+  assert.ok(eng.lastEquipError && eng.lastEquipError.includes("poziom"), `Expected Polish reqLevel error, got: ${eng.lastEquipError}`);
+
+  // 3. Level up smoothly all the way to Lv 50 cap
+  while (eng.level < H.MAX_PLAYER_LEVEL) {
+    eng.grantXp(eng.xpToNext);
+  }
+  assert.equal(eng.level, 50);
+  assert.equal(eng.skillPoints, 49, "Lv 50 hero must have 49 banked Skill Points");
+  assert.equal(eng.spellSlots.every((s) => s.unlocked), true, "All 4 PoE Spell Chains must be unlocked by Lv 25+");
+  eng.grantXp(999999);
+  assert.equal(eng.level, 50, "Level must stay capped at MAX_PLAYER_LEVEL = 50");
+
+  // 4. Now Lv 50 hero equips hiArmor cleanly!
+  assert.equal(eng.equipItemById(hiArmor.id), true, "Lv 50 hero must be able to equip T4 item");
+  assert.equal(eng.equipment.armor.id, hiArmor.id);
+});
+
+test("v0.6.0 Glowing Empowered Items drop with radiant SFX/event and stay exclusive (~12-22% natural rate)", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(6010) });
+  eng.selectStarterWeapon("bow");
+  let empEvent = null;
+  const sounds = [];
+  eng.on("empowered_dropped", (ev) => { empEvent = ev; });
+  const origPlay = eng.playSound.bind(eng);
+  eng.playSound = (name, meta) => { sounds.push(name); return origPlay(name, meta); };
+
+  const empItem = H.generateItem(2, "weapon", true, false, makeRng(6011), { forcedWeaponClass: "bow", forceEmpowered: true });
+  eng.spawnItemDrop(600, 600, true, false, 0, empItem);
+  assert.ok(empEvent && empEvent.item.id === empItem.id, "Empowered drop must emit empowered_dropped event");
+  assert.ok(sounds.includes("empowered_drop"), "Empowered drop must trigger celestial empowered_drop SFX");
+
+  // Natural drop exclusivity: 400 >=Rare items -> ~8-16% Empowered, non-Empowered have power === null
+  const rng = makeRng(6012);
+  let empoweredCount = 0;
+  for (let i = 0; i < 400; i++) {
+    const it = H.generateItem(2, "weapon", true, false, rng, { forcedWeaponClass: "sword", minRare: true });
+    if (it.isEmpowered) {
+      empoweredCount++;
+      assert.ok(it.power || it.trait, "Empowered item must carry a power or trait");
+    } else if (!it.isUnique) {
+      assert.equal(it.power, null, "Non-Empowered item must NEVER carry a build-changing Item Power");
+    }
+  }
+  assert.ok(empoweredCount >= 20 && empoweredCount <= 80, `Expected rare Empowered drop rate (~9.5% on Rare+), got ${empoweredCount}/400`);
+});
+
+test("v0.6.0 Vendor Zdzisław stocks 10 gear items + 2 Gems, escalates [R] refresh cost, resets after map clear, and Bounty Board assets exist", () => {
+  const root = path.resolve(__dirname, "..");
+  const eng = new H.HordeEngine({ rng: makeRng(6020), startInHideout: true });
+  eng.selectStarterWeapon("staff");
+  eng.gold = 2000;
+
+  // 1. Vendor stock: 10 gear items + 1 Gem below Lv 25 (2 Gems at Lv 25+)
+  const gearOffers = eng.vendorStock.filter((o) => o.kind === "item");
+  const gemOffers = eng.vendorStock.filter((o) => o.kind === "gem");
+  assert.equal(gearOffers.length, 10, "Vendor Zdzisław must stock exactly 10 gear items (2x5 grid)");
+  assert.equal(gemOffers.length, 1, "Vendor Zdzisław must stock 1 Gem below Lv 25");
+  for (const o of gearOffers) {
+    assert.ok(o.item.itemLevel >= 1 && o.item.reqLevel >= 1, "Every Vendor item must carry iLvl and reqLevel");
+  }
+  eng.level = 25;
+  eng.refreshVendorStock(false);
+  assert.equal(eng.vendorStock.filter((o) => o.kind === "gem").length, 2, "Vendor Zdzisław must stock 2 Gems at Lv 25+");
+  eng.level = 1;
+  eng.vendorRerolls = 0;
+  eng.refreshVendorStock(false);
+
+  // 2. Escalating refresh cost on [R] paid reroll
+  const cost0 = eng.getVendorRefreshCost();
+  assert.ok(cost0 > 0);
+  const r1 = eng.refreshVendorStock(true);
+  assert.equal(r1.ok, true);
+  assert.equal(eng.vendorStock.filter((o) => o.kind === "item").length, 10);
+  const cost1 = eng.getVendorRefreshCost();
+  assert.ok(cost1 > cost0, `Refresh cost must escalate after reroll (${cost0} -> ${cost1})`);
+
+  // 3. Free refresh (post-map clear) resets reroll counter back to base cost
+  eng.refreshVendorStock(false);
+  assert.equal(eng.vendorSessionRerolls, 0);
+  assert.equal(eng.getVendorRefreshCost(), cost0, "Free post-map refresh must reset refresh cost");
+
+  // 4. v0.8.0 Doubled Gamble cost (~260g on T1 Normal, min 200g)
+  const gambleCost = eng.getVendorGambleCost();
+  assert.ok(gambleCost >= 200 && gambleCost <= 320, `Expected v0.8.0 doubled T1 gamble cost ~260g, got ${gambleCost}`);
+  const gRes = eng.gambleVendorSlot("ring");
+  assert.equal(gRes.ok, true);
+  assert.equal(gRes.item.slot, "ring");
+
+  // 5. Bounty Board v0.6.0 visual assets & Boss Trophies spritesheet exist on disk
+  assert.ok(fs.existsSync(path.join(root, "img/props/v3/boss_trophies_sheet.png")), "Missing boss_trophies_sheet.png");
+  const contracts = ContentCatalog.BOUNTY_CONTRACTS || [];
+  assert.ok(contracts.length >= 6, "Must have rich v0.6.0 Bounty Contracts");
+  for (const c of contracts) {
+    assert.ok(c.artIcon && fs.existsSync(path.join(root, c.artIcon)), `Missing contract artIcon: ${c.artIcon}`);
+    assert.ok(c.badge && c.badge.length > 0, `Contract ${c.id} missing badge`);
+    assert.ok(c.richDesc && c.richDesc.includes("bkw"), `Contract ${c.id} must have colored .bkw richDesc`);
+    assert.ok(c.reward && (c.reward.gold || c.reward.gems || c.reward.empowered), `Contract ${c.id} missing structured reward`);
+  }
+});
+
+test("v0.6.0 Starter weapons apply ZERO unsolicited statuses or reactions — effects only trigger from explicit skills, powers, traits, or Warhammer's 3rd-hit passive", () => {
+  // 1. Clean starter Sword, Staff, Bow, Daggers must NEVER apply Chill, Bleed, Shock, Burn, Poison, Sunder, Stun, or Reactions!
+  for (const cls of ["sword", "staff", "bow", "daggers"]) {
+    const eng = new H.HordeEngine({ rng: makeRng(6050 + cls.length) });
+    eng.selectStarterWeapon(cls);
+    eng.startMap(1, false);
+    eng.enemies = [];
+    let reactionsFired = 0;
+    eng.on("elemental_reaction", () => { reactionsFired++; });
+
+    const dummy = eng.spawnEnemy("basalt_golem", "normal", eng.hero.x + 95, eng.hero.y);
+    dummy.hp = 999999;
+    dummy.maxHp = 999999;
+    dummy.speed = 0;
+    dummy.dmg = 0;
+
+    const st = eng.getHeroStats();
+    for (let i = 0; i < 20; i++) {
+      eng.performBasicAttack(dummy, st);
+      for (let t = 0; t < 6; t++) eng.updateProjectiles(1 / 30, st);
+    }
+
+    assert.equal(dummy.chillTimer || 0, 0, `${cls} starter must NOT apply Chill`);
+    assert.equal(dummy.bleedStacks || 0, 0, `${cls} starter must NOT apply Bleed`);
+    assert.equal(dummy.shockTimer || 0, 0, `${cls} starter must NOT apply Shock`);
+    assert.equal(dummy.burnTimer || 0, 0, `${cls} starter must NOT apply Burn`);
+    assert.equal(dummy.poisonStacks || 0, 0, `${cls} starter must NOT apply Poison`);
+    assert.equal(dummy.sunderStacks || 0, 0, `${cls} starter must NOT apply Sunder`);
+    assert.equal(dummy.stunTimer || 0, 0, `${cls} starter must NOT apply Stun`);
+    assert.equal(reactionsFired, 0, `${cls} starter with 0 gems/powers must trigger 0 Elemental Reactions`);
+
+    // DPS Report must match live combat 1:1 (zero phantom statuses/reactions!)
+    const rep = eng.computeBuildDpsReport(1);
+    assert.equal(rep.activeStatuses.length, 0, `${cls} starter DPS report must show 0 active statuses, got ${rep.activeStatuses.map((s) => s.id)}`);
+    assert.equal(rep.activeCombos.filter((c) => c.category === "Reakcja Żywiołów").length, 0, `${cls} starter must show 0 active Elemental Reactions`);
+  }
+
+  // 2. Warhammer: swings 1 & 2 apply ZERO Sunder/Stun; ONLY swing #3 (co 3. cios) or charged Pęd Kolosa triggers Sunder + Stun!
+  const whEng = new H.HordeEngine({ rng: makeRng(6060) });
+  whEng.selectStarterWeapon("warhammer");
+  whEng.startMap(1, false);
+  whEng.enemies = [];
+  const whDummy = whEng.spawnEnemy("basalt_golem", "normal", whEng.hero.x + 80, whEng.hero.y);
+  whDummy.hp = 999999;
+  whDummy.maxHp = 999999;
+  const whSt = whEng.getHeroStats();
+
+  whEng.performBasicAttack(whDummy, whSt); // Swing 1
+  whEng.performBasicAttack(whDummy, whSt); // Swing 2
+  assert.equal(whDummy.sunderStacks || 0, 0, "Warhammer swings 1-2 must NOT apply Sunder");
+  assert.equal(whDummy.stunTimer || 0, 0, "Warhammer swings 1-2 must NOT apply Stun");
+
+  whEng.performBasicAttack(whDummy, whSt); // Swing 3 (Pęd Kolosa slam!)
+  assert.ok((whDummy.sunderStacks || 0) >= 1, "Warhammer 3rd swing must apply Sunder");
+  assert.ok((whDummy.stunTimer || 0) > 0, "Warhammer 3rd swing must apply Stun");
+  assert.equal(whDummy.chillTimer || 0, 0, "Warhammer must NOT apply Chill");
+  assert.equal(whDummy.bleedStacks || 0, 0, "Warhammer must NOT apply Bleed");
+  assert.equal(whDummy.shockTimer || 0, 0, "Warhammer must NOT apply Shock");
+
+  // 3. Explicit Item Power (frost_nova_3rd) on Bow DOES apply Chill on 3rd hit and enables Kruszenie Mrozu!
+  const bowEng = new H.HordeEngine({ rng: makeRng(6070) });
+  bowEng.selectStarterWeapon("bow");
+  bowEng.startMap(1, false);
+  bowEng.enemies = [];
+  bowEng.equipment.weapon.power = ContentCatalog.getItemPower("frost_nova_3rd");
+  const bowDummy = bowEng.spawnEnemy("basalt_golem", "normal", bowEng.hero.x + 90, bowEng.hero.y);
+  bowDummy.hp = 999999;
+  bowDummy.maxHp = 999999;
+  const bowSt = bowEng.getHeroStats();
+  bowEng.hero.attackCount = 2;
+  bowEng.performBasicAttack(bowDummy, bowSt);
+  assert.ok((bowDummy.chillTimer || 0) > 0, "Bow WITH frost_nova_3rd Item Power must apply Chill on 3rd hit");
+});
+
+test("v0.6.1 Skill Gem Fusion up to T5 unlocks unique evolving perks for all 10 Skill Gems live in combat", () => {
+  assert.equal(H.MAX_GEM_TIER, 5);
+  const allSpellIds = Object.keys(H.SPELLS);
+  assert.equal(allSpellIds.length, 10);
+  for (const sid of allSpellIds) {
+    const perks = H.SKILL_TIER_PERKS[sid];
+    assert.ok(Array.isArray(perks) && perks.length === 4, `Spell ${sid} must define 4 T2-T5 evolution perks`);
+    assert.deepEqual(perks.map((p) => p.tier), [2, 3, 4, 5], `Spell ${sid} perks must cover tiers 2, 3, 4, 5`);
+  }
+
+  // Fuse meteor_rain all the way from T1 -> T2 -> T3 -> T4 -> T5 and confirm T6 is rejected!
+  const eng = new H.HordeEngine({ rng: makeRng(6101) });
+  eng.selectStarterWeapon("staff");
+  eng.startMap(1, false);
+  eng.enemies = [];
+  const target = eng.spawnEnemy("basalt_golem", "normal", eng.hero.x + 120, eng.hero.y);
+  target.hp = 999999; target.maxHp = 999999;
+
+  let base = eng.grantGem("skill", "meteor_rain", false, 1);
+  for (let nextTier = 2; nextTier <= 5; nextTier++) {
+    eng.grantGem("skill", "meteor_rain", false, nextTier - 1);
+    const res = eng.fuseDuplicateGems(base.uid);
+    assert.equal(res.ok, true, `Must fuse meteor_rain to T${nextTier}`);
+    assert.equal(res.gem.tier, nextTier);
+  }
+  // Duplicate T5 must NOT fuse to T6
+  eng.grantGem("skill", "meteor_rain", false, 5);
+  const resT6 = eng.fuseDuplicateGems(base.uid);
+  assert.equal(resT6.ok, false, "Fusion beyond T5 must be rejected");
+  const fusedGem = eng.getGemByUid(base.uid);
+  assert.equal(fusedGem.tier, 5, "Base gem in stash must be at T5 after 4 fusions");
+
+  // Live T5 Meteor Rain: Apocalypse Giant Meteor + T3 Fire Craters!
+  eng.socketGemUid(0, "skill", base.uid);
+  eng.spellSlots[0].cd = 0;
+  eng.hero.mana = eng.hero.maxMana;
+  eng.skyMeteors = [];
+  eng.poisonClouds = [];
+  eng.tryCastSpellSlot(eng.spellSlots[0], eng.getHeroStats(), target, {});
+  assert.ok(eng.skyMeteors.length >= 10, `T5 Meteor Rain should spawn >= 10 meteors, got ${eng.skyMeteors.length}`);
+  assert.ok(eng.skyMeteors.some((m) => m.isApocalypse), "T5 Meteor Rain must include Giant Apocalypse Meteor");
+  assert.ok(eng.skyMeteors.every((m) => m.leaveFireCrater), "T3+ Meteor Rain meteors must leave fire craters");
+  for (let i = 0; i < 120; i++) eng.updateSkyMeteors(0.05, eng.getHeroStats());
+  assert.ok(eng.poisonClouds.some((c) => c.element === "fire"), "T3+ Meteor impacts must spawn burning fire craters");
+
+  // Live T5 Fireball: 3 fireballs + shrapnel flag + Fire Wave!
+  const fb5 = eng.grantGem("skill", "fireball", false, 5);
+  eng.socketGemUid(0, "skill", fb5.uid);
+  eng.spellSlots[0].cd = 0;
+  eng.hero.mana = eng.hero.maxMana;
+  eng.projectiles = [];
+  eng.tryCastSpellSlot(eng.spellSlots[0], eng.getHeroStats(), target, {});
+  const fbProjCount = eng.projectiles.filter((p) => p.spellId === "fireball").length;
+  assert.ok(fbProjCount === 3 || fbProjCount === 6, `T5 Fireball must launch 3 fireballs (or 6 on Staff Echo), got ${fbProjCount}`);
+  assert.ok(eng.projectiles.some((p) => p.fireShrapnel), "T4+ Fireball must enable fireShrapnel");
+
+  // Live T3 Arcane Nova: Echo Tajemne aftershock + full 3 Sunder stacks!
+  const an5 = eng.grantGem("skill", "arcane_nova", false, 5);
+  eng.socketGemUid(0, "skill", an5.uid);
+  eng.spellSlots[0].cd = 0;
+  eng.hero.mana = eng.hero.maxMana;
+  eng.aftershocks = [];
+  eng.projectiles = [];
+  eng.tryCastSpellSlot(eng.spellSlots[0], eng.getHeroStats(), target, {});
+  assert.ok(eng.aftershocks.some((a) => a.vfxKey === "arcane_nova"), "T3+ Arcane Nova must schedule Echo Tajemne aftershock");
+  assert.ok(eng.projectiles.length >= 8, "T5 Arcane Nova must fire 8 radial arcane orbs");
+  const hpBeforeEcho = target.hp;
+  eng.updateAftershocks(0.45, eng.getHeroStats());
+  assert.ok(target.hp < hpBeforeEcho, "Echo Tajemne aftershock must detonate and damage target");
+
+  // Live T5 Heal: Święta Aegis 220px wave + full barrier!
+  const heal5 = eng.grantGem("skill", "heal", false, 5);
+  eng.socketGemUid(0, "skill", heal5.uid);
+  eng.spellSlots[0].cd = 0;
+  eng.hero.mana = eng.hero.maxMana;
+  const hpBefore = target.hp;
+  eng.tryCastSpellSlot(eng.spellSlots[0], eng.getHeroStats(), target, {});
+  assert.ok(target.hp < hpBefore, "T5 Heal (Święta Aegis) must damage nearby enemies with Holy Wave");
+  assert.ok(eng.hero.speedBuff >= 2.5, "T4+ Heal must grant speed boost");
+});
+
+test("v0.6.1 Strict Vendor Zdzisław: always matches player level, ZERO Legendaries, 5x rarer Epics & Empowered, expensive Skill Gems, auto-refresh on level-up", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(6102) });
+  eng.level = 12;
+  eng.highestTier = 4;
+  eng.gold = 9999999;
+
+  let totalItems = 0;
+  let legendaryCount = 0;
+  let epicCount = 0;
+  let empoweredCount = 0;
+  let skillGemPriceMin = Infinity;
+
+  for (let r = 0; r < 100; r++) {
+    eng.vendorSessionRerolls = 0;
+    eng.refreshVendorStock(false);
+    const items = eng.vendorStock.filter((o) => o.kind === "item");
+    const gems = eng.vendorStock.filter((o) => o.kind === "gem");
+    assert.equal(items.length, 10, "Vendor must always stock 10 gear items");
+    assert.equal(gems.length, 1, "Vendor must stock 1 Gem below Lv 25");
+    if (gems[0].gemKind === "skill") {
+      skillGemPriceMin = Math.min(skillGemPriceMin, gems[0].price);
+    }
+
+    for (const o of items) {
+      totalItems++;
+      assert.equal(o.item.itemLevel, 12, `Vendor item iLvl must strictly equal player level 12, got ${o.item.itemLevel}`);
+      assert.equal(o.item.reqLevel, 12, `Vendor item reqLevel must strictly equal player level 12, got ${o.item.reqLevel}`);
+      if (o.item.rarityKey === "legendary") legendaryCount++;
+      if (o.item.rarityKey === "epic") epicCount++;
+      if (o.item.isEmpowered) empoweredCount++;
+    }
+  }
+
+  assert.equal(legendaryCount, 0, `Vendor MUST have 0 Legendaries across 1,000 items, got ${legendaryCount}`);
+  assert.ok(epicCount / totalItems < 0.05, `Vendor Epics must be rare (<5%), got ${(epicCount / totalItems * 100).toFixed(2)}%`);
+  assert.ok(empoweredCount / totalItems < 0.05, `Vendor Empowered items must be rare (<5%), got ${(empoweredCount / totalItems * 100).toFixed(2)}%`);
+  assert.ok(skillGemPriceMin >= 450, `Skill Gem at Lv 12 must be Epic-priced (>=450g), got ${skillGemPriceMin}g`);
+
+  // At Lv 25+, Vendor unlocks 2 Gem slots (Skill + Support)
+  eng.level = 25;
+  eng.refreshVendorStock(false);
+  const lv25Gems = eng.vendorStock.filter((o) => o.kind === "gem");
+  assert.equal(lv25Gems.length, 2, "Vendor at Lv 25+ must stock 2 Gems");
+  assert.equal(lv25Gems[0].gemKind, "skill");
+  assert.notEqual(lv25Gems[1].gemKind, "skill");
+  eng.level = 12;
+  eng.refreshVendorStock(false);
+
+  // Gamble enforces player level, 0 Uniques, and rare 0.60% Legendaries
+  let gambleUniques = 0;
+  let gambleLegendaries = 0;
+  for (let g = 0; g < 80; g++) {
+    const res = eng.gambleVendorSlot("weapon");
+    assert.equal(res.ok, true);
+    assert.equal(res.item.itemLevel, 12);
+    assert.equal(res.item.reqLevel, 12);
+    if (res.item.rarityKey === "unique") gambleUniques++;
+    if (res.item.rarityKey === "legendary") gambleLegendaries++;
+  }
+  assert.equal(gambleUniques, 0, "Vendor Gamble must produce 0 Uniques");
+  assert.ok(gambleLegendaries <= 5, `80 Gambles at 0.60% base rate should yield few/no Legendaries, got ${gambleLegendaries}`);
+
+  // Level-up immediately updates Vendor stock to match new player level (13)!
+  eng.grantXp(eng.xpToNext + 50);
+  assert.equal(eng.level, 13);
+  const postLvlItems = eng.vendorStock.filter((o) => o.kind === "item");
+  assert.ok(postLvlItems.every((o) => o.item.itemLevel === 13 && o.item.reqLevel === 13), "Leveling up must immediately sync Vendor items to Lv 13");
+});
+
+test("v0.6.1 Economy & Balance: >=80% Gem drop reduction, Nightmare gold normalized, and rebalanced Reaction CDs / Support soft-cap", () => {
+  // 1. Measure ongoing Gem drop rate across 500 Rare kills (after first-drop pity is already spent)
+  const eng = new H.HordeEngine({ rng: makeRng(6103) });
+  eng.selectStarterWeapon("sword");
+  eng.startMap(1, false);
+  eng._firstSkillDropped = true;
+  eng._firstSupportDropped = true;
+  eng.mapKills = 200;
+
+  let gemsDropped = 0;
+  let goldNormal = 0;
+  for (let i = 0; i < 500; i++) {
+    eng.lootDrops = [];
+    const e = { x: 500, y: 500, rarity: "rare", name: "Czempion", key: "crypt_guard" };
+    eng.rollLoot(e, {});
+    for (const d of eng.lootDrops) {
+      if (d.kind === "rune") gemsDropped++;
+      if (d.kind === "gold") goldNormal += d.amount || 0;
+    }
+  }
+  assert.ok(gemsDropped < 42, `Ongoing Rare gem drops across 500 kills must reflect >=80% cut (<42), got ${gemsDropped}`);
+
+  // 2. Compare Nightmare vs Normal Gold on T1 (Nightmare must be bounded, not runaway 2x+!)
+  const engNm = new H.HordeEngine({ rng: makeRng(6103) });
+  engNm.selectStarterWeapon("sword");
+  engNm.setDifficulty("nightmare");
+  engNm.startMap(1, false);
+  engNm._firstSkillDropped = true;
+  engNm._firstSupportDropped = true;
+  engNm.mapKills = 200;
+  let goldNm = 0;
+  for (let i = 0; i < 500; i++) {
+    engNm.lootDrops = [];
+    const e = { x: 500, y: 500, rarity: "rare", name: "Czempion", key: "crypt_guard" };
+    engNm.rollLoot(e, {});
+    for (const d of engNm.lootDrops) {
+      if (d.kind === "gold") goldNm += d.amount || 0;
+    }
+  }
+  const nmRatio = goldNm / Math.max(1, goldNormal);
+  assert.ok(nmRatio > 1.1 && nmRatio < 1.75, `Nightmare gold ratio vs Normal must be controlled (1.1x-1.75x), got ${nmRatio.toFixed(2)}x`);
+
+  // 3. v0.7.1 Rebalanced frost_shatter CD (4.2s), status consumption & no infinite neighbor chill re-application
+  const eA = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  const eB = eng.spawnEnemy("basalt_golem", "normal", 660, 600);
+  eA.hp = 99999; eA.maxHp = 99999; eA.chillTimer = 3.0;
+  eB.hp = 99999; eB.maxHp = 99999; eB.chillTimer = 0;
+  eng.time = 10.0;
+  const r1 = eng.tryTriggerElementalReactions(eA, true, {}, eng.getHeroStats());
+  assert.ok(r1.includes("frost_shatter"));
+  assert.equal(eA.chillTimer, 0, "v0.7.1 frost_shatter must consume Chill on the target");
+  assert.equal(eB.chillTimer, 0, "frost_shatter must NOT re-apply Chill to neighbors (prevents infinite chain)");
+  eA.chillTimer = 3.0; // Re-apply Chill to test per-reaction CD
+  eng.time = 13.0; // +3.0s (< 4.2s CD!)
+  const r2 = eng.tryTriggerElementalReactions(eA, true, {}, eng.getHeroStats());
+  assert.ok(!r2.includes("frost_shatter"), "frost_shatter must stay on 4.2s cooldown at +3.0s");
+  eng.time = 14.3; // +4.3s (>= 4.2s CD)
+  const r3 = eng.tryTriggerElementalReactions(eA, true, {}, eng.getHeroStats());
+  assert.ok(r3.includes("frost_shatter"), "frost_shatter should fire again after 4.2s CD with re-applied Chill");
+});
+
+test("v0.7.1 Uncapped Atlas 1..25+, decoupled getMapMonsterLevel (1,5,10,15...), and Atlas Seals ([5,10,15,20,25]) bonuses", () => {
+  assert.equal(H.getMapMonsterLevel(1, "normal"), 1);
+  assert.equal(H.getMapMonsterLevel(2, "normal"), 5);
+  assert.equal(H.getMapMonsterLevel(11, "normal"), 50);
+  assert.equal(H.getMapMonsterLevel(25, "nightmare"), 120);
+  assert.equal(H.getMapMonsterLevel(25, "normal"), 120);
+  assert.ok(H.getMapMonsterLevel(26, "normal") > H.getMapMonsterLevel(25, "normal"), "Atlas 26+ must continue scaling mLvl uncapped");
+
+  const eng = new H.HordeEngine({ rng: makeRng(7001), startInHideout: true });
+  eng.selectStarterWeapon("sword");
+  assert.equal(eng.getAtlasSealsCount(), 0);
+  eng.clearedTiers = { 5: true, 10: true, 15: true };
+  assert.equal(eng.getAtlasSealsCount(), 3);
+  const b3 = eng.getAtlasSealBonuses();
+  assert.equal(b3.count, 3);
+  assert.ok(Math.abs(b3.gemBonus - 0.15) < 1e-9);
+  assert.ok(Math.abs(b3.empoweredBonus - 0.12) < 1e-9);
+
+  eng.clearedTiers[20] = true;
+  eng.clearedTiers[25] = true;
+  assert.equal(eng.getAtlasSealsCount(), 5);
+  const totals = eng.getMapTotals();
+  assert.ok(totals.sealEmpoweredBonus >= 0.20, "Map totals must expose Atlas Seal empowered drop bonus");
+
+  // Completing T25 boss unlocks T26 uncapped!
+  eng.tier = 25;
+  eng.highestTier = 25;
+  eng.startMap(25, false);
+  eng.handleBossDefeated({ x: 600, y: 600, rarity: "boss", name: "Boss T25", key: "skeleton_king" });
+  assert.equal(eng.highestTier, 26, "Clearing Tier 25 must unlock Tier 26 uncapped");
+});
+
+test("v0.7.1 Flattened XP curve 5200 + lvl*950 + round(lvl^1.92*46) & DIFFICULTIES.xpMul (1.0/1.35/1.80)", () => {
+  assert.equal(H.DIFFICULTIES.normal.xpMul, 1.0);
+  assert.equal(H.DIFFICULTIES.hard.xpMul, 1.35);
+  assert.equal(H.DIFFICULTIES.nightmare.xpMul, 1.80);
+  for (const lvl of [1, 5, 10, 25, 49]) {
+    const expected = Math.round(5200 + lvl * 950 + Math.pow(lvl, 1.92) * 46);
+    assert.equal(H.getXpToNextLevel(lvl), expected, `XP curve mismatch at Lv ${lvl}`);
+  }
+  assert.equal(H.getXpToNextLevel(50), 0);
+
+  const eng = new H.HordeEngine({ rng: makeRng(7002) });
+  eng.selectStarterWeapon("bow");
+  eng.level = 1;
+  eng.xp = 0;
+  eng.xpToNext = H.getXpToNextLevel(1);
+  assert.equal(eng.xpToNext, Math.round(5200 + 950 + 46));
+  eng.startMap(1, false);
+  const mobT1 = eng.spawnEnemy("skeleton_grunt", "normal", 600, 600);
+  eng.startMap(4, false);
+  const mobT4 = eng.spawnEnemy("skeleton_grunt", "normal", 620, 600);
+  assert.ok(mobT4.xp > mobT1.xp, `Expected T4 mob XP (${mobT4.xp}) > T1 mob XP (${mobT1.xp})`);
+  // Exact getGemDropMLvlMul checkpoints (1, 25, 50, 75, 100)
+  assert.ok(Math.abs(H.getGemDropMLvlMul(1) - 0.34) < 1e-6);
+  assert.ok(Math.abs(H.getGemDropMLvlMul(25) - 0.42) < 1e-6);
+  assert.ok(Math.abs(H.getGemDropMLvlMul(50) - 1.00) < 1e-6);
+  assert.ok(Math.abs(H.getGemDropMLvlMul(75) - 1.18) < 1e-6);
+  assert.ok(Math.abs(H.getGemDropMLvlMul(100) - 1.35) < 1e-6);
+});
+
+test("v0.7.0 Orbit Blades & del_orbit rework: Refresh-on-Recast + Impuls Odnowienia, global cap 12, shared per-slot ICD runtime & high-CDR DPS report sync", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(7003) });
+  eng.selectStarterWeapon("staff");
+  eng.startMap(1, false);
+  const orbGem = eng.grantGem("skill", "orbit_blades", false, 3);
+  eng.socketGemUid(0, "skill", orbGem.uid);
+  const st = eng.getHeroStats();
+  const target = eng.spawnEnemy("basalt_golem", "normal", eng.hero.x + 80, eng.hero.y);
+  target.hp = 999999; target.maxHp = 999999;
+
+  // Cast #1 spawns blades for slot 0
+  eng.spellSlots[0].cd = 0;
+  eng.hero.mana = eng.hero.maxMana;
+  eng.orbitals = [];
+  eng.tryCastSpellSlot(eng.spellSlots[0], st, target, { isEcho: true });
+  const countAfterFirst = eng.orbitals.filter((o) => o.ownerSlotId === "slot_0").length;
+  assert.ok(countAfterFirst >= 3 && countAfterFirst <= 6, `First orbit_blades cast should spawn 3..6 blades, got ${countAfterFirst}`);
+
+  // Cast #2 (recast) replaces/refreshes slot_0 orbitals instead of stacking duplicates infinitely
+  eng.spellSlots[0].cd = 0;
+  eng.hero.mana = eng.hero.maxMana;
+  const hpBeforePulse = target.hp;
+  eng.tryCastSpellSlot(eng.spellSlots[0], st, target, { isEcho: true });
+  const countAfterSecond = eng.orbitals.filter((o) => o.ownerSlotId === "slot_0").length;
+  assert.equal(countAfterSecond, countAfterFirst, "Recasting orbit_blades must refresh existing slot blades without multiplying count");
+  assert.ok(target.hp < hpBeforePulse, "Recasting orbit_blades while active must deal Impuls Odnowienia damage");
+
+  // Runtime updateOrbitals() test: shared per-slot orbitSlotHitCd blocks simultaneous multi-orb hits within 0.22s ICD window
+  eng.enemies = [target];
+  eng.orbitSlotHitCd = new Map();
+  eng.time = 10.0;
+  const orbRadius = 100;
+  eng.orbitals = [
+    { ownerSlotId: "slot_0", slotIdx: 0, spellId: "orbit_blades", isBlade: true, hitIcd: 0.22, life: 3.0, angle: 0, angularSpeed: 0, radius: orbRadius, dmg: 100, opts: { allowCrit: false } },
+    { ownerSlotId: "slot_0", slotIdx: 0, spellId: "orbit_blades", isBlade: true, hitIcd: 0.22, life: 3.0, angle: 0, angularSpeed: 0, radius: orbRadius, dmg: 100, opts: { allowCrit: false } },
+    { ownerSlotId: "slot_0", slotIdx: 0, spellId: "orbit_blades", isBlade: true, hitIcd: 0.22, life: 3.0, angle: 0, angularSpeed: 0, radius: orbRadius, dmg: 100, opts: { allowCrit: false } }
+  ];
+  target.x = eng.hero.x + orbRadius;
+  target.y = eng.hero.y - 34 + target.size * 0.35;
+  const hpPreIcd = target.hp;
+  eng.updateOrbitals(0.016, st);
+  const dmg1 = hpPreIcd - target.hp;
+  assert.ok(dmg1 > 0 && dmg1 <= 105, `3 overlapping slot_0 orbs must only deal 1 hit per ICD tick, got ${dmg1}`);
+  // Advance 0.10s (still inside 0.22s ICD) -> 0 damage
+  eng.time = 10.10;
+  const hpMidIcd = target.hp;
+  eng.updateOrbitals(0.016, st);
+  assert.equal(target.hp, hpMidIcd, "Shared slot ICD must block hits at +0.10s (< 0.22s)");
+  // Advance past 0.22s (+0.23s) -> allows 1 more hit
+  eng.time = 10.23;
+  eng.updateOrbitals(0.016, st);
+  assert.ok(target.hp < hpMidIcd, "Shared slot ICD must allow next hit after 0.22s");
+
+  // Verify global cap <= 12 even with del_orbit across multiple slots
+  const delOrbit = eng.grantGem("delivery", "del_orbit", false, 2);
+  const fb = eng.grantGem("skill", "fireball", false, 2);
+  eng.spellSlots[1].unlocked = true;
+  eng.socketGemUid(1, "skill", fb.uid);
+  eng.socketGemUid(1, "delivery", delOrbit.uid);
+  eng.spellSlots[1].cd = 0;
+  eng.hero.mana = eng.hero.maxMana;
+  eng.tryCastSpellSlot(eng.spellSlots[1], eng.getHeroStats(), target, { isEcho: true });
+  assert.ok(eng.orbitals.length <= 12, `Global orbitals must be capped at 12, got ${eng.orbitals.length}`);
+
+  const math = eng._computeSpellMath("orbit_blades", 3, [], eng.getHeroStats());
+  assert.ok(math.deliverySummary.includes("ICD 0.22s"), `Expected synced ICD summary, got: ${math.deliverySummary}`);
+
+  // High-CDR check: _computeSpellMath must use realCdSingle / realCdAoe (no 1.48x-2.16x double-counting!)
+  const highCdrStats = { ...eng.getHeroStats(), cdrPct: 50, aps: 2.0, critChance: 0, spellPower: 100 };
+  const trigMove = { gemId: "trig_move_cdr", tier: 5 };
+  const highCdrMath = eng._computeSpellMath("fireball", 5, [{ gemId: "del_orbit", tier: 5 }, trigMove], highCdrStats);
+  assert.ok(highCdrMath.realCdSingle < 1.0, `Expected realCdSingle < 1.0s under 50% CDR + trig_move_cdr, got ${highCdrMath.realCdSingle}`);
+  // Theoretical max ceiling with 4.0 hits/s (0.25s ICD) + 1.25 pulse/cast: should be well below old 2.16x inflated value
+  const rawBase = highCdrMath.rawHit / 0.28;
+  const ceilingDps = (4.0 * 0.28 + (1 / highCdrMath.realCdSingle) * 0.35) * rawBase * 1.18;
+  assert.ok(highCdrMath.dpsSingle <= ceilingDps, `High-CDR orbital _computeSpellMath dpsSingle (${highCdrMath.dpsSingle}) must not double-count above ceiling (${Math.round(ceilingDps)})`);
+});
+
+test("v0.7.0 Death Explosions nerf (ice/blood/corpse/death_detonation), maxSupTier, isDeathExplosion lock, Reactive Detonation, and +25% Reaction Buff", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(7004) });
+  eng.selectStarterWeapon("sword");
+  eng.startMap(1, false);
+  const st = { ...eng.getHeroStats(), attackDmg: 200, spellPower: 200, critChance: 0 };
+
+  // 1. Reaction +25% buff & recent timestamp tracking
+  const victim = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  victim.hp = 99999; victim.maxHp = 99999;
+  victim.burnTimer = 3.0;
+  victim.shockTimer = 3.0;
+  eng.time = 10.0;
+  const rx = eng.tryTriggerElementalReactions(victim, true, {}, st);
+  assert.ok(rx.includes("hellfire_burst"));
+  assert.equal(victim.lastReactionAt, 10.0);
+  assert.equal(victim.reactionTriggeredAt.hellfire_burst, 10.0);
+
+  // 2. v0.7.1 corpse_explosion_30: 4.5% HP (cap 0.85x) -> 7.0% HP (cap 1.15x) at >= 2 active statuses, unaffected by reactMul!
+  eng.equipment.armor = { id: "ce_test", name: "Test CE", slot: "armor", rarityKey: "rare", isEmpowered: true, power: { id: "corpse_explosion_30" }, stats: {} };
+  const makeBystander = (x, y) => {
+    const b = eng.spawnEnemy("basalt_golem", "normal", x, y);
+    b.hp = 50000; b.maxHp = 50000; b.armor = 0;
+    return b;
+  };
+  const bNoRx = makeBystander(640, 600);
+  const c0 = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  c0.maxHp = 100000; c0.hp = 0;
+  eng.enemies = [bNoRx];
+  eng.handleEnemyDeath(c0, { isDeathExplosion: false }, { ...st, attackDmg: 50000, spellPower: 50000 });
+  assert.equal(50000 - bNoRx.hp, 4500, "corpse_explosion_30 (<2 statuses) must deal 4.5% HP (4500)");
+
+  // Even with hellfire_burst triggered <= 2.5s ago, corpse_explosion_30 must NOT get reactMul inflation
+  const bWithRx = makeBystander(640, 600);
+  const c0Rx = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  c0Rx.maxHp = 100000; c0Rx.hp = 0;
+  c0Rx.lastReactionAt = 11.0; c0Rx.lastReactionId = "hellfire_burst";
+  c0Rx.reactionTriggeredAt = { hellfire_burst: 11.0 };
+  eng.time = 12.0;
+  eng.enemies = [bWithRx];
+  eng.handleEnemyDeath(c0Rx, { isDeathExplosion: false }, { ...st, attackDmg: 50000, spellPower: 50000 });
+  assert.equal(50000 - bWithRx.hp, 4500, "corpse_explosion_30 must NOT multiply by reactMul");
+
+  // >= 2 distinct active statuses upgrades corpse_explosion_30 to 7.0% HP (7000) and cap 1.15x
+  const b2Stat = makeBystander(640, 600);
+  const c2 = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  c2.maxHp = 100000; c2.hp = 0;
+  c2.chillTimer = 2.0; c2.bleedTimer = 2.0;
+  eng.enemies = [b2Stat];
+  eng.handleEnemyDeath(c2, { isDeathExplosion: false }, { ...st, attackDmg: 50000, spellPower: 50000 });
+  assert.equal(50000 - b2Stat.hp, 7000, "corpse_explosion_30 (>=2 statuses) must upgrade to 7.0% HP (7000)");
+
+  // Anti-loop lock
+  const bChain = makeBystander(640, 600);
+  const cChain = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  cChain.maxHp = 100000; cChain.hp = 0;
+  eng.enemies = [bChain];
+  eng.handleEnemyDeath(cChain, { isDeathExplosion: true }, st);
+  assert.equal(bChain.hp, 50000, "isDeathExplosion: true must prevent recursive chain death explosions");
+  eng.equipment.armor = null;
+
+  // 3. eff_ice_boom: maxSupTier non-stacking across sockets, 1.0x SP cap, 135->160px, +60% ONLY on frost_shatter/frozen_chains
+  const fb0 = eng.grantGem("skill", "fireball", false, 1);
+  const fb1 = eng.grantGem("skill", "fireball", false, 1);
+  const fb2 = eng.grantGem("skill", "fireball", false, 1);
+  const iceT2 = eng.grantGem("effect", "eff_ice_boom", false, 2);
+  const iceT4 = eng.grantGem("effect", "eff_ice_boom", false, 4);
+  const iceT3 = eng.grantGem("effect", "eff_ice_boom", false, 3);
+  eng.spellSlots[0].unlocked = true; eng.spellSlots[1].unlocked = true; eng.spellSlots[2].unlocked = true;
+  eng.socketGemUid(0, "skill", fb0.uid); eng.socketGemUid(0, "effect", iceT2.uid);
+  eng.socketGemUid(1, "skill", fb1.uid); eng.socketGemUid(1, "effect", iceT4.uid);
+  eng.socketGemUid(2, "skill", fb2.uid); eng.socketGemUid(2, "effect", iceT3.uid);
+
+  const bIceCap = makeBystander(700, 600); // 100px away
+  const bIceEdge = makeBystander(750, 600); // 150px away (outside 135px, inside 160px)
+  const cIce = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  cIce.maxHp = 100000; cIce.hp = 0; cIce.chillTimer = 2.0;
+  cIce.reactionTriggeredAt = { open_vein: 11.5 }; // non-matching reaction!
+  eng.time = 12.0;
+  eng.enemies = [bIceCap, bIceEdge];
+  eng.handleEnemyDeath(cIce, { isDeathExplosion: false }, { ...st, spellPower: 200 });
+  assert.equal(50000 - bIceCap.hp, 200, "eff_ice_boom cap must be 1.0x SP (200) and ignore non-frost reaction");
+  assert.equal(bIceEdge.hp, 50000, "eff_ice_boom base radius must be 135px (miss 150px)");
+
+  // maxSupTier test: T2+T4+T3 uses max tier T4 (4% + 1.2%*4 = 8.8% = 880 on 10000 HP)
+  const bMaxSup = makeBystander(680, 600);
+  const cMaxSup = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  cMaxSup.maxHp = 10000; cMaxSup.hp = 0; cMaxSup.chillTimer = 2.0;
+  eng.enemies = [bMaxSup];
+  eng.handleEnemyDeath(cMaxSup, { isDeathExplosion: false }, { ...st, spellPower: 10000 });
+  assert.equal(50000 - bMaxSup.hp, 880, "maxSupTier must take max tier (T4 = 8.8%) rather than summing across sockets");
+
+  // eff_ice_boom + frost_shatter -> +60% (1.60x) and radius 160px
+  const bIceRx = makeBystander(755, 600); // 155px away
+  const cIceRx = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  cIceRx.maxHp = 100000; cIceRx.hp = 0; cIceRx.chillTimer = 2.0;
+  cIceRx.reactionTriggeredAt = { frost_shatter: 11.0 };
+  eng.time = 12.0;
+  eng.enemies = [bIceRx];
+  eng.handleEnemyDeath(cIceRx, { isDeathExplosion: false }, { ...st, spellPower: 50000 });
+  assert.equal(50000 - bIceRx.hp, Math.round(100000 * 0.088 * 1.60), "eff_ice_boom with frost_shatter must hit 155px (<=160px) for +60%");
+
+  // 4. eff_blood_boom: 1.0x ATK cap, 130->155px, +60% ONLY on open_vein/blood_storm
+  eng.spellSlots[0].effectGem = null; eng.spellSlots[1].effectGem = null; eng.spellSlots[2].effectGem = null;
+  const bloodT5 = eng.grantGem("effect", "eff_blood_boom", false, 5);
+  eng.socketGemUid(0, "effect", bloodT5.uid);
+
+  const bBlood128 = makeBystander(728, 600); // 128px (inside 130px)
+  const bBlood145 = makeBystander(745, 600); // 145px (outside 130px, inside 155px)
+  const cBlood = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  cBlood.maxHp = 100000; cBlood.hp = 0; cBlood.bleedTimer = 2.0;
+  cBlood.reactionTriggeredAt = { frost_shatter: 11.5 }; // non-matching!
+  eng.time = 12.0;
+  eng.enemies = [bBlood128, bBlood145];
+  eng.handleEnemyDeath(cBlood, { isDeathExplosion: false }, { ...st, attackDmg: 200 });
+  assert.equal(50000 - bBlood128.hp, 200, "eff_blood_boom cap must be 1.0x ATK (200) and hit 128px (<=130px)");
+  assert.equal(bBlood145.hp, 50000, "eff_blood_boom base radius must be 130px (miss 145px)");
+
+  const bBloodRx = makeBystander(750, 600); // 150px (<=155px)
+  const cBloodRx = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  cBloodRx.maxHp = 100000; cBloodRx.hp = 0; cBloodRx.bleedTimer = 2.0;
+  cBloodRx.reactionTriggeredAt = { open_vein: 11.0 };
+  eng.time = 12.0;
+  eng.enemies = [bBloodRx];
+  eng.handleEnemyDeath(cBloodRx, { isDeathExplosion: false }, { ...st, attackDmg: 50000 });
+  assert.equal(50000 - bBloodRx.hp, Math.round(100000 * 0.095 * 1.60), "eff_blood_boom with open_vein must hit 150px (<=155px) for +60%");
+
+  // 5. death_detonation: 6.5% HP, 1.15x cap, 115px radius, +55% ONLY on hellfire_burst/acid_detonation
+  eng.spellSlots[0].effectGem = null;
+  eng.equipment.weapon = { id: "dd_wpn", name: "Death Blade", slot: "weapon", weaponClass: "sword", rarityKey: "epic", trait: { id: "death_detonation" }, stats: {} };
+  const bDD115 = makeBystander(715, 600);
+  const bDD118 = makeBystander(718, 600);
+  const cDD = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  cDD.maxHp = 100000; cDD.hp = 0; cDD.burnTimer = 2.0;
+  cDD.reactionTriggeredAt = { frost_shatter: 11.5 };
+  eng.time = 12.0;
+  eng.enemies = [bDD115, bDD118];
+  eng.handleEnemyDeath(cDD, { isDeathExplosion: false }, { ...st, attackDmg: 200, spellPower: 200 });
+  assert.equal(50000 - bDD115.hp, 230, "death_detonation cap must be 1.15x max(ATK,SP) = 230 and hit 115px");
+  assert.equal(bDD118.hp, 50000, "death_detonation radius must be 115px");
+
+  const bDDRx = makeBystander(710, 600);
+  const cDDRx = eng.spawnEnemy("basalt_golem", "normal", 600, 600);
+  cDDRx.maxHp = 100000; cDDRx.hp = 0; cDDRx.burnTimer = 2.0;
+  cDDRx.reactionTriggeredAt = { acid_detonation: 11.0 };
+  eng.time = 12.0;
+  eng.enemies = [bDDRx];
+  eng.handleEnemyDeath(cDDRx, { isDeathExplosion: false }, { ...st, attackDmg: 50000, spellPower: 50000 });
+  assert.equal(50000 - bDDRx.hp, 10075, "death_detonation with acid_detonation must deal 6.5% * 1.55 = 10075");
+});
+
+test("v0.7.0 Overkill clamping in damageEnemy/recordDamage (Bug #7) & Boss HP / Armor / syn_corpse_chain sync in computeBuildDpsReport (Bug #4)", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(7005) });
+  eng.selectStarterWeapon("hammer");
+  eng.startMap(4, false);
+  const weakMob = eng.spawnEnemy("skeleton_grunt", "normal", 600, 600);
+  weakMob.hp = 12;
+  weakMob.es = 0;
+  eng.dmgLog = {};
+  eng.damageWindow = [];
+
+  const res = eng.damageEnemy(weakMob, 99999, { allowCrit: false, source: "basic_attack" }, eng.getHeroStats());
+  assert.ok(res.killed);
+  const totalLogged = Object.values(eng.dmgLog).reduce((acc, entry) => acc + (entry?.total || 0), 0);
+  assert.equal(totalLogged, 12, `dmgLog must clamp overkill to prevHp+prevEs (12), got ${totalLogged}`);
+  assert.equal(eng.damageWindow[0].dmg, 12, "damageWindow must clamp overkill to real HP+ES removed");
+
+  // Dummy keeps uncapped damage tracking
+  const dummy = { id: 9999, isDummy: true, hp: 999999, maxHp: 999999, es: 0, armor: 0, size: 40, x: 500, y: 500, totalDamageTaken: 0 };
+  eng.damageEnemy(dummy, 5000, { allowCrit: false, source: "basic_attack" }, eng.getHeroStats());
+  assert.equal(dummy.totalDamageTaken, 5000);
+
+  // Bug #4: Boss HP & Boss Armor in computeBuildDpsReport must match real scaleEnemy at Tier 5 Nightmare + iron_carapace
+  eng.setDifficulty("nightmare");
+  const ironMod = ContentCatalog.MAP_MODS_V2.find((m) => m.id === "iron_carapace");
+  eng.activeMapConfig = { tier: 5, rarity: "magic", mods: [{ ...ironMod }], lockedModId: null };
+  const rep = eng.computeBuildDpsReport();
+  eng.startMap(5, true);
+  const realBoss = eng.spawnEnemy("skeleton_king", "boss", 600, 600);
+  const relDiff = Math.abs(rep.readiness.bossHp - realBoss.maxHp) / realBoss.maxHp;
+  assert.ok(relDiff < 0.02, `DPS report Boss HP (${rep.readiness.bossHp}) must match real Boss HP (${realBoss.maxHp}) within 2%, got ${(relDiff * 100).toFixed(2)}%`);
+  assert.equal(rep.readiness.bossArmorPct, 29, `iron_carapace bossArmorPct must be 29% (not 16%), got ${rep.readiness.bossArmorPct}%`);
+
+  // Legacy m.mobHp must additively adjust Boss HP (not multiply by 0.25!)
+  eng.activeMapConfig = { tier: 5, rarity: "magic", mods: [{ id: "legacy_armored", mobHp: 0.25 }], lockedModId: null };
+  const repLegacy = eng.computeBuildDpsReport();
+  eng.activeMapConfig = { tier: 5, rarity: "normal", mods: [], lockedModId: null };
+  const repPlain = eng.computeBuildDpsReport();
+  assert.ok(repLegacy.readiness.bossHp > repPlain.readiness.bossHp, "Legacy m.mobHp: 0.25 must increase Boss HP (+25%), not quarter it");
+
+  // syn_corpse_chain procDmg must reflect 5.5% / 9.0% HP (not stale 30%!)
+  eng.equipment.armor = { id: "ce_rep", name: "CE Armor", slot: "armor", rarityKey: "rare", isEmpowered: true, power: { id: "corpse_explosion_30" }, stats: {} };
+  const repCe = eng.computeBuildDpsReport();
+  const ceCombo = repCe.activeCombos.find((c) => c.id === "syn_corpse_chain");
+  assert.ok(ceCombo && ceCombo.procDmg < repPlain.readiness.bossHp * 0.05, `syn_corpse_chain procDmg (${ceCombo?.procDmg}) must use 5.5%/9% HP, not 30%`);
+});
+
+test("v0.7.0 Zdzisław Gem Prices scale at 2.5x/2.8x (Support) & 3.25x/3.5x (Skill) vs eng.getBaseMapGold()", () => {
+  for (const lvl of [1, 15, 25, 50]) {
+    const eng = new H.HordeEngine({ rng: () => 0.5, startInHideout: true });
+    eng.selectStarterWeapon("sword");
+    eng.level = lvl;
+    eng.vendorRerolls = 0;
+    eng.refreshVendorStock(false);
+    const baseGold = eng.getBaseMapGold(lvl);
+    const skillGem = eng.vendorStock.find((o) => o.kind === "gem" && o.gemKind === "skill");
+    assert.ok(skillGem, `Expected skill gem offer at Lv ${lvl}`);
+    assert.equal(skillGem.price, Math.round(baseGold * 3.25), `T1 Skill Gem price at Lv ${lvl} must be 3.25x baseMapGold`);
+
+    if (lvl >= 25) {
+      const supGem = eng.vendorStock.find((o) => o.kind === "gem" && o.gemKind !== "skill");
+      assert.ok(supGem, `Expected support gem offer at Lv ${lvl}`);
+      assert.equal(supGem.price, Math.round(baseGold * 2.50), `T1 Support Gem price at Lv ${lvl} must be 2.50x baseMapGold`);
+    } else {
+      // Odd reroll at < Lv 25 stocks Support gem
+      eng.vendorRerolls = 1;
+      eng.refreshVendorStock(false);
+      const supGemLow = eng.vendorStock.find((o) => o.kind === "gem" && o.gemKind !== "skill");
+      assert.ok(supGemLow, `Expected support gem offer on odd reroll at Lv ${lvl}`);
+      assert.equal(supGemLow.price, Math.round(baseGold * 2.50), `T1 Support Gem price at Lv ${lvl} must be 2.50x baseMapGold`);
+    }
+
+    // T2 gem roll (rng = 0.1 < 0.22 at Lv >= 18)
+    if (lvl >= 25) {
+      const engT2 = new H.HordeEngine({ rng: () => 0.1, startInHideout: true });
+      engT2.selectStarterWeapon("sword");
+      engT2.level = lvl;
+      engT2.vendorRerolls = 0;
+      engT2.refreshVendorStock(false);
+      const gSkillT2 = engT2.vendorStock.find((o) => o.kind === "gem" && o.gemKind === "skill");
+      const gSupT2 = engT2.vendorStock.find((o) => o.kind === "gem" && o.gemKind !== "skill");
+      assert.equal(gSkillT2.gemTier, 2);
+      assert.equal(gSupT2.gemTier, 2);
+      assert.equal(gSkillT2.price, Math.round(baseGold * 3.50), `T2 Skill Gem price at Lv ${lvl} must be 3.50x baseMapGold`);
+      assert.equal(gSupT2.price, Math.round(baseGold * 2.80), `T2 Support Gem price at Lv ${lvl} must be 2.80x baseMapGold`);
+    }
+  }
+});
+
+test("v0.7.0 Atlas 11+ (T1..T25) treasure_goblin & executioner_contract HP scales proportionally with Boss HP", () => {
+  for (const t of [1, 5, 10, 11, 15, 20, 25]) {
+    const eng = new H.HordeEngine({ rng: () => 0.5, startInHideout: true });
+    eng.selectStarterWeapon("bow");
+    eng.tier = t;
+    const boss = eng.scaleEnemy({ key: "crypt_guard", hpMul: 1, dmgMul: 1, speed: 70, armor: 0.05, size: 110, xp: 8 }, "boss");
+    eng.enemies = [];
+    eng.spawnPhysicalMapEvent("treasure_goblin");
+    const gob = eng.enemies.find((e) => e.isTreasureGoblin);
+    eng.enemies = [];
+    eng.spawnPhysicalMapEvent("executioner_contract");
+    const exec = eng.enemies.find((e) => e.isExecutionerTarget);
+
+    assert.ok(gob && exec, `Missing timed event target at T${t}`);
+    const gobRatio = gob.maxHp / boss.maxHp;
+    const execRatio = exec.maxHp / boss.maxHp;
+    assert.ok(gobRatio >= 0.35 && gobRatio <= 0.45, `T${t} Goblin HP ratio (${gobRatio.toFixed(3)}x Boss) must stay in 0.35x-0.45x`);
+    assert.ok(execRatio >= 0.55 && execRatio <= 0.75, `T${t} Executioner HP ratio (${execRatio.toFixed(3)}x Boss) must stay in 0.55x-0.75x`);
+  }
+});
+
+test("v0.7.0 Gamble 0.60% Legendary rate, soft-pity >=160..180 Guarantee, and save/load persistence", () => {
+  const store = {};
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: (k) => { delete store[k]; }
+  };
+  try {
+    const eng = new H.HordeEngine({ rng: makeRng(7006), startInHideout: true });
+    eng.selectStarterWeapon("daggers");
+    eng.level = 18;
+    eng.gold = 99999999;
+
+    // Force deterministic pity guarantee at gamblePityCount = 560 (legChance reaches 1.0)
+    eng.gamblePityCount = 560;
+    const pityRes = eng.gambleVendorSlot("amulet");
+    assert.equal(pityRes.ok, true);
+    assert.equal(pityRes.item.rarityKey, "legendary", "High soft-pity gamblePityCount must guarantee Legendary");
+    assert.equal(eng.gamblePityCount, 0, "Winning a Legendary via Gamble must reset gamblePityCount to 0");
+
+    // Verify gamblePityCount and uncapped highestTier persist through save() -> load()
+    eng.gamblePityCount = 165;
+    eng.highestTier = 26;
+    eng.save();
+
+    const engReloaded = new H.HordeEngine({ rng: makeRng(7007), startInHideout: true });
+    assert.equal(engReloaded.gamblePityCount, 165, "gamblePityCount must persist via localStorage save/load");
+    assert.equal(engReloaded.highestTier, 26, "Uncapped highestTier >= 26 must persist via localStorage save/load");
+  } finally {
+    if (prevLS === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLS;
+  }
+});
+
+test("v0.7.0 UI Contracts: #hud-active-affixes, .mkw-* keywords, #hideout-dock compaction, .tile-ilvl cascade, and silent Gamble pity", () => {
+  const root = path.resolve(__dirname, "..");
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(root, "horde.css"), "utf8");
+  const js = fs.readFileSync(path.join(root, "scripts", "horde_game.js"), "utf8");
+
+  assert.ok(html.includes('id="hud-active-affixes"'), "index.html must include #hud-active-affixes shield container");
+  assert.ok(!/ctx\.(shadowBlur|filter)\s*=/.test(js), "scripts/horde_game.js must stay 100% free of ctx.shadowBlur / ctx.filter");
+  assert.ok(!js.includes("Pity:"), "renderVendorModal must NOT leak visible Pity counter (silent soft-pity)");
+  assert.ok(!js.includes("hud_panel_frame.png") && !js.includes("weapons/sword.png"), "scripts/horde_game.js must have zero dead fallback paths");
+
+  for (const sel of [
+    ".ilvl-t1", ".ilvl-t4", ".atlas-seals-bar", ".atlas-circles-wrap",
+    ".map-mod-card.is-locked", ".map-mod-cat", ".map-mod-emblem-ico", ".hud-affix-emblem-ico",
+    ".btn-gamble", ".gamble-result", ".stash-item-meta", ".stash-item-meta .ilvl-chip",
+    ".hud-active-affixes", "body:not(.is-hideout) .hud-toast-layer",
+    ".mkw", ".mkw-num", ".mkw-fire", ".mkw-ice", ".mkw-poison", ".mkw-blood", ".mkw-horde",
+    "body.is-hideout .hd-btn", ".hd-dummy-pill", ".hd-dummy-reset"
+  ]) {
+    assert.ok(css.includes(sel), `horde.css missing v0.7.0 selector: ${sel}`);
+  }
+  assert.ok(css.indexOf(".tile-ilvl {") < css.indexOf(".ilvl-t1"), ".tile-ilvl must precede .ilvl-t1..t4 in horde.css cascade");
+  const corpseBlock = js.match(/else if \(pid === "corpse_explosion_30"\) \{[\s\S]*?\n        \}/);
+  assert.ok(corpseBlock && corpseBlock[0].includes("Wybuch zwłok") && !corpseBlock[0].includes("Krwawienie") && !corpseBlock[0].includes("bleed"), "corpse_explosion_30 DPS preview must not claim stale + Krwawienie");
+});
+
+test("v0.7.0 M2 Arena 3420x1860 spawns biome obstacles (>=260px clearance) plus barrels & haste crystal", () => {
+  assert.deepEqual(H.ARENA_BOX, { minX: 90, maxX: 3330, minY: 380, maxY: 1760 });
+  for (let tier = 1; tier <= 5; tier++) {
+    const eng = new H.HordeEngine({ rng: makeRng(7200 + tier) });
+    eng.selectStarterWeapon("sword");
+    eng.startMap(tier, false);
+    assert.equal(eng.hero.x, 1710);
+    assert.equal(eng.hero.y, 1070);
+
+    const obstacles = eng.arenaProps.filter((p) => p.active && p.isObstacle);
+    const barrels = eng.arenaProps.filter((p) => p.active && p.kind === "barrel");
+    const crystals = eng.arenaProps.filter((p) => p.active && p.kind === "crystal");
+    assert.ok(obstacles.length >= 4, `Tier ${tier} must spawn >= 4 hard obstacles`);
+    assert.ok(barrels.length >= 1, `Tier ${tier} must preserve >= 1 explosive barrel`);
+    assert.equal(crystals.length, 1, `Tier ${tier} must spawn 1 haste crystal`);
+
+    for (let i = 0; i < obstacles.length; i++) {
+      const a = obstacles[i];
+      assert.ok(a.radius >= 46 && a.radius <= 64);
+      assert.ok(Math.hypot(a.x - 1710, a.y - 1070) >= 200, "Obstacle must stay >=200px from hero start");
+      for (let j = i + 1; j < obstacles.length; j++) {
+        const b = obstacles[j];
+        const edge = Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius;
+        assert.ok(edge >= 260, `Tier ${tier} obstacles ${i}&${j} must have >=260px clearance, got ${edge.toFixed(1)}`);
+      }
+    }
+  }
+});
+
+test("v0.7.0 M2 Hero and Enemy circle-sliding & tangent steering around hard obstacles", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(7210) });
+  eng.selectStarterWeapon("sword");
+  eng.startMap(1, false);
+  eng.enemies = [];
+
+  const pillar = { id: 9901, kind: "pillar", isObstacle: true, indestructible: true, x: 1900, y: 1070, radius: 56, hp: 9999, maxHp: 9999, active: true };
+  eng.arenaProps = [pillar];
+
+  // Hero approaches pillar slightly off-center (y = 1090) moving right -> must slide tangentially without penetrating
+  eng.hero.x = 1810;
+  eng.hero.y = 1090;
+  eng.keys = { KeyD: true };
+  const st = eng.getHeroStats();
+  for (let i = 0; i < 20; i++) eng.updateHeroMovementAndAttack(1 / 30, st);
+  const dHero = Math.hypot(eng.hero.x - pillar.x, eng.hero.y - pillar.y);
+  assert.ok(dHero >= pillar.radius + 21.5, `Hero must not penetrate obstacle (dist=${dHero.toFixed(2)})`);
+  assert.ok(eng.hero.y > 1095, `Hero must slide tangentially around pillar (y=${eng.hero.y.toFixed(2)})`);
+
+  // Enemy behind pillar steers tangentially around it without entering obstacle radius
+  eng.keys = {};
+  eng.hero.x = 1710;
+  eng.hero.y = 1070;
+  const foe = eng.spawnEnemy("crypt_guard", "normal", 2050, 1085);
+  foe.enteredArena = true;
+  for (let i = 0; i < 30; i++) eng.updateEnemies(1 / 30, st);
+  const dFoe = Math.hypot(foe.x - pillar.x, foe.y - pillar.y);
+  assert.ok(dFoe >= pillar.radius + 17, `Enemy must not penetrate obstacle (dist=${dFoe.toFixed(2)})`);
+  assert.ok(foe.x < 2020, `Enemy must steer/advance toward hero around obstacle (x=${foe.x.toFixed(2)})`);
+});
+
+test("v0.7.0 M2 Obstacle raycast blocks enemy projectiles & solar_pylons without destroying pillars, while skyMeteors & chain lightning bypass", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(7220) });
+  eng.selectStarterWeapon("staff");
+  eng.startMap(1, false);
+  eng.enemies = [];
+
+  const pillar = { id: 9902, kind: "pillar", isObstacle: true, indestructible: true, x: 1710, y: 1070, radius: 56, hp: 9999, maxHp: 9999, active: true };
+  eng.arenaProps = [pillar];
+  eng.hero.x = 1520;
+  eng.hero.y = 1070;
+
+  // 1. _segmentIntersectsObstacle helper detects blocked vs clear segments
+  assert.ok(eng._segmentIntersectsObstacle(1520, 1070, 1920, 1070), "Segment through pillar must intersect");
+  assert.equal(eng._segmentIntersectsObstacle(1520, 900, 1920, 900), null, "Clear segment above pillar must return null");
+
+  // 2. Enemy projectile fired straight into pillar is blocked without destroying pillar
+  eng.projectiles = [{
+    from: "enemy", x: 1820, y: 1070, vx: -600, vy: 0, dmg: 25, color: "#ef4444", radius: 8, life: 2.0
+  }];
+  const st = eng.getHeroStats();
+  for (let i = 0; i < 15; i++) eng.updateProjectiles(1 / 30, st);
+  assert.equal(eng.projectiles.length, 0, "Enemy projectile hitting stone pillar must be blocked/removed");
+  assert.equal(pillar.active, true, "Indestructible obstacle pillar must stay active");
+  assert.equal(pillar.hp, 9999, "Indestructible obstacle pillar must not lose HP from enemy projectiles");
+
+  // 3. Solar Pylons beams extend up to 1150px when clear and clip at obstacle surface when blocked
+  eng.mapMods = [{ id: "solar_pylons" }];
+  eng.mapModState.pylonAngle = 0;
+  eng.arenaProps = [{ id: 9903, kind: "pillar", isObstacle: true, indestructible: true, x: 2110, y: 1070, radius: 56, hp: 9999, maxHp: 9999, active: true }];
+  eng.updateMapModHazards(0.016, st);
+  const beams = eng.mapModState.pylonBeams;
+  assert.equal(beams.length, 2);
+  const blockedBeam = beams.find((b) => b.x2 > b.x1);
+  const clearBeam = beams.find((b) => b.x2 < b.x1);
+  assert.ok(blockedBeam.blocked && blockedBeam.x2 < 2110 && blockedBeam.x2 >= 2040, `East solar beam must clip on obstacle at ~2050, got ${blockedBeam.x2}`);
+  assert.ok(!clearBeam.blocked && Math.abs(Math.hypot(clearBeam.x2 - clearBeam.x1, clearBeam.y2 - clearBeam.y1) - 1150) < 4, "Clear west solar beam must reach 1150px");
+
+  // 4. Sky Meteors & player Chain Lightning bypass obstacles
+  const behind = eng.spawnEnemy("crypt_guard", "normal", 2260, 1070);
+  behind.hp = 5000; behind.maxHp = 5000;
+  eng.skyMeteors = [{ x: behind.x, y: behind.y, radius: 95, dmg: 120, delay: 0.01, maxDelay: 0.5, color: "#fb923c" }];
+  eng.updateSkyMeteors(0.05, st);
+  assert.ok(behind.hp < 5000, "Sky meteors must bypass obstacles and damage targets behind pillars");
+
+  const hpBeforeChain = behind.hp;
+  eng._castBonusChainBolts(1710, 1070, 2, 100, "#fde047", { element: "lightning" }, st, behind);
+  assert.ok(behind.hp < hpBeforeChain, "Player chain lightning must bypass obstacles");
+});
+
+test("v0.8.0 M2 Configurable tactical aliveCap (20 + up to 4 bonus) and 85% obstacle-safe Runic Rifts + 15% camera-edge spawn", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(7230) });
+  eng.selectStarterWeapon("bow");
+  eng.startMap(1, false);
+  eng.enemies = [];
+  eng.spawnRifts = [];
+
+  // 1. Configurable tactical aliveCap (v0.8.0: base 20 + up to 4 bonus)
+  assert.ok(H.ARENA_SPAWN_CONFIG.baseAliveCap >= 18 && H.ARENA_SPAWN_CONFIG.baseAliveCap <= 24);
+  assert.equal(eng.getAliveCap({ aliveCapBonus: 0 }), H.ARENA_SPAWN_CONFIG.baseAliveCap);
+  assert.equal(eng.getAliveCap({ aliveCapBonus: 18 }), H.ARENA_SPAWN_CONFIG.baseAliveCap + H.ARENA_SPAWN_CONFIG.maxBonusAliveCap);
+
+  // 2. spawnPack spawns 85% in obstacle-safe Runic Rifts & 15% along current camera edges (NOT WORLD_W borders)
+  eng.spawnPack(20, 0.2, false, true);
+  const riftQueued = eng.spawnRifts.reduce((sum, r) => sum + r.entries.length, 0);
+  const edgeSpawned = eng.enemies.length;
+  assert.equal(riftQueued, 17, "85% of 20-mob pack (17) must spawn in Runic Rifts");
+  assert.equal(edgeSpawned, 3, "15% of 20-mob pack (3) must spawn along current camera edges");
+
+  for (const r of eng.spawnRifts) {
+    for (const pr of eng.arenaProps.filter((p) => p.isObstacle)) {
+      assert.ok(Math.hypot(r.x - pr.x, r.y - pr.y) >= pr.radius + 50, "Runic Rift must not overlap obstacle");
+    }
+  }
+  const viewW = H.CANVAS_W / H.CAMERA_ZOOM;
+  for (const e of eng.enemies) {
+    assert.ok(e.x > 100 && e.x < H.WORLD_W - 100, `Camera-edge spawn (${e.x.toFixed(0)}) must be near camera, not WORLD_W edge`);
+    assert.ok(Math.abs(e.x - (eng.cameraX + viewW * 0.5)) <= viewW * 0.65, "Camera-edge spawn must be within camera perimeter");
+  }
+});
+
+test("v0.7.0 M2 Forged Minimap [TAB] toggle, 360-degree Edge Indicators (incl. valuable loot & y>=184), and zero geometry/shadowBlur", () => {
+  const root = path.resolve(__dirname, "..");
+  const js = fs.readFileSync(path.join(root, "scripts", "horde_game.js"), "utf8");
+
+  // 1. [TAB] tactical map toggle state rules
+  const eng = new H.HordeEngine({ rng: makeRng(7240), startInHideout: true });
+  eng.selectStarterWeapon("daggers");
+  assert.equal(eng.toggleTacticalMap(), false, "Tactical map must stay closed in hideout");
+  eng.startMap(1, false);
+  assert.equal(eng.showTacticalMap, false);
+  assert.equal(eng.toggleTacticalMap(), true);
+  assert.equal(eng.toggleTacticalMap(), false);
+
+  // 2. 360-degree Edge Indicators cover all 4 edges, right-side clamped y>=184 below minimap, and valuable loot
+  eng.enemies = [];
+  eng.lootDrops = [];
+  eng.activeMapEvent = null;
+  eng.breach = null;
+  eng.hero.x = 1710;
+  eng.hero.y = 1070;
+  eng.updateCamera(1, true);
+
+  // Place off-screen targets: Boss top, Champion right-top (tests y>=184 clamp!), Gem bottom, Empowered left
+  eng.spawnEnemy("crypt_guard", "boss", 1710, 400);
+  eng.spawnEnemy("crypt_guard", "rare", 3200, 420);
+  eng.lootDrops.push({ id: 1, x: 1710, y: 1740, isGem: true, color: "#2dd4bf", label: "Klejnot" });
+  eng.lootDrops.push({ id: 2, x: 180, y: 1070, isEmpowered: true, color: "#facc15", label: "Poświata" });
+
+  const stubRenderer = { camX: eng.cameraX, camY: eng.cameraY };
+  const indicators = H.HordeRenderer.prototype.computeEdgeIndicators.call(stubRenderer, eng);
+  const edges = new Set(indicators.map((i) => i.edge));
+  assert.ok(edges.has("top") && edges.has("right") && edges.has("bottom") && edges.has("left"), `Must indicate all 4 edges, got ${Array.from(edges)}`);
+  assert.ok(indicators.some((i) => i.label === "KLEJNOT"), "Off-screen Gem must produce KLEJNOT indicator");
+  assert.ok(indicators.some((i) => i.label === "POŚWIATA"), "Off-screen Empowered loot must produce POŚWIATA indicator");
+  const rightInd = indicators.find((i) => i.edge === "right");
+  assert.ok(rightInd.screenY >= 184, `Right-side edge indicator must clamp y>=184 below minimap, got ${rightInd.screenY}`);
+
+  // 3. Bug #6 & Zero-Geometry / Zero-shadowBlur verification in source
+  assert.ok(js.includes('e.code === "Tab"') && js.includes("e.preventDefault()"), "HordeApp must bind [TAB] with preventDefault");
+  assert.ok(js.includes("drawMinimap(") && js.includes("drawTacticalMapOverlay("), "HordeRenderer must implement Minimap & [TAB] Tactical Map");
+  assert.ok(!/ctx\.(shadowBlur|filter)\s*=/.test(js), "Zero ctx.shadowBlur / ctx.filter allowed");
+
+  const drawTotemsStart = js.indexOf("drawTotems(ctx, eng, time)");
+  const drawTotemsEnd = js.indexOf("drawPoisonClouds(ctx, clouds, time)");
+  const drawTotemsBody = js.slice(drawTotemsStart, drawTotemsEnd);
+  assert.ok(!drawTotemsBody.includes("ctx.arc(") && !drawTotemsBody.includes("ctx.ellipse(") && !drawTotemsBody.includes("ctx.moveTo("), "drawTotems must be 100% sprite-based (zero arc/ellipse/polygon)");
+
+  const drawModsStart = js.indexOf("drawMapModVisuals(ctx, eng, time)");
+  const drawModsEnd = js.indexOf("drawSpawnRifts(ctx, rifts, time)");
+  const drawModsBody = js.slice(drawModsStart, drawModsEnd);
+  assert.ok(!drawModsBody.includes("ctx.stroke(") && !drawModsBody.includes("ctx.arc(") && !drawModsBody.includes("ctx.ellipse("), "drawMapModVisuals must use animated PNGs with zero ctx.stroke/arc/ellipse");
+});
+
+test("v0.7.0 M3 Biome rosters use all 25 tactical units across 5 roles per biome", () => {
+  assert.equal(H.BIOMES.length, 5);
+  for (const b of H.BIOMES) {
+    assert.equal(b.mobs.length, 5, `Biome ${b.id} must have 5 tactical mobs`);
+    const roster = ContentCatalog.getBiomeTacticalRoster(b.id);
+    assert.equal(roster.length, 5);
+    assert.deepEqual(
+      b.mobs.slice().sort(),
+      roster.map((r) => r.key).sort(),
+      `BIOMES[${b.id}].mobs must match tactical roster`
+    );
+  }
+  // Verify spawnPack populates tactical units (direct + Runic Rift queued) for each biome without throwing
+  for (let bi = 0; bi < 5; bi++) {
+    const eng = new H.HordeEngine({ rng: makeRng(8100 + bi) });
+    eng.startMap(bi * 2 + 1, "normal", []);
+    eng.enemies = [];
+    eng.spawnRifts = [];
+    eng.spawnPack(10, 0.2, true, true);
+    const totalSpawnedOrQueued = eng.enemies.length + (eng.spawnRifts || []).reduce((s, r) => s + (r.entries ? r.entries.length : (r.count || 0)), 0);
+    assert.ok(totalSpawnedOrQueued >= 10, `Biome ${bi} spawnPack must spawn/queue >=10 tactical enemies, got ${totalSpawnedOrQueued}`);
+  }
+});
+
+test("v0.7.0 M3 Rollers ricochet inside ARENA_BOX, Pinball Stun (+50% DMG for 1.8s) on hard obstacles, and execute biome twists", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(8201) });
+  eng.enemies = [];
+  eng.arenaProps = [
+    { id: 901, kind: "pillar", isObstacle: true, active: true, indestructible: true, x: 1850, y: 1070, radius: 52, hitFlash: 0 }
+  ];
+  eng.hero.x = 1500;
+  eng.hero.y = 1070;
+
+  const roller = eng.spawnEnemy("bone_wheeler", "normal", 1740, 1070);
+  roller.enteredArena = true;
+  roller.rollCd = 0;
+  roller.rollTelegraph = 0;
+  roller.rollTimer = 1.4;
+  roller.rollDirX = 1;
+  roller.rollDirY = 0;
+
+  const st = eng.getHeroStats();
+  // Step until roller slams into obstacle at x=1850
+  for (let i = 0; i < 20; i++) {
+    eng.updateEnemies(1 / 30, st);
+    if (roller.pinballStunTimer > 0) break;
+  }
+  assert.ok(roller.stunTimer >= 1.5, `Pinball Stun must stun roller ~1.8s, got ${roller.stunTimer}`);
+  assert.ok(roller.pinballStunTimer >= 1.5, "pinballStunTimer must be active after hitting hard obstacle");
+  assert.equal(roller.rollTimer, 0, "Roller rollTimer must stop on Pinball Stun");
+  assert.ok(eng.floatingTexts.some((ft) => ft.text.includes("PINBALL STUN")), "Must emit PINBALL STUN floating feedback");
+
+  // Verify +50% damage vulnerability during Pinball Stun
+  const dummyCtrl = eng.spawnEnemy("bone_wheeler", "normal", 1600, 1200);
+  dummyCtrl.pinballStunTimer = 0;
+  const hpCtrlBefore = dummyCtrl.hp;
+  eng.damageEnemy(dummyCtrl, 40, { element: "physical", allowCrit: false }, st);
+  const ctrlDealt = hpCtrlBefore - dummyCtrl.hp;
+
+  roller.hp = roller.maxHp;
+  const hpStunBefore = roller.hp;
+  eng.damageEnemy(roller, 40, { element: "physical", allowCrit: false }, st);
+  const stunDealt = hpStunBefore - roller.hp;
+  assert.ok(stunDealt >= Math.round(ctrlDealt * 1.42), `Pinball Stun must boost damage by ~50%: ctrl=${ctrlDealt}, stunned=${stunDealt}`);
+
+  // Magma Roller drops enemy fire pool on ARENA_BOX wall bounce
+  eng.poisonClouds = [];
+  const magma = eng.spawnEnemy("magma_roller", "normal", H.ARENA_BOX.maxX - 8, 1000);
+  magma.enteredArena = true;
+  magma.rollTimer = 1.0;
+  magma.rollDirX = 1;
+  magma.rollDirY = 0;
+  eng.updateEnemies(1 / 30, st);
+  assert.ok(magma.rollDirX < 0, "Magma Roller must ricochet off ARENA_BOX wall");
+  assert.ok(eng.poisonClouds.some((c) => c.from === "enemy" && c.element === "fire"), "Magma Roller bounce must spawn enemy fire trail");
+});
+
+test("v0.7.0 M3 Cage Architect 4-Layer Anti-Softlock Jarvan Cage works cleanly across biomes", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(8302) });
+  eng.enemies = [];
+  // Place hero right next to ARENA_BOX corner + obstacle to verify Layer 2 clamping
+  eng.arenaProps = [
+    { id: 910, kind: "pillar", isObstacle: true, active: true, indestructible: true, x: 320, y: 500, radius: 54, hitFlash: 0 }
+  ];
+  eng.hero.x = 120;
+  eng.hero.y = 420;
+
+  const arch = eng.spawnEnemy("bone_gravedigger", "normal", 260, 480);
+  arch.enteredArena = true;
+  const ok1 = eng.spawnJarvanCage(arch);
+  assert.ok(ok1 && ok1.id, "First Jarvan Cage must spawn");
+  assert.equal(eng.activeCages.length, 1, "Layer 1: max 1 active cage");
+  assert.equal(eng.spawnJarvanCage(arch), null, "Layer 1: cannot spawn a second cage while one is active");
+
+  const cage = eng.activeCages[0];
+  assert.ok(cage.telegraphTimer >= 0.9, "Layer 1: 0.95s ground telegraph before solid walls");
+  assert.ok(cage.x >= H.ARENA_BOX.minX + 199 && cage.x <= H.ARENA_BOX.maxX - 199, `Layer 2: cage X clamped >=200px from edges, got ${cage.x}`);
+  assert.ok(cage.y >= H.ARENA_BOX.minY + 199 && cage.y <= H.ARENA_BOX.maxY - 199, `Layer 2: cage Y clamped >=200px from edges, got ${cage.y}`);
+  assert.ok(Math.hypot(cage.x - 320, cage.y - 500) >= 195, "Layer 2: cage pushed clear of hard obstacle center");
+
+  // Advance past 0.95s telegraph so segments solidify
+  for (let i = 0; i < 32; i++) eng.updateCages(1 / 30, eng.getHeroStats());
+  assert.equal(cage.phase, "active", "Telegraph must expire into active cage");
+
+  // Layer 3: always-open 75-deg exit gate leaves gap along exitAngle
+  const hasSegmentInsideGate = cage.segments.some((s) => {
+    const da = Math.abs(Math.atan2(Math.sin(s.angle - cage.exitAngle), Math.cos(s.angle - cage.exitAngle)));
+    return da < (34 * Math.PI) / 180;
+  });
+  assert.equal(hasSegmentInsideGate, false, "Layer 3: 75-degree exit gate must have zero solid segments");
+
+  // Layer 4a: pickTarget auto-prioritizes intact cage segment when hero is inside cage
+  eng.hero.x = cage.x;
+  eng.hero.y = cage.y;
+  const target = eng.pickTarget();
+  assert.ok(target && target.isCageSegment, "Layer 4: hero inside active cage must auto-prioritize cage segment");
+
+  // Layer 4b: 3 hits shatter segment
+  const seg = cage.segments[0];
+  eng.damageCageSegment(seg, 1);
+  eng.damageCageSegment(seg, 1);
+  assert.equal(seg.active, true);
+  eng.damageCageSegment(seg, 1);
+  assert.equal(seg.active, false, "Segment must break after 3 hits");
+
+  // Layer 4c: [SPACJA] triggerGuard shatters active cage instantly
+  eng.hero.guardCd = 0;
+  eng.triggerGuard();
+  assert.equal(eng.activeCages.length, 0, "[SPACJA] Guard must shatter active cage instantly");
+  assert.ok(eng.cageGlobalCd >= 7.5, "Layer 1: 9s global cooldown after cage");
+
+  // Layer 4d: Cathedral shadow_weaver dark grates allow projectiles to pass (blocksProjectiles: false)
+  eng.cageGlobalCd = 0;
+  const weaver = eng.spawnEnemy("shadow_weaver", "normal", 1600, 1000);
+  weaver.enteredArena = true;
+  eng.hero.x = 1600;
+  eng.hero.y = 1000;
+  assert.ok(eng.spawnJarvanCage(weaver), "Shadow Weaver must spawn cage");
+  const darkCage = eng.activeCages[0];
+  darkCage.phase = "active";
+  darkCage.telegraphTimer = 0;
+  assert.equal(darkCage.blocksProjectiles, false, "Cathedral dark grates must allow projectiles through");
+  const seg0 = darkCage.segments[0];
+  assert.equal(eng.raycastCageSegments(seg0.x - 60, seg0.y, seg0.x + 60, seg0.y), null, "raycastCageSegments must ignore blocksProjectiles:false grates");
+
+  // Auto-expiry after 4.5s
+  for (let i = 0; i < 150; i++) eng.updateCages(1 / 30, eng.getHeroStats());
+  assert.equal(eng.activeCages.length, 0, "Cage must auto-expire by 4.5s");
+});
+
+test("v0.7.0 M3 Commanders link max 6 allies and Morale Break stuns subordinates 1.4s + grants +50% XP/Gold", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(8403) });
+  eng.enemies = [];
+  eng.hero.x = 1710;
+  eng.hero.y = 1070;
+
+  const cmd = eng.spawnEnemy("catacomb_marshal", "normal", 1710, 1020);
+  cmd.enteredArena = true;
+  assert.ok(cmd.size >= 165, `Commander must render at large scale, got ${cmd.size}`);
+
+  const subs = [];
+  for (let i = 0; i < 8; i++) {
+    const sub = eng.spawnEnemy("bone_wheeler", "normal", 1710 + (i - 4) * 24, 1050);
+    sub.enteredArena = true;
+    subs.push(sub);
+  }
+  const st = eng.getHeroStats();
+  eng.updateEnemies(1 / 30, st);
+
+  assert.equal(cmd._linkedAllies.length, 6, "Commander aura must link at most 6 allies");
+  const buffedCount = subs.filter((s) => s._commanderId === cmd.id).length;
+  assert.equal(buffedCount, 6);
+  const buffedSub = subs.find((s) => s._commanderId === cmd.id);
+  assert.ok(buffedSub._cmdEsAdded > 0 && buffedSub.es > 0, "Throne Commander must grant Barrier/ES to linked subordinates");
+
+  const xpBefore = eng.xp;
+  eng.lootDrops = [];
+  eng.damageEnemy(cmd, cmd.hp + 9999, { element: "physical", allowCrit: false }, st);
+  assert.ok(cmd.hp <= 0, "Commander must die");
+  assert.ok(buffedSub.stunTimer >= 1.35, `Morale Break must stun subordinates ~1.4s, got ${buffedSub.stunTimer}`);
+  assert.equal(buffedSub._commanderBuff, null, "Morale Break must strip subordinate commander buff");
+  assert.equal(buffedSub.es, 0, "Morale Break must strip Commander Barrier/ES");
+  assert.equal(cmd._moraleBreakBonus, true, "Morale Break must flag +50% XP/Gold bonus");
+  assert.ok(eng.xp - xpBefore >= Math.round(cmd.xp * 1.45), "Morale Break must grant +50% bonus XP");
+  assert.ok(eng.floatingTexts.some((ft) => ft.text.includes("ZŁAMANIE MORALE")), "Must emit ZŁAMANIE MORALE floating text");
+});
+
+test("v0.7.0 M3 Bug #5 Orbital Drone true sweeping laser + Specialists & Pressure mechanics", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(8504) });
+  eng.enemies = [];
+  eng.projectiles = [];
+  eng.enemyLasers = [];
+  eng.hazardZones = [];
+  eng.poisonClouds = [];
+  eng.hero.x = 1900;
+  eng.hero.y = 1070;
+
+  // 1. Bug #5: Orbital Drone fires sweeping laser into enemyLasers (ZERO arrow01.png!)
+  const drone = eng.spawnEnemy("orbital_drone", "normal", 1600, 1070);
+  drone.enteredArena = true;
+  drone.aimTimer = 0.02;
+  drone.aimMax = 0.8;
+  drone.aimTargetX = 1900;
+  drone.aimTargetY = 1070;
+  const st = eng.getHeroStats();
+  eng.updateEnemies(0.05, st);
+  assert.equal(eng.enemyLasers.length, 1, "Bug #5: orbital_drone must create a true laser beam");
+  assert.equal(eng.projectiles.filter((p) => p.sourceEnemy === drone).length, 0, "Bug #5: orbital_drone must NOT fire arrow01.png projectiles");
+
+  // Laser respects hard obstacles
+  eng.arenaProps = [{ id: 920, kind: "pillar", isObstacle: true, active: true, indestructible: true, x: 1750, y: 1070, radius: 54, hitFlash: 0 }];
+  eng.hero.invulnTimer = 0;
+  const hpBeforeLaser = eng.hero.hp;
+  eng.enemyLasers[0].angle = 0;
+  eng.enemyLasers[0].startAngle = 0;
+  eng.enemyLasers[0].endAngle = 0;
+  eng.updateEnemyLasers(0.25, st);
+  assert.equal(eng.hero.hp, hpBeforeLaser, "Hard obstacle must block Orbital Drone laser");
+
+  // 2. Tomb Wraith true kiter (retreats when closer than 250px)
+  eng.enemies = [];
+  eng.arenaProps = [];
+  eng.hero.x = 1600;
+  eng.hero.y = 1070;
+  const wraith = eng.spawnEnemy("tomb_wraith", "normal", 1720, 1070); // 120px away < 250px keepDistance
+  wraith.enteredArena = true;
+  eng.updateEnemies(0.25, st);
+  assert.ok(wraith.x > 1720, `Tomb Wraith must kite away when <250px from hero (was 1720, now ${wraith.x})`);
+
+  // 3. Magma Salamander mortar -> firePool (from: "enemy") damages hero, not enemies
+  const sal = eng.spawnEnemy("magma_salamander", "normal", 1850, 1070);
+  sal.enteredArena = true;
+  eng.performEnemyAttack(sal);
+  assert.ok(eng.hazardZones.some((h) => h.spawnFirePool), "Magma Salamander must lob mortar hazardZone");
+  eng.hazardZones[0].charge = eng.hazardZones[0].duration + 0.1;
+  eng.updateHazardZones(0.05);
+  assert.ok(eng.poisonClouds.some((c) => c.from === "enemy" && c.element === "fire"), "Mortar detonation must spawn enemy fire pool");
+
+  // 4. Blood Cultist 3-shot fan + heals injured Commander
+  const cultist = eng.spawnEnemy("blood_cultist", "normal", 1820, 1070);
+  const bCmd = eng.spawnEnemy("blood_inquisitor", "normal", 1900, 980);
+  bCmd.hp = Math.round(bCmd.maxHp * 0.5);
+  const cmdHpBefore = bCmd.hp;
+  eng.projectiles = [];
+  eng.performEnemyAttack(cultist);
+  assert.equal(eng.projectiles.filter((p) => p.sourceEnemy === cultist).length, 3, "Blood Cultist must fire 3-shot fan");
+  assert.ok(bCmd.hp > cmdHpBefore, "Blood Cultist must heal injured Commander");
+
+  // 5. Dread Lancer charge stops & stuns on hard obstacle
+  eng.arenaProps = [{ id: 925, kind: "pillar", isObstacle: true, active: true, indestructible: true, x: 1700, y: 1200, radius: 52, hitFlash: 0 }];
+  const lancer = eng.spawnEnemy("dread_lancer", "normal", 1620, 1200);
+  lancer.enteredArena = true;
+  lancer.chargeTimer = 0.8;
+  lancer.chargeDirX = 1;
+  lancer.chargeDirY = 0;
+  for (let i = 0; i < 15; i++) {
+    eng.updateEnemies(1 / 30, st);
+    if (lancer.stunTimer > 0) break;
+  }
+  assert.ok(lancer.stunTimer >= 0.9 && lancer.chargeTimer === 0, "Dread Lancer must stop and stun on hitting hard obstacle");
+
+  // 6. Plasma Tick gentle gravity pull during fuse
+  eng.arenaProps = [];
+  eng.hero.x = 1800;
+  eng.hero.y = 1070;
+  const tick = eng.spawnEnemy("plasma_tick", "normal", 1680, 1070);
+  tick.enteredArena = true;
+  tick.fuseMax = 1.0;
+  tick.fuseTimer = 1.0;
+  eng.updateEnemies(0.25, st);
+  assert.ok(eng.hero.x < 1800, `Plasma Tick fuse must gently pull hero inward (was 1800, now ${eng.hero.x})`);
+});
+
+test("v0.7.0 M4 Regression: damageEnemy handles isCageSegment without NaN DPS, del_orbit 0.25s ICD, Gamble 1/167 + soft-pity threshold, and mLvl gem drop / uncapped iLvl", () => {
+  // 1. Cage segment targeted by spark/damageEnemy delegates to damageCageSegment and never produces NaN DPS
+  const eng = new H.HordeEngine({ rng: makeRng(9401) });
+  eng.selectStarterWeapon("sword");
+  eng.startMap(1, false);
+  eng.enemies = [];
+  const arch = eng.spawnEnemy("bone_gravedigger", "normal", 1710, 1070);
+  arch.enteredArena = true;
+  eng.hero.x = 1710;
+  eng.hero.y = 1070;
+  const cage = eng.spawnJarvanCage(arch, 1710, 1070);
+  cage.phase = "active";
+  cage.telegraphTimer = 0;
+
+  const sparkGem = eng.grantGem("skill", "spark", false, 1);
+  eng.socketGemUid(0, "skill", sparkGem.uid);
+  const seg = cage.segments[0];
+  const target = eng.pickTarget();
+  assert.ok(target && target.isCageSegment, "Hero inside cage must pick a cage segment");
+  eng.damageWindow = [];
+  for (let i = 0; i < 3; i++) {
+    eng.tryCastSpellSlot(eng.spellSlots[0], eng.getHeroStats(), seg, { forceFreeCast: true });
+  }
+  assert.equal(seg.active, false, "3 spark hits via damageEnemy must shatter targeted cage segment");
+  assert.ok(Number.isFinite(eng.getCurrentDps()), `getCurrentDps() must stay finite (not NaN), got ${eng.getCurrentDps()}`);
+
+  // 2. del_orbit runtime 0.25s ICD + Refresh-on-Recast + Impuls Odnowienia
+  const engOrb = new H.HordeEngine({ rng: makeRng(9402) });
+  engOrb.selectStarterWeapon("staff");
+  engOrb.startMap(1, false);
+  engOrb.enemies = [];
+  const fb = engOrb.grantGem("skill", "fireball", false, 1);
+  const delOrb = engOrb.grantGem("delivery", "del_orbit", false, 1);
+  engOrb.socketGemUid(0, "skill", fb.uid);
+  engOrb.socketGemUid(0, 0, delOrb.uid);
+  const stOrb = { ...engOrb.getHeroStats(), critChance: 0 };
+  const dummy = engOrb.spawnEnemy("basalt_golem", "normal", engOrb.hero.x + 152, engOrb.hero.y);
+  dummy.hp = 50000; dummy.maxHp = 50000; dummy.armor = 0;
+
+  engOrb.orbitals = [];
+  engOrb.orbitSlotHitCd = new Map();
+  engOrb.time = 5.0;
+  engOrb.tryCastSpellSlot(engOrb.spellSlots[0], stOrb, dummy, { forceFreeCast: true });
+  assert.equal(engOrb.orbitals.length, 3, "T1 del_orbit must spawn 3 orbs");
+  assert.equal(engOrb.orbitals[0].hitIcd, 0.25, "del_orbit must enforce 0.25s shared per-slot ICD");
+
+  // Snap two orbs onto dummy -> only 1 hit allowed per 0.25s window
+  engOrb.orbitals[0].x = dummy.x; engOrb.orbitals[0].y = dummy.y - 20; engOrb.orbitals[0].angularSpeed = 0; engOrb.orbitals[0].angle = 0;
+  engOrb.orbitals[1].x = dummy.x; engOrb.orbitals[1].y = dummy.y - 20; engOrb.orbitals[1].angularSpeed = 0; engOrb.orbitals[1].angle = 0;
+  dummy.x = engOrb.hero.x + 152;
+  dummy.y = engOrb.hero.y - 24 + dummy.size * 0.35;
+  const hp0 = dummy.hp;
+  engOrb.updateOrbitals(0.016, stOrb);
+  const firstHitDmg = hp0 - dummy.hp;
+  assert.ok(firstHitDmg > 0, "del_orbit orb must deal damage on contact");
+  engOrb.time = 5.15; // +0.15s < 0.25s ICD
+  engOrb.updateOrbitals(0.016, stOrb);
+  assert.equal(dummy.hp, hp0 - firstHitDmg, "del_orbit 0.25s ICD must block second hit at +0.15s");
+  engOrb.time = 5.26; // +0.26s >= 0.25s ICD
+  engOrb.updateOrbitals(0.016, stOrb);
+  assert.ok(dummy.hp < hp0 - firstHitDmg, "del_orbit must hit again after 0.25s ICD");
+
+  // 3. Gamble 0.60% (1/167) Legendary rate, 4.20% Epic rate, and exact soft-pity threshold at roll 160
+  const gEng = new H.HordeEngine({ rng: makeRng(9403), startInHideout: true });
+  gEng.selectStarterWeapon("bow");
+  gEng.level = 20;
+  gEng.gold = 999999999;
+
+  // Roll 159 (pity=158 -> 159): legChance = 0.006 (no pityBonus yet), rng = 0.007 gives Epic, NOT Legendary
+  gEng.rng = () => 0.007;
+  gEng.gamblePityCount = 158;
+  const r159 = gEng.gambleVendorSlot("ring");
+  assert.equal(r159.item.rarityKey, "epic", "Roll 159 at 0.007 must NOT get soft-pity Legendary");
+
+  // Roll 160 (pity=159 -> 160): legChance = 0.006 + 0.0025 = 0.0085, rng = 0.007 gives Legendary!
+  gEng.gamblePityCount = 159;
+  const r160 = gEng.gambleVendorSlot("ring");
+  assert.equal(r160.item.rarityKey, "legendary", "Roll 160 at 0.007 must trigger silent soft-pity Legendary");
+  assert.equal(gEng.gamblePityCount, 0);
+
+  // Monte Carlo rate check (2,000 rolls without pity reset drift -> reset pity each roll)
+  const mcRng = makeRng(9404);
+  gEng.rng = mcRng;
+  let mcLeg = 0, mcEpic = 0;
+  for (let i = 0; i < 2000; i++) {
+    gEng.gamblePityCount = 0;
+    const res = gEng.gambleVendorSlot("amulet");
+    if (res.item.rarityKey === "legendary") mcLeg++;
+    else if (res.item.rarityKey === "epic") mcEpic++;
+  }
+  assert.ok(mcLeg >= 4 && mcLeg <= 26, `2000 Gamble rolls at 0.60% should yield ~12 Legendaries, got ${mcLeg}`);
+  assert.ok(mcEpic >= 55 && mcEpic <= 120, `2000 Gamble rolls at 4.20% should yield ~84 Epics, got ${mcEpic}`);
+
+  // 4. Runtime mLvl gem drop scaling (mLvl 1 vs mLvl 100) + uncapped iLvl with reqLevel capped at 50 + flattened rarity scaling
+  const t20Common = H.generateItem(20, "weapon", false, false, () => 0.5, { forcedWeaponClass: "sword", forcedRarityKey: "common" });
+  const t20Leg = H.generateItem(20, "weapon", true, false, () => 0.5, { forcedWeaponClass: "sword", forcedRarityKey: "legendary" });
+  assert.ok(t20Leg.itemLevel >= 90, `Tier 20 itemLevel must scale past 55 (>=90), got ${t20Leg.itemLevel}`);
+  assert.equal(t20Leg.reqLevel, 50, "reqLevel must cap at MAX_PLAYER_LEVEL = 50 even on T20");
+  const rarRatio = t20Leg.atk / Math.max(1, t20Common.atk);
+  assert.ok(rarRatio >= 1.55 && rarRatio <= 1.75, `Flattened Legendary vs Common atk ratio must be ~1.65x (not 2.02x), got ${rarRatio.toFixed(2)}x`);
+
+  const countRareGems = (tier) => {
+    const e = new H.HordeEngine({ rng: makeRng(9406) });
+    e.selectStarterWeapon("sword");
+    e.startMap(tier, false);
+    e._firstSkillDropped = true;
+    e._firstSupportDropped = true;
+    e.mapKills = 200;
+    let gems = 0;
+    for (let i = 0; i < 600; i++) {
+      e.lootDrops = [];
+      e.rollLoot({ x: 600, y: 600, rarity: "rare", name: "Czempion", key: "crypt_guard" }, {});
+      for (const d of e.lootDrops) if (d.kind === "rune") gems++;
+    }
+    return gems;
+  };
+  const gemsT1 = countRareGems(1); // mLvl 1 -> 0.34x
+  const gemsT21 = countRareGems(21); // mLvl 100 -> 1.35x
+  assert.ok(gemsT21 > gemsT1 * 2.2, `High mLvl (T21=${gemsT21}) must drop significantly more gems than mLvl 1 (T1=${gemsT1})`);
+});
+
+test("v0.7.1 Anti-Infinite-Gold Economy: Gamble EV strictly < 65% of cost at Lv 1, 24, 50 & unified getItemSellValue", () => {
+  assert.equal(H.SELL_PRICE_RATIO, 0.22);
+  for (const lvl of [1, 12, 24, 50]) {
+    const eng = new H.HordeEngine({ rng: makeRng(7100 + lvl), startInHideout: true });
+    eng.selectStarterWeapon("sword");
+    eng.level = lvl;
+    eng.tier = Math.max(1, Math.round(lvl / 2));
+    eng.gold = 999999999;
+    const cost = eng.getVendorGambleCost();
+    let totalSold = 0;
+    const N = 300;
+    for (let i = 0; i < N; i++) {
+      eng.backpack = [];
+      const res = eng.gambleVendorSlot("weapon");
+      assert.ok(res.ok && res.item, `Gamble must succeed at Lv ${lvl}`);
+      const goldBefore = eng.gold;
+      const sellVal = H.getItemSellValue(res.item);
+      assert.ok(eng.sellItemById(res.item.id), "Gambled item must sell cleanly");
+      assert.equal(eng.gold - goldBefore, sellVal, "sellItemById must pay exact getItemSellValue");
+      if (res.item.rarityKey === "common" || res.item.rarityKey === "rare") {
+        assert.ok(sellVal < cost, `Lv ${lvl} ${res.item.rarityKey} sell (${sellVal}) must be strictly < Gamble cost (${cost})`);
+      }
+      totalSold += sellVal;
+    }
+    const avgReturnRatio = (totalSold / N) / cost;
+    assert.ok(avgReturnRatio > 0.25 && avgReturnRatio < 0.65, `Lv ${lvl} Gamble avg sell ROI must be 0.25..0.65 (zero infinite gold), got ${(avgReturnRatio * 100).toFixed(1)}%`);
+  }
+});
+
+test("v0.7.1 Decoupled mLvl (1,5,10,15...) + Underlevel Catch-Up XP (up to +150%) + Nightmare +80% XP", () => {
+  for (const [tier, expected] of [[1, 1], [2, 5], [3, 10], [4, 15], [5, 20], [11, 50], [13, 60]]) {
+    assert.equal(H.getMapMonsterLevel(tier, "normal"), expected);
+    assert.equal(H.getMapMonsterLevel(tier, "hard"), expected);
+    assert.equal(H.getMapMonsterLevel(tier, "nightmare"), expected);
+  }
+
+  // Underlevel catch-up XP: Lv 12 hero killing mLvl 20 mob gets +112% XP vs Lv 20 hero killing same mob
+  const engLow = new H.HordeEngine({ rng: makeRng(7110) });
+  engLow.selectStarterWeapon("bow");
+  engLow.level = 12; engLow.xp = 0;
+  engLow.startMap(5, false); // mLvl 20
+  const mobLow = engLow.spawnEnemy("skeleton_grunt", "normal", 600, 600);
+  mobLow.mLvl = 20; mobLow.xp = 100; mobLow.hp = 0;
+  engLow.handleEnemyDeath(mobLow, {}, engLow.getHeroStats());
+
+  const engEq = new H.HordeEngine({ rng: makeRng(7110) });
+  engEq.selectStarterWeapon("bow");
+  engEq.level = 20; engEq.xp = 0;
+  engEq.startMap(5, false);
+  const mobEq = engEq.spawnEnemy("skeleton_grunt", "normal", 600, 600);
+  mobEq.mLvl = 20; mobEq.xp = 100; mobEq.hp = 0;
+  engEq.handleEnemyDeath(mobEq, {}, engEq.getHeroStats());
+
+  assert.ok(engLow.xp >= Math.round(engEq.xp * 2.0), `Underleveled Lv12 hero on mLvl20 must get >=2.0x catch-up XP (low=${engLow.xp}, eq=${engEq.xp})`);
+});
+
+test("v0.7.1 Faster Mobs + Tactical Flanking AI + Sprite-Aware Crowd Separation (no conga-line stack)", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(7120) });
+  eng.selectStarterWeapon("bow");
+  eng.startMap(6, false); // mLvl 25
+  eng.arenaProps = [];
+  eng.enemies = [];
+  eng.hero.x = 1800; eng.hero.y = 1050;
+  eng.hero.vx = 240; eng.hero.vy = 0;
+
+  // Spawn 14 mobs stacked tightly at the same spot to verify crowd separation & flanking spread
+  const foes = [];
+  for (let i = 0; i < 14; i++) {
+    const f = eng.spawnEnemy("skeleton_grunt", "normal", 1300 + (i % 3) * 6, 1050 + Math.floor(i / 3) * 6);
+    f.enteredArena = true;
+    foes.push(f);
+  }
+  assert.ok(foes[0].speed >= 120, `v0.7.1 mLvl 25 mobs must move briskly (>=120 px/s), got ${foes[0].speed}`);
+  const st = eng.getHeroStats();
+  for (let i = 0; i < 45; i++) eng.updateEnemies(1 / 30, st);
+
+  // Measure vertical spread & average nearest-neighbor distance
+  const ys = foes.map((f) => f.y);
+  const ySpread = Math.max(...ys) - Math.min(...ys);
+  let minPairSum = 0;
+  for (let i = 0; i < foes.length; i++) {
+    let best = Infinity;
+    for (let j = 0; j < foes.length; j++) {
+      if (i === j) continue;
+      best = Math.min(best, Math.hypot(foes[i].x - foes[j].x, foes[i].y - foes[j].y));
+    }
+    minPairSum += best;
+  }
+  const avgNearest = minPairSum / foes.length;
+  assert.ok(ySpread >= 120, `Flanking AI + separation must fan mobs vertically (>=120px spread), got ${ySpread.toFixed(1)}px`);
+  assert.ok(avgNearest >= 50, `Sprite-aware separation must prevent stacking (avg nearest >=50px), got ${avgNearest.toFixed(1)}px`);
+});
+
+test("v0.7.1 Anti-Stomp Reactions (1.8s Global ICD, max 1/hit, status consumption) & Steep mLvl 60 Endgame Boss Scaling", () => {
+  assert.equal(H.GLOBAL_REACTION_ICD, 1.8);
+  const eng = new H.HordeEngine({ rng: makeRng(7130) });
+  eng.selectStarterWeapon("hammer");
+  eng.startMap(13, false); // mLvl 60!
+  const boss60 = eng.spawnEnemy("skeleton_grunt", "boss", 900, 900);
+  assert.ok(boss60.hp >= 120000, `mLvl 60 Normal Boss HP must be genuinely intimidating (>=120k), got ${boss60.hp}`);
+  assert.ok(boss60.dmg >= 380, `mLvl 60 Normal Boss DMG must threaten underleveled heroes (>=380), got ${boss60.dmg}`);
+
+  // Pile ALL 5 statuses onto 1 target and hit once -> strictly AT MOST 1 reaction fires, consumes statuses, and locks 1.8s Global ICD!
+  const target = eng.spawnEnemy("basalt_golem", "normal", 800, 800);
+  target.hp = 500000; target.maxHp = 500000;
+  target.chillTimer = 4.0;
+  target.burnTimer = 4.0;
+  target.shockTimer = 4.0;
+  target.bleedTimer = 4.0;
+  target.poisonStacks = 5; target.poisonTimer = 4.0;
+  target.sunderStacks = 3; target.sunderTimer = 4.0;
+
+  eng.time = 20.0;
+  const st = eng.getHeroStats();
+  const rFirst = eng.tryTriggerElementalReactions(target, true, {}, st);
+  assert.equal(rFirst.length, 1, `Single hit must trigger AT MOST 1 reaction (anti-7-reaction-stomp), got ${JSON.stringify(rFirst)}`);
+  assert.equal(target.chillTimer, 0, "Triggered frost_shatter must consume Chill");
+
+  // Re-apply all statuses immediately; 1.0s later (< 1.8s Global ICD), ZERO reactions may fire!
+  target.chillTimer = 4.0; target.burnTimer = 4.0; target.shockTimer = 4.0;
+  eng.time = 21.0;
+  const rBlocked = eng.tryTriggerElementalReactions(target, true, {}, st);
+  assert.equal(rBlocked.length, 0, "Global 1.8s per-enemy reaction ICD must block chaining a 2nd reaction at +1.0s");
+
+  // At +1.9s (>= 1.8s Global ICD), next distinct reaction (hellfire_burst) can fire & consumes burn + shock!
+  eng.time = 21.9;
+  const rSecond = eng.tryTriggerElementalReactions(target, false, {}, st);
+  assert.deepEqual(rSecond, ["hellfire_burst"], "After 1.8s Global ICD, hellfire_burst should fire");
+  assert.equal(target.burnTimer, 0, "hellfire_burst must consume Burn");
+  assert.equal(target.shockTimer, 0, "hellfire_burst must consume Shock");
+});
+
+
+
+
+
+test("v0.8.0 Daggers Rebalance (+15% Evasion, +8% Move, competitive ATK) vs Warhammer", () => {
+  const dagEng = new H.HordeEngine({ rng: makeRng(8001) });
+  dagEng.selectStarterWeapon("daggers");
+  const hamEng = new H.HordeEngine({ rng: makeRng(8001) });
+  hamEng.selectStarterWeapon("warhammer");
+
+  const dSt = dagEng.getHeroStats();
+  const hSt = hamEng.getHeroStats();
+  assert.equal(dSt.evasionPct, 0.15, "Daggers must grant permanent +15% Evasion");
+  assert.equal(hSt.evasionPct, 0, "Warhammer must not have Daggers evasion");
+  assert.ok(dSt.moveSpeed > hSt.moveSpeed * 1.06, `Daggers moveSpeed (${dSt.moveSpeed.toFixed(0)}) should beat Warhammer (${hSt.moveSpeed.toFixed(0)}) by ~8%`);
+  assert.ok(dSt.attackDmg >= hSt.attackDmg * 0.68, `Daggers base ATK (${dSt.attackDmg}) should no longer suffer 2.2x penalty vs Warhammer (${hSt.attackDmg})`);
+
+  // Verify Evasion actually avoids ~15% of incoming hits!
+  dagEng.startMap(1, false);
+  let dodges = 0;
+  const trials = 1000;
+  for (let i = 0; i < trials; i++) {
+    dagEng.hero.hp = dSt.maxHp;
+    dagEng.hero.invulnTimer = 0;
+    dagEng.hero.barrier = 0;
+    dagEng.hero.guardActive = 0;
+    dagEng.damageHero(20, "physical", true, false);
+    if (dagEng.hero.hp === dSt.maxHp) dodges++;
+  }
+  const dodgeRate = dodges / trials;
+  assert.ok(dodgeRate >= 0.10 && dodgeRate <= 0.21, `Expected ~15% Evasion dodge rate, got ${(dodgeRate * 100).toFixed(1)}%`);
+});
+
+test("v0.8.0 Regression: Staff AoE projectile with bounce hits each of 3 AoE dummies AT MOST ONCE (ZERO double-damage!)", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(8002), startInHideout: true });
+  eng.selectStarterWeapon("staff");
+  eng.setDummyMode("trio");
+  assert.equal(eng.hideoutDummies.length, 3, "Trio mode must spawn 3 AoE dummies");
+
+  const hitCounts = new Map();
+  const origDamageEnemy = eng.damageEnemy.bind(eng);
+  eng.damageEnemy = (e, dmg, opts, st) => {
+    if (e && e.isDummy) hitCounts.set(e.id, (hitCounts.get(e.id) || 0) + 1);
+    return origDamageEnemy(e, dmg, opts, st);
+  };
+
+  // Fire a single Staff bolt with AoE splash + bounce directly at Dummy #0
+  eng.enemies = eng.hideoutDummies;
+  const d0 = eng.hideoutDummies[0];
+  eng.projectiles = [];
+  eng.spawnHeroProjectile(d0, {
+    startX: d0.x - 90,
+    startY: d0.y - 44,
+    angle: 0,
+    speed: 620,
+    dmg: 50,
+    color: "#a78bfa",
+    radius: 12,
+    aoeRadius: 120,
+    bouncesLeft: 2,
+    isStaffBolt: true,
+    life: 1.5
+  });
+
+  const st = eng.getHeroStats();
+  for (let step = 0; step < 60; step++) {
+    eng.updateProjectiles(1 / 60, st);
+  }
+  assert.ok(hitCounts.size >= 2, `Staff AoE bolt should hit multiple clustered dummies (hit ${hitCounts.size})`);
+  for (const [id, cnt] of hitCounts.entries()) {
+    assert.equal(cnt, 1, `Dummy ${id} was hit ${cnt} times by a single Staff bolt (expected strictly 1 — ZERO double-hit!)`);
+  }
+});
+
+test("v0.8.0 Tactical Stronger/Smaller Horde, Wider Separation, and Berserk Elites (+2 bonus Żar Ignisa)", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(8003) });
+  eng.selectStarterWeapon("sword");
+  eng.activeMapConfig.mods = [ContentCatalog.MAP_MODS_V2.find((m) => m.id === "berserk_elites")].filter(Boolean);
+  eng.startMap(1, true);
+  eng.enemies = [];
+
+  // 1. Scale check: v0.8.0 normal HP >= 100 (scaled by mob hpMul), XP >= 22
+  const norm = eng.spawnEnemy(H.BIOMES[0].mobs[0], "normal", 1100, 800);
+  assert.ok(norm.maxHp >= 100, `v0.8.0 normal mob HP should be boosted +38% (>=100, got ${norm.maxHp})`);
+  assert.ok(norm.xp >= 22, `v0.8.0 normal mob XP should be boosted +42% (>=22, got ${norm.xp})`);
+
+  // 2. Berserk Elites: Rare below 50% HP enrages (_isBerserk = true) and drops +2 Żar Ignisa on death!
+  const champ = eng.spawnEnemy(H.BIOMES[0].mobs[0], "rare", eng.hero.x + 220, eng.hero.y);
+  champ.hp = Math.floor(champ.maxHp * 0.40);
+  eng.updateEnemies(0.05, eng.getHeroStats());
+  assert.equal(champ._isBerserk, true, "Rare below 50% HP with berserk_elites mod must enrage!");
+
+  eng.lootDrops = [];
+  eng.handleEnemyDeath(champ, eng.getHeroStats());
+  const emberDrops = eng.lootDrops.filter((d) => d.kind === "ember");
+  const totalEmbersDropped = emberDrops.reduce((s, d) => s + (d.amount || 0), 0);
+  assert.ok(totalEmbersDropped >= 2, `Berserk Champion kill must drop at least +2 bonus Żar Ignisa (got ${totalEmbersDropped})`);
+});
+
+test("v0.8.0 Juiced Scaling Breach Rewards (Brąz → Otchłań) & 2x Vendor Gamble Cost", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(8004) });
+  eng.selectStarterWeapon("bow");
+
+  // 2x Gamble cost check
+  const gCost = eng.getVendorGambleCost();
+  assert.ok(gCost >= 200, `v0.8.0 Gamble cost must be at least 200g (got ${gCost})`);
+
+  // Compare Plain T1 Normal Bronze Breach vs Juiced Cursed Nightmare Abyss Breach!
+  eng.difficulty = "normal";
+  eng.mapRarity = "normal";
+  eng.mapMods = [];
+  const bronze = eng.computeBreachRewards(10, 0);
+  assert.equal(bronze.rankId, "bronze");
+  assert.equal(bronze.itemCount, 1);
+  assert.ok(bronze.embers >= 2 && bronze.essence >= 2, "Even Bronze Breach must award Forge currencies");
+
+  eng.difficulty = "nightmare";
+  eng.mapRarity = "cursed";
+  eng.mapMods = (ContentCatalog.MAP_MODS_V2 || []).slice(0, 6);
+  const abyss = eng.computeBreachRewards(30, 5);
+  assert.equal(abyss.rankId, "abyss", `Expected Abyss rank for juiced Breach (got ${abyss.rankId}, score ${abyss.score})`);
+  assert.equal(abyss.itemCount, 3, "Abyss Breach must award 3 curated >= Rare items");
+  assert.ok(abyss.juiceMul >= 2.0, `Expected high juiceMul >= 2.0 (got ${abyss.juiceMul})`);
+  assert.ok(abyss.totalGold > bronze.totalGold * 3, "Juiced Abyss Breach gold must vastly exceed Bronze");
+  assert.ok(abyss.embers > bronze.embers * 2 && abyss.essence > bronze.essence * 2, "Juiced Abyss Breach must shower Forge currencies");
+});
+
+test("v0.8.0 Kuźnia Ignisa: Progressive Map Unlocks (1..14), All 12 Equipment/Gem Recipes, Anti-OP Caps, DPS Boost & Save/Load", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(8005) });
+  eng.selectStarterWeapon("sword");
+  eng.gold = 999999;
+  eng.ignisEmbers = 2000;
+  eng.runeEssence = 2000;
+
+  // 1. Fresh hero (0 maps cleared): Map 1 recipes unlocked; Map 3/5/6/8/10/12/14 locked!
+  const u0 = eng.getForgeUnlocks();
+  assert.equal(u0.byId.temper_item.unlocked, true);
+  assert.equal(u0.byId.salvage_item.unlocked, true);
+  assert.equal(u0.byId.gem_quality.unlocked, true);
+  assert.equal(u0.byId.gem_crush.unlocked, true);
+  assert.equal(u0.byId.reforge_affixes.unlocked, false);
+  assert.equal(u0.byId.upgrade_rarity.unlocked, false);
+  assert.equal(u0.byId.empower_item.unlocked, false);
+  assert.equal(u0.byId.reroll_power.unlocked, false);
+  assert.equal(u0.byId.gem_resonance.unlocked, false);
+  assert.equal(u0.byId.gem_craft_targeted.unlocked, false);
+  assert.equal(u0.byId.gem_crown.unlocked, false);
+
+  // Blocked while locked
+  const wpn = eng.equipment.weapon;
+  assert.equal(eng.forgeReforgeItem(wpn.id).ok, false);
+  assert.equal(eng.forgeUpgradeRarity(wpn.id).ok, false);
+
+  // 2. Temper weapon up to normal max (+3) and confirm getHeroStats ATK increases by +21%!
+  const atkBefore = eng.getHeroStats().attackDmg;
+  assert.equal(eng.forgeTemperItem(wpn.id).ok, true);
+  assert.equal(eng.forgeTemperItem(wpn.id).ok, true);
+  assert.equal(eng.forgeTemperItem(wpn.id).ok, true);
+  assert.equal(wpn.forgeTier, 3);
+  assert.equal(eng.forgeTemperItem(wpn.id).ok, false, "Non-empowered item must cap at +3 Forge Tier!");
+  assert.ok(eng.getHeroStats().attackDmg > atkBefore, "Tempering weapon must visibly boost Hero ATK!");
+
+  // 3. Unlock all milestones by clearing Map 14
+  eng.clearedTiers[14] = true;
+  eng.highestTier = 15;
+  const u14 = eng.getForgeUnlocks();
+  assert.equal(u14.byId.reroll_power.unlocked, true);
+  assert.equal(u14.byId.gem_crown.unlocked, true);
+
+  // 4. Upgrade rarity: common -> rare -> epic, and STRICTLY BLOCK epic -> legendary!
+  assert.equal(wpn.rarityKey, "common");
+  assert.equal(eng.forgeUpgradeRarity(wpn.id).ok, true);
+  assert.equal(wpn.rarityKey, "rare");
+  assert.equal(eng.forgeUpgradeRarity(wpn.id).ok, true);
+  assert.equal(wpn.rarityKey, "epic");
+  assert.equal(eng.forgeUpgradeRarity(wpn.id).ok, false, "Anti-OP: Upgrade Rarity MUST stop at Epic!");
+
+  // 5. Reforge affixes preserves forgeTier & rarity
+  assert.equal(eng.forgeReforgeItem(wpn.id).ok, true);
+  assert.equal(wpn.forgeTier, 3);
+  assert.equal(wpn.rarityKey, "epic");
+
+  // 6. Empower item grants Poświata, Power, and raises maxForgeTier 3 -> 5!
+  assert.equal(eng.forgeEmpowerItem(wpn.id).ok, true);
+  assert.equal(wpn.isEmpowered, true);
+  assert.equal(wpn.maxForgeTier, 5);
+  assert.ok(wpn.power && wpn.power.id, "Empowered item must roll an Item Power");
+  assert.equal(eng.forgeTemperItem(wpn.id).ok, true);
+  assert.equal(eng.forgeTemperItem(wpn.id).ok, true);
+  assert.equal(wpn.forgeTier, 5);
+  assert.equal(eng.forgeTemperItem(wpn.id).ok, false, "Empowered item must cap at +5 Forge Tier!");
+
+  // 7. Reroll Power strictly capped at 2/2 ("Zahartowany na Stałe" anti-OP!)
+  const p0 = wpn.power.id;
+  assert.equal(eng.forgeRerollPower(wpn.id).ok, true);
+  assert.notEqual(wpn.power.id, p0, "Reroll Power must pick a different Power");
+  assert.equal(eng.forgeRerollPower(wpn.id).ok, true);
+  assert.equal(wpn.powerRerolls, 2);
+  assert.equal(eng.forgeRerollPower(wpn.id).ok, false, "Anti-OP: Reroll Power must cap at 2/2!");
+
+  // 8. Salvage blocks equipped items, succeeds on backpack items and awards Embers!
+  assert.equal(eng.forgeSalvageItem(wpn.id).ok, false, "Cannot salvage equipped item");
+  const trash = H.generateItem(3, "ring", false, false, eng.rng, { forcedRarityKey: "epic", forceEmpowered: false });
+  eng.backpack.push(trash);
+  const embBefore = eng.ignisEmbers;
+  const salvRes = eng.forgeSalvageItem(trash.id);
+  assert.equal(salvRes.ok, true);
+  assert.equal(eng.ignisEmbers, embBefore + 4, "Salvaging Epic item must grant +4 Embers");
+
+  // 9. Gem Forge: Quality +20% boosts DPS, Transmute, Resonance T1->T5, Targeted Craft, Awaken +25% (max 1/chain), Crush!
+  eng.level = 20;
+  const sk = eng.grantGem("skill", "fireball", false, 1);
+  const skGem = eng.getGemByUid(sk.uid);
+  const raw0 = eng.computeGemDamagePreview(skGem).standalone.rawHit;
+  for (let i = 0; i < 4; i++) assert.equal(eng.forgeQualityGem(skGem.uid).ok, true);
+  assert.equal(skGem.quality, 20);
+  assert.equal(eng.forgeQualityGem(skGem.uid).ok, false, "Regular quality polish must cap at +20%");
+  const raw20 = eng.computeGemDamagePreview(skGem).standalone.rawHit;
+  assert.ok(raw20 >= Math.floor(raw0 * 1.11), `Gem +20% Quality must boost skill rawHit by +12% (${raw0} -> ${raw20})`);
+
+  // Awaken to +25% + verify max 1 Awakened per chain!
+  assert.equal(eng.forgeAwakenGem(skGem.uid).ok, true);
+  assert.equal(skGem.awakened, true);
+  assert.equal(skGem.quality, 25);
+
+  const sup = eng.grantGem("delivery", "del_multi", false, 1);
+  const supGem = eng.getGemByUid(sup.uid);
+  eng.socketGemUid(0, 0, supGem.uid);
+  for (let i = 0; i < 4; i++) assert.equal(eng.forgeQualityGem(supGem.uid).ok, true);
+  assert.equal(eng.forgeAwakenGem(supGem.uid).ok, false, "Anti-OP: Max 1 Awakened gem per Spell Chain!");
+
+  // Resonance T1 -> T5 & Transmute
+  for (let t = 2; t <= 5; t++) {
+    assert.equal(eng.forgeUpgradeGemTier(skGem.uid).ok, true);
+    assert.equal(skGem.tier, t);
+  }
+  assert.equal(eng.forgeUpgradeGemTier(skGem.uid).ok, false, "Cannot upgrade past T5");
+
+  const prevGemId = skGem.gemId;
+  assert.equal(eng.forgeTransmuteGem(skGem.uid).ok, true);
+  assert.notEqual(skGem.gemId, prevGemId, "Transmute must change gemId");
+  assert.equal(skGem.tier, 5, "Transmute must preserve Tier");
+  assert.equal(skGem.quality, 25, "Transmute must preserve Quality");
+
+  // Targeted Craft & Crush
+  const craftRes = eng.forgeCraftTargetedGem("skill_lightning");
+  assert.equal(craftRes.ok, true);
+  const crafted = eng.getGemByUid(craftRes.gemUid);
+  assert.ok(crafted && crafted.kind === "skill" && crafted.tier === 1);
+  const essBefore = eng.runeEssence;
+  assert.equal(eng.forgeCrushGem(crafted.uid).ok, true);
+  assert.equal(eng.runeEssence, essBefore + 3, "Crushing T1 0% gem must grant +3 Essence");
+
+  // 10. Save/Load persistence of currencies & forged gear/gems!
+  const store = {};
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  try {
+    eng.save();
+    const eng2 = new H.HordeEngine({ rng: makeRng(8005) });
+    assert.equal(eng2.ignisEmbers, eng.ignisEmbers);
+    assert.equal(eng2.runeEssence, eng.runeEssence);
+    assert.equal(eng2.equipment.weapon.forgeTier, 5);
+    assert.equal(eng2.equipment.weapon.powerRerolls, 2);
+    const loadedSk = eng2.getGemByUid(skGem.uid);
+    assert.equal(loadedSk.quality, 25);
+    assert.equal(loadedSk.awakened, true);
+  } finally {
+    if (prevLS === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLS;
+  }
+});

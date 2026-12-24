@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(require.resolve('../scripts/app.js'), 'utf8');
-const html = fs.readFileSync(require.resolve('../index.html'), 'utf8');
+const html = fs.readFileSync(require.resolve('../classic.html'), 'utf8');
 const dungeonMapSource = fs.readFileSync(require.resolve('../scripts/dungeon_map.js'), 'utf8');
 const potionSource = source.slice(
   source.indexOf('const TACTICAL_POTIONS ='),

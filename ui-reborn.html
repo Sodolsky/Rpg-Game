@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Horda Podziemi — Koncepcja Żywego UI (Sanktuarium Kutych Relikwii)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Cinzel+Decorative:wght@700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    :root {
+      --bg-void: #07050a;
+      --obsidian: #110d17;
+      --iron-dark: #1b1724;
+      --iron-mid: #342f42;
+      --iron-hi: #6d6682;
+      --brass-lo: #5b3c14;
+      --brass-mid: #b88435;
+      --brass-hi: #f5d27a;
+      --blood-lo: #4a0712;
+      --blood-mid: #a61428;
+      --blood-hi: #f24155;
+      --mana-lo: #0a204d;
+      --mana-mid: #1c5cc4;
+      --mana-hi: #58b8ff;
+      --bone: #efe2c6;
+      --bone-dim: #b5a385;
+      --parchment: #d9c39b;
+      --parchment-ink: #26160c;
+      --font-crest: 'Cinzel Decorative', 'Cinzel', serif;
+      --font-head: 'Cinzel', serif;
+      --font-body: 'Cormorant Garamond', Georgia, serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 50% 0%, #1a1224 0%, #09060d 65%, #050307 100%);
+      color: var(--bone);
+      font-family: var(--font-head);
+      overflow-x: hidden;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       LIVING AMBIENT ANIMATIONS (Zero Static UI!)
+       ========================================================================= */
+    @keyframes liquidWaveA {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-64px); }
+    }
+    @keyframes liquidWaveB {
+      0% { transform: translateX(-64px); }
+      100% { transform: translateX(0); }
+    }
+    @keyframes riseBubble {
+      0% { transform: translateY(26px) scale(0.6); opacity: 0; }
+      25% { opacity: 0.85; }
+      100% { transform: translateY(-48px) scale(1.1); opacity: 0; }
+    }
+    @keyframes floatEmber {
+      0% { transform: translate(0, 0) scale(0.8); opacity: 0; }
+      20% { opacity: 0.9; }
+      80% { opacity: 0.5; }
+      100% { transform: translate(var(--ex, 16px), -95px) scale(0.3); opacity: 0; }
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes spinReverse {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+    @keyframes energyFlow {
+      from { stroke-dashoffset: 48; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes candleFlicker {
+      0%, 100% { transform: scaleY(1) scaleX(1); opacity: 0.92; }
+      35% { transform: scaleY(1.12) scaleX(0.92); opacity: 1; }
+      68% { transform: scaleY(0.93) scaleX(1.06); opacity: 0.84; }
+    }
+    @keyframes bannerSway {
+      0%, 100% { transform: rotate(-0.8deg); }
+      50% { transform: rotate(0.8deg); }
+    }
+    @keyframes runeBreathe {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 1; }
+    }
+    @keyframes sheenSweep {
+      0% { transform: translateX(-140%) skewX(-22deg); }
+      100% { transform: translateX(260%) skewX(-22deg); }
+    }
+
+    /* =========================================================================
+       DIEGETIC FLOATING SCREEN SWITCHER (Engraved Iron Strip)
+       ========================================================================= */
+    .showcase-nav {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 16px;
+      background: linear-gradient(180deg, rgba(10, 7, 15, 0.96), rgba(14, 10, 22, 0.88));
+      border-bottom: 2px solid var(--brass-lo);
+    }
+
+    .nav-crest-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--bone-dim);
+      background: linear-gradient(180deg, #211a2c 0%, #110d18 100%);
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+      transition: transform 0.16s ease, color 0.16s ease, filter 0.16s ease;
+    }
+
+    .nav-crest-btn::before {
+      content: "";
+      position: absolute;
+      inset: 1px;
+      background: linear-gradient(180deg, rgba(245, 210, 122, 0.25), rgba(91, 60, 20, 0.12));
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+      z-index: -1;
+    }
+
+    .nav-crest-btn:hover {
+      color: #fff;
+      transform: translateY(-1px);
+      filter: brightness(1.22);
+    }
+
+    .nav-crest-btn.active {
+      color: #fff7db;
+      background: linear-gradient(180deg, #7d1927 0%, #3a0912 100%);
+      filter: drop-shadow(0 0 10px rgba(245, 210, 122, 0.35));
+    }
+
+    .stage-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 18px 20px 56px;
+    }
+
+    .view-section {
+      display: none;
+      animation: fadeStage 0.26s ease;
+    }
+    .view-section.active { display: block; }
+    @keyframes fadeStage {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =========================================================================
+       SCULPTED RELIQUARY MODAL SHELL (Zero Web Boxes — Full Ornate SVG Frame!)
+       ========================================================================= */
+    .reliquary-shell {
+      position: relative;
+      padding: 34px 36px 32px;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(184, 132, 53, 0.14) 0%, transparent 55%),
+        radial-gradient(ellipse at 50% 100%, rgba(166, 20, 40, 0.12) 0%, transparent 60%),
+        linear-gradient(180deg, #16111e 0%, #0d0a13 55%, #120d19 100%);
+      clip-path: polygon(
+        26px 0, calc(100% - 26px) 0,
+        100% 26px, 100% calc(100% - 26px),
+        calc(100% - 26px) 100%, 26px 100%,
+        0 calc(100% - 26px), 0 26px
+      );
+      overflow: hidden;
+    }
+
+    .reliquary-svg-frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .reliquary-inner {
+      position: relative;
+      z-index: 3;
+    }
+
+    .reliquary-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+      padding-bottom: 14px;
+      position: relative;
+    }
+
+    .reliquary-header::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--brass-lo) 15%, var(--brass-hi) 50%, var(--brass-lo) 85%, transparent);
+    }
+
+    .reliquary-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+      font-family: var(--font-crest);
+      font-size: 24px;
+      letter-spacing: 0.06em;
+      color: var(--brass-hi);
+      text-shadow: 0 3px 0 #000, 0 0 18px rgba(245, 210, 122, 0.35);
+    }
+
+    .gold-medallion {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--brass-hi);
+      background: linear-gradient(180deg, #271b10, #140d07);
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+      border-top: 1px solid var(--brass-hi);
+      border-bottom: 1px solid var(--brass-lo);
+      text-shadow: 0 2px 0 #000;
+    }
+
+    /* =========================================================================
+       VIEW 1: HIDEOUT + LIVING SCULPTED ARPG HUD (Hero 100% Unobstructed!)
+       ========================================================================= */
+    .hideout-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 620px;
+      overflow: hidden;
+      background: #0b0811;
+      border: 3px solid #2b2135;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+    }
+
+    .hideout-bg-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.92;
+    }
+
+    .embers-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 3;
+    }
+
+    .ember-dot {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: radial-gradient(circle, #fff3b0 0%, #f59e0b 55%, transparent 100%);
+      animation: floatEmber var(--dur, 4s) linear infinite;
+      animation-delay: var(--del, 0s);
+    }
+
+    /* Diegetic Floating World Banners (Sculpted Gothic Pennants, Zero Overlap!) */
+    .diegetic-banner {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--bone);
+      background: linear-gradient(180deg, rgba(28, 21, 38, 0.94), rgba(12, 9, 18, 0.94));
+      clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+      border-top: 1px solid rgba(245, 210, 122, 0.7);
+      border-bottom: 1px solid rgba(91, 60, 20, 0.9);
+      text-shadow: 0 2px 3px #000;
+      z-index: 5;
+      cursor: pointer;
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .diegetic-banner:hover {
+      transform: translate(-50%, -54%) scale(1.06);
+      filter: drop-shadow(0 0 12px rgba(245, 210, 122, 0.55));
+    }
+
+    .diegetic-banner.hot {
+      background: linear-gradient(180deg, rgba(132, 22, 38, 0.95), rgba(56, 8, 16, 0.96));
+      color: #fff6db;
+      border-top-color: #fda4af;
+    }
+
+    /* Sculpted Top Crest Bar (Minimal, Floating, Never Website-Like!) */
+    .hud-top-crest {
+      position: absolute;
+      top: 10px;
+      left: 16px;
+      right: 16px;
+      z-index: 12;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .hud-top-wing {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      background: linear-gradient(180deg, rgba(22, 17, 30, 0.92), rgba(10, 8, 15, 0.9));
+      clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 14px 100%);
+      border-top: 2px solid var(--brass-mid);
+    }
+
+    .hud-center-plaque {
+      pointer-events: auto;
+      position: relative;
+      padding: 7px 34px 10px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(32, 22, 16, 0.95), rgba(14, 10, 18, 0.94));
+      clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 22px 100%);
+      border-top: 2px solid var(--brass-hi);
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.8));
+    }
+
+    .hud-center-plaque strong {
+      display: block;
+      font-family: var(--font-crest);
+      font-size: 14px;
+      letter-spacing: 0.1em;
+      color: var(--brass-hi);
+      text-shadow: 0 2px 3px #000;
+    }
+
+    .hud-center-plaque span {
+      font-family: var(--font-body);
+      font-style: italic;
+      font-size: 13px;
+      color: var(--bone-dim);
+    }
+
+    /* COMPACT LIVING ARPG BOTTOM HUD:
+       Blood Orb (Left) — Sculpted Iron Action Altar (Center, low profile!) — Mana Orb (Right) */
+    .arpg-bottom-hud {
+      position: absolute;
+      left: 50%;
+      bottom: 8px;
+      transform: translateX(-50%);
+      z-index: 14;
+      display: flex;
+      align-items: flex-end;
+      gap: 0;
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.95));
+    }
+
+    .orb-socket {
+      position: relative;
+      width: 118px;
+      height: 118px;
+      margin: 0 -18px -2px;
+      z-index: 6;
+      flex-shrink: 0;
+    }
+
+    .orb-label {
+      position: absolute;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
+      font-size: 12px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 2px 4px #000, 0 0 8px #000;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+    }
+
+    .altar-tray {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 30px 9px;
+      min-width: 560px;
+      background: linear-gradient(180deg, #211a2b 0%, #100c17 65%, #09060e 100%);
+      clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%, 0 22px);
+      border-top: 2px solid var(--brass-hi);
+      z-index: 4;
+    }
+
+    .altar-action-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .relic-skill-btn {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #2e243d, #110c19 78%);
+      clip-path: polygon(50% 0, 100% 24%, 100% 76%, 50% 100%, 0 76%, 0 24%);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .relic-skill-btn:hover {
+      transform: translateY(-3px) scale(1.06);
+      filter: drop-shadow(0 0 12px rgba(245, 210, 122, 0.65));
+    }
+
+    .relic-skill-btn svg.frame-ring {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .relic-keycap {
+      position: absolute;
+      bottom: -4px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 1px 6px;
+      font-size: 9px;
+      font-weight: 900;
+      background: #140f1d;
+      color: var(--brass-hi);
+      border: 1px solid var(--brass-mid);
+      letter-spacing: 0.06em;
+    }
+
+    .altar-divider {
+      width: 2px;
+      height: 40px;
+      background: linear-gradient(180deg, transparent, var(--brass-mid), transparent);
+    }
+
+    .xp-filigree-track {
+      width: 100%;
+      height: 7px;
+      margin-top: 8px;
+      background: #07050a;
+      border-top: 1px solid #3c2e4d;
+      border-bottom: 1px solid var(--brass-lo);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .xp-filigree-fill {
+      width: 48%;
+      height: 100%;
+      background: linear-gradient(90deg, #6d28d9, #c084fc, #f5d27a);
+    }
+
+    /* Compact Side Relic Dock in Hideout (Never covers the middle!) */
+    .hideout-side-relics {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .side-relic-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--bone);
+      background: linear-gradient(90deg, rgba(26, 20, 36, 0.94), rgba(14, 10, 22, 0.72));
+      border-left: 3px solid var(--brass-mid);
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%);
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+
+    .side-relic-pill:hover {
+      transform: translateX(4px);
+      border-left-color: var(--brass-hi);
+      color: #fff;
+    }
+
+    .dummy-corner-dock {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .dummy-mode-strip {
+      display: flex;
+      gap: 4px;
+      padding: 4px 8px;
+      background: rgba(14, 10, 22, 0.92);
+      border-right: 3px solid #f43f5e;
+      clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%);
+    }
+
+    .dummy-chip {
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--bone-dim);
+      background: rgba(255, 255, 255, 0.04);
+      transition: all 0.15s ease;
+    }
+    .dummy-chip.active, .dummy-chip:hover {
+      background: rgba(244, 63, 94, 0.28);
+      color: #fff1f2;
+    }
+
+    /* =========================================================================
+       VIEW 2: EKWIPUNEK + LIVING ITEM POWER RELIC CARD (NO DRY TEXT!)
+       ========================================================================= */
+    .inv-sanctum-grid {
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 1000px) {
+      .inv-sanctum-grid { grid-template-columns: 1fr; }
+    }
+
+    .cathedral-paperdoll {
+      position: relative;
+      padding: 20px 16px 16px;
+      background: radial-gradient(ellipse at 50% 32%, rgba(245, 210, 122, 0.14), rgba(10, 7, 16, 0.92) 72%);
+      border: 1px solid rgba(184, 132, 53, 0.45);
+      clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%, 0 18px);
+    }
+
+    .doll-columns {
+      display: grid;
+      grid-template-columns: 78px 1fr 78px;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .doll-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .relic-gear-slot {
+      position: relative;
+      height: 76px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      background: radial-gradient(circle at 50% 30%, #241c33, #0d0914 82%);
+      clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+      border: 1px solid rgba(184, 132, 53, 0.45);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--bone-dim);
+      cursor: pointer;
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .relic-gear-slot:hover {
+      transform: scale(1.05);
+      filter: drop-shadow(0 0 10px rgba(245, 210, 122, 0.5));
+    }
+
+    .relic-gear-slot.rarity-legend {
+      background: radial-gradient(circle at 50% 30%, rgba(234, 88, 12, 0.34), #130b14 80%);
+      border-color: #fb923c;
+      color: #fed7aa;
+    }
+
+    .relic-gear-slot.rarity-epic {
+      background: radial-gradient(circle at 50% 30%, rgba(168, 85, 247, 0.34), #130b1c 80%);
+      border-color: #c084fc;
+      color: #f3e8ff;
+    }
+
+    .relic-gear-slot.rarity-rare {
+      background: radial-gradient(circle at 50% 30%, rgba(234, 179, 8, 0.28), #141016 80%);
+      border-color: #facc15;
+      color: #fef08a;
+    }
+
+    .hero-reliquary-arch {
+      position: relative;
+      min-height: 290px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* LIVE ITEM POWER INSPECTOR CARD (Zero dry prose — Pure Visual Power Plaque + Highlighted Keywords!) */
+    .item-power-showcase {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 780px) {
+      .item-power-showcase { grid-template-columns: 1fr; }
+    }
+
+    .relic-item-card {
+      position: relative;
+      padding: 18px 20px 20px;
+      background: linear-gradient(180deg, #1b1426 0%, #0d0914 100%);
+      clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.18s ease, filter 0.18s ease;
+    }
+
+    .relic-item-card::after {
+      content: "";
+      position: absolute;
+      top: 0; bottom: 0; left: 0; width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255, 245, 210, 0.08), transparent);
+      animation: sheenSweep 4.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .relic-item-card:hover {
+      transform: translateY(-4px);
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.8));
+    }
+
+    .relic-card-border {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .relic-item-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .relic-item-name {
+      margin: 0;
+      font-family: var(--font-crest);
+      font-size: 16px;
+      color: var(--card-col, #fb923c);
+      text-shadow: 0 2px 4px #000;
+    }
+
+    .relic-item-sub {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--bone-dim);
+      text-transform: uppercase;
+    }
+
+    /* SPECIAL SVG-BACKED MECHANIC PLAQUE (Replaces boring text!) */
+    .mechanic-plaque {
+      position: relative;
+      padding: 12px 14px;
+      margin: 10px 0 12px;
+      overflow: hidden;
+      background: rgba(8, 5, 14, 0.72);
+      border-left: 3px solid var(--card-col, #38bdf8);
+    }
+
+    .mechanic-plaque-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.24;
+      pointer-events: none;
+    }
+
+    .mechanic-trigger-row {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .kw-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: #fff;
+      background: var(--kw-bg, rgba(56, 189, 248, 0.26));
+      border: 1px solid var(--kw-col, #38bdf8);
+      clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%);
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .kw-arrow {
+      color: var(--brass-hi);
+      font-weight: 900;
+      font-size: 14px;
+    }
+
+    .mechanic-visual-desc {
+      position: relative;
+      z-index: 2;
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.35;
+      color: var(--bone);
+    }
+
+    .mechanic-visual-desc b {
+      color: var(--brass-hi);
+      font-family: var(--font-head);
+      font-size: 12.5px;
+      letter-spacing: 0.03em;
+    }
+
+    .stat-emblem-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .stat-emblem {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--bone);
+      background: rgba(255, 255, 255, 0.05);
+      border-bottom: 1px solid rgba(245, 210, 122, 0.35);
+    }
+
+    /* =========================================================================
+       VIEW 3: LIVING SPELL CHAINS (Flowing SVG Energy Conduits & Forged Rings)
+       ========================================================================= */
+    .living-chains-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .living-chain-altar {
+      position: relative;
+      padding: 18px 24px;
+      background: radial-gradient(ellipse at 18% 50%, rgba(234, 88, 12, 0.14), rgba(14, 10, 22, 0.94) 68%);
+      border-top: 1px solid rgba(184, 132, 53, 0.5);
+      border-bottom: 1px solid rgba(91, 60, 20, 0.7);
+      clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%);
+    }
+
+    .living-chain-altar.locked {
+      background: linear-gradient(90deg, rgba(16, 13, 22, 0.92), rgba(10, 8, 14, 0.95));
+      opacity: 0.75;
+    }
+
+    .chain-sockets-svg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0;
+    }
+
+    .forged-gem-node {
+      position: relative;
+      width: 112px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 3;
+      cursor: pointer;
+    }
+
+    .forged-gem-node strong {
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      color: var(--node-col, var(--bone));
+      text-shadow: 0 2px 3px #000;
+      text-align: center;
+    }
+
+    .energy-conduit-wrap {
+      flex: 1;
+      height: 32px;
+      margin: 0 -10px 18px;
+      z-index: 2;
+    }
+
+    .energy-flow-path {
+      stroke-dasharray: 12 12;
+      animation: energyFlow 1.1s linear infinite;
+    }
+
+    /* =========================================================================
+       VIEW 4: ROTATING CELESTIAL ATLAS ASTROLABE (Map Device)
+       ========================================================================= */
+    .astrolabe-layout {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+
+    @media (max-width: 980px) {
+      .astrolabe-layout { grid-template-columns: 1fr; }
+    }
+
+    .astrolabe-stage {
+      position: relative;
+      width: 390px;
+      height: 390px;
+      margin: 0 auto;
+    }
+
+    .ring-cw { transform-origin: 200px 200px; animation: spinSlow 36s linear infinite; }
+    .ring-ccw { transform-origin: 200px 200px; animation: spinReverse 22s linear infinite; }
+    .ring-fast { transform-origin: 200px 200px; animation: spinSlow 9s linear infinite; }
+
+    .war-banners-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .war-banner {
+      position: relative;
+      padding: 12px 10px 18px;
+      text-align: center;
+      background: linear-gradient(180deg, var(--b-hi), var(--b-lo));
+      clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%);
+      border-top: 3px solid var(--brass-hi);
+      transform-origin: top center;
+      transition: transform 0.18s ease, filter 0.18s ease;
+    }
+
+    .war-banner:hover {
+      animation: bannerSway 1.6s ease-in-out infinite;
+      filter: brightness(1.15);
+    }
+
+    .war-banner.active {
+      filter: drop-shadow(0 0 14px var(--b-glow));
+      transform: translateY(-2px);
+    }
+
+    .war-banner strong {
+      display: block;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      color: #fff8e1;
+      text-shadow: 0 2px 3px #000;
+    }
+
+    .war-banner span {
+      font-family: var(--font-body);
+      font-size: 13px;
+      color: rgba(255, 245, 225, 0.86);
+    }
+
+    .rarity-sigils {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .rarity-sigil-btn {
+      padding: 10px 8px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(28, 22, 38, 0.94), rgba(12, 9, 18, 0.96));
+      border-top: 2px solid var(--rcol);
+      border-bottom: 2px solid rgba(0, 0, 0, 0.9);
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .rarity-sigil-btn:hover { transform: translateY(-2px); filter: brightness(1.2); }
+    .rarity-sigil-btn.active {
+      background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--rcol) 35%, #161022), #0d0914 82%);
+      filter: drop-shadow(0 0 12px color-mix(in srgb, var(--rcol) 55%, transparent));
+    }
+
+    .rarity-sigil-btn strong { display: block; font-size: 13px; color: var(--rcol); }
+    .rarity-sigil-btn small { font-family: var(--font-body); font-size: 13px; color: var(--bone-dim); }
+
+    .cta-forged {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 13px 20px;
+      font-family: var(--font-crest);
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      color: #fff9e6;
+      background: linear-gradient(180deg, #b87b1e 0%, #6b3f0a 100%);
+      clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
+      border-top: 2px solid #ffe49c;
+      text-shadow: 0 2px 3px #000;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .cta-forged:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.18) drop-shadow(0 0 16px rgba(245, 210, 122, 0.55));
+    }
+
+    /* =========================================================================
+       VIEW 5: ILLUSTRATED BOUNTY CONTRACT BOARD (Replaces boring text!)
+       ========================================================================= */
+    .oak-board {
+      position: relative;
+      padding: 26px 24px;
+      background:
+        repeating-linear-gradient(180deg, #271810 0px, #271810 46px, #1a0f0a 46px, #1a0f0a 49px),
+        #22140d;
+      border: 4px solid #120905;
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8);
+    }
+
+    .bounty-scrolls-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .bounty-scrolls-grid { grid-template-columns: 1fr; }
+    }
+
+    .parchment-contract {
+      position: relative;
+      padding: 22px 18px 18px;
+      color: var(--parchment-ink);
+      background: radial-gradient(ellipse at 50% 25%, #e6d2aa 0%, #cdb282 78%, #b39260 100%);
+      clip-path: polygon(
+        0 4px, 14% 0, 28% 5px, 50% 1px, 74% 5px, 88% 0, 100% 4px,
+        100% calc(100% - 6px), 84% 100%, 66% calc(100% - 5px), 44% 100%, 22% calc(100% - 4px), 0 calc(100% - 2px)
+      );
+      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.75));
+      transition: transform 0.18s ease;
+    }
+
+    .parchment-contract:hover {
+      transform: translateY(-5px) rotate(0.4deg);
+    }
+
+    .iron-nail {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #94a3b8, #1e293b 70%, #000);
+      box-shadow: 0 3px 5px rgba(0, 0, 0, 0.7);
+    }
+
+    .contract-crest {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .contract-crest h3 {
+      margin: 0;
+      font-family: var(--font-crest);
+      font-size: 16px;
+      color: #5c1414;
+    }
+
+    .contract-ink-bar {
+      height: 10px;
+      margin: 10px 0;
+      background: rgba(38, 22, 12, 0.2);
+      border: 1px solid #4a2d18;
+      overflow: hidden;
+    }
+
+    .contract-ink-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #7c181d, #c93828, #e09f3e);
+    }
+
+    .wax-stamp-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      margin-top: 10px;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: #fff6dc;
+      background: radial-gradient(circle at 35% 30%, #c92a35, #750e17 80%);
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+      text-shadow: 0 2px 3px #000;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP DIEGETIC SHOWCASE SWITCHER -->
+  <nav class="showcase-nav" aria-label="Podgląd nowej koncepcji UI">
+    <button class="nav-crest-btn active" data-view="hideout">1. Kryjówka &amp; Żywy HUD</button>
+    <button class="nav-crest-btn" data-view="inventory">2. Ekwipunek &amp; Karty Mocy SVG</button>
+    <button class="nav-crest-btn" data-view="spells">3. Łańcuchy Zaklęć (Żyły Energii)</button>
+    <button class="nav-crest-btn" data-view="maps">4. Astrolabium Map</button>
+    <button class="nav-crest-btn" data-view="contracts">5. Tablica Listów Gończych</button>
+  </nav>
+
+  <main class="stage-container">
+
+    <!-- =======================================================================
+         VIEW 1: LIVING HIDEOUT + SCULPTED ARPG HUD (ZERO OBSTRUCTION!)
+         ======================================================================= -->
+    <section class="view-section active" id="view-hideout">
+      <div class="hideout-stage">
+        <img class="hideout-bg-img" src="img/backgrounds/v2/hideout_main.png" alt="Kryjówka Sanktuarium" />
+
+        <!-- Floating golden embers across sanctuary -->
+        <div class="embers-layer" id="embers-layer"></div>
+
+        <!-- Living SVG Animated Portal Vortex + Hero Sprite Preview in Center -->
+        <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;" viewBox="0 0 1280 720">
+          <defs>
+            <radialGradient id="portalGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.95"/>
+              <stop offset="38%" stop-color="#38bdf8" stop-opacity="0.72"/>
+              <stop offset="72%" stop-color="#7c3aed" stop-opacity="0.35"/>
+              <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="candleGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fef08a" stop-opacity="0.7"/>
+              <stop offset="55%" stop-color="#f97316" stop-opacity="0.24"/>
+              <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <!-- Flickering torch halos on background torches -->
+          <circle cx="312" cy="150" r="68" fill="url(#candleGlow)" style="animation:candleFlicker 1.9s ease-in-out infinite"/>
+          <circle cx="490" cy="150" r="68" fill="url(#candleGlow)" style="animation:candleFlicker 2.3s ease-in-out infinite"/>
+          <circle cx="790" cy="150" r="68" fill="url(#candleGlow)" style="animation:candleFlicker 1.7s ease-in-out infinite"/>
+          <circle cx="968" cy="150" r="68" fill="url(#candleGlow)" style="animation:candleFlicker 2.1s ease-in-out infinite"/>
+
+          <!-- Spinning Portal Energy inside the Runic Ring (clearly above compact bottom HUD!) -->
+          <g transform="translate(640, 412)">
+            <ellipse rx="108" ry="52" fill="url(#portalGlow)" opacity="0.75"/>
+            <g style="transform-origin:0 0;animation:spinSlow 14s linear infinite">
+              <ellipse rx="88" ry="40" fill="none" stroke="#67e8f9" stroke-width="2.5" stroke-dasharray="18 12" opacity="0.8"/>
+            </g>
+            <g style="transform-origin:0 0;animation:spinReverse 9s linear infinite">
+              <ellipse rx="62" ry="27" fill="none" stroke="#f5d27a" stroke-width="2" stroke-dasharray="10 10" opacity="0.85"/>
+            </g>
+          </g>
+
+          <!-- Clean Hero Standing in Front of Portal (100% VISIBLE, NEVER COVERED BY HUD!) -->
+          <g transform="translate(604, 386)">
+            <ellipse cx="36" cy="108" rx="34" ry="11" fill="#000" opacity="0.62"/>
+            <!-- Iconic Green Hood + Bright Yellow Face (Always consistent!) -->
+            <path d="M16 12 Q36 -4 56 12 L62 44 Q36 52 10 44 Z" fill="#165c32" stroke="#000" stroke-width="4"/>
+            <circle cx="36" cy="27" r="15" fill="#f7e342" stroke="#000" stroke-width="3"/>
+            <ellipse cx="30" cy="24" rx="4.5" ry="5" fill="#fff" stroke="#000" stroke-width="2"/>
+            <ellipse cx="42" cy="24" rx="4.5" ry="5" fill="#fff" stroke="#000" stroke-width="2"/>
+            <circle cx="31.5" cy="24" r="1.8" fill="#000"/>
+            <circle cx="43.5" cy="24" r="1.8" fill="#000"/>
+            <path d="M31 33 Q36 37 41 33" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M16 46 L56 46 L62 84 L10 84 Z" fill="#4f311b" stroke="#000" stroke-width="4"/>
+            <rect x="14" y="68" width="44" height="8" fill="#23140b" stroke="#000" stroke-width="2"/>
+            <rect x="31" y="67" width="10" height="10" fill="#f5d27a" stroke="#000" stroke-width="2"/>
+            <rect x="18" y="84" width="14" height="22" fill="#3a2011" stroke="#000" stroke-width="3.5"/>
+            <rect x="40" y="84" width="14" height="22" fill="#3a2011" stroke="#000" stroke-width="3.5"/>
+          </g>
+        </svg>
+
+        <!-- Clean Diegetic Station Callouts (Zero overlap with Vendor or HUD!) -->
+        <button class="diegetic-banner" style="left:18%;top:34%;" data-jump="maps">KUŹNIA IGNISA • v0.6.0</button>
+        <button class="diegetic-banner" style="left:16%;top:55%;" data-jump="inventory">SKRYTKA &amp; RELIKWIE [E]</button>
+        <button class="diegetic-banner" style="left:82%;top:34%;" data-jump="contracts">TABLICA ZLECEŃ [B]</button>
+        <button class="diegetic-banner" style="left:84%;top:54%;" data-jump="inventory">KUPIEC ZDZISŁAW [V]</button>
+        <button class="diegetic-banner hot" style="left:81%;top:72%;">MANEKIN DPS • 3 CELE</button>
+
+        <!-- TOP FLOATING CREST BAR -->
+        <div class="hud-top-crest">
+          <div class="hud-top-wing">
+            <span style="color:var(--brass-hi);font-weight:700;font-size:13px;">POZ. 5</span>
+            <span style="color:#f43f5e;font-weight:700;font-size:11px;letter-spacing:0.1em;border:1px solid #f43f5e;padding:2px 7px;">KOSZMAR</span>
+            <span style="color:var(--brass-hi);font-weight:700;font-size:13px;">5 674 ZŁOTA</span>
+          </div>
+          <div class="hud-center-plaque">
+            <strong>KRYJÓWKA SANKTUARIUM</strong>
+            <span>Portal Aktywny • Podejdź do kręgu lub wybierz stanowisko</span>
+          </div>
+          <div class="hud-top-wing">
+            <button class="dummy-chip" data-jump="inventory">Ekwipunek [E]</button>
+            <button class="dummy-chip" data-jump="spells">Zaklęcia [L]</button>
+            <button class="dummy-chip" data-jump="maps">Astrolabium [M]</button>
+            <span style="color:var(--bone-dim);font-size:11px;">v0.5.5</span>
+          </div>
+        </div>
+
+        <!-- COMPACT LEFT CORNER QUICK ACCESS (Zero clutter over floor!) -->
+        <div class="hideout-side-relics">
+          <button class="side-relic-pill" data-jump="maps">Astrolabium Map [M]</button>
+          <button class="side-relic-pill" data-jump="contracts">Listy Gończe [B]</button>
+          <button class="side-relic-pill" data-jump="inventory">Skrytka &amp; Kupiec [V]</button>
+        </div>
+
+        <!-- COMPACT RIGHT CORNER DUMMY CONTROLS -->
+        <div class="dummy-corner-dock">
+          <div class="dummy-mode-strip">
+            <button class="dummy-chip active">1 Cel</button>
+            <button class="dummy-chip">3 Cele (AoE)</button>
+            <button class="dummy-chip">Boss</button>
+            <button class="dummy-chip">Reset</button>
+          </div>
+        </div>
+
+        <!-- SCULPTED LIVING ARPG BOTTOM HUD: BLOOD ORB + IRON ALTAR + MANA ORB -->
+        <div class="arpg-bottom-hud">
+          <!-- LEFT: LIVING ANIMATED BLOOD ORB CRADLED IN FORGED IRON CLAWS -->
+          <div class="orb-socket">
+            <svg width="118" height="118" viewBox="0 0 120 120">
+              <defs>
+                <clipPath id="clipBloodOrb"><circle cx="60" cy="60" r="44"/></clipPath>
+                <radialGradient id="bloodDepth" cx="42%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#ff5e6c"/>
+                  <stop offset="52%" stop-color="#a61428"/>
+                  <stop offset="100%" stop-color="#38040c"/>
+                </radialGradient>
+                <linearGradient id="brassRim" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#fce094"/>
+                  <stop offset="50%" stop-color="#9c6c25"/>
+                  <stop offset="100%" stop-color="#452b0b"/>
+                </linearGradient>
+              </defs>
+              <!-- Dark glass chamber -->
+              <circle cx="60" cy="60" r="46" fill="#16070c" stroke="#000" stroke-width="4"/>
+              <!-- Living sloshing blood liquid -->
+              <g clip-path="url(#clipBloodOrb)">
+                <rect x="10" y="34" width="100" height="80" fill="url(#bloodDepth)"/>
+                <path d="M0 36 Q16 29 32 36 T64 36 T96 36 T128 36 T160 36 T192 36 L192 115 L0 115 Z" fill="#d92338" opacity="0.82" style="animation:liquidWaveA 2.8s linear infinite"/>
+                <path d="M0 40 Q16 46 32 40 T64 40 T96 40 T128 40 T160 40 T192 40 L192 115 L0 115 Z" fill="#820c1c" opacity="0.55" style="animation:liquidWaveB 3.9s linear infinite"/>
+                <!-- Rising blood bubbles -->
+                <circle cx="46" cy="78" r="3" fill="#ff9ca6" style="animation:riseBubble 2.6s ease-in infinite"/>
+                <circle cx="68" cy="84" r="2.2" fill="#ffd0d6" style="animation:riseBubble 3.2s ease-in 1.1s infinite"/>
+                <circle cx="56" cy="86" r="2.6" fill="#ff8a96" style="animation:riseBubble 2.2s ease-in 0.5s infinite"/>
+              </g>
+              <!-- Crystal glass reflection -->
+              <path d="M32 36 Q46 20 68 24 Q52 28 38 46 Z" fill="#fff" opacity="0.34"/>
+              <!-- Sculpted Gothic Iron & Brass Claw Frame -->
+              <circle cx="60" cy="60" r="46" fill="none" stroke="url(#brassRim)" stroke-width="5"/>
+              <path d="M12 60 L2 52 L16 44 M108 60 L118 52 L104 44 M60 12 L52 2 L60 8 L68 2 Z" fill="url(#brassRim)" stroke="#000" stroke-width="1.5"/>
+              <path d="M22 92 Q60 118 98 92 L90 102 Q60 116 30 102 Z" fill="#221a2d" stroke="url(#brassRim)" stroke-width="2"/>
+            </svg>
+            <span class="orb-label">322 / 322</span>
+          </div>
+
+          <!-- CENTER: COMPACT FORGED IRON ACTION ALTAR -->
+          <div class="altar-tray">
+            <div class="altar-action-row">
+              <!-- Active Tactical Relics -->
+              <button class="relic-skill-btn" title="Tarcza + Odrzut [SPACJA]">
+                <svg class="frame-ring" viewBox="0 0 60 60"><polygon points="30,2 58,16 58,44 30,58 2,44 2,16" fill="none" stroke="#f5d27a" stroke-width="2.5"/></svg>
+                <svg width="28" height="28" viewBox="0 0 32 32"><path d="M16 3 L27 8 L25 20 Q21 27 16 30 Q11 27 7 20 L5 8 Z" fill="#38bdf8" stroke="#000" stroke-width="2"/><path d="M16 7 L16 25 M10 14 L22 14" stroke="#fef08a" stroke-width="2.5"/></svg>
+                <span class="relic-keycap">SPACJA</span>
+              </button>
+
+              <button class="relic-skill-btn" title="Mikstura Życia [H]">
+                <svg class="frame-ring" viewBox="0 0 60 60"><polygon points="30,2 58,16 58,44 30,58 2,44 2,16" fill="none" stroke="#f24155" stroke-width="2.5"/></svg>
+                <svg width="26" height="26" viewBox="0 0 32 32"><rect x="12" y="3" width="8" height="5" fill="#d9c39b" stroke="#000" stroke-width="1.5"/><path d="M12 8 L20 8 L25 18 Q26 28 16 29 Q6 28 7 18 Z" fill="#b82534" stroke="#000" stroke-width="2"/><circle cx="13" cy="18" r="3" fill="#ff9ca6" opacity="0.65"/></svg>
+                <span class="relic-keycap">H</span>
+              </button>
+
+              <button class="relic-skill-btn" title="Przyspieszenie [Q]">
+                <svg class="frame-ring" viewBox="0 0 60 60"><polygon points="30,2 58,16 58,44 30,58 2,44 2,16" fill="none" stroke="#38bdf8" stroke-width="2.5"/></svg>
+                <svg width="26" height="26" viewBox="0 0 32 32"><path d="M18 2 L7 18 L15 18 L13 30 L25 14 L17 14 Z" fill="#67e8f9" stroke="#000" stroke-width="2"/></svg>
+                <span class="relic-keycap">Q</span>
+              </button>
+
+              <div class="altar-divider"></div>
+
+              <!-- 4 Spell Chain Reliquaries -->
+              <button class="relic-skill-btn" data-jump="spells" title="Łańcuch #1: Kula Ognia">
+                <svg class="frame-ring" viewBox="0 0 60 60"><polygon points="30,2 58,16 58,44 30,58 2,44 2,16" fill="none" stroke="#fb923c" stroke-width="2.5"/></svg>
+                <svg width="26" height="26" viewBox="0 0 32 32"><path d="M16 3 Q24 12 22 20 Q20 29 16 29 Q10 28 9 19 Q9 12 16 3 Z" fill="#f97316" stroke="#000" stroke-width="2"/><path d="M16 11 Q20 17 18 23 Q16 26 14 23 Q12 18 16 11 Z" fill="#fef08a"/></svg>
+                <span class="relic-keycap">L1</span>
+              </button>
+              <button class="relic-skill-btn" data-jump="spells" title="Łańcuch #2: Puste Gniazdo" style="opacity:0.65;">
+                <svg class="frame-ring" viewBox="0 0 60 60"><polygon points="30,2 58,16 58,44 30,58 2,44 2,16" fill="none" stroke="#6d6682" stroke-width="2"/></svg>
+                <span style="font-size:10px;color:var(--bone-dim)">PUSTE</span>
+                <span class="relic-keycap">L2</span>
+              </button>
+              <button class="relic-skill-btn" data-jump="spells" title="Łańcuch #3" style="opacity:0.42;">
+                <svg class="frame-ring" viewBox="0 0 60 60"><polygon points="30,2 58,16 58,44 30,58 2,44 2,16" fill="none" stroke="#474159" stroke-width="2"/></svg>
+                <span style="font-size:10px;color:var(--bone-dim)">P.3</span>
+              </button>
+              <button class="relic-skill-btn" data-jump="spells" title="Łańcuch #4" style="opacity:0.42;">
+                <svg class="frame-ring" viewBox="0 0 60 60"><polygon points="30,2 58,16 58,44 30,58 2,44 2,16" fill="none" stroke="#474159" stroke-width="2"/></svg>
+                <span style="font-size:10px;color:var(--bone-dim)">P.5</span>
+              </button>
+            </div>
+            <div class="xp-filigree-track"><div class="xp-filigree-fill"></div></div>
+          </div>
+
+          <!-- RIGHT: LIVING ANIMATED MANA ORB CRADLED IN FORGED IRON CLAWS -->
+          <div class="orb-socket">
+            <svg width="118" height="118" viewBox="0 0 120 120">
+              <defs>
+                <clipPath id="clipManaOrb"><circle cx="60" cy="60" r="44"/></clipPath>
+                <radialGradient id="manaDepth" cx="42%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#7dd3fc"/>
+                  <stop offset="52%" stop-color="#1c5cc4"/>
+                  <stop offset="100%" stop-color="#071538"/>
+                </radialGradient>
+              </defs>
+              <circle cx="60" cy="60" r="46" fill="#060d1f" stroke="#000" stroke-width="4"/>
+              <g clip-path="url(#clipManaOrb)">
+                <rect x="10" y="30" width="100" height="84" fill="url(#manaDepth)"/>
+                <path d="M0 32 Q16 26 32 32 T64 32 T96 32 T128 32 T160 32 T192 32 L192 115 L0 115 Z" fill="#38bdf8" opacity="0.78" style="animation:liquidWaveB 2.5s linear infinite"/>
+                <path d="M0 36 Q16 42 32 36 T64 36 T96 36 T128 36 T160 36 T192 36 L192 115 L0 115 Z" fill="#1e3a8a" opacity="0.58" style="animation:liquidWaveA 3.6s linear infinite"/>
+                <circle cx="52" cy="80" r="2.8" fill="#e0f2fe" style="animation:riseBubble 2.3s ease-in infinite"/>
+                <circle cx="72" cy="84" r="2.2" fill="#bae6fd" style="animation:riseBubble 3.0s ease-in 0.8s infinite"/>
+              </g>
+              <path d="M32 36 Q46 20 68 24 Q52 28 38 46 Z" fill="#fff" opacity="0.34"/>
+              <circle cx="60" cy="60" r="46" fill="none" stroke="url(#brassRim)" stroke-width="5"/>
+              <path d="M12 60 L2 52 L16 44 M108 60 L118 52 L104 44 M60 12 L52 2 L60 8 L68 2 Z" fill="url(#brassRim)" stroke="#000" stroke-width="1.5"/>
+              <path d="M22 92 Q60 118 98 92 L90 102 Q60 116 30 102 Z" fill="#221a2d" stroke="url(#brassRim)" stroke-width="2"/>
+            </svg>
+            <span class="orb-label">40 / 40</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 2: EKWIPUNEK + LIVING SVG POWER RELIC CARDS (ZERO DRY TEXT!)
+         ======================================================================= -->
+    <section class="view-section" id="view-inventory">
+      <div class="reliquary-shell">
+        <svg class="reliquary-svg-frame" viewBox="0 0 1200 760" preserveAspectRatio="none">
+          <polygon points="26,2 1174,2 1198,26 1198,734 1174,758 26,758 2,734 2,26" fill="none" stroke="#b88435" stroke-width="3"/>
+          <polygon points="34,10 1166,10 1190,34 1190,726 1166,750 34,750 10,726 10,34" fill="none" stroke="#4f3616" stroke-width="1.5"/>
+          <!-- Sculpted Corner Filigree Finials -->
+          <path d="M4,46 L4,26 L26,4 L46,4 M1154,4 L1174,4 L1196,26 L1196,46 M4,714 L4,734 L26,756 L46,756 M1154,756 L1174,756 L1196,734 L1196,714" fill="none" stroke="#f5d27a" stroke-width="4"/>
+        </svg>
+
+        <div class="reliquary-inner">
+          <div class="reliquary-header">
+            <h2 class="reliquary-title">RELIKWIARZ EKWIPUNKU &amp; MOCE PRZEDMIOTÓW</h2>
+            <span class="gold-medallion">5 674 ZŁOTA</span>
+          </div>
+
+          <div class="inv-sanctum-grid">
+            <!-- Left Cathedral Arch Paper-Doll -->
+            <div class="cathedral-paperdoll">
+              <div class="doll-columns">
+                <div class="doll-col">
+                  <div class="relic-gear-slot rarity-epic"><span>HEŁM</span><strong style="font-size:11px;">Korona</strong></div>
+                  <div class="relic-gear-slot rarity-legend"><span>BROŃ</span><strong style="font-size:11px;">Sztylety</strong></div>
+                  <div class="relic-gear-slot rarity-rare"><span>ZBROJA</span><strong style="font-size:11px;">Pancerz</strong></div>
+                  <div class="relic-gear-slot"><span>BUTY</span><strong style="font-size:11px;">Puste</strong></div>
+                </div>
+
+                <!-- Gothic Reliquary Arch behind Hero -->
+                <div class="hero-reliquary-arch">
+                  <svg width="180" height="260" viewBox="0 0 180 260">
+                    <path d="M18 250 L18 90 Q90 8 162 90 L162 250 Z" fill="rgba(184,132,53,0.08)" stroke="#b88435" stroke-width="2.5"/>
+                    <path d="M30 245 L30 96 Q90 26 150 96 L150 245 Z" fill="none" stroke="#5b3c14" stroke-width="1.5" stroke-dasharray="6 4"/>
+                    <!-- Flickering candles at arch base -->
+                    <circle cx="38" cy="212" r="16" fill="#f97316" opacity="0.22" style="animation:candleFlicker 1.8s infinite"/>
+                    <circle cx="142" cy="212" r="16" fill="#f97316" opacity="0.22" style="animation:candleFlicker 2.2s infinite"/>
+                    <rect x="34" y="218" width="8" height="24" fill="#d9c39b"/><rect x="138" y="218" width="8" height="24" fill="#d9c39b"/>
+                    <path d="M38 206 Q42 213 38 218 Q34 213 38 206 Z" fill="#fef08a"/>
+                    <path d="M142 206 Q146 213 142 218 Q138 213 142 206 Z" fill="#fef08a"/>
+                    <!-- Hero inside Arch -->
+                    <g transform="translate(54, 96)">
+                      <path d="M16 12 Q36 -4 56 12 L62 44 Q36 52 10 44 Z" fill="#165c32" stroke="#000" stroke-width="4"/>
+                      <circle cx="36" cy="27" r="15" fill="#f7e342" stroke="#000" stroke-width="3"/>
+                      <ellipse cx="30" cy="24" rx="4.5" ry="5" fill="#fff" stroke="#000" stroke-width="2"/>
+                      <ellipse cx="42" cy="24" rx="4.5" ry="5" fill="#fff" stroke="#000" stroke-width="2"/>
+                      <circle cx="31.5" cy="24" r="1.8" fill="#000"/><circle cx="43.5" cy="24" r="1.8" fill="#000"/>
+                      <path d="M31 33 Q36 37 41 33" fill="none" stroke="#000" stroke-width="2.2"/>
+                      <path d="M16 46 L56 46 L62 84 L10 84 Z" fill="#4f311b" stroke="#000" stroke-width="4"/>
+                      <rect x="18" y="84" width="14" height="22" fill="#3a2011" stroke="#000" stroke-width="3"/>
+                      <rect x="40" y="84" width="14" height="22" fill="#3a2011" stroke="#000" stroke-width="3"/>
+                    </g>
+                  </svg>
+                </div>
+
+                <div class="doll-col">
+                  <div class="relic-gear-slot rarity-rare"><span>AMULET</span><strong style="font-size:11px;">Znak</strong></div>
+                  <div class="relic-gear-slot" style="opacity:0.45;"><span>2. RĘKA</span><strong style="font-size:10px;">2R BROŃ</strong></div>
+                  <div class="relic-gear-slot rarity-epic"><span>PIERŚCIEŃ</span><strong style="font-size:11px;">Tadka</strong></div>
+                  <div class="relic-gear-slot"><span>PIERŚCIEŃ II</span><strong style="font-size:11px;">Pusty</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: NEW NON-TEXT ITEM POWER CARDS (SVG Plaques + Color-Coded Keyword Combos!) -->
+            <div>
+              <div style="margin-bottom:12px;font-size:13px;letter-spacing:0.08em;color:var(--brass-hi);">
+                KONIEC „PUSTYCH CYFEREK” — KAŻDY RZADKI+ PRZEDMIOT MA WIZUALNĄ KARTĘ MOCY Z TŁEM SVG I SŁOWAMI KLUCZOWYMI:
+              </div>
+              <div class="item-power-showcase">
+                <!-- Relic Card 1: Frost Nova Every 3rd Hit -->
+                <div class="relic-item-card" style="--card-col:#38bdf8;">
+                  <svg class="relic-card-border" viewBox="0 0 400 240" preserveAspectRatio="none">
+                    <polygon points="16,2 384,2 398,16 398,224 384,238 16,238 2,224 2,16" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+                  </svg>
+                  <div class="relic-item-top">
+                    <svg width="46" height="46" viewBox="0 0 48 48"><polygon points="24,2 46,24 24,46 2,24" fill="#0d1e33" stroke="#38bdf8" stroke-width="2"/><path d="M24 8 L24 40 M8 24 L40 24 M13 13 L35 35 M35 13 L13 35" stroke="#bae6fd" stroke-width="2.5"/></svg>
+                    <div>
+                      <h3 class="relic-item-name">Mroźne Kły Nadarzyna</h3>
+                      <div class="relic-item-sub">EPICKIE SZTYLETY • MOC ZMIENIAJĄCA BUILD</div>
+                    </div>
+                  </div>
+
+                  <!-- SVG-BACKED KEYWORD MECHANIC PLAQUE -->
+                  <div class="mechanic-plaque">
+                    <svg class="mechanic-plaque-bg" viewBox="0 0 360 90" preserveAspectRatio="none">
+                      <path d="M0 45 L40 15 L80 45 L120 10 L160 45 L200 18 L240 45 L280 12 L320 45 L360 20 L360 90 L0 90 Z" fill="#38bdf8"/>
+                    </svg>
+                    <div class="mechanic-trigger-row">
+                      <span class="kw-chip" style="--kw-col:#f5d27a;--kw-bg:rgba(245,210,122,0.22);">CO 3. CIOS</span>
+                      <span class="kw-arrow">→</span>
+                      <span class="kw-chip" style="--kw-col:#38bdf8;--kw-bg:rgba(56,189,248,0.28);">LODOWA NOWA 360°</span>
+                      <span class="kw-arrow">+</span>
+                      <span class="kw-chip" style="--kw-col:#a5f3fc;--kw-bg:rgba(165,243,252,0.22);">ZAMROŻENIE</span>
+                    </div>
+                    <div class="mechanic-visual-desc">
+                      Wypuszczasz pierścień lodu na <b>165px</b>. Trafienie <b>ZAMROŻONYCH</b> celów odpala reakcję <b>KRUSZENIE MROZU</b>!
+                    </div>
+                  </div>
+
+                  <div class="stat-emblem-row">
+                    <span class="stat-emblem">ATAK +34</span>
+                    <span class="stat-emblem">KRYTYK +11%</span>
+                    <span class="stat-emblem" style="color:#67e8f9;">SYNERGIA BUILDÓW</span>
+                  </div>
+                </div>
+
+                <!-- Relic Card 2: Crit Chain Lightning -->
+                <div class="relic-item-card" style="--card-col:#fb923c;">
+                  <svg class="relic-card-border" viewBox="0 0 400 240" preserveAspectRatio="none">
+                    <polygon points="16,2 384,2 398,16 398,224 384,238 16,238 2,224 2,16" fill="none" stroke="#fb923c" stroke-width="2.5"/>
+                  </svg>
+                  <div class="relic-item-top">
+                    <svg width="46" height="46" viewBox="0 0 48 48"><polygon points="24,2 46,24 24,46 2,24" fill="#2e1209" stroke="#fb923c" stroke-width="2"/><path d="M27 6 L13 26 L23 26 L19 42 L35 21 L25 21 Z" fill="#fef08a" stroke="#f97316" stroke-width="1.5"/></svg>
+                    <div>
+                      <h3 class="relic-item-name">Sygnet Burzy Tadka</h3>
+                      <div class="relic-item-sub">LEGENDARNY PIERŚCIEŃ • EFEKT REAKCJI</div>
+                    </div>
+                  </div>
+
+                  <div class="mechanic-plaque">
+                    <svg class="mechanic-plaque-bg" viewBox="0 0 360 90" preserveAspectRatio="none">
+                      <polyline points="0,70 55,20 90,55 160,12 210,58 290,14 360,62" fill="none" stroke="#fb923c" stroke-width="12"/>
+                    </svg>
+                    <div class="mechanic-trigger-row">
+                      <span class="kw-chip" style="--kw-col:#fb7185;--kw-bg:rgba(251,113,133,0.28);">CIOS KRYTYCZNY</span>
+                      <span class="kw-arrow">→</span>
+                      <span class="kw-chip" style="--kw-col:#fde047;--kw-bg:rgba(253,224,71,0.24);">ŁAŃCUCH PIORUNÓW ×4</span>
+                    </div>
+                    <div class="mechanic-visual-desc">
+                      Przeskakuje między <b>4 wrogami</b>, nakładając <b>PORAŻENIE (+25% DMG)</b>. Z <b>KRWAWIENIEM</b> tworzy <b>BURZĘ KRWI</b>!
+                    </div>
+                  </div>
+
+                  <div class="stat-emblem-row">
+                    <span class="stat-emblem">KRYTYK +14%</span>
+                    <span class="stat-emblem">SZYBSZE CZARY -8%</span>
+                    <span class="stat-emblem" style="color:#fdba74;">UNIKATOWY PROG</span>
+                  </div>
+                </div>
+
+                <!-- Relic Card 3: Shield Bash Fire Wave -->
+                <div class="relic-item-card" style="--card-col:#f43f5e;">
+                  <svg class="relic-card-border" viewBox="0 0 400 240" preserveAspectRatio="none">
+                    <polygon points="16,2 384,2 398,16 398,224 384,238 16,238 2,224 2,16" fill="none" stroke="#f43f5e" stroke-width="2.5"/>
+                  </svg>
+                  <div class="relic-item-top">
+                    <svg width="46" height="46" viewBox="0 0 48 48"><polygon points="24,2 46,24 24,46 2,24" fill="#2e0914" stroke="#f43f5e" stroke-width="2"/><path d="M24 8 L36 14 L34 28 Q29 36 24 40 Q19 36 14 28 L12 14 Z" fill="#f43f5e" stroke="#fef08a" stroke-width="1.5"/></svg>
+                    <div>
+                      <h3 class="relic-item-name">Puklerz Ognia Kuźni</h3>
+                      <div class="relic-item-sub">RZADKA ZBROJA • AKTYWACJA TARCZĄ</div>
+                    </div>
+                  </div>
+                  <div class="mechanic-plaque">
+                    <svg class="mechanic-plaque-bg" viewBox="0 0 360 90" preserveAspectRatio="none">
+                      <circle cx="180" cy="45" r="72" fill="none" stroke="#f43f5e" stroke-width="14"/>
+                    </svg>
+                    <div class="mechanic-trigger-row">
+                      <span class="kw-chip" style="--kw-col:#f5d27a;--kw-bg:rgba(245,210,122,0.22);">UŻYCIE TARCZY</span>
+                      <span class="kw-arrow">→</span>
+                      <span class="kw-chip" style="--kw-col:#fb923c;--kw-bg:rgba(251,146,60,0.3);">FALA OGNIA 360°</span>
+                    </div>
+                    <div class="mechanic-visual-desc">
+                      Odrzucenie wrogów <b>[SPACJĄ]</b> podpala wszystkich wokół i odnawia <b>+15% Bariery</b> za każdego trafionego!
+                    </div>
+                  </div>
+                  <div class="stat-emblem-row">
+                    <span class="stat-emblem">ŻYCIE +68</span>
+                    <span class="stat-emblem">PANCERZ +9%</span>
+                  </div>
+                </div>
+
+                <!-- Relic Card 4: Corpse Explosion -->
+                <div class="relic-item-card" style="--card-col:#c084fc;">
+                  <svg class="relic-card-border" viewBox="0 0 400 240" preserveAspectRatio="none">
+                    <polygon points="16,2 384,2 398,16 398,224 384,238 16,238 2,224 2,16" fill="none" stroke="#c084fc" stroke-width="2.5"/>
+                  </svg>
+                  <div class="relic-item-top">
+                    <svg width="46" height="46" viewBox="0 0 48 48"><polygon points="24,2 46,24 24,46 2,24" fill="#210d33" stroke="#c084fc" stroke-width="2"/><circle cx="24" cy="24" r="11" fill="#c084fc"/><circle cx="24" cy="24" r="5" fill="#fff"/></svg>
+                    <div>
+                      <h3 class="relic-item-name">Korona Denata</h3>
+                      <div class="relic-item-sub">EPICKI HEŁM • REAKCJA ŁAŃCUCHOWA</div>
+                    </div>
+                  </div>
+                  <div class="mechanic-plaque">
+                    <svg class="mechanic-plaque-bg" viewBox="0 0 360 90" preserveAspectRatio="none">
+                      <circle cx="90" cy="45" r="36" fill="#c084fc"/><circle cx="260" cy="45" r="44" fill="#c084fc"/>
+                    </svg>
+                    <div class="mechanic-trigger-row">
+                      <span class="kw-chip" style="--kw-col:#c084fc;--kw-bg:rgba(192,132,252,0.28);">ZABITY WRÓG</span>
+                      <span class="kw-arrow">→</span>
+                      <span class="kw-chip" style="--kw-col:#f43f5e;--kw-bg:rgba(244,63,94,0.28);">WYBUCH ZWŁOK 30% HP</span>
+                    </div>
+                    <div class="mechanic-visual-desc">
+                      Wrogowie ginący z <b>PODPALENIEM</b> lub <b>TRUCIZNĄ</b> eksplodują, czyszcząc całe paczki naraz!
+                    </div>
+                  </div>
+                  <div class="stat-emblem-row">
+                    <span class="stat-emblem">MOC ZAKLĘĆ +26</span>
+                    <span class="stat-emblem">ŻYCIE +42</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 3: LIVING SPELL CHAINS (Flowing Animated SVG Plasma Conduits!)
+         ======================================================================= -->
+    <section class="view-section" id="view-spells">
+      <div class="reliquary-shell">
+        <svg class="reliquary-svg-frame" viewBox="0 0 1200 620" preserveAspectRatio="none">
+          <polygon points="26,2 1174,2 1198,26 1198,594 1174,618 26,618 2,594 2,26" fill="none" stroke="#b88435" stroke-width="3"/>
+          <path d="M4,46 L4,26 L26,4 L46,4 M1154,4 L1174,4 L1196,26 L1196,46 M4,574 L4,594 L26,616 L46,616 M1154,616 L1174,616 L1196,594 L1196,574" fill="none" stroke="#f5d27a" stroke-width="4"/>
+        </svg>
+        <div class="reliquary-inner">
+          <div class="reliquary-header">
+            <h2 class="reliquary-title">ŁAŃCUCHY ZAKLĘĆ — ŻYWE ŻYŁY ENERGII</h2>
+            <span class="gold-medallion">AKTYWNE: 1 • WSPARCIA: 2</span>
+          </div>
+
+          <div class="living-chains-stack">
+            <!-- Active Chain #1 with animated flowing SVG veins -->
+            <div class="living-chain-altar">
+              <div class="chain-sockets-svg-row">
+                <div class="forged-gem-node" style="--node-col:#fb923c;">
+                  <svg width="86" height="86" viewBox="0 0 90 90">
+                    <circle cx="45" cy="45" r="40" fill="#1e0d08" stroke="#f5d27a" stroke-width="3.5"/>
+                    <circle cx="45" cy="45" r="32" fill="none" stroke="#fb923c" stroke-width="2" stroke-dasharray="6 4" style="transform-origin:45px 45px;animation:spinSlow 12s linear infinite"/>
+                    <path d="M45 16 Q62 36 58 54 Q52 72 45 72 Q32 70 30 51 Q30 34 45 16 Z" fill="#f97316"/>
+                    <path d="M45 32 Q53 45 50 58 Q45 64 40 57 Q37 47 45 32 Z" fill="#fef08a"/>
+                  </svg>
+                  <strong>KULA OGNIA [T2]</strong>
+                </div>
+
+                <div class="energy-conduit-wrap">
+                  <svg width="100%" height="32" viewBox="0 0 180 32" preserveAspectRatio="none">
+                    <path d="M0 16 Q45 6 90 16 T180 16" fill="none" stroke="#451a03" stroke-width="10"/>
+                    <path d="M0 16 Q45 6 90 16 T180 16" fill="none" stroke="#fb923c" stroke-width="4"/>
+                    <path class="energy-flow-path" d="M0 16 Q45 6 90 16 T180 16" fill="none" stroke="#fef08a" stroke-width="3"/>
+                  </svg>
+                </div>
+
+                <div class="forged-gem-node" style="--node-col:#facc15;">
+                  <svg width="74" height="74" viewBox="0 0 80 80">
+                    <polygon points="40,4 76,40 40,76 4,40" fill="#211808" stroke="#facc15" stroke-width="3"/>
+                    <polygon points="40,16 64,40 40,64 16,40" fill="#eab308" opacity="0.88"/>
+                    <polygon points="40,24 54,40 40,54 26,40" fill="#fef08a"/>
+                  </svg>
+                  <strong>SZYBKIE CIOSY (-22% CD)</strong>
+                </div>
+
+                <div class="energy-conduit-wrap">
+                  <svg width="100%" height="32" viewBox="0 0 180 32" preserveAspectRatio="none">
+                    <path d="M0 16 Q45 26 90 16 T180 16" fill="none" stroke="#0c2640" stroke-width="10"/>
+                    <path d="M0 16 Q45 26 90 16 T180 16" fill="none" stroke="#38bdf8" stroke-width="4"/>
+                    <path class="energy-flow-path" d="M0 16 Q45 26 90 16 T180 16" fill="none" stroke="#e0f2fe" stroke-width="3"/>
+                  </svg>
+                </div>
+
+                <div class="forged-gem-node" style="--node-col:#38bdf8;">
+                  <svg width="74" height="74" viewBox="0 0 80 80">
+                    <polygon points="40,4 76,40 40,76 4,40" fill="#081b2e" stroke="#38bdf8" stroke-width="3"/>
+                    <polygon points="40,16 64,40 40,64 16,40" fill="#0284c7"/>
+                    <polygon points="40,24 54,40 40,54 26,40" fill="#bae6fd"/>
+                  </svg>
+                  <strong>POTRÓJNA SALWA (+2)</strong>
+                </div>
+
+                <div class="energy-conduit-wrap">
+                  <svg width="100%" height="32" viewBox="0 0 180 32" preserveAspectRatio="none">
+                    <line x1="0" y1="16" x2="180" y2="16" stroke="#2d263b" stroke-width="4" stroke-dasharray="6 6"/>
+                  </svg>
+                </div>
+
+                <div class="forged-gem-node" style="--node-col:#94a3b8;opacity:0.7;">
+                  <svg width="74" height="74" viewBox="0 0 80 80">
+                    <polygon points="40,4 76,40 40,76 4,40" fill="#100d17" stroke="#574e6b" stroke-width="2.5"/>
+                    <circle cx="40" cy="40" r="10" fill="none" stroke="#574e6b" stroke-width="2"/>
+                  </svg>
+                  <strong>WOLNE GNIAZDO</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Locked Chain #3 wrapped in Forged Iron Chains + Padlock SVG -->
+            <div class="living-chain-altar locked">
+              <div style="display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 0;">
+                <svg width="160" height="24" viewBox="0 0 160 24">
+                  <g fill="none" stroke="#64748b" stroke-width="3.5">
+                    <rect x="4" y="6" width="24" height="12" rx="6"/><rect x="22" y="6" width="24" height="12" rx="6"/>
+                    <rect x="40" y="6" width="24" height="12" rx="6"/><rect x="58" y="6" width="24" height="12" rx="6"/>
+                    <rect x="76" y="6" width="24" height="12" rx="6"/><rect x="94" y="6" width="24" height="12" rx="6"/>
+                    <rect x="112" y="6" width="24" height="12" rx="6"/><rect x="130" y="6" width="24" height="12" rx="6"/>
+                  </g>
+                </svg>
+                <span class="kw-chip" style="--kw-col:#f5d27a;--kw-bg:rgba(245,210,122,0.16);font-size:13px;padding:6px 16px;">ŁAŃCUCH #3 • ODBLOKOWANY NA POZ. 3</span>
+                <svg width="160" height="24" viewBox="0 0 160 24">
+                  <g fill="none" stroke="#64748b" stroke-width="3.5">
+                    <rect x="4" y="6" width="24" height="12" rx="6"/><rect x="22" y="6" width="24" height="12" rx="6"/>
+                    <rect x="40" y="6" width="24" height="12" rx="6"/><rect x="58" y="6" width="24" height="12" rx="6"/>
+                    <rect x="76" y="6" width="24" height="12" rx="6"/><rect x="94" y="6" width="24" height="12" rx="6"/>
+                    <rect x="112" y="6" width="24" height="12" rx="6"/><rect x="130" y="6" width="24" height="12" rx="6"/>
+                  </g>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 4: ROTATING CELESTIAL ASTROLABE MAP DEVICE
+         ======================================================================= -->
+    <section class="view-section" id="view-maps">
+      <div class="reliquary-shell">
+        <svg class="reliquary-svg-frame" viewBox="0 0 1200 660" preserveAspectRatio="none">
+          <polygon points="26,2 1174,2 1198,26 1198,634 1174,658 26,658 2,634 2,26" fill="none" stroke="#b88435" stroke-width="3"/>
+          <path d="M4,46 L4,26 L26,4 L46,4 M1154,4 L1174,4 L1196,26 L1196,46 M4,614 L4,634 L26,656 L46,656 M1154,656 L1174,656 L1196,634 L1196,614" fill="none" stroke="#f5d27a" stroke-width="4"/>
+        </svg>
+
+        <div class="reliquary-inner">
+          <div class="reliquary-header">
+            <h2 class="reliquary-title">ASTROLABIUM PORTALI — URZĄDZENIE DO MAP</h2>
+            <span class="gold-medallion">5 674 ZŁOTA</span>
+          </div>
+
+          <div class="astrolabe-layout">
+            <!-- Rotating Brass Celestial Astrolabe with Live Portal Vortex -->
+            <div class="astrolabe-stage">
+              <svg width="390" height="390" viewBox="0 0 400 400">
+                <defs>
+                  <radialGradient id="astroCore" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+                    <stop offset="35%" id="astroStopMid" stop-color="#facc15" stop-opacity="0.85"/>
+                    <stop offset="75%" id="astroStopOuter" stop-color="#b45309" stop-opacity="0.35"/>
+                    <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <!-- Outer Rotating Brass Ring -->
+                <g class="ring-cw">
+                  <circle cx="200" cy="200" r="186" fill="none" stroke="#b88435" stroke-width="4"/>
+                  <circle cx="200" cy="200" r="172" fill="none" stroke="#5b3c14" stroke-width="2" stroke-dasharray="14 8"/>
+                  <polygon points="200,6 208,24 192,24" fill="#f5d27a"/>
+                  <polygon points="200,394 208,376 192,376" fill="#f5d27a"/>
+                  <polygon points="6,200 24,192 24,208" fill="#f5d27a"/>
+                  <polygon points="394,200 376,192 376,208" fill="#f5d27a"/>
+                </g>
+                <!-- Middle Counter-Rotating Runic Ring -->
+                <g class="ring-ccw">
+                  <circle cx="200" cy="200" r="144" fill="none" id="astroMidRing" stroke="#facc15" stroke-width="3" stroke-dasharray="28 14"/>
+                  <circle cx="200" cy="56" r="8" fill="#f5d27a" stroke="#000" stroke-width="2"/>
+                  <circle cx="200" cy="344" r="8" fill="#f5d27a" stroke="#000" stroke-width="2"/>
+                  <circle cx="56" cy="200" r="8" fill="#f5d27a" stroke="#000" stroke-width="2"/>
+                  <circle cx="344" cy="200" r="8" fill="#f5d27a" stroke="#000" stroke-width="2"/>
+                </g>
+                <!-- Inner Fast Swirling Portal Vortex -->
+                <circle cx="200" cy="200" r="118" fill="url(#astroCore)"/>
+                <g class="ring-fast">
+                  <path d="M200 98 A102 102 0 0 1 302 200" fill="none" stroke="#fff" stroke-width="3.5" opacity="0.7" stroke-linecap="round"/>
+                  <path d="M200 302 A102 102 0 0 1 98 200" fill="none" stroke="#fff" stroke-width="3.5" opacity="0.7" stroke-linecap="round"/>
+                  <path d="M200 132 A68 68 0 0 1 268 200" fill="none" stroke="#fef08a" stroke-width="2.5" opacity="0.85" stroke-linecap="round"/>
+                </g>
+                <text x="200" y="194" text-anchor="middle" fill="#fff" font-family="Cinzel Decorative" font-size="16" font-weight="900" style="text-shadow:0 2px 6px #000;">KATEDRA CIENIA</text>
+                <text x="200" y="216" text-anchor="middle" fill="#fef08a" font-family="Cinzel" font-size="12" font-weight="700" id="astroRarLabel">RZADKA • 4 MODY • +35% ŁUP</text>
+              </svg>
+            </div>
+
+            <!-- Right Controls: Swaying War-Banners + Interactive Rarity Sigils -->
+            <div>
+              <div class="war-banners-row">
+                <button class="war-banner" style="--b-hi:#1f4d35;--b-lo:#0c2217;--b-glow:rgba(74,222,128,0.5);">
+                  <strong>NORMALNY</strong>
+                  <span>Zbalansowana próba</span>
+                </button>
+                <button class="war-banner" style="--b-hi:#7a5315;--b-lo:#362207;--b-glow:rgba(250,204,21,0.5);">
+                  <strong>TRUDNY</strong>
+                  <span>+35% Łup &amp; Elity</span>
+                </button>
+                <button class="war-banner active" style="--b-hi:#7d1320;--b-lo:#33050b;--b-glow:rgba(244,63,94,0.65);">
+                  <strong>KOSZMAR</strong>
+                  <span>+85% Łup • Brutal</span>
+                </button>
+              </div>
+
+              <div class="rarity-sigils">
+                <button class="rarity-sigil-btn" style="--rcol:#cbd5e1;" data-astro-col="#cbd5e1" data-astro-outer="#475569" data-astro-txt="ZWYKŁA • 0 MODÓW • +0% ŁUP">
+                  <strong>ZWYKŁA</strong><small>0 modów</small>
+                </button>
+                <button class="rarity-sigil-btn" style="--rcol:#38bdf8;" data-astro-col="#38bdf8" data-astro-outer="#1d4ed8" data-astro-txt="MAGICZNA • 2 MODY • +15% ŁUP">
+                  <strong>MAGICZNA</strong><small>2 mody • 35g</small>
+                </button>
+                <button class="rarity-sigil-btn active" style="--rcol:#facc15;" data-astro-col="#facc15" data-astro-outer="#b45309" data-astro-txt="RZADKA • 4 MODY • +35% ŁUP">
+                  <strong>RZADKA</strong><small>4 mody • 85g</small>
+                </button>
+                <button class="rarity-sigil-btn" style="--rcol:#f43f5e;" data-astro-col="#f43f5e" data-astro-outer="#881337" data-astro-txt="PRZEKLĘTA • 5 MODÓW • +60% ŁUP">
+                  <strong>PRZEKLĘTA</strong><small>5 modów • 160g</small>
+                </button>
+              </div>
+
+              <div class="mechanic-plaque" style="margin-bottom:16px;--card-col:#facc15;">
+                <div class="mechanic-trigger-row">
+                  <span class="kw-chip" style="--kw-col:#fb923c;--kw-bg:rgba(251,146,60,0.28);">DESZCZ METEORÓW</span>
+                  <span class="kw-chip" style="--kw-col:#4ade80;--kw-bg:rgba(74,222,128,0.24);">SZCZELINY KWASU</span>
+                  <span class="kw-chip" style="--kw-col:#facc15;--kw-bg:rgba(250,204,21,0.24);">GORĄCZKA ZŁOTA</span>
+                  <span class="kw-chip" style="--kw-col:#c084fc;--kw-bg:rgba(192,132,252,0.24);">PIECZĘĆ KLEJNOTÓW</span>
+                </div>
+                <div class="mechanic-visual-desc">
+                  Wszystkie mapy otwierasz <b>WYŁĄCZNIE Z KRYJÓWKI</b> — wejdź w wirujący portal na środku sali, aby rozpocząć!
+                </div>
+              </div>
+
+              <button class="cta-forged" data-jump="hideout">OTWÓRZ PORTAL W KRYJÓWCE!</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         VIEW 5: ILLUSTRATED BOUNTY CONTRACT BOARD (Oak + Wax-Sealed Scrolls!)
+         ======================================================================= -->
+    <section class="view-section" id="view-contracts">
+      <div class="reliquary-shell">
+        <svg class="reliquary-svg-frame" viewBox="0 0 1200 580" preserveAspectRatio="none">
+          <polygon points="26,2 1174,2 1198,26 1198,554 1174,578 26,578 2,554 2,26" fill="none" stroke="#b88435" stroke-width="3"/>
+        </svg>
+        <div class="reliquary-inner">
+          <div class="reliquary-header">
+            <h2 class="reliquary-title">TABLICA LISTÓW GOŃCZYCH ZAKONU</h2>
+            <span class="gold-medallion">TROFEA BOSSÓW: 3 / 5</span>
+          </div>
+
+          <div class="oak-board">
+            <div class="bounty-scrolls-grid">
+              <!-- Contract 1: Ready to Claim with Wax Seal -->
+              <div class="parchment-contract">
+                <span class="iron-nail"></span>
+                <div class="contract-crest">
+                  <svg width="42" height="42" viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="#3a0d12" stroke="#7c181d" stroke-width="2"/><path d="M22 8 Q30 18 28 28 Q24 36 22 36 Q16 34 15 26 Q15 18 22 8 Z" fill="#f97316"/></svg>
+                  <div>
+                    <h3>Rzeźnik Reakcji</h3>
+                    <small style="font-weight:700;color:#7c181d;">UKOŃCZONO • 12 / 12</small>
+                  </div>
+                </div>
+                <div style="font-family:var(--font-body);font-size:15px;font-weight:700;">
+                  Wywołaj <b>12 Reakcji Żywiołów</b> (Kruszenie Mrozu, Rozbłysk Piekieł, Burza Krwi).
+                </div>
+                <div class="contract-ink-bar"><div class="contract-ink-fill" style="width:100%;"></div></div>
+                <div style="font-size:12px;font-weight:900;color:#5c2d0c;">NAGRODA: +240 ZŁOTA + 1 KLEJNOT</div>
+                <button class="wax-stamp-btn">ODBIERZ NAGRODĘ (PIECZĘĆ)</button>
+              </div>
+
+              <!-- Contract 2: In Progress -->
+              <div class="parchment-contract">
+                <span class="iron-nail"></span>
+                <div class="contract-crest">
+                  <svg width="42" height="42" viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="#1c1428" stroke="#5b3c14" stroke-width="2"/><circle cx="22" cy="20" r="9" fill="#e6d2aa"/><circle cx="19" cy="19" r="2" fill="#000"/><circle cx="25" cy="19" r="2" fill="#000"/></svg>
+                  <div>
+                    <h3>Łowca Elit</h3>
+                    <small style="font-weight:700;color:#523824;">POSTĘP • 4 / 8</small>
+                  </div>
+                </div>
+                <div style="font-family:var(--font-body);font-size:15px;font-weight:700;">
+                  Zgładź <b>8 Czempionów</b> na mapie z minimum <b>2 modyfikatorami</b>.
+                </div>
+                <div class="contract-ink-bar"><div class="contract-ink-fill" style="width:50%;"></div></div>
+                <div style="font-size:12px;font-weight:900;color:#5c2d0c;">NAGRODA: +320 ZŁOTA + RZADKI ŁUP</div>
+              </div>
+
+              <!-- Contract 3: Boss Bounty -->
+              <div class="parchment-contract">
+                <span class="iron-nail"></span>
+                <div class="contract-crest">
+                  <svg width="42" height="42" viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="#1c1428" stroke="#5b3c14" stroke-width="2"/><path d="M12 28 L14 14 L22 21 L30 14 L32 28 Z" fill="#f5d27a"/></svg>
+                  <div>
+                    <h3>Bezbłędny Marsz</h3>
+                    <small style="font-weight:700;color:#523824;">POSTĘP • 0 / 1</small>
+                  </div>
+                </div>
+                <div style="font-family:var(--font-body);font-size:15px;font-weight:700;">
+                  Ukończ mapę <b>Przeklętą</b> bez utraty ani jednego Portalu.
+                </div>
+                <div class="contract-ink-bar"><div class="contract-ink-fill" style="width:8%;"></div></div>
+                <div style="font-size:12px;font-weight:900;color:#5c2d0c;">NAGRODA: +500 ZŁOTA + 2 KLEJNOTY</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // Spawn living golden embers in the Hideout stage
+    const embersEl = document.getElementById("embers-layer");
+    for (let i = 0; i < 24; i++) {
+      const dot = document.createElement("span");
+      dot.className = "ember-dot";
+      dot.style.left = (8 + (i * 3.8) % 86) + "%";
+      dot.style.bottom = (8 + (i * 11) % 34) + "%";
+      dot.style.setProperty("--dur", (3.2 + (i % 5) * 0.9) + "s");
+      dot.style.setProperty("--del", ((i * 0.43) % 4) + "s");
+      dot.style.setProperty("--ex", ((i % 2 === 0 ? 1 : -1) * (10 + (i % 18))) + "px");
+      embersEl.appendChild(dot);
+    }
+
+    function openView(id) {
+      document.querySelectorAll(".view-section").forEach((s) => s.classList.toggle("active", s.id === "view-" + id));
+      document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === id));
+    }
+
+    document.querySelectorAll("[data-view]").forEach((b) => {
+      b.addEventListener("click", () => openView(b.dataset.view));
+    });
+    document.querySelectorAll("[data-jump]").forEach((b) => {
+      b.addEventListener("click", () => openView(b.dataset.jump));
+    });
+
+    // Interactive War-Banners
+    document.querySelectorAll(".war-banner").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".war-banner").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+      });
+    });
+
+    // Interactive Astrolabe Rarity Sigils (physically recolors swirling vortex & rings!)
+    document.querySelectorAll(".rarity-sigil-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".rarity-sigil-btn").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        document.getElementById("astroStopMid").setAttribute("stop-color", b.dataset.astroCol);
+        document.getElementById("astroStopOuter").setAttribute("stop-color", b.dataset.astroOuter);
+        document.getElementById("astroMidRing").setAttribute("stroke", b.dataset.astroCol);
+        document.getElementById("astroRarLabel").textContent = b.dataset.astroTxt;
+      });
+    });
+
+    // Interactive Dummy Chips
+    document.querySelectorAll(".dummy-mode-strip .dummy-chip").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".dummy-mode-strip .dummy-chip").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+      });
+    });
+  </script>
+</body>
+</html>

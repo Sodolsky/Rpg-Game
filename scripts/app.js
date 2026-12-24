@@ -3499,13 +3499,19 @@ function ProgressBar() {
   this.xp = 1000;
   this.basexp = 0;
   this.przelicznik = Math.floor(this.xp / 100);
+  this.pendingXp = 0;
+  this.grantXp = function (amount) {
+    const val = Math.max(0, Math.round(Number(amount) || 0));
+    if (val <= 0) return;
+    this.pendingXp = (this.pendingXp || 0) + val;
+  };
   this.move = function (xp, przelicznik, basexp) {
     if (i == 0) {
       i = 1;
       var width;
       width = 1;
       this.gainedxp = false;
-      var id = setInterval(frame, 500);
+      var id = setInterval(frame, 250);
       function frame() {
         if (bar.gainedxp) {
           let rand = generateRandomNumber(6, 8);
@@ -3516,6 +3522,13 @@ function ProgressBar() {
           bar.basexp = basexp;
           save();
           bar.gainedxp = false;
+        }
+        if (bar.pendingXp > 0) {
+          const xpMultiplier =
+            (astrologyTree?.modifiers.xpMultiplier ?? 1) * (1 + (equipmentAffixes().expBonus || 0));
+          basexp += Math.max(1, Math.floor(bar.pendingXp * xpMultiplier));
+          bar.pendingXp = 0;
+          bar.basexp = basexp;
         }
         percentage = Math.floor(basexp / przelicznik);
         width = percentage;
@@ -7239,6 +7252,7 @@ window.encounterManager = new EncounterManager();
 
 window.addEventListener("keydown", (e) => {
   if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+  if (window.poeAutobattler?.handleKeydown?.(e)) return;
 
   if (e.key === "Tab") {
     e.preventDefault();
@@ -9984,3 +9998,72 @@ class DevTools {
 }
 
 window.devTools = new DevTools();
+
+window.RPG_GAME_BRIDGE = {
+  get gracz() { return gracz; },
+  get gold() { return gold; },
+  get stage() { return stage; },
+  set stage(val) { stage = val; },
+  get level() { return level; },
+  get freepoints() { return freepoints; },
+  set freepoints(val) { freepoints = val; },
+  get bar() { return bar; },
+  get wearingarray() { return wearingarray; },
+  get inventoryarray() { return inventoryarray; },
+  get playerPotionBelt() { return playerPotionBelt; },
+  get Healpot() { return Healpot; },
+  get astrologyTree() { return astrologyTree; },
+  get Spell() { return typeof Spell !== "undefined" ? Spell : null; },
+  get shop() { return typeof sklep !== "undefined" ? sklep : null; },
+  get blacksmithModal() { return window.blacksmithModal || null; },
+  get Dialog() { return typeof Dialog !== "undefined" ? Dialog : null; },
+  get ConsumablePotion() { return ConsumablePotion; },
+  itemClasses: {
+    Miecz,
+    Staff,
+    Chestplate,
+    Ring,
+    Gauntlet,
+    Shield,
+    KoronaWladcy: typeof KoronaWladcy !== "undefined" ? KoronaWladcy : null,
+    EgidaIgnisa: typeof EgidaIgnisa !== "undefined" ? EgidaIgnisa : null,
+    SzczypceIgnisa: typeof SzczypceIgnisa !== "undefined" ? SzczypceIgnisa : null,
+    OstrzeZgladzonedoKrola: typeof OstrzeZgladzonedoKrola !== "undefined" ? OstrzeZgladzonedoKrola : null,
+    SerceWulkanu: typeof SerceWulkanu !== "undefined" ? SerceWulkanu : null,
+    PlaszczPustki: typeof PlaszczPustki !== "undefined" ? PlaszczPustki : null,
+    ReplikatorAtomowy: typeof ReplikatorAtomowy !== "undefined" ? ReplikatorAtomowy : null
+  },
+  equipmentAffixes: () => equipmentAffixes(),
+  liczmaxhp: () => liczmaxhp(),
+  updatenumbers: () => updatenumbers(),
+  updateManaDisplay: () => updateManaDisplay(),
+  checkforpoint: () => checkforpoint(),
+  updatelevel: () => typeof updatelevel === "function" && updatelevel(),
+  updatestage: () => typeof updatestage === "function" && updatestage(),
+  save: () => save(),
+  unlockBlacksmith: () => unlockBlacksmith(),
+  renderAlchemyBeltUI: () => typeof renderAlchemyBeltUI === "function" && renderAlchemyBeltUI(),
+  renderActiveBuffs: () => typeof renderActiveBuffs === "function" && renderActiveBuffs(),
+  addSpecificItem: (item) => addSpecificItem(item),
+  getStageLootRollRange: (s, isElite, isBoss) => getStageLootRollRange(s, isElite, isBoss),
+  applyItemPreUpgrade: (item, minLvl, maxLvl) => applyItemPreUpgrade(item, minLvl, maxLvl),
+  generateRandomNumber: (min, max) => generateRandomNumber(min, max),
+  setURL: (slot, url) => setURL(slot, url),
+  updateDraggableAttributes: () => updateDraggableAttributes(),
+  hasFreeInventorySlot: () => inventoryarray.some((s) => s && !s.hasitem),
+  createRolledItem(className, stageNum, isElite, isBoss, upMin, upMax) {
+    const Cls = this.itemClasses[className] || Miecz;
+    const item = new Cls();
+    if (typeof bronie !== "undefined" && Array.isArray(bronie)) bronie.push(item);
+    if (item.subtype !== "Special" && item.subtype !== "unique") {
+      const range = getStageLootRollRange(stageNum, isElite, isBoss);
+      phase3LootUpliftNextRoll = true;
+      item.wylosujstatystyki(range.min, range.max);
+    }
+    if (upMax > 0) {
+      const lvl = upMin === upMax ? upMin : generateRandomNumber(upMin, upMax);
+      if (lvl > 0) applyItemPreUpgrade(item, lvl, lvl);
+    }
+    return item;
+  }
+};

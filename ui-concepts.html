@@ -1,0 +1,2427 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Horda Podziemi — 5 Konceptów Hi-Bit Pixel-Art UI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    /* =========================================================================
+       HARD ANTI-WEB RESET: ZERO border-radius, ZERO soft blur shadows, ZERO 1px
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      border-radius: 0 !important;
+    }
+
+    :root {
+      --font-pl: 'Pixelify Sans', monospace;
+      --font-num: 'Silkscreen', 'Press Start 2P', monospace;
+      --font-tiny: 'Press Start 2P', monospace;
+
+      /* Active theme variables (overridden per theme class) */
+      --page-bg: #0b070c;
+      --panel-bg: #1a0f18;
+      --panel-bg-2: #241320;
+      --slot-bg: #110910;
+      --ink: #f3e6cc;
+      --ink-muted: #c8b39a;
+      --gold: #f2bf49;
+      --accent: #b82534;
+      --accent-2: #e87d2e;
+      --frame-outer: #000000;
+      --frame-main: #c69137;
+      --frame-hi: #ffe082;
+      --frame-lo: #5c3a14;
+      --text-shadow: 2px 2px 0 #000;
+      --rar-common: #cbd5e1;
+      --rar-magic: #5aa9ff;
+      --rar-rare: #f2bf49;
+      --rar-epic: #c77dff;
+      --rar-legend: #ff7b29;
+      --rar-cursed: #e63946;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: var(--page-bg);
+      color: var(--ink);
+      font-family: var(--font-pl);
+      font-size: 16px;
+      line-height: 1.25;
+      image-rendering: pixelated;
+      -webkit-font-smoothing: none;
+    }
+
+    svg {
+      display: inline-block;
+      vertical-align: middle;
+      shape-rendering: crispEdges;
+      image-rendering: pixelated;
+      flex-shrink: 0;
+    }
+
+    button {
+      font-family: var(--font-pl);
+      cursor: pointer;
+      color: inherit;
+      background: none;
+      border: 0;
+      padding: 0;
+    }
+
+    .num {
+      font-family: var(--font-num);
+      letter-spacing: 0.02em;
+    }
+
+    /* =========================================================================
+       PREVIEW STUDIO TOP BAR (Unobtrusive Switcher)
+       ========================================================================= */
+    .studio-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: #121018;
+      border-bottom: 4px solid #000;
+      box-shadow: inset 0 -2px 0 #3a344c;
+    }
+
+    .studio-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .studio-label {
+      font-family: var(--font-num);
+      font-size: 11px;
+      color: #f2bf49;
+      text-transform: uppercase;
+      margin-right: 4px;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    .st-btn {
+      padding: 6px 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #e6dac3;
+      background: #231e30;
+      border: 2px solid #000;
+      box-shadow: inset 2px 2px 0 #453c5c, inset -2px -2px 0 #130f1c, 2px 2px 0 #000;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    .st-btn:hover {
+      background: #332b46;
+      color: #fff;
+      box-shadow: inset 2px 2px 0 #f2bf49, inset -2px -2px 0 #1a1426, 2px 2px 0 #000;
+    }
+
+    .st-btn:active {
+      transform: translateY(2px);
+      box-shadow: inset 2px 2px 0 #130f1c, 0 0 0 #000;
+    }
+
+    .st-btn.active {
+      background: #8f2d38;
+      color: #fff6d6;
+      box-shadow: inset 2px 2px 0 #f2bf49, inset -2px -2px 0 #4a121a, 2px 2px 0 #000;
+    }
+
+    /* =========================================================================
+       STAGE CONTAINER & 2x2 GRID MODE
+       ========================================================================= */
+    .stage-wrap {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 18px 16px 32px;
+    }
+
+    .theme-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      background: #171420;
+      border: 3px solid #000;
+      box-shadow: inset 2px 2px 0 #38314b, 4px 4px 0 #000;
+    }
+
+    .theme-banner h1 {
+      margin: 0;
+      font-size: 20px;
+      color: #f2bf49;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    .theme-banner p {
+      margin: 2px 0 0;
+      font-size: 14px;
+      color: #d6c8b2;
+    }
+
+    .screens-host {
+      display: block;
+    }
+
+    .screens-host.grid-2x2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+
+    .screens-host.grid-2x2 .screen-card {
+      zoom: 0.78;
+    }
+
+    @media (max-width: 1120px) {
+      .screens-host.grid-2x2 {
+        grid-template-columns: 1fr;
+      }
+      .screens-host.grid-2x2 .screen-card {
+        zoom: 1;
+      }
+    }
+
+    .screen-card {
+      position: relative;
+      margin-bottom: 18px;
+    }
+
+    .screen-card.hidden {
+      display: none;
+    }
+
+    .screen-kicker {
+      display: inline-block;
+      margin-bottom: 6px;
+      padding: 4px 10px;
+      background: #000;
+      color: #f2bf49;
+      font-family: var(--font-num);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* =========================================================================
+       COMMON PIXEL UI PRIMITIVES (Styled structurally per-theme below!)
+       ========================================================================= */
+    .px-panel {
+      position: relative;
+      background-color: var(--panel-bg);
+      color: var(--ink);
+      padding: 16px;
+    }
+
+    .px-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 3px solid var(--frame-lo);
+    }
+
+    .px-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--gold);
+      text-shadow: var(--text-shadow);
+      letter-spacing: 0.03em;
+    }
+
+    .px-head-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .gold-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      background: var(--slot-bg);
+      border: 3px solid var(--frame-main);
+      color: var(--gold);
+      font-weight: 700;
+      text-shadow: var(--text-shadow);
+    }
+
+    .px-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      background: var(--panel-bg-2);
+      border: 3px solid var(--frame-outer);
+      box-shadow: inset 2px 2px 0 var(--frame-hi), inset -2px -2px 0 var(--frame-lo);
+      text-shadow: var(--text-shadow);
+    }
+
+    .px-btn:hover {
+      filter: brightness(1.18);
+      box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 var(--frame-main);
+    }
+
+    .px-btn:active {
+      transform: translateY(2px);
+      box-shadow: inset 2px 2px 0 #000, inset -2px -2px 0 var(--frame-lo);
+    }
+
+    .px-btn.primary {
+      background: var(--accent);
+      color: #fff6d6;
+    }
+
+    .px-btn.gold-cta {
+      background: #9c6a15;
+      color: #fff8db;
+      box-shadow: inset 2px 2px 0 #ffe38e, inset -2px -2px 0 #4d3006;
+    }
+
+    .px-btn.active {
+      background: var(--accent);
+      color: #fff6d6;
+      box-shadow: inset 2px 2px 0 var(--gold), inset -2px -2px 0 #000;
+    }
+
+    .px-close {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      font-family: var(--font-num);
+      font-size: 14px;
+      background: #7c1c24;
+      color: #fff2d6;
+      border: 3px solid #000;
+      box-shadow: inset 2px 2px 0 #e6606b, inset -2px -2px 0 #3a080c;
+    }
+
+    .px-close:hover { background: #a82430; }
+    .px-close:active { transform: translateY(2px); }
+
+    .kbd-tag {
+      display: inline-block;
+      padding: 2px 5px;
+      background: #000;
+      color: #f2bf49;
+      font-family: var(--font-tiny);
+      font-size: 8px;
+      line-height: 1.2;
+      border: 2px solid var(--frame-lo);
+    }
+
+    /* Corner SVG ornament placement */
+    .corner-orn {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .corner-orn.tl { top: -3px; left: -3px; }
+    .corner-orn.tr { top: -3px; right: -3px; transform: scaleX(-1); }
+    .corner-orn.bl { bottom: -3px; left: -3px; transform: scaleY(-1); }
+    .corner-orn.br { bottom: -3px; right: -3px; transform: scale(-1, -1); }
+
+    /* =========================================================================
+       SCREEN 1: HIDEOUT SCENE + HUD
+       ========================================================================= */
+    .hideout-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 540px;
+      overflow: hidden;
+      background: #120d16;
+      border: 4px solid #000;
+      box-shadow: 6px 6px 0 #000;
+    }
+
+    .hideout-scene-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .world-tag {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      background: var(--panel-bg);
+      color: var(--ink);
+      border: 2px solid #000;
+      box-shadow: inset 2px 2px 0 var(--frame-main), 2px 2px 0 #000;
+      text-shadow: var(--text-shadow);
+      z-index: 3;
+    }
+
+    .world-tag.hot {
+      background: var(--accent);
+      color: #fff6d6;
+    }
+
+    .hud-top-bar {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
+      background: var(--panel-bg);
+      border: 3px solid var(--frame-outer);
+      box-shadow: inset 2px 2px 0 var(--frame-hi), inset -2px -2px 0 var(--frame-lo), 4px 4px 0 #000;
+    }
+
+    .hud-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .hud-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      background: var(--slot-bg);
+      border: 2px solid var(--frame-lo);
+      text-shadow: var(--text-shadow);
+    }
+
+    .hud-bottom-dock {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 10px;
+      z-index: 6;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hud-station-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 5px 8px;
+      background: var(--panel-bg);
+      border: 3px solid var(--frame-outer);
+      box-shadow: inset 2px 2px 0 var(--frame-main), 3px 3px 0 #000;
+    }
+
+    .hud-station-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .hud-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      background: var(--panel-bg-2);
+      border: 2px solid #000;
+      box-shadow: inset 2px 2px 0 var(--frame-hi), inset -2px -2px 0 var(--frame-lo);
+      text-shadow: var(--text-shadow);
+    }
+
+    .hud-tab-btn:hover { filter: brightness(1.18); }
+    .hud-tab-btn:active { transform: translateY(2px); }
+    .hud-tab-btn.active { background: var(--accent); color: #fff6d6; }
+
+    .hud-dummy-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+    }
+
+    .hud-main-bar {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: end;
+      gap: 10px;
+      padding: 8px 10px;
+      background: var(--panel-bg);
+      border: 3px solid var(--frame-outer);
+      box-shadow: inset 2px 2px 0 var(--frame-hi), inset -2px -2px 0 var(--frame-lo), 4px 4px 0 #000;
+    }
+
+    /* Pixel orbs (prominent in Bloodstone, hidden or bar-integrated in others) */
+    .orb-holder {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .orb-readout {
+      font-family: var(--font-num);
+      font-size: 10px;
+      color: var(--ink);
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    .hud-center-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .vitals-grid {
+      display: grid;
+      grid-template-columns: 2fr 1.1fr 1.3fr;
+      gap: 6px;
+    }
+
+    .px-bar {
+      position: relative;
+      height: 22px;
+      background: #09060c;
+      border: 3px solid #000;
+      box-shadow: inset 2px 2px 0 #261c2e;
+      overflow: hidden;
+    }
+
+    .px-bar-fill {
+      height: 100%;
+      /* Stepped hi-bit shading bands (NO smooth SaaS gradient!) */
+      background: repeating-linear-gradient(
+        180deg,
+        var(--bar-hi) 0px,
+        var(--bar-hi) 4px,
+        var(--bar-mid) 4px,
+        var(--bar-mid) 12px,
+        var(--bar-lo) 12px,
+        var(--bar-lo) 20px
+      );
+    }
+
+    .px-bar.hp { --bar-hi: #f05454; --bar-mid: #b82534; --bar-lo: #6b111c; }
+    .px-bar.mp { --bar-hi: #60b6ff; --bar-mid: #2368b8; --bar-lo: #123363; }
+    .px-bar.xp { --bar-hi: #e082ff; --bar-mid: #8e35b8; --bar-lo: #4a1466; }
+
+    .px-bar-txt {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-num);
+      font-size: 11px;
+      color: #fff;
+      text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+    }
+
+    .skills-spells-row {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .skills-strip, .spell-slots-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .skill-tile {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 8px;
+      background: var(--slot-bg);
+      border: 3px solid var(--frame-main);
+      box-shadow: inset 2px 2px 0 #3a2e42, 2px 2px 0 #000;
+      font-size: 12px;
+      font-weight: 700;
+      text-shadow: var(--text-shadow);
+    }
+
+    .skill-tile:hover { filter: brightness(1.16); }
+    .skill-tile:active { transform: translateY(2px); }
+
+    .spell-hud-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 66px;
+      height: 46px;
+      background: var(--slot-bg);
+      border: 3px solid var(--frame-lo);
+      box-shadow: inset 2px 2px 0 #000;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .spell-hud-box.filled {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: var(--panel-bg-2);
+    }
+
+    /* =========================================================================
+       SCREEN 2: EKWIPUNEK BOHATERA
+       ========================================================================= */
+    .inv-layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 960px) {
+      .inv-layout { grid-template-columns: 1fr; }
+    }
+
+    .paperdoll-box {
+      padding: 12px;
+      background: var(--slot-bg);
+      border: 3px solid var(--frame-main);
+      box-shadow: inset 3px 3px 0 #000;
+    }
+
+    .paperdoll-grid {
+      display: grid;
+      grid-template-columns: 92px 1fr 92px;
+      grid-template-rows: repeat(3, 80px);
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pd-center-hero {
+      grid-column: 2;
+      grid-row: 1 / span 3;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--panel-bg);
+      border: 3px solid var(--frame-lo);
+      padding: 6px;
+    }
+
+    .eq-slot {
+      height: 78px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 4px;
+      background: var(--panel-bg-2);
+      border: 3px solid var(--frame-lo);
+      box-shadow: inset 2px 2px 0 #000;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      text-shadow: var(--text-shadow);
+    }
+
+    .eq-slot.equipped {
+      border-color: var(--rar-rare);
+      box-shadow: inset 2px 2px 0 #ffe082, inset -2px -2px 0 #5c3a14;
+    }
+
+    .eq-slot.locked {
+      background: #140c10;
+      border-color: #6b1d25;
+      color: #d97c85;
+    }
+
+    .passive-block {
+      margin-top: 10px;
+      padding: 8px 10px;
+      background: var(--panel-bg-2);
+      border: 3px solid var(--accent);
+      box-shadow: inset 2px 2px 0 #000;
+    }
+
+    .passive-block h4 {
+      margin: 0 0 3px;
+      font-size: 14px;
+      color: var(--gold);
+      text-shadow: var(--text-shadow);
+    }
+
+    .passive-block p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .stats-table {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+      margin-top: 10px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 7px;
+      background: var(--panel-bg);
+      border: 2px solid var(--frame-lo);
+      font-size: 13px;
+    }
+
+    .stat-row b {
+      font-family: var(--font-num);
+      font-size: 12px;
+      color: var(--gold);
+    }
+
+    .bag-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bag-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--slot-bg);
+      border: 3px solid var(--frame-lo);
+    }
+
+    .filter-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .bag-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      padding: 10px;
+      background: var(--slot-bg);
+      border: 3px solid var(--frame-main);
+      box-shadow: inset 3px 3px 0 #000;
+    }
+
+    .bag-item {
+      position: relative;
+      min-height: 92px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 7px 5px;
+      background: var(--panel-bg-2);
+      border: 3px solid var(--item-col, var(--frame-lo));
+      box-shadow: inset 2px 2px 0 rgba(255,255,255,0.2), inset -2px -2px 0 #000;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .bag-item:hover {
+      filter: brightness(1.18);
+      transform: translateY(-2px);
+    }
+
+    .bag-item.empty-cell {
+      border-color: var(--frame-lo);
+      background: rgba(0, 0, 0, 0.35);
+      box-shadow: inset 3px 3px 0 #000;
+      cursor: default;
+    }
+
+    .bag-item.empty-cell:hover {
+      filter: none;
+      transform: none;
+    }
+
+    .item-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--item-col, var(--ink));
+      text-shadow: var(--text-shadow);
+      line-height: 1.1;
+    }
+
+    .item-sub {
+      font-family: var(--font-num);
+      font-size: 10px;
+      color: var(--ink-muted);
+    }
+
+    .bag-footer-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    /* Stylized Merchant Scales / Pouch Sell Zone (NO border-dashed!) */
+    .sell-zone {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      background: var(--panel-bg-2);
+      border: 3px solid var(--gold);
+      box-shadow: inset 3px 3px 0 #000, inset -3px -3px 0 #4d3006;
+    }
+
+    .sell-zone strong {
+      display: block;
+      font-size: 15px;
+      color: var(--gold);
+      text-shadow: var(--text-shadow);
+    }
+
+    .sell-zone span {
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    /* Pixel Rune / Wax Seal Auto-Sell Toggle (NO iOS Switch!) */
+    .seal-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 10px;
+      background: var(--panel-bg-2);
+      border: 3px solid #000;
+      box-shadow: inset 2px 2px 0 var(--frame-hi), inset -2px -2px 0 var(--frame-lo);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .seal-toggle.is-on {
+      background: #6b1d28;
+      color: #ffe38e;
+      box-shadow: inset 2px 2px 0 #f2bf49, inset -2px -2px 0 #2e080d;
+    }
+
+    /* =========================================================================
+       SCREEN 3: ŁAŃCUCHY ZAKLĘĆ I KLEJNOTY (PoE Link Chains)
+       ========================================================================= */
+    .chains-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .chains-grid { grid-template-columns: 1fr; }
+    }
+
+    .chain-row {
+      position: relative;
+      padding: 12px;
+      background: var(--slot-bg);
+      border: 3px solid var(--frame-main);
+      box-shadow: inset 3px 3px 0 #000;
+    }
+
+    .chain-row.locked {
+      border-color: #4a3f4f;
+      background: #100c14;
+    }
+
+    .chain-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--gold);
+      text-shadow: var(--text-shadow);
+    }
+
+    .chain-sockets {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0;
+    }
+
+    .gem-socket {
+      position: relative;
+      width: 96px;
+      min-height: 78px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 6px 4px;
+      background: var(--panel-bg);
+      border: 3px solid var(--sock-col, var(--frame-lo));
+      box-shadow: inset 2px 2px 0 #000;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      z-index: 2;
+    }
+
+    .gem-socket.skill-main {
+      width: 112px;
+      border-width: 4px;
+      border-color: var(--sock-col, var(--gold));
+    }
+
+    .gem-socket.filled {
+      background: var(--panel-bg-2);
+      box-shadow: inset 2px 2px 0 rgba(255,255,255,0.22), inset -2px -2px 0 #000;
+    }
+
+    .chain-link-bridge {
+      flex: 1;
+      min-width: 18px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 -2px;
+      z-index: 1;
+    }
+
+    .locked-overlay-bar {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: repeating-linear-gradient(
+        135deg,
+        rgba(8, 6, 12, 0.84) 0px,
+        rgba(8, 6, 12, 0.84) 8px,
+        rgba(28, 22, 34, 0.84) 8px,
+        rgba(28, 22, 34, 0.84) 16px
+      );
+      z-index: 4;
+      font-size: 15px;
+      font-weight: 700;
+      color: #f2bf49;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    .gem-stash-box {
+      padding: 12px;
+      background: var(--slot-bg);
+      border: 3px solid var(--frame-main);
+      box-shadow: inset 3px 3px 0 #000;
+    }
+
+    .gem-stash-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .gem-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      background: var(--panel-bg-2);
+      border: 3px solid var(--gem-col, var(--frame-main));
+      box-shadow: inset 2px 2px 0 rgba(255,255,255,0.18), 2px 2px 0 #000;
+      cursor: pointer;
+    }
+
+    .gem-card:hover { filter: brightness(1.18); }
+
+    .gem-card strong {
+      display: block;
+      font-size: 13px;
+      color: var(--gem-col, var(--ink));
+      text-shadow: var(--text-shadow);
+    }
+
+    .gem-card span {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* =========================================================================
+       SCREEN 4: URZĄDZENIE DO MAP
+       ========================================================================= */
+    .diff-banners {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .diff-plaque {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--slot-bg);
+      border: 3px solid var(--dcol, var(--frame-main));
+      box-shadow: inset 2px 2px 0 rgba(255,255,255,0.14), 3px 3px 0 #000;
+      text-align: left;
+    }
+
+    .diff-plaque:hover { filter: brightness(1.16); }
+    .diff-plaque:active { transform: translateY(2px); }
+    .diff-plaque.active {
+      background: var(--panel-bg-2);
+      box-shadow: inset 3px 3px 0 var(--dcol), inset -3px -3px 0 #000, 3px 3px 0 #000;
+    }
+
+    .diff-plaque strong {
+      display: block;
+      font-size: 15px;
+      color: var(--dcol);
+      text-shadow: var(--text-shadow);
+    }
+
+    .diff-plaque span {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .maps-main-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .maps-main-grid { grid-template-columns: 1fr; }
+    }
+
+    .map-cards-col {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .map-tier-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      background: var(--slot-bg);
+      border: 3px solid var(--frame-lo);
+      box-shadow: inset 2px 2px 0 #000, 3px 3px 0 #000;
+      text-align: left;
+    }
+
+    .map-tier-card:hover { border-color: var(--gold); }
+    .map-tier-card.active {
+      border-color: var(--active-rar-col, var(--gold));
+      background: var(--panel-bg-2);
+      box-shadow: inset 2px 2px 0 var(--active-rar-col, var(--gold)), 3px 3px 0 #000;
+    }
+
+    .map-art-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #0a070f;
+      border: 3px solid var(--active-rar-col, var(--frame-main));
+      overflow: hidden;
+    }
+
+    .map-art-frame svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .map-tier-card strong {
+      font-size: 14px;
+      color: var(--gold);
+      text-shadow: var(--text-shadow);
+    }
+
+    .map-tier-card small {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .map-config-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      background: var(--slot-bg);
+      border: 3px solid var(--active-rar-col, var(--frame-main));
+      box-shadow: inset 3px 3px 0 #000;
+    }
+
+    .rarity-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .rar-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 8px 10px;
+      background: var(--panel-bg);
+      border: 3px solid var(--rcol);
+      box-shadow: inset 2px 2px 0 rgba(255,255,255,0.14), 2px 2px 0 #000;
+      text-align: left;
+    }
+
+    .rar-btn:hover { filter: brightness(1.18); }
+    .rar-btn:active { transform: translateY(2px); }
+    .rar-btn.active {
+      background: var(--panel-bg-2);
+      box-shadow: inset 3px 3px 0 var(--rcol), inset -3px -3px 0 #000;
+    }
+
+    .rar-btn strong {
+      font-size: 14px;
+      color: var(--rcol);
+      text-shadow: var(--text-shadow);
+    }
+
+    .rar-btn span {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .map-stats-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .map-stat-cell {
+      padding: 7px 8px;
+      background: var(--panel-bg);
+      border: 2px solid var(--frame-lo);
+      text-align: center;
+    }
+
+    .map-stat-cell span {
+      display: block;
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .map-stat-cell strong {
+      font-family: var(--font-num);
+      font-size: 14px;
+      color: var(--gold);
+      text-shadow: var(--text-shadow);
+    }
+
+    .map-cta-row {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 8px;
+      margin-top: auto;
+    }
+
+    /* =========================================================================
+       5 GENUINELY DISTINCT ARCHITECTURAL THEMES (NOT RECOLORS!)
+       ========================================================================= */
+
+    /* --- [1] BLOODSTONE ARCADE: Multi-layered stepped brass frames + Side HP/MP Orbs --- */
+    body.theme-bloodstone {
+      --page-bg: #0e070d;
+      --panel-bg: #180c15;
+      --panel-bg-2: #281322;
+      --slot-bg: #11070f;
+      --ink: #f4e6cb;
+      --ink-muted: #c7a999;
+      --gold: #f2bf49;
+      --accent: #b82534;
+      --frame-outer: #000000;
+      --frame-main: #c79335;
+      --frame-hi: #ffe082;
+      --frame-lo: #5c3712;
+      --text-shadow: 2px 2px 0 #000;
+    }
+
+    body.theme-bloodstone .px-panel {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%23180c15'/%3E%3Crect width='2' height='2' fill='%2321101d'/%3E%3Crect x='4' y='4' width='2' height='2' fill='%2321101d'/%3E%3C/svg%3E");
+      border: 4px solid #000;
+      outline: 3px solid #c79335;
+      outline-offset: -7px;
+      box-shadow: inset 0 0 0 9px #4a2a0f, inset 0 0 0 11px #000, 6px 6px 0 #000;
+      padding: 22px;
+    }
+
+    body.theme-bloodstone .orb-holder {
+      display: flex;
+    }
+
+    body.theme-bloodstone .vitals-grid {
+      grid-template-columns: 1fr;
+    }
+    body.theme-bloodstone .vitals-grid .px-bar.hp,
+    body.theme-bloodstone .vitals-grid .px-bar.mp {
+      display: none; /* Replaced by side pixel orbs in Bloodstone Arcade! */
+    }
+
+    /* --- [2] KUTY KAMIEŃ I ŻELAZO: Carved Granite Bayer Dithering + Heavy Bevels + Iron Rivets --- */
+    body.theme-stone {
+      --page-bg: #0f1116;
+      --panel-bg: #252932;
+      --panel-bg-2: #313744;
+      --slot-bg: #171a21;
+      --ink: #ebe5d5;
+      --ink-muted: #b0b7c4;
+      --gold: #f0a83c;
+      --accent: #c95d1e;
+      --frame-outer: #090a0d;
+      --frame-main: #6a7385;
+      --frame-hi: #9aa5b8;
+      --frame-lo: #181c24;
+      --text-shadow: 2px 2px 0 #090a0d;
+    }
+
+    body.theme-stone .px-panel {
+      /* 4x4 Bayer stone grain pattern */
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%23252932'/%3E%3Crect x='0' y='0' width='2' height='2' fill='%232c313c'/%3E%3Crect x='4' y='2' width='2' height='2' fill='%231e222a'/%3E%3Crect x='2' y='4' width='2' height='2' fill='%232c313c'/%3E%3Crect x='6' y='6' width='2' height='2' fill='%231e222a'/%3E%3C/svg%3E");
+      border-top: 5px solid #8a94a6;
+      border-left: 5px solid #6c7585;
+      border-right: 5px solid #161920;
+      border-bottom: 5px solid #0d0f14;
+      box-shadow: 0 0 0 3px #000, inset 3px 3px 0 #454d5e, inset -3px -3px 0 #12151b, 6px 6px 0 #000;
+      padding: 20px;
+    }
+
+    body.theme-stone .eq-slot,
+    body.theme-stone .bag-item,
+    body.theme-stone .gem-socket {
+      border-top-color: #101318;
+      border-left-color: #101318;
+      border-right-color: #5b6375;
+      border-bottom-color: #5b6375;
+    }
+
+    body.theme-stone .px-btn {
+      border-top: 3px solid #9aa5b8;
+      border-left: 3px solid #7d8799;
+      border-right: 3px solid #12151c;
+      border-bottom: 3px solid #0b0d12;
+      box-shadow: 0 0 0 2px #000;
+    }
+
+    /* --- [3] MROCZNY GRIMOIRE: Open Aged Parchment Folio + Sepia Ink + Red Wax Seals --- */
+    body.theme-grimoire {
+      --page-bg: #160f0c;
+      --panel-bg: #dac59c;
+      --panel-bg-2: #cbb182;
+      --slot-bg: #c2a573;
+      --ink: #24160e;
+      --ink-muted: #523824;
+      --gold: #7d1d1d;
+      --accent: #9e1f24;
+      --frame-outer: #26160c;
+      --frame-main: #6e4a27;
+      --frame-hi: #f0dfbc;
+      --frame-lo: #6b4927;
+      --text-shadow: none;
+    }
+
+    body.theme-grimoire .px-panel {
+      /* Aged parchment pixel grain + book spine center crease */
+      background-image:
+        repeating-linear-gradient(90deg, transparent 0px, transparent 49.4%, rgba(56, 32, 16, 0.25) 49.4%, rgba(56, 32, 16, 0.25) 50.6%, transparent 50.6%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Crect width='12' height='12' fill='%23dac59c'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%23d0b88c'/%3E%3Crect x='8' y='6' width='2' height='2' fill='%23e3d1ae'/%3E%3Crect x='4' y='10' width='2' height='2' fill='%23cbb182'/%3E%3C/svg%3E");
+      border: 6px solid #2b1810;
+      box-shadow: inset 0 0 0 3px #8c6438, inset 0 0 0 6px #4a2d18, 0 0 0 3px #000, 8px 8px 0 #000;
+      padding: 22px 24px;
+    }
+
+    body.theme-grimoire .px-title {
+      color: #6b1518;
+      border-bottom: 0;
+    }
+
+    body.theme-grimoire .gold-chip {
+      background: #2b1810;
+      color: #f2bf49;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    body.theme-grimoire .px-btn {
+      background: #c7ab7a;
+      color: #24160e;
+      border: 3px solid #2b1810;
+      box-shadow: inset 2px 2px 0 #efe0be, inset -2px -2px 0 #8a673b, 2px 2px 0 #2b1810;
+      text-shadow: none;
+    }
+
+    body.theme-grimoire .px-btn.primary,
+    body.theme-grimoire .px-btn.gold-cta,
+    body.theme-grimoire .px-btn.active {
+      background: #8f1d22;
+      color: #fdf2d6;
+      text-shadow: 2px 2px 0 #2b0709;
+      box-shadow: inset 2px 2px 0 #d95757, inset -2px -2px 0 #4a0a0d, 2px 2px 0 #000;
+    }
+
+    body.theme-grimoire .px-close {
+      background: #9e1a20;
+      box-shadow: inset 2px 2px 0 #e65a5a, inset -2px -2px 0 #4d080b, 3px 3px 0 #2b1810;
+      clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+    }
+
+    body.theme-grimoire .stat-row b,
+    body.theme-grimoire .passive-block h4,
+    body.theme-grimoire .chain-hdr,
+    body.theme-grimoire .sell-zone strong,
+    body.theme-grimoire .map-tier-card strong,
+    body.theme-grimoire .map-stat-cell strong {
+      color: #7d191e;
+      text-shadow: none;
+    }
+
+    body.theme-grimoire .item-name,
+    body.theme-grimoire .gem-card strong,
+    body.theme-grimoire .diff-plaque strong,
+    body.theme-grimoire .rar-btn strong {
+      text-shadow: 1px 1px 0 #1f120a;
+    }
+
+    body.theme-grimoire .bag-item,
+    body.theme-grimoire .gem-card,
+    body.theme-grimoire .eq-slot.equipped,
+    body.theme-grimoire .diff-plaque,
+    body.theme-grimoire .rar-btn {
+      background: #2b1a12;
+      color: #f4e6cb;
+    }
+
+    body.theme-grimoire .bag-item .item-sub,
+    body.theme-grimoire .gem-card span,
+    body.theme-grimoire .diff-plaque span,
+    body.theme-grimoire .rar-btn span {
+      color: #d6c2a5;
+    }
+
+    body.theme-grimoire .hud-top-bar,
+    body.theme-grimoire .hud-station-row,
+    body.theme-grimoire .hud-main-bar {
+      background: #d8c298;
+      color: #24160e;
+      border-color: #2b1810;
+    }
+
+    body.theme-grimoire .hud-chip,
+    body.theme-grimoire .hud-tab-btn,
+    body.theme-grimoire .skill-tile {
+      background: #2b1810;
+      color: #f4e6cb;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    /* --- [4] KATEDRALNY WITRAŻ: Lead Ribs + Pointed Gothic Arch Header + Colored Glass Panes --- */
+    body.theme-stained {
+      --page-bg: #080712;
+      --panel-bg: #121024;
+      --panel-bg-2: #1c1838;
+      --slot-bg: #0b0918;
+      --ink: #eef2ff;
+      --ink-muted: #aeb8dc;
+      --gold: #f5c84c;
+      --accent: #6d28d9;
+      --frame-outer: #040308;
+      --frame-main: #3b4470;
+      --frame-hi: #7c8cd6;
+      --frame-lo: #0b0a16;
+      --text-shadow: 2px 2px 0 #000;
+    }
+
+    body.theme-stained .px-panel {
+      /* Lead-framed stained-glass diamond mosaic background */
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23121024'/%3E%3Cpath d='M8 0h2v2H8zM6 2h2v2H6zM10 2h2v2h-2zM4 4h2v2H4zM12 4h2v2h-2zM2 6h2v2H2zM14 6h2v2h-2zM0 8h2v2H0zM14 8h2v2h-2z' fill='%231c1a38'/%3E%3C/svg%3E");
+      border: 4px solid #040308;
+      box-shadow: inset 0 0 0 3px #4b558a, inset 0 0 0 6px #040308, 0 0 0 2px #7c3aed, 6px 6px 0 #000;
+      padding: 20px;
+    }
+
+    body.theme-stained .px-head {
+      background: repeating-linear-gradient(90deg, #1d1440 0px, #1d1440 24px, #16234d 24px, #16234d 48px, #2b1442 48px, #2b1442 72px);
+      padding: 8px 12px;
+      border: 3px solid #040308;
+      box-shadow: inset 0 2px 0 #a78bfa, inset 0 -2px 0 #38bdf8;
+    }
+
+    body.theme-stained .eq-slot,
+    body.theme-stained .gem-socket,
+    body.theme-stained .bag-item {
+      border-width: 4px;
+      border-color: #040308;
+      box-shadow: inset 0 0 0 2px var(--item-col, var(--sock-col, #6366f1)), inset 0 0 0 4px #040308;
+      clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%, 0 6px);
+    }
+
+    body.theme-stained .px-btn {
+      background: #1e2959;
+      border: 3px solid #040308;
+      box-shadow: inset 2px 2px 0 #60a5fa, inset -2px -2px 0 #0c122e;
+    }
+    body.theme-stained .px-btn.primary {
+      background: #6d28d9;
+      box-shadow: inset 2px 2px 0 #d8b4fe, inset -2px -2px 0 #3b0764;
+    }
+
+    /* --- [5] BRUTAL 8-BIT KONTUR: Ultra-sharp Neo-Retro, 4px Black Outlines, 6px Offset Shadows --- */
+    body.theme-brutal {
+      --page-bg: #120f1c;
+      --panel-bg: #1f1b2e;
+      --panel-bg-2: #2b2540;
+      --slot-bg: #14111f;
+      --ink: #f4e7c5;
+      --ink-muted: #c8bfa8;
+      --gold: #f7c948;
+      --accent: #d9483b;
+      --frame-outer: #000000;
+      --frame-main: #f4e7c5;
+      --frame-hi: #ffffff;
+      --frame-lo: #000000;
+      --text-shadow: 3px 3px 0 #000;
+    }
+
+    body.theme-brutal .px-panel {
+      background: #1f1b2e;
+      border: 4px solid #000;
+      box-shadow: inset 0 0 0 3px #f4e7c5, inset 0 0 0 7px #000, 8px 8px 0 #000;
+      clip-path: polygon(
+        8px 0, calc(100% - 8px) 0,
+        calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+        100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+        8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px),
+        0 8px, 4px 8px, 4px 4px, 8px 4px
+      );
+      padding: 22px;
+    }
+
+    body.theme-brutal .px-btn {
+      background: #f4e7c5;
+      color: #000;
+      text-shadow: none;
+      border: 4px solid #000;
+      box-shadow: 4px 4px 0 #000;
+    }
+
+    body.theme-brutal .px-btn:hover {
+      background: #f7c948;
+      box-shadow: 4px 4px 0 #000;
+    }
+
+    body.theme-brutal .px-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 #000;
+    }
+
+    body.theme-brutal .px-btn.primary,
+    body.theme-brutal .px-btn.active {
+      background: #d9483b;
+      color: #f4e7c5;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    body.theme-brutal .px-btn.gold-cta {
+      background: #32d2b4;
+      color: #000;
+      text-shadow: none;
+      box-shadow: 4px 4px 0 #000;
+    }
+
+    body.theme-brutal .eq-slot,
+    body.theme-brutal .bag-item,
+    body.theme-brutal .gem-socket,
+    body.theme-brutal .diff-plaque,
+    body.theme-brutal .map-tier-card,
+    body.theme-brutal .rar-btn {
+      border: 4px solid #000;
+      box-shadow: 4px 4px 0 #000;
+    }
+
+    body.theme-brutal .bag-item {
+      box-shadow: inset 0 0 0 3px var(--item-col, #32d2b4), 4px 4px 0 #000;
+    }
+
+    body.theme-brutal .hud-top-bar,
+    body.theme-brutal .hud-station-row,
+    body.theme-brutal .hud-main-bar {
+      border: 4px solid #000;
+      box-shadow: 5px 5px 0 #000;
+    }
+
+    /* =========================================================================
+       SVG EXPORT DRAWER AT BOTTOM
+       ========================================================================= */
+    .export-drawer {
+      margin-top: 24px;
+      padding: 16px;
+      background: #14111b;
+      border: 4px solid #000;
+      box-shadow: inset 2px 2px 0 #38304c, 6px 6px 0 #000;
+    }
+
+    .export-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .export-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 6px;
+      background: #1d1828;
+      border: 2px solid #000;
+      box-shadow: inset 2px 2px 0 #3a3150;
+      cursor: pointer;
+    }
+
+    .export-tile:hover {
+      background: #2b233b;
+      box-shadow: inset 2px 2px 0 #f2bf49;
+    }
+
+    .export-tile span {
+      font-family: var(--font-num);
+      font-size: 10px;
+      color: #e6dac3;
+    }
+
+    .export-code {
+      width: 100%;
+      margin-top: 12px;
+      padding: 10px;
+      min-height: 84px;
+      background: #0a080f;
+      color: #32d2b4;
+      border: 3px solid #000;
+      font-family: monospace;
+      font-size: 12px;
+      resize: vertical;
+    }
+  </style>
+</head>
+<body class="theme-bloodstone">
+
+  <!-- STUDIO SWITCHER TOOLBAR -->
+  <nav class="studio-bar" aria-label="Przełącznik konceptów UI">
+    <div class="studio-group">
+      <span class="studio-label">Styl [1-5]:</span>
+      <button class="st-btn active" data-theme="bloodstone">[1] Bloodstone</button>
+      <button class="st-btn" data-theme="stone">[2] Kamień</button>
+      <button class="st-btn" data-theme="grimoire">[3] Grimoire</button>
+      <button class="st-btn" data-theme="stained">[4] Witraż</button>
+      <button class="st-btn" data-theme="brutal">[5] Brutal 8-bit</button>
+    </div>
+    <div class="studio-group">
+      <span class="studio-label">Ekran:</span>
+      <button class="st-btn active" data-screen="all">Wszystkie 4 (Grid 2×2)</button>
+      <button class="st-btn" data-screen="hud">Kryjówka / HUD</button>
+      <button class="st-btn" data-screen="inv">Ekwipunek</button>
+      <button class="st-btn" data-screen="gems">Łańcuchy Zaklęć</button>
+      <button class="st-btn" data-screen="maps">Urządzenie do Map</button>
+      <button class="st-btn" id="btn-jump-export">Eksport SVG</button>
+    </div>
+  </nav>
+
+  <main class="stage-wrap">
+    <header class="theme-banner">
+      <div>
+        <h1 id="theme-title">[1] Bloodstone Arcade — Vampire Survivors × PoE Akt I</h1>
+        <p id="theme-desc">Ciemnobordowa noc (#140b12), wielowarstwowe schodkowe ramy z mosiądzu, nasycona krew (#b82534) i prawdziwe pikselowe kule/fiolki HP i MP po bokach HUD.</p>
+      </div>
+      <div class="studio-label">ZERO border-radius • ZERO blur • 100% Pixel SVG (crispEdges)</div>
+    </header>
+
+    <section class="screens-host grid-2x2" id="screens-host">
+      <!-- ==================== SCREEN 1: KRYJÓWKA / HUD ==================== -->
+      <article class="screen-card" data-screen-id="hud">
+        <div class="screen-kicker">1. KRYJÓWKA / HUD (SCENA + PASEK AKCJI)</div>
+        <div class="hideout-viewport">
+          <!-- Crisp pixel-art Hideout Sanctuary Scene SVG (Stained Glass, Torches, Portal, Hero in Green Hood + Yellow Face) -->
+          <svg class="hideout-scene-svg" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges">
+            <!-- Stone back wall -->
+            <rect width="640" height="360" fill="#1b1521"/>
+            <rect y="0" width="640" height="118" fill="#231c2b"/>
+            <!-- Brick courses -->
+            <g fill="#191320">
+              <rect x="0" y="24" width="640" height="2"/>
+              <rect x="0" y="48" width="640" height="2"/>
+              <rect x="0" y="72" width="640" height="2"/>
+              <rect x="0" y="96" width="640" height="2"/>
+              <rect x="0" y="116" width="640" height="4"/>
+            </g>
+            <!-- Stone floor tiles with stepped shading -->
+            <rect y="120" width="640" height="240" fill="#1e1c29"/>
+            <g fill="#262435">
+              <rect x="20" y="130" width="44" height="24"/><rect x="112" y="130" width="44" height="24"/><rect x="204" y="130" width="44" height="24"/>
+              <rect x="392" y="130" width="44" height="24"/><rect x="484" y="130" width="44" height="24"/><rect x="576" y="130" width="44" height="24"/>
+              <rect x="66" y="160" width="44" height="24"/><rect x="158" y="160" width="44" height="24"/><rect x="438" y="160" width="44" height="24"/><rect x="530" y="160" width="44" height="24"/>
+              <rect x="20" y="190" width="44" height="24"/><rect x="112" y="190" width="44" height="24"/><rect x="484" y="190" width="44" height="24"/><rect x="576" y="190" width="44" height="24"/>
+            </g>
+            <!-- Gothic Stained Glass Window (Center Back) -->
+            <g transform="translate(274, 16)">
+              <rect x="0" y="18" width="92" height="84" fill="#09070d"/>
+              <rect x="10" y="8" width="72" height="14" fill="#09070d"/>
+              <rect x="24" y="0" width="44" height="12" fill="#09070d"/>
+              <rect x="8" y="22" width="22" height="72" fill="#d97706"/>
+              <rect x="34" y="10" width="24" height="84" fill="#f5c84c"/>
+              <rect x="62" y="22" width="22" height="72" fill="#b45309"/>
+              <rect x="8" y="44" width="76" height="4" fill="#09070d"/>
+              <rect x="8" y="68" width="76" height="4" fill="#09070d"/>
+              <rect x="34" y="26" width="24" height="18" fill="#fef08a"/>
+            </g>
+            <!-- Stepped sunbeam stripes on floor -->
+            <polygon points="282,118 358,118 404,230 236,230" fill="#f5c84c" opacity="0.11"/>
+            <!-- 4 Pixel Wall Torches -->
+            <g transform="translate(150,48)"><rect x="4" y="14" width="6" height="18" fill="#47382c"/><rect x="2" y="12" width="10" height="4" fill="#6b523b"/><rect x="3" y="4" width="8" height="8" fill="#e87d2e"/><rect x="5" y="0" width="4" height="6" fill="#ffe082"/></g>
+            <g transform="translate(230,48)"><rect x="4" y="14" width="6" height="18" fill="#47382c"/><rect x="2" y="12" width="10" height="4" fill="#6b523b"/><rect x="3" y="4" width="8" height="8" fill="#e87d2e"/><rect x="5" y="0" width="4" height="6" fill="#ffe082"/></g>
+            <g transform="translate(396,48)"><rect x="4" y="14" width="6" height="18" fill="#47382c"/><rect x="2" y="12" width="10" height="4" fill="#6b523b"/><rect x="3" y="4" width="8" height="8" fill="#e87d2e"/><rect x="5" y="0" width="4" height="6" fill="#ffe082"/></g>
+            <g transform="translate(476,48)"><rect x="4" y="14" width="6" height="18" fill="#47382c"/><rect x="2" y="12" width="10" height="4" fill="#6b523b"/><rect x="3" y="4" width="8" height="8" fill="#e87d2e"/><rect x="5" y="0" width="4" height="6" fill="#ffe082"/></g>
+            <!-- Central Runic Map Portal Ring -->
+            <g transform="translate(320, 186)">
+              <rect x="-56" y="-26" width="112" height="52" fill="#2d283b"/>
+              <rect x="-48" y="-22" width="96" height="44" fill="#171422"/>
+              <rect x="-40" y="-16" width="80" height="32" fill="#3a2f1c"/>
+              <rect x="-32" y="-12" width="64" height="24" fill="#5e4b28"/>
+              <rect x="-44" y="-20" width="6" height="4" fill="#f2bf49"/><rect x="38" y="-20" width="6" height="4" fill="#f2bf49"/>
+              <rect x="-44" y="16" width="6" height="4" fill="#f2bf49"/><rect x="38" y="16" width="6" height="4" fill="#f2bf49"/>
+              <rect x="-4" y="-24" width="8" height="4" fill="#f2bf49"/><rect x="-4" y="20" width="8" height="4" fill="#f2bf49"/>
+            </g>
+            <!-- Left props: Ignis Forge, Chest, Weapon Rack -->
+            <g transform="translate(86, 118)">
+              <rect x="4" y="6" width="32" height="30" fill="#3b3642" stroke="#000" stroke-width="2"/>
+              <rect x="12" y="18" width="16" height="14" fill="#e87d2e"/>
+              <rect x="16" y="22" width="8" height="8" fill="#ffe082"/>
+            </g>
+            <g transform="translate(76, 178)">
+              <rect x="4" y="8" width="34" height="24" fill="#6e4727" stroke="#000" stroke-width="2"/>
+              <rect x="4" y="16" width="34" height="4" fill="#2b1b12"/>
+              <rect x="18" y="14" width="6" height="8" fill="#f2bf49"/>
+            </g>
+            <g transform="translate(94, 232)">
+              <rect x="4" y="6" width="30" height="4" fill="#6e4727"/>
+              <rect x="8" y="2" width="4" height="26" fill="#cbd5e1"/>
+              <rect x="18" y="2" width="4" height="26" fill="#cbd5e1"/>
+              <rect x="28" y="2" width="4" height="26" fill="#cbd5e1"/>
+            </g>
+            <!-- Right props: Contract Board, Vendor Cart, Training Dummy -->
+            <g transform="translate(508, 118)">
+              <rect x="4" y="4" width="34" height="24" fill="#6e4727" stroke="#000" stroke-width="2"/>
+              <rect x="8" y="8" width="10" height="12" fill="#ebd9b5"/>
+              <rect x="22" y="10" width="10" height="10" fill="#ebd9b5"/>
+              <rect x="18" y="28" width="6" height="10" fill="#472d19"/>
+            </g>
+            <g transform="translate(514, 174)">
+              <rect x="2" y="4" width="38" height="10" fill="#9e1f24" stroke="#000" stroke-width="2"/>
+              <rect x="6" y="14" width="30" height="16" fill="#6e4727" stroke="#000" stroke-width="2"/>
+              <rect x="8" y="28" width="8" height="8" fill="#24160e"/><rect x="26" y="28" width="8" height="8" fill="#24160e"/>
+            </g>
+            <g transform="translate(506, 230)">
+              <rect x="14" y="2" width="12" height="12" fill="#94a3b8" stroke="#000" stroke-width="2"/>
+              <rect x="6" y="14" width="28" height="12" fill="#c79e65" stroke="#000" stroke-width="2"/>
+              <rect x="16" y="17" width="8" height="6" fill="#b82534"/>
+              <rect x="18" y="26" width="4" height="12" fill="#5c3a14"/>
+            </g>
+            <!-- HERO IN CENTER-TOP FLOOR (CLEARLY VISIBLE ABOVE COMPACT HUD!): Green Hood + Iconic Yellow Face + Daggers -->
+            <g transform="translate(298, 172)">
+              <rect x="8" y="44" width="28" height="6" fill="#000" opacity="0.55"/>
+              <!-- Green Cloak & Hood with thick black pixel outline -->
+              <rect x="10" y="2" width="22" height="20" fill="#000"/>
+              <rect x="12" y="4" width="18" height="16" fill="#1e6f3d"/>
+              <rect x="14" y="6" width="14" height="4" fill="#2e9955"/>
+              <!-- Iconic Bright Yellow Face & White Eyes -->
+              <rect x="15" y="9" width="12" height="10" fill="#f7e342"/>
+              <rect x="17" y="11" width="3" height="3" fill="#fff"/>
+              <rect x="22" y="11" width="3" height="3" fill="#fff"/>
+              <rect x="19" y="12" width="1" height="2" fill="#000"/>
+              <rect x="24" y="12" width="1" height="2" fill="#000"/>
+              <rect x="19" y="16" width="4" height="1" fill="#000"/>
+              <!-- Brown Tunic & Boots -->
+              <rect x="10" y="22" width="22" height="14" fill="#000"/>
+              <rect x="12" y="23" width="18" height="11" fill="#5c3a21"/>
+              <rect x="12" y="29" width="18" height="3" fill="#2b180e"/>
+              <rect x="19" y="29" width="4" height="3" fill="#f2bf49"/>
+              <rect x="12" y="36" width="7" height="8" fill="#3a2212" stroke="#000" stroke-width="2"/>
+              <rect x="23" y="36" width="7" height="8" fill="#3a2212" stroke="#000" stroke-width="2"/>
+              <!-- Dual Daggers -->
+              <rect x="32" y="22" width="10" height="4" fill="#cbd5e1" stroke="#000" stroke-width="1"/>
+              <rect x="2" y="26" width="8" height="4" fill="#cbd5e1" stroke="#000" stroke-width="1"/>
+            </g>
+          </svg>
+
+          <!-- World Station Tags (Clean spacing, zero overlap!) -->
+          <div class="world-tag" style="left:16%;top:31%;">KUŹNIA (V0.6.0)</div>
+          <div class="world-tag" style="left:15%;top:48%;">EKWIPUNEK [E]</div>
+          <div class="world-tag" style="left:18%;top:64%;">KLASA BRONI [W]</div>
+          <div class="world-tag" style="left:82%;top:31%;">ZLECENIA [B]</div>
+          <div class="world-tag hot" style="left:82%;top:48%;">BIJ MANEKINA [ZWYKŁY]</div>
+          <div class="world-tag" style="left:82%;top:64%;">TRENING DPS</div>
+
+          <!-- TOP HUD BAR -->
+          <div class="hud-top-bar">
+            <div class="hud-strip">
+              <span class="hud-chip" data-icon-slot="crown">KRYJÓWKA • PRZYGOTOWANIE</span>
+              <span class="hud-chip num">Poz. 1</span>
+              <span class="hud-chip num" data-icon-slot="coin" style="color:var(--gold)">40</span>
+              <span class="hud-chip num" data-icon-slot="sword">DPS: 0</span>
+            </div>
+            <div class="hud-strip">
+              <button class="hud-tab-btn" data-icon-slot="armor">Ekwipunek <span class="kbd-tag">E</span></button>
+              <button class="hud-tab-btn" data-icon-slot="gem_blue">Zaklęcia <span class="kbd-tag">L</span></button>
+              <button class="hud-tab-btn" data-icon-slot="portal">Mapy <span class="kbd-tag">M</span></button>
+              <span class="hud-chip num">1x</span>
+              <span class="hud-chip num" style="color:var(--gold)">v0.5.0</span>
+            </div>
+          </div>
+
+          <!-- COMPACT BOTTOM HUD (Leaves hero & center room 100% clear!) -->
+          <div class="hud-bottom-dock">
+            <div class="hud-station-row">
+              <div class="hud-station-tabs">
+                <button class="hud-tab-btn active" data-icon-slot="portal">Urządzenie Map</button>
+                <button class="hud-tab-btn" data-icon-slot="chest">Skrytka</button>
+                <button class="hud-tab-btn" data-icon-slot="scale">Kupiec</button>
+                <button class="hud-tab-btn" data-icon-slot="scroll">Kontrakty</button>
+                <button class="hud-tab-btn" data-icon-slot="sword">Stojak Broni</button>
+                <button class="hud-tab-btn" data-icon-slot="fire">Kuźnia Ignisa</button>
+              </div>
+              <div class="hud-dummy-switch">
+                <button class="hud-tab-btn active" data-dummy="normal">Zwykły</button>
+                <button class="hud-tab-btn" data-dummy="armored">Pancerz</button>
+                <button class="hud-tab-btn" data-dummy="boss">Boss</button>
+                <button class="hud-tab-btn" data-dummy="reset">Reset DPS</button>
+              </div>
+            </div>
+
+            <div class="hud-main-bar">
+              <!-- Bloodstone Left HP Pixel Orb -->
+              <div class="orb-holder" id="orb-hp-slot">
+                <svg width="56" height="56" viewBox="0 0 16 16" shape-rendering="crispEdges">
+                  <rect x="4" y="1" width="8" height="1" fill="#f2bf49"/><rect x="2" y="2" width="12" height="1" fill="#000"/>
+                  <rect x="1" y="3" width="14" height="10" fill="#000"/><rect x="2" y="13" width="12" height="1" fill="#000"/>
+                  <rect x="4" y="14" width="8" height="1" fill="#f2bf49"/>
+                  <rect x="2" y="3" width="12" height="10" fill="#6b111c"/>
+                  <rect x="3" y="4" width="10" height="8" fill="#b82534"/>
+                  <rect x="4" y="4" width="6" height="3" fill="#f05454"/>
+                  <rect x="4" y="5" width="2" height="2" fill="#ffd6d6"/>
+                </svg>
+                <span class="orb-readout">125/125</span>
+              </div>
+
+              <div class="hud-center-stack">
+                <div class="vitals-grid">
+                  <div class="px-bar hp"><div class="px-bar-fill" style="width:100%"></div><span class="px-bar-txt">HP 125 / 125</span></div>
+                  <div class="px-bar mp"><div class="px-bar-fill" style="width:100%"></div><span class="px-bar-txt">MP 20 / 20</span></div>
+                  <div class="px-bar xp"><div class="px-bar-fill" style="width:12%"></div><span class="px-bar-txt">XP 0 / 440</span></div>
+                </div>
+                <div class="skills-spells-row">
+                  <div class="skills-strip">
+                    <button class="skill-tile" data-icon-slot="shield">TARCZA + ODRZUT <span class="kbd-tag">SPACJA</span></button>
+                    <button class="skill-tile" data-icon-slot="potion_hp">MIKSTURA ŻYCIA <span class="kbd-tag">H</span></button>
+                    <button class="skill-tile" data-icon-slot="potion_mp">PRZYSPIESZENIE <span class="kbd-tag">Q</span></button>
+                  </div>
+                  <div class="spell-slots-strip">
+                    <div class="spell-hud-box filled" data-icon-slot="fire"><span>Kula</span></div>
+                    <div class="spell-hud-box">Puste [L]</div>
+                    <div class="spell-hud-box">Puste [L]</div>
+                    <div class="spell-hud-box">Puste [L]</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bloodstone Right MP Pixel Orb -->
+              <div class="orb-holder" id="orb-mp-slot">
+                <svg width="56" height="56" viewBox="0 0 16 16" shape-rendering="crispEdges">
+                  <rect x="4" y="1" width="8" height="1" fill="#f2bf49"/><rect x="2" y="2" width="12" height="1" fill="#000"/>
+                  <rect x="1" y="3" width="14" height="10" fill="#000"/><rect x="2" y="13" width="12" height="1" fill="#000"/>
+                  <rect x="4" y="14" width="8" height="1" fill="#f2bf49"/>
+                  <rect x="2" y="3" width="12" height="10" fill="#123363"/>
+                  <rect x="3" y="4" width="10" height="8" fill="#2368b8"/>
+                  <rect x="4" y="4" width="6" height="3" fill="#60b6ff"/>
+                  <rect x="4" y="5" width="2" height="2" fill="#d6f0ff"/>
+                </svg>
+                <span class="orb-readout">20/20</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- ==================== SCREEN 2: EKWIPUNEK BOHATERA ==================== -->
+      <article class="screen-card" data-screen-id="inv">
+        <div class="screen-kicker">2. EKWIPUNEK BOHATERA (PAPER-DOLL + PLECAK)</div>
+        <div class="px-panel js-framed">
+          <div class="px-head">
+            <h2 class="px-title" data-icon-slot="armor">EKWIPUNEK BOHATERA</h2>
+            <div class="px-head-right">
+              <span class="gold-chip num" data-icon-slot="coin">40 Złota</span>
+              <button class="px-close" aria-label="Zamknij">X</button>
+            </div>
+          </div>
+
+          <div class="inv-layout">
+            <!-- Left Paper-Doll + Stats -->
+            <div class="paperdoll-box">
+              <div class="paperdoll-grid">
+                <div class="eq-slot" data-icon-slot="helmet"><span>Hełm</span></div>
+                <div class="pd-center-hero">
+                  <svg width="78" height="104" viewBox="0 0 24 32" shape-rendering="crispEdges">
+                    <rect x="6" y="2" width="12" height="10" fill="#000"/>
+                    <rect x="7" y="3" width="10" height="8" fill="#1e6f3d"/>
+                    <rect x="8" y="5" width="8" height="6" fill="#f7e342"/>
+                    <rect x="9" y="6" width="2" height="2" fill="#fff"/><rect x="13" y="6" width="2" height="2" fill="#fff"/>
+                    <rect x="10" y="7" width="1" height="1" fill="#000"/><rect x="14" y="7" width="1" height="1" fill="#000"/>
+                    <rect x="6" y="12" width="12" height="10" fill="#000"/>
+                    <rect x="7" y="13" width="10" height="8" fill="#5c3a21"/>
+                    <rect x="11" y="17" width="2" height="2" fill="#f2bf49"/>
+                    <rect x="7" y="22" width="4" height="7" fill="#3a2212" stroke="#000" stroke-width="1"/>
+                    <rect x="13" y="22" width="4" height="7" fill="#3a2212" stroke="#000" stroke-width="1"/>
+                    <rect x="18" y="13" width="5" height="2" fill="#cbd5e1"/><rect x="1" y="15" width="5" height="2" fill="#cbd5e1"/>
+                  </svg>
+                  <span class="num" style="font-size:10px;color:var(--gold);margin-top:4px;">ŁOTR • POZ. 1</span>
+                </div>
+                <div class="eq-slot" data-icon-slot="amulet"><span>Amulet</span></div>
+
+                <div class="eq-slot equipped" data-icon-slot="daggers"><span>Sztylety</span></div>
+                <div class="eq-slot locked" data-icon-slot="lock"><span>Zablokowane</span></div>
+
+                <div class="eq-slot" data-icon-slot="ring"><span>Pierścień I</span></div>
+                <div class="eq-slot" data-icon-slot="ring"><span>Pierścień II</span></div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+                <div class="eq-slot" style="height:56px;flex-direction:row;" data-icon-slot="armor"><span>Zbroja</span></div>
+                <div class="eq-slot" style="height:56px;flex-direction:row;" data-icon-slot="boots"><span>Buty</span></div>
+              </div>
+
+              <div class="passive-block">
+                <h4>Krok Cienia i Szał</h4>
+                <p>Podwójne ciosy nakładają Krwawienie, a krytyki dają ładunki Szału (+tempo i +18% Ataku 2R).</p>
+              </div>
+
+              <div class="stats-table">
+                <div class="stat-row"><span>Atak</span><b>23</b></div>
+                <div class="stat-row"><span>Magia</span><b>17</b></div>
+                <div class="stat-row"><span>Życie</span><b>125</b></div>
+                <div class="stat-row"><span>Obrona</span><b>0%</b></div>
+                <div class="stat-row"><span>Krytyk</span><b>26%</b></div>
+                <div class="stat-row"><span>Kradzież</span><b>0%</b></div>
+                <div class="stat-row"><span>Bieg</span><b>116%</b></div>
+                <div class="stat-row"><span>Szybsze Czary</span><b>-0%</b></div>
+              </div>
+            </div>
+
+            <!-- Right Backpack -->
+            <div class="bag-col">
+              <div class="bag-toolbar">
+                <strong style="font-size:16px;color:var(--gold);text-shadow:var(--text-shadow)">PLECAK (5 / ∞)</strong>
+                <div class="filter-strip">
+                  <button class="px-btn" data-icon-slot="coin">Sprzedaj Zwykłe</button>
+                  <button class="seal-toggle is-on" id="auto-sell-toggle" data-icon-slot="wax_seal">
+                    <span>Auto-sprzedaż: WŁ</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="bag-toolbar">
+                <div class="filter-strip">
+                  <button class="px-btn active">Wszystkie</button>
+                  <button class="px-btn">Broń</button>
+                  <button class="px-btn">Pancerz</button>
+                  <button class="px-btn">Biżuteria</button>
+                  <button class="px-btn">Rzadkie+</button>
+                </div>
+                <div class="filter-strip">
+                  <button class="px-btn active">Moc</button>
+                  <button class="px-btn">Rzadkość</button>
+                  <button class="px-btn">Nowe</button>
+                </div>
+              </div>
+
+              <div class="bag-grid">
+                <div class="bag-item" style="--item-col:var(--rar-legend)" data-icon-slot="sword">
+                  <span class="item-name">Kastet THC</span>
+                  <span class="item-sub">+38 ATK</span>
+                </div>
+                <div class="bag-item" style="--item-col:var(--rar-epic)" data-icon-slot="helmet">
+                  <span class="item-name">Korona Miśka</span>
+                  <span class="item-sub">+55 HP</span>
+                </div>
+                <div class="bag-item" style="--item-col:var(--rar-rare)" data-icon-slot="ring">
+                  <span class="item-name">Sygnet Tadka</span>
+                  <span class="item-sub">+9% KRYT</span>
+                </div>
+                <div class="bag-item" style="--item-col:var(--rar-magic)" data-icon-slot="boots">
+                  <span class="item-name">Kamasze Pędu</span>
+                  <span class="item-sub">+12% BIEG</span>
+                </div>
+                <div class="bag-item" style="--item-col:var(--rar-common)" data-icon-slot="armor">
+                  <span class="item-name">Kaftan Zwiadu</span>
+                  <span class="item-sub">+18 HP</span>
+                </div>
+                <div class="bag-item empty-cell"></div>
+                <div class="bag-item empty-cell"></div>
+                <div class="bag-item empty-cell"></div>
+                <div class="bag-item empty-cell"></div>
+                <div class="bag-item empty-cell"></div>
+              </div>
+
+              <div class="bag-footer-row">
+                <div class="sell-zone" data-icon-slot="scale">
+                  <div>
+                    <strong>Strefa Sprzedaży</strong>
+                    <span>Przeciągnij przedmiot na wagę kupiecką albo kliknij PPM, aby spieniężyć.</span>
+                  </div>
+                </div>
+                <button class="px-btn primary" data-icon-slot="sword">Nowa Przygoda (Wybierz Broń)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- ==================== SCREEN 3: ŁAŃCUCHY ZAKLĘĆ I KLEJNOTY ==================== -->
+      <article class="screen-card" data-screen-id="gems">
+        <div class="screen-kicker">3. ŁAŃCUCHY ZAKLĘĆ I KLEJNOTY (PoE LINK CHAINS)</div>
+        <div class="px-panel js-framed">
+          <div class="px-head">
+            <h2 class="px-title" data-icon-slot="gem_blue">ŁAŃCUCHY ZAKLĘĆ I KLEJNOTY</h2>
+            <div class="px-head-right">
+              <span class="gold-chip">Zaklęcia: 1 • Wsparcia: 2 • Wolne: 4</span>
+              <button class="px-close" aria-label="Zamknij">X</button>
+            </div>
+          </div>
+
+          <div class="chains-grid">
+            <!-- Chain #1: Active Skill + 2 Supports + Physical SVG Links -->
+            <div class="chain-row">
+              <div class="chain-hdr">
+                <span>ŁAŃCUCH #1 • AKTYWNY</span>
+                <span class="num" style="font-size:11px;">CD: 1.8s</span>
+              </div>
+              <div class="chain-sockets">
+                <div class="gem-socket skill-main filled" style="--sock-col:#ff6b35" data-icon-slot="fire">
+                  <span>Kula Ognia</span>
+                  <span class="num" style="font-size:9px;color:var(--gold)">T1</span>
+                </div>
+                <div class="chain-link-bridge js-link-active"></div>
+                <div class="gem-socket filled" style="--sock-col:#f2bf49" data-icon-slot="gem_gold">
+                  <span>Szybkie Ciosy</span>
+                  <span class="num" style="font-size:9px;">RYTM</span>
+                </div>
+                <div class="chain-link-bridge js-link-active"></div>
+                <div class="gem-socket filled" style="--sock-col:#38bdf8" data-icon-slot="gem_blue">
+                  <span>Potrójna Salwa</span>
+                  <span class="num" style="font-size:9px;">KSZTAŁT</span>
+                </div>
+                <div class="chain-link-bridge js-link-idle"></div>
+                <div class="gem-socket"><span>Wolne Gniazdo</span></div>
+              </div>
+            </div>
+
+            <!-- Chain #2: Unlocked Empty -->
+            <div class="chain-row">
+              <div class="chain-hdr">
+                <span>ŁAŃCUCH #2 • ODBLOKOWANY</span>
+                <span class="num" style="font-size:11px;color:var(--ink-muted)">PUSTY</span>
+              </div>
+              <div class="chain-sockets">
+                <div class="gem-socket skill-main"><span>Zaklęcie</span></div>
+                <div class="chain-link-bridge js-link-idle"></div>
+                <div class="gem-socket"><span>Wsparcie</span></div>
+                <div class="chain-link-bridge js-link-idle"></div>
+                <div class="gem-socket"><span>Wsparcie</span></div>
+                <div class="chain-link-bridge js-link-idle"></div>
+                <div class="gem-socket"><span>Wsparcie</span></div>
+              </div>
+            </div>
+
+            <!-- Chain #3: Locked Lv 3 -->
+            <div class="chain-row locked">
+              <div class="chain-hdr"><span>ŁAŃCUCH #3</span><span>ZABLOKOWANY</span></div>
+              <div class="chain-sockets">
+                <div class="gem-socket skill-main"><span>—</span></div>
+                <div class="chain-link-bridge js-link-idle"></div>
+                <div class="gem-socket"><span>—</span></div>
+                <div class="chain-link-bridge js-link-idle"></div>
+                <div class="gem-socket"><span>—</span></div>
+                <div class="chain-link-bridge js-link-idle"></div>
+                <div class="gem-socket"><span>—</span></div>
+              </div>
+              <div class="locked-overlay-bar" data-icon-slot="lock"><span>ODBLOKOWANE NA POZ. 3</span></div>
+            </div>
+
+            <!-- Chain #4: Locked Lv 5 -->
+            <div class="chain-row locked">
+              <div class="chain-hdr"><span>ŁAŃCUCH #4</span><span>ZABLOKOWANY</span></div>
+              <div class="chain-sockets">
+                <div class="gem-socket skill-main"><span>—</span></div>
+                <div class="chain-link-bridge js-link-idle"></div>
+                <div class="gem-socket"><span>—</span></div>
+                <div class="chain-link-bridge js-link-idle"></div>
+                <div class="gem-socket"><span>—</span></div>
+                <div class="chain-link-bridge js-link-idle"></div>
+                <div class="gem-socket"><span>—</span></div>
+              </div>
+              <div class="locked-overlay-bar" data-icon-slot="lock"><span>ODBLOKOWANE NA POZ. 5</span></div>
+            </div>
+          </div>
+
+          <div class="gem-stash-box">
+            <div class="bag-toolbar" style="border:0;padding:0;background:transparent;">
+              <strong style="font-size:15px;color:var(--gold);text-shadow:var(--text-shadow)">SKRYTKA WOLNYCH KLEJNOTÓW (4)</strong>
+              <div class="filter-strip">
+                <button class="px-btn active">Wszystkie</button>
+                <button class="px-btn">Zaklęcia</button>
+                <button class="px-btn">Rytm</button>
+                <button class="px-btn">Kształt</button>
+                <button class="px-btn">Efekty</button>
+              </div>
+            </div>
+            <div class="gem-stash-grid">
+              <div class="gem-card" style="--gem-col:#38bdf8" data-icon-slot="bolt">
+                <div><strong>Łańcuch Błyskawic</strong><span>Zaklęcie • T1</span></div>
+              </div>
+              <div class="gem-card" style="--gem-col:#67e8f9" data-icon-slot="ice">
+                <div><strong>Lodowy Rozbłysk</strong><span>Zaklęcie • T1</span></div>
+              </div>
+              <div class="gem-card" style="--gem-col:#f2bf49" data-icon-slot="gem_gold">
+                <div><strong>Krytyczny Impuls</strong><span>Rytm • -18% CD</span></div>
+              </div>
+              <div class="gem-card" style="--gem-col:#32d2b4" data-icon-slot="gem_green">
+                <div><strong>Rozszczepienie Jadu</strong><span>Efekty • +25% DoT</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- ==================== SCREEN 4: URZĄDZENIE DO MAP ==================== -->
+      <article class="screen-card" data-screen-id="maps">
+        <div class="screen-kicker">4. URZĄDZENIE DO MAP (TRUDNOŚĆ + RZADKOŚĆ + PORTAL)</div>
+        <div class="px-panel js-framed" id="map-device-panel" style="--active-rar-col:#cbd5e1;">
+          <div class="px-head">
+            <h2 class="px-title" data-icon-slot="portal">URZĄDZENIE DO MAP</h2>
+            <div class="px-head-right">
+              <span class="gold-chip num" data-icon-slot="coin">40 Złota</span>
+              <button class="px-close" aria-label="Zamknij">X</button>
+            </div>
+          </div>
+
+          <!-- 3 Difficulty Plaques -->
+          <div class="diff-banners">
+            <button class="diff-plaque active" style="--dcol:#4ade80" data-diff="normal">
+              <div><strong>NORMALNY • ZBALANSOWANY</strong><span>Standardowa horda • ×1 Łup</span></div>
+              <span data-icon-slot="shield"></span>
+            </button>
+            <button class="diff-plaque" style="--dcol:#f2bf49" data-diff="hard">
+              <div><strong>TRUDNY • WYMAGAJĄCY</strong><span>Groźniejsi wrogowie • +35% Łup</span></div>
+              <span data-icon-slot="sword"></span>
+            </button>
+            <button class="diff-plaque" style="--dcol:#e63946" data-diff="nightmare">
+              <div><strong>KOSZMAR • EKSTREMALNY</strong><span>Brutalna próba • +85% Łup</span></div>
+              <span data-icon-slot="skull"></span>
+            </button>
+          </div>
+
+          <div class="maps-main-grid">
+            <!-- 3 Biome Map Cards -->
+            <div class="map-cards-col">
+              <button class="map-tier-card" data-map-tier="1">
+                <div class="map-art-frame">
+                  <svg viewBox="0 0 64 48" shape-rendering="crispEdges">
+                    <rect width="64" height="48" fill="#181224"/>
+                    <rect y="28" width="64" height="20" fill="#2c2438"/>
+                    <rect x="20" y="8" width="24" height="26" fill="#0d0914"/>
+                    <rect x="24" y="12" width="16" height="20" class="js-portal-core" fill="#cbd5e1"/>
+                    <rect x="28" y="16" width="8" height="12" fill="#fff"/>
+                    <rect x="8" y="20" width="8" height="14" fill="#4e435e"/><rect x="48" y="20" width="8" height="14" fill="#4e435e"/>
+                  </svg>
+                </div>
+                <strong>Poz. 1 • Tron Kości</strong>
+                <small>Boss: Król Szkieletów • ~2–3 min</small>
+              </button>
+
+              <button class="map-tier-card" data-map-tier="2">
+                <div class="map-art-frame">
+                  <svg viewBox="0 0 64 48" shape-rendering="crispEdges">
+                    <rect width="64" height="48" fill="#210d0b"/>
+                    <rect y="28" width="64" height="20" fill="#3a1610"/>
+                    <rect x="0" y="38" width="64" height="10" fill="#e87d2e"/>
+                    <rect x="20" y="8" width="24" height="26" fill="#140706"/>
+                    <rect x="24" y="12" width="16" height="20" class="js-portal-core" fill="#cbd5e1"/>
+                    <rect x="28" y="16" width="8" height="12" fill="#ffe082"/>
+                  </svg>
+                </div>
+                <strong>Poz. 2 • Płonąca Otchłań</strong>
+                <small>Boss: Magmowy Kolos • ~2–3 min</small>
+              </button>
+
+              <button class="map-tier-card active" data-map-tier="3">
+                <div class="map-art-frame">
+                  <svg viewBox="0 0 64 48" shape-rendering="crispEdges">
+                    <rect width="64" height="48" fill="#100c1f"/>
+                    <rect y="28" width="64" height="20" fill="#1e1736"/>
+                    <rect x="12" y="4" width="40" height="30" fill="#090612"/>
+                    <rect x="20" y="8" width="24" height="26" class="js-portal-core" fill="#cbd5e1"/>
+                    <rect x="25" y="12" width="14" height="18" fill="#1d1438"/>
+                    <rect x="29" y="16" width="6" height="10" fill="#fff"/>
+                  </svg>
+                </div>
+                <strong>Poz. 3 • Katedra Cienia</strong>
+                <small>Boss: Cień Otchłani • ~2–3 min</small>
+              </button>
+            </div>
+
+            <!-- Interactive Map Rarity & Launch Box -->
+            <div class="map-config-col">
+              <strong style="font-size:14px;color:var(--gold);text-shadow:var(--text-shadow)">MODYFIKACJA RZADKOŚCI MAPY (KLIKNIJ):</strong>
+              <div class="rarity-grid">
+                <button class="rar-btn active" style="--rcol:#cbd5e1" data-rar="normal" data-col="#cbd5e1" data-loot="+0%" data-gems="×1">
+                  <strong>ZWYKŁA</strong>
+                  <span>0 modów • Darmo</span>
+                </button>
+                <button class="rar-btn" style="--rcol:#5aa9ff" data-rar="magic" data-col="#5aa9ff" data-loot="+15%" data-gems="×1.05">
+                  <strong>MAGICZNA</strong>
+                  <span>2 modów • 35 Złota</span>
+                </button>
+                <button class="rar-btn" style="--rcol:#f2bf49" data-rar="rare" data-col="#f2bf49" data-loot="+35%" data-gems="×1.12">
+                  <strong>RZADKA</strong>
+                  <span>4 modów • 85 Złota</span>
+                </button>
+                <button class="rar-btn" style="--rcol:#e63946" data-rar="cursed" data-col="#e63946" data-loot="+60%" data-gems="×1.25">
+                  <strong>PRZEKLĘTA</strong>
+                  <span>5 modów • 160 Złota</span>
+                </button>
+              </div>
+
+              <div class="map-stats-strip">
+                <div class="map-stat-cell"><span>Łup</span><strong id="map-stat-loot">+0%</strong></div>
+                <div class="map-stat-cell"><span>Klejnoty</span><strong id="map-stat-gems">×1</strong></div>
+                <div class="map-stat-cell"><span>Portale</span><strong>3</strong></div>
+              </div>
+
+              <div class="map-cta-row">
+                <button class="px-btn gold-cta" data-icon-slot="portal">Otwórz Portal w Kryjówce!</button>
+                <button class="px-btn primary" data-icon-slot="sword">Wejdź Natychmiast</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================== SVG EXPORT DRAWER ==================== -->
+    <section class="export-drawer" id="export-drawer">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <div>
+          <strong style="font-size:18px;color:#f2bf49;text-shadow:2px 2px 0 #000;">EKSPORT PIKSELOWYCH IKON I NAROŻNIKÓW SVG (AKTYWNY STYL)</strong>
+          <div style="font-size:13px;color:#c8b39a;">Kliknij dowolny kafelek, aby wyświetlić i skopiować gotowy kod inline SVG (`shape-rendering="crispEdges"`).</div>
+        </div>
+        <button class="st-btn" id="btn-copy-svg">Kopiuj kod SVG</button>
+      </div>
+      <div class="export-grid" id="export-grid"></div>
+      <textarea class="export-code" id="export-code" readonly aria-label="Kod SVG do skopiowania"></textarea>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. HAND-CRAFTED 16x16 PIXEL-ART INLINE SVG ICON LIBRARY (crispEdges)
+    // =========================================================================
+    const PIXEL_ICONS = {
+      helmet: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="4" y="2" width="8" height="2" fill="#000"/><rect x="3" y="4" width="10" height="8" fill="#000"/><rect x="4" y="4" width="8" height="7" fill="#94a3b8"/><rect x="5" y="3" width="6" height="2" fill="#cbd5e1"/><rect x="7" y="2" width="2" height="6" fill="#f2bf49"/><rect x="4" y="8" width="8" height="2" fill="#1e293b"/><rect x="7" y="8" width="2" height="4" fill="#cbd5e1"/></svg>`,
+      sword: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="11" y="1" width="4" height="4" fill="#000"/><rect x="12" y="2" width="2" height="2" fill="#e2e8f0"/><rect x="9" y="3" width="3" height="3" fill="#cbd5e1"/><rect x="7" y="5" width="3" height="3" fill="#cbd5e1"/><rect x="5" y="7" width="3" height="3" fill="#94a3b8"/><rect x="3" y="8" width="6" height="2" fill="#f2bf49"/><rect x="4" y="10" width="2" height="3" fill="#6e4727"/><rect x="2" y="12" width="3" height="3" fill="#f2bf49"/></svg>`,
+      daggers: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="2" y="2" width="3" height="2" fill="#e2e8f0"/><rect x="4" y="4" width="3" height="3" fill="#cbd5e1"/><rect x="6" y="7" width="3" height="2" fill="#b82534"/><rect x="11" y="2" width="3" height="2" fill="#e2e8f0"/><rect x="9" y="4" width="3" height="3" fill="#cbd5e1"/><rect x="7" y="7" width="3" height="2" fill="#f2bf49"/><rect x="4" y="10" width="2" height="4" fill="#6e4727"/><rect x="10" y="10" width="2" height="4" fill="#6e4727"/></svg>`,
+      armor: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="3" y="2" width="10" height="12" fill="#000"/><rect x="2" y="3" width="3" height="5" fill="#64748b"/><rect x="11" y="3" width="3" height="5" fill="#64748b"/><rect x="4" y="3" width="8" height="10" fill="#94a3b8"/><rect x="6" y="3" width="4" height="2" fill="#1e293b"/><rect x="4" y="9" width="8" height="2" fill="#6e4727"/><rect x="7" y="9" width="2" height="2" fill="#f2bf49"/></svg>`,
+      boots: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="3" y="3" width="5" height="9" fill="#000"/><rect x="2" y="10" width="11" height="4" fill="#000"/><rect x="4" y="4" width="3" height="7" fill="#7c4a26"/><rect x="3" y="11" width="9" height="2" fill="#9c6034"/><rect x="4" y="5" width="3" height="2" fill="#f2bf49"/></svg>`,
+      amulet: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="5" y="2" width="6" height="2" fill="#f2bf49"/><rect x="4" y="4" width="2" height="3" fill="#f2bf49"/><rect x="10" y="4" width="2" height="3" fill="#f2bf49"/><rect x="5" y="7" width="6" height="7" fill="#000"/><rect x="6" y="8" width="4" height="5" fill="#f2bf49"/><rect x="7" y="9" width="2" height="3" fill="#c77dff"/></svg>`,
+      ring: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="5" y="3" width="6" height="3" fill="#000"/><rect x="6" y="4" width="4" height="2" fill="#5aa9ff"/><rect x="3" y="6" width="10" height="7" fill="#000"/><rect x="4" y="7" width="8" height="5" fill="#f2bf49"/><rect x="6" y="8" width="4" height="3" fill="#120d16"/></svg>`,
+      shield: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="3" y="2" width="10" height="9" fill="#000"/><rect x="5" y="11" width="6" height="3" fill="#000"/><rect x="4" y="3" width="8" height="7" fill="#3b82f6"/><rect x="6" y="10" width="4" height="3" fill="#2563eb"/><rect x="7" y="4" width="2" height="7" fill="#f2bf49"/><rect x="5" y="6" width="6" height="2" fill="#f2bf49"/></svg>`,
+      potion_hp: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="6" y="1" width="4" height="2" fill="#c79e65"/><rect x="5" y="3" width="6" height="2" fill="#94a3b8"/><rect x="3" y="5" width="10" height="9" fill="#000"/><rect x="4" y="6" width="8" height="7" fill="#b82534"/><rect x="5" y="7" width="4" height="3" fill="#f05454"/><rect x="5" y="7" width="2" height="2" fill="#ffd6d6"/></svg>`,
+      potion_mp: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="6" y="1" width="4" height="2" fill="#c79e65"/><rect x="5" y="3" width="6" height="2" fill="#94a3b8"/><rect x="3" y="5" width="10" height="9" fill="#000"/><rect x="4" y="6" width="8" height="7" fill="#2368b8"/><rect x="5" y="7" width="4" height="3" fill="#60b6ff"/><rect x="5" y="7" width="2" height="2" fill="#d6f0ff"/></svg>`,
+      gem_blue: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="6" y="2" width="4" height="2" fill="#000"/><rect x="4" y="4" width="8" height="8" fill="#000"/><rect x="6" y="12" width="4" height="2" fill="#000"/><rect x="6" y="3" width="4" height="10" fill="#2563eb"/><rect x="5" y="5" width="6" height="6" fill="#38bdf8"/><rect x="6" y="5" width="2" height="3" fill="#e0f2fe"/></svg>`,
+      gem_gold: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="6" y="2" width="4" height="2" fill="#000"/><rect x="4" y="4" width="8" height="8" fill="#000"/><rect x="6" y="12" width="4" height="2" fill="#000"/><rect x="6" y="3" width="4" height="10" fill="#b45309"/><rect x="5" y="5" width="6" height="6" fill="#f2bf49"/><rect x="6" y="5" width="2" height="3" fill="#fef08a"/></svg>`,
+      gem_green: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="6" y="2" width="4" height="2" fill="#000"/><rect x="4" y="4" width="8" height="8" fill="#000"/><rect x="6" y="12" width="4" height="2" fill="#000"/><rect x="6" y="3" width="4" height="10" fill="#047857"/><rect x="5" y="5" width="6" height="6" fill="#32d2b4"/><rect x="6" y="5" width="2" height="3" fill="#ccfbf1"/></svg>`,
+      lock: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="5" y="2" width="6" height="2" fill="#94a3b8"/><rect x="4" y="4" width="2" height="3" fill="#94a3b8"/><rect x="10" y="4" width="2" height="3" fill="#94a3b8"/><rect x="3" y="7" width="10" height="7" fill="#000"/><rect x="4" y="8" width="8" height="5" fill="#c79335"/><rect x="7" y="9" width="2" height="3" fill="#180c15"/></svg>`,
+      skull: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="4" y="2" width="8" height="8" fill="#000"/><rect x="5" y="10" width="6" height="4" fill="#000"/><rect x="5" y="3" width="6" height="6" fill="#f4e7c5"/><rect x="6" y="9" width="4" height="4" fill="#d6c5a3"/><rect x="6" y="5" width="2" height="2" fill="#000"/><rect x="9" y="5" width="2" height="2" fill="#000"/><rect x="7" y="11" width="1" height="2" fill="#000"/><rect x="9" y="11" width="1" height="2" fill="#000"/></svg>`,
+      coin: `<svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="4" y="2" width="8" height="12" fill="#000"/><rect x="2" y="4" width="12" height="8" fill="#000"/><rect x="4" y="4" width="8" height="8" fill="#f2bf49"/><rect x="5" y="3" width="6" height="10" fill="#f2bf49"/><rect x="6" y="5" width="2" height="6" fill="#fef08a"/><rect x="9" y="5" width="2" height="6" fill="#b45309"/></svg>`,
+      fire: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="7" y="1" width="2" height="3" fill="#e87d2e"/><rect x="5" y="4" width="6" height="4" fill="#e63946"/><rect x="3" y="7" width="10" height="6" fill="#b82534"/><rect x="5" y="6" width="6" height="7" fill="#e87d2e"/><rect x="6" y="8" width="4" height="5" fill="#ffe082"/></svg>`,
+      portal: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="4" y="1" width="8" height="14" fill="#000"/><rect x="2" y="3" width="12" height="10" fill="#000"/><rect x="4" y="3" width="8" height="10" fill="#7c3aed"/><rect x="5" y="4" width="6" height="8" fill="#38bdf8"/><rect x="7" y="6" width="2" height="4" fill="#fff"/></svg>`,
+      scale: `<svg width="22" height="22" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="7" y="2" width="2" height="11" fill="#f2bf49"/><rect x="4" y="13" width="8" height="2" fill="#c79335"/><rect x="2" y="4" width="12" height="2" fill="#f2bf49"/><rect x="2" y="6" width="1" height="3" fill="#cbd5e1"/><rect x="13" y="6" width="1" height="3" fill="#cbd5e1"/><rect x="1" y="9" width="4" height="2" fill="#f2bf49"/><rect x="11" y="9" width="4" height="2" fill="#f2bf49"/></svg>`,
+      chest: `<svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="2" y="4" width="12" height="10" fill="#000"/><rect x="3" y="5" width="10" height="8" fill="#7c4a26"/><rect x="3" y="8" width="10" height="2" fill="#2b180e"/><rect x="7" y="7" width="2" height="4" fill="#f2bf49"/></svg>`,
+      scroll: `<svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="3" y="2" width="10" height="12" fill="#000"/><rect x="4" y="3" width="8" height="10" fill="#ebd9b5"/><rect x="5" y="5" width="6" height="2" fill="#6e4727"/><rect x="5" y="8" width="5" height="2" fill="#6e4727"/><rect x="9" y="10" width="3" height="3" fill="#b82534"/></svg>`,
+      crown: `<svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="2" y="5" width="2" height="6" fill="#f2bf49"/><rect x="7" y="3" width="2" height="8" fill="#f2bf49"/><rect x="12" y="5" width="2" height="6" fill="#f2bf49"/><rect x="2" y="9" width="12" height="4" fill="#c79335"/><rect x="4" y="10" width="2" height="2" fill="#e63946"/><rect x="10" y="10" width="2" height="2" fill="#38bdf8"/></svg>`,
+      bolt: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="8" y="1" width="4" height="3" fill="#fef08a"/><rect x="6" y="4" width="4" height="3" fill="#38bdf8"/><rect x="4" y="7" width="8" height="2" fill="#fef08a"/><rect x="7" y="9" width="3" height="3" fill="#38bdf8"/><rect x="5" y="12" width="3" height="3" fill="#fef08a"/></svg>`,
+      ice: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="7" y="2" width="2" height="12" fill="#67e8f9"/><rect x="2" y="7" width="12" height="2" fill="#67e8f9"/><rect x="4" y="4" width="8" height="8" fill="#38bdf8"/><rect x="6" y="6" width="4" height="4" fill="#e0f2fe"/></svg>`,
+      wax_seal: `<svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="4" y="2" width="8" height="12" fill="#000"/><rect x="2" y="4" width="12" height="8" fill="#000"/><rect x="4" y="3" width="8" height="10" fill="#9e1f24"/><rect x="3" y="5" width="10" height="6" fill="#b82534"/><rect x="6" y="6" width="4" height="4" fill="#f2bf49"/></svg>`
+    };
+
+    // =========================================================================
+    // 2. THEME-SPECIFIC STRUCTURAL SVG ORNAMENTS (Corners + Gem Link Bridges)
+    // =========================================================================
+    const THEME_META = {
+      bloodstone: {
+        title: "[1] Bloodstone Arcade — Vampire Survivors × PoE Akt I",
+        desc: "Ciemnobordowa noc (#140b12), grube wielowarstwowe schodkowe ramy z mosiądzu/złota, nasycona krew (#b82534) oraz pikselowe kule HP i MP po bokach HUD.",
+        cornerSvg: `<svg viewBox="0 0 20 20" shape-rendering="crispEdges"><rect width="20" height="6" fill="#000"/><rect width="6" height="20" fill="#000"/><rect x="2" y="2" width="16" height="3" fill="#f2bf49"/><rect x="2" y="2" width="3" height="16" fill="#f2bf49"/><rect x="5" y="5" width="5" height="5" fill="#b82534"/><rect x="6" y="6" width="2" height="2" fill="#ffe082"/></svg>`,
+        linkActive: `<svg width="100%" height="16" viewBox="0 0 28 16" preserveAspectRatio="none" shape-rendering="crispEdges"><rect y="5" width="28" height="6" fill="#000"/><rect y="6" width="28" height="4" fill="#b82534"/><rect x="4" y="7" width="6" height="2" fill="#f2bf49"/><rect x="18" y="7" width="6" height="2" fill="#f2bf49"/></svg>`,
+        linkIdle: `<svg width="100%" height="16" viewBox="0 0 28 16" preserveAspectRatio="none" shape-rendering="crispEdges"><rect y="6" width="28" height="4" fill="#2c1926"/></svg>`
+      },
+      stone: {
+        title: "[2] Kuty Kamień i Żelazo — Path of Exile / Katakumby",
+        desc: "Rzeźbiony granit z widocznym ditheringiem Bayera 4×4, skośne fazy bevel jak w klasycznych ARPG, miedziane nity w narożnikach i fizyczne stalowe ogniwa łańcuchów.",
+        cornerSvg: `<svg viewBox="0 0 20 20" shape-rendering="crispEdges"><rect width="14" height="14" fill="#090a0d"/><rect x="2" y="2" width="10" height="10" fill="#6a7385"/><rect x="4" y="4" width="6" height="6" fill="#c95d1e"/><rect x="5" y="5" width="2" height="2" fill="#f0a83c"/></svg>`,
+        linkActive: `<svg width="100%" height="18" viewBox="0 0 32 18" preserveAspectRatio="none" shape-rendering="crispEdges"><rect x="0" y="5" width="12" height="8" fill="#000"/><rect x="2" y="7" width="8" height="4" fill="#9aa5b8"/><rect x="10" y="3" width="12" height="12" fill="#000"/><rect x="12" y="5" width="8" height="8" fill="#e87d2e"/><rect x="14" y="7" width="4" height="4" fill="#171a21"/><rect x="20" y="5" width="12" height="8" fill="#000"/><rect x="22" y="7" width="8" height="4" fill="#9aa5b8"/></svg>`,
+        linkIdle: `<svg width="100%" height="18" viewBox="0 0 32 18" preserveAspectRatio="none" shape-rendering="crispEdges"><rect x="2" y="7" width="10" height="4" fill="#3b414f"/><rect x="18" y="7" width="12" height="4" fill="#3b414f"/></svg>`
+      },
+      grimoire: {
+        title: "[3] Mroczny Grimoire — Alchemiczna Księga i Pergamin",
+        desc: "Odejście od czarnych okien: rozłożone karty podniszczonego pergaminu, atramentowe ramy, mosiężne okucia księgi i czerwone woskowe pieczęcie.",
+        cornerSvg: `<svg viewBox="0 0 20 20" shape-rendering="crispEdges"><rect width="16" height="16" fill="#2b1810"/><rect x="2" y="2" width="12" height="12" fill="#b8843b"/><rect x="4" y="4" width="4" height="4" fill="#ffe082"/><rect x="10" y="10" width="6" height="6" fill="#dac59c"/></svg>`,
+        linkActive: `<svg width="100%" height="16" viewBox="0 0 28 16" preserveAspectRatio="none" shape-rendering="crispEdges"><rect y="6" width="28" height="4" fill="#7d191e"/><rect x="6" y="4" width="4" height="8" fill="#9e1f24"/><rect x="18" y="4" width="4" height="8" fill="#9e1f24"/><rect x="7" y="7" width="2" height="2" fill="#f2bf49"/><rect x="19" y="7" width="2" height="2" fill="#f2bf49"/></svg>`,
+        linkIdle: `<svg width="100%" height="16" viewBox="0 0 28 16" preserveAspectRatio="none" shape-rendering="crispEdges"><rect y="7" width="28" height="2" fill="#8a673b"/></svg>`
+      },
+      stained: {
+        title: "[4] Katedralny Witraż — Gotyk × Hi-Bit Pixel",
+        desc: "Czarne ołowiane żebra, strzeliste pikselowe łuki gotyckie, oprawione w ołów kolorowe szkiełka i rozświetlone kanały energii witrażu w Łańcuchu #1.",
+        cornerSvg: `<svg viewBox="0 0 20 20" shape-rendering="crispEdges"><rect width="18" height="18" fill="#040308"/><rect x="2" y="2" width="6" height="6" fill="#38bdf8"/><rect x="10" y="2" width="6" height="6" fill="#7c3aed"/><rect x="2" y="10" width="6" height="6" fill="#f5c84c"/><rect x="10" y="10" width="8" height="8" fill="#121024"/></svg>`,
+        linkActive: `<svg width="100%" height="18" viewBox="0 0 28 18" preserveAspectRatio="none" shape-rendering="crispEdges"><rect y="4" width="28" height="10" fill="#040308"/><rect y="6" width="28" height="6" fill="#6d28d9"/><rect x="2" y="7" width="8" height="4" fill="#38bdf8"/><rect x="12" y="7" width="6" height="4" fill="#f5c84c"/><rect x="20" y="7" width="6" height="4" fill="#38bdf8"/></svg>`,
+        linkIdle: `<svg width="100%" height="18" viewBox="0 0 28 18" preserveAspectRatio="none" shape-rendering="crispEdges"><rect y="6" width="28" height="6" fill="#040308"/><rect y="8" width="28" height="2" fill="#2d3357"/></svg>`
+      },
+      brutal: {
+        title: "[5] Brutal 8-bit Kontur — Neo-Retro Indie Roguelite",
+        desc: "Ultra-ostra paleta bez półtonów, ramy 4px #000, twarde cienie offsetowe 6px 6px 0 #000 i schodkowe wycięcia rogów sklejone z grubym konturem bohatera.",
+        cornerSvg: `<svg viewBox="0 0 20 20" shape-rendering="crispEdges"><rect x="4" y="4" width="8" height="4" fill="#32d2b4"/><rect x="4" y="8" width="4" height="4" fill="#f7c948"/></svg>`,
+        linkActive: `<svg width="100%" height="16" viewBox="0 0 28 16" preserveAspectRatio="none" shape-rendering="crispEdges"><rect y="4" width="28" height="8" fill="#000"/><rect y="6" width="28" height="4" fill="#32d2b4"/><rect x="10" y="6" width="8" height="4" fill="#f7c948"/></svg>`,
+        linkIdle: `<svg width="100%" height="16" viewBox="0 0 28 16" preserveAspectRatio="none" shape-rendering="crispEdges"><rect y="6" width="28" height="4" fill="#000"/></svg>`
+      }
+    };
+
+    // Hydrate all pixel icons cleanly
+    function hydrateIcons() {
+      document.querySelectorAll("[data-icon-slot]").forEach((el) => {
+        const key = el.getAttribute("data-icon-slot");
+        const svg = PIXEL_ICONS[key];
+        if (svg) el.insertAdjacentHTML("afterbegin", svg);
+      });
+    }
+
+    // Apply structural SVG ornaments for the active style
+    let currentTheme = "bloodstone";
+    function applyTheme(themeId) {
+      currentTheme = themeId;
+      document.body.className = "theme-" + themeId;
+      const meta = THEME_META[themeId];
+      document.getElementById("theme-title").textContent = meta.title;
+      document.getElementById("theme-desc").textContent = meta.desc;
+
+      document.querySelectorAll("[data-theme]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.theme === themeId);
+      });
+
+      // Inject 4 corner SVGs on framed panels
+      document.querySelectorAll(".js-framed").forEach((panel) => {
+        panel.querySelectorAll(".corner-orn").forEach((n) => n.remove());
+        ["tl", "tr", "bl", "br"].forEach((pos) => {
+          const wrap = document.createElement("span");
+          wrap.className = "corner-orn " + pos;
+          wrap.innerHTML = meta.cornerSvg;
+          panel.appendChild(wrap);
+        });
+      });
+
+      // Inject physical SVG link bridges in Spell Chains
+      document.querySelectorAll(".js-link-active").forEach((el) => { el.innerHTML = meta.linkActive; });
+      document.querySelectorAll(".js-link-idle").forEach((el) => { el.innerHTML = meta.linkIdle; });
+
+      renderExportDrawer();
+    }
+
+    function applyScreen(screenId) {
+      const host = document.getElementById("screens-host");
+      document.querySelectorAll("[data-screen]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.screen === screenId);
+      });
+      if (screenId === "all") {
+        host.classList.add("grid-2x2");
+        host.querySelectorAll(".screen-card").forEach((c) => c.classList.remove("hidden"));
+      } else {
+        host.classList.remove("grid-2x2");
+        host.querySelectorAll(".screen-card").forEach((c) => {
+          c.classList.toggle("hidden", c.dataset.screenId !== screenId);
+        });
+      }
+    }
+
+    // Export Drawer for active theme corners + all pixel icons
+    function renderExportDrawer() {
+      const grid = document.getElementById("export-grid");
+      const codeBox = document.getElementById("export-code");
+      const meta = THEME_META[currentTheme];
+      const entries = [
+        ["corner_" + currentTheme, meta.cornerSvg],
+        ["link_" + currentTheme, meta.linkActive],
+        ...Object.entries(PIXEL_ICONS)
+      ];
+      grid.innerHTML = "";
+      entries.forEach(([name, svg], idx) => {
+        const btn = document.createElement("button");
+        btn.className = "export-tile";
+        btn.innerHTML = `${svg}<span>${name}</span>`;
+        btn.addEventListener("click", () => {
+          codeBox.value = svg;
+          codeBox.select();
+        });
+        grid.appendChild(btn);
+        if (idx === 0) codeBox.value = svg;
+      });
+    }
+
+    // Wire interactive UI controls inside mock screens
+    function bindInteractions() {
+      document.querySelectorAll("[data-theme]").forEach((b) => {
+        b.addEventListener("click", () => applyTheme(b.dataset.theme));
+      });
+      document.querySelectorAll("[data-screen]").forEach((b) => {
+        b.addEventListener("click", () => applyScreen(b.dataset.screen));
+      });
+      document.getElementById("btn-jump-export").addEventListener("click", () => {
+        document.getElementById("export-drawer").scrollIntoView({ behavior: "instant" });
+      });
+      document.getElementById("btn-copy-svg").addEventListener("click", () => {
+        const box = document.getElementById("export-code");
+        box.select();
+        if (navigator.clipboard) navigator.clipboard.writeText(box.value).catch(() => {});
+      });
+
+      // Keyboard shortcuts 1-5 for fast live style comparison
+      window.addEventListener("keydown", (e) => {
+        const order = ["bloodstone", "stone", "grimoire", "stained", "brutal"];
+        const idx = Number(e.key) - 1;
+        if (idx >= 0 && idx < order.length) applyTheme(order[idx]);
+      });
+
+      // Auto-sell wax seal / rune toggle
+      const autoBtn = document.getElementById("auto-sell-toggle");
+      autoBtn.addEventListener("click", () => {
+        const on = autoBtn.classList.toggle("is-on");
+        autoBtn.querySelector("span").textContent = on ? "Auto-sprzedaż: WŁ" : "Auto-sprzedaż: WYŁ";
+      });
+
+      // Dummy switcher in Hideout HUD
+      document.querySelectorAll("[data-dummy]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (btn.dataset.dummy === "reset") return;
+          document.querySelectorAll("[data-dummy]").forEach((b) => {
+            if (b.dataset.dummy !== "reset") b.classList.remove("active");
+          });
+          btn.classList.add("active");
+        });
+      });
+
+      // Map Device: clickable difficulty plaques
+      document.querySelectorAll("[data-diff]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-diff]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+        });
+      });
+
+      // Map Device: clickable tier cards
+      document.querySelectorAll("[data-map-tier]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-map-tier]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+        });
+      });
+
+      // Map Device: clickable rarity -> dynamically updates portal aura & frame color + stats!
+      const mapPanel = document.getElementById("map-device-panel");
+      document.querySelectorAll("[data-rar]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-rar]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const col = btn.dataset.col;
+          mapPanel.style.setProperty("--active-rar-col", col);
+          document.querySelectorAll(".js-portal-core").forEach((el) => el.setAttribute("fill", col));
+          document.getElementById("map-stat-loot").textContent = btn.dataset.loot;
+          document.getElementById("map-stat-gems").textContent = btn.dataset.gems;
+        });
+      });
+    }
+
+    hydrateIcons();
+    bindInteractions();
+    applyTheme("bloodstone");
+    applyScreen("all");
+  </script>
+</body>
+</html>

@@ -6,7 +6,7 @@ const rules = require('../scripts/phase3.js');
 
 const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'scripts/app.js'), 'utf8');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'classic.html'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
 
 test('nine independent paths expose core, two branches and one mastery', () => {
