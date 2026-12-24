@@ -1134,7 +1134,19 @@
     const reqLevel = clamp(baseMLvl <= 2 ? 1 : Math.floor(baseMLvl * 0.86), 1, MAX_PLAYER_LEVEL);
     const dLvl = Math.max(0, baseMLvl - 1);
     const scale = (1 + dLvl * 0.026) * Math.pow(1.0068, dLvl) * 1.65;
-    const firstTrait = (u.traitIds || []).map((id) => ContentCatalog.getWeaponTrait(id)).find(Boolean) || null;
+    const traitPool = (u.traitIds || []).map((id) => ContentCatalog.getWeaponTrait(id)).filter(Boolean);
+    const mapTrait = (tr) => tr ? {
+      id: tr.id,
+      name: tr.name,
+      shortDesc: tr.shortDesc,
+      desc: tr.desc,
+      color: tr.color,
+      svgIcon: tr.svgIcon,
+      statusId: tr.statusId,
+      effect: tr.effect
+    } : null;
+    const firstTrait = traitPool[0] || null;
+    const secondTrait = traitPool[1] || null;
     const baseMapGold = Math.round(500 * (1 + (baseMLvl - 1) * 0.085));
     return {
       id: `uniq_${u.id}_${Date.now()}_${Math.floor(rng() * 1e5)}`,
@@ -1165,16 +1177,8 @@
       armor: Math.min(26, u.baseStats.armor || 0),
       crit: Math.min(8, Math.round((u.baseStats.crit || 0) * 0.6)),
       leech: u.baseStats.leech || 0,
-      trait: firstTrait ? {
-        id: firstTrait.id,
-        name: firstTrait.name,
-        shortDesc: firstTrait.shortDesc,
-        desc: firstTrait.desc,
-        color: firstTrait.color,
-        svgIcon: firstTrait.svgIcon,
-        statusId: firstTrait.statusId,
-        effect: firstTrait.effect
-      } : null,
+      trait: mapTrait(firstTrait),
+      secondTrait: mapTrait(secondTrait),
       uniquePassive: u.uniquePassive || null,
       power: (ContentCatalog && typeof ContentCatalog.rollItemPower === "function")
         ? ContentCatalog.rollItemPower(u.slot, "legendary", rng)
@@ -3870,6 +3874,30 @@
           });
         }
         this.hero.moveChargeDist = Math.min(260, (this.hero.moveChargeDist || 0) + stepDist);
+        // Boss Unique: Pawęż Magmowego Kolosa (Ślad Lawy — drops burning lava trail while moving!)
+        if (this.equipment.shield?.uniqueId === "magma_colossus_aegis" && stepDist > 0.2) {
+          this.hero.lavaTrailDist = (this.hero.lavaTrailDist || 0) + stepDist;
+          if (this.hero.lavaTrailDist >= 54) {
+            this.hero.lavaTrailDist = 0;
+            const trailCount = this.poisonClouds.filter((c) => c && c.isLavaTrail).length;
+            if (trailCount >= 8) {
+              const oldIdx = this.poisonClouds.findIndex((c) => c && c.isLavaTrail);
+              if (oldIdx !== -1) this.poisonClouds.splice(oldIdx, 1);
+            }
+            this.poisonClouds.push({
+              x: this.hero.x,
+              y: this.hero.y,
+              element: "fire",
+              isLavaTrail: true,
+              radius: 68 * (st.aoeMult || 1),
+              dps: Math.max(8, Math.round(Math.max(st.attackDmg, st.spellPower) * 0.45)),
+              life: 2.6,
+              maxLife: 2.6,
+              tick: 0
+            });
+            this.spawnBurst(this.hero.x, this.hero.y - 6, "#fb923c", 4);
+          }
+        }
         if (Math.abs(mx) > 0.05) {
           this.hero.facing = mx > 0 ? 1 : -1;
           this.hero.bodyFacing = this.hero.facing;
@@ -4787,16 +4815,28 @@
               isBasic: true,
               isHammer: true,
               applyShock: Boolean(thunderCard && (isHeavy || isMomentum)),
-              applySunder: isMomentum ? 2 : (isHeavy ? 1 : 0),
-              applyStun: isMomentum ? 1.15 : (isHeavy ? 0.95 : 0)
+              applySunder: isUniqueCharged ? 3 : isMomentum ? 2 : (isHeavy ? 1 : 0),
+              applyStun: isUniqueCharged ? 1.25 : isMomentum ? 1.15 : (isHeavy ? 0.95 : 0)
             }, st);
             const pushDir = e.x >= this.hero.x ? 1 : -1;
             e.vx += pushDir * (isMomentum ? 165 : isHeavy ? 135 : 95);
             if (res.crit) anyCrit = true;
           }
         }
+        if (isUniqueCharged) {
+          this.aftershocks.push({
+            x: slamX,
+            y: slamY,
+            radius: slamRadius * 0.96,
+            dmg: Math.round(st.attackDmg * dmgMult * 0.85),
+            timer: 0.42,
+            vfxKey: "fire_wave",
+            color: "#f97316",
+            opts: { element: "fire", applySunder: 3, applyStun: 1.2, source: "warhammer_aftershock" }
+          });
+        }
         if (aftershockCard && (isHeavy || isMomentum)) {
-          this.aftershocks.push({ x: slamX, y: slamY, radius: slamRadius * 0.95, dmg: Math.round(st.attackDmg * dmgMult * 0.85), timer: 0.45 });
+          this.aftershocks.push({ x: slamX, y: slamY, radius: slamRadius * 0.95, dmg: Math.round(st.attackDmg * dmgMult * 0.85), timer: isUniqueCharged ? 0.72 : 0.45 });
         }
         this.damageTotemsInArea(slamX, slamY, slamRadius, st.attackDmg * dmgMult);
         this._checkMeleeBarrels(slamX, slamY, slamRadius, st);
@@ -4931,7 +4971,7 @@
         }
       }
 
-      // 4. Rozpadlina Jadu (venom_fissure_hit): every 3rd basic attack spawns a toxic acid fissure at target!
+      // 4. Rozpadlina Jadu (venom_fissure_hit): every 3rd basic attack spawns a toxic acid fissure at target (+2x Poison)!
       if (this.hasItemPower("venom_fissure_hit") && this.hero.attackCount % 3 === 0 && primary) {
         const pScale = this.getItemPowerScale("venom_fissure_hit");
         const fx = primary.x;
@@ -4940,6 +4980,13 @@
         const dps = Math.max(8, Math.round(Math.max(st.attackDmg, st.spellPower) * 0.72 * pScale));
         this.spawnVfxSprite("acid_fissure", fx, fy - 12, { radius: rad * 1.15, life: 0.50 });
         this.poisonClouds.push({ x: fx, y: fy - 8, radius: rad, dps, life: 3.6, maxLife: 3.6, tick: 0 });
+        for (const e of [...this.enemies]) {
+          if (dist(fx, fy, e.x, e.y) <= rad) {
+            e.poisonStacks = Math.min(5, (e.poisonStacks || 0) + 2);
+            e.poisonTimer = Math.max(e.poisonTimer || 0, 4.5);
+            e.poisonDpsPerStack = Math.max(e.poisonDpsPerStack || 0, Math.max(2, Math.round(dps * 0.20)));
+          }
+        }
       }
 
       // Trigger Gem: Szybkie Ciosy (trig_atk_cdr) — basic attacks reduce remaining spell cooldown by 22-34%!
@@ -5223,8 +5270,10 @@
       const rawDmg = forkSpec ? Math.max(2, Math.round(preForkRaw * 0.85)) : preForkRaw;
       const forkCfg = forkSpec ? {
         count: forkSpec.count,
+        dmgRatio: forkSpec.dmgRatio,
+        dmgMul: forkSpec.dmgRatio,
         splinterDmg: Math.max(2, Math.round(preForkRaw * forkSpec.dmgRatio)),
-        ricochet: forkSpec.ricochet,
+        ricochet: Math.max(forkSpec.ricochet, chainAdd > 0 ? Math.max(1, Math.min(2, chainAdd)) : 0),
         color: spell.color
       } : null;
       const vortexCfg = vortexSpec ? {
@@ -5329,10 +5378,12 @@
         if (hasExplicitDelivery && (hTarget || this.enemies.length > 0 || this.totems.length > 0)) {
           const tx = hTarget ? hTarget.x : this.hero.x + this.hero.facing * 120;
           const ty = hTarget ? hTarget.y : this.hero.y;
+          const baseAng = Math.atan2((ty - 36) - (this.hero.y - 46), tx - this.hero.x);
+          let holyVortexSpawned = false;
           if (delOrbitMaxT > 0) {
             const slotIdx = Number.isInteger(slot.slotIdx) ? slot.slotIdx : Math.max(0, this.spellSlots.indexOf(slot));
             const ownerSlotId = slot.ownerSlotId || `slot_${slotIdx}`;
-            const count = Math.min(5, (delOrbitMaxT >= 3 ? 4 : 3) + multiAdd);
+            const count = Math.min(8, (delOrbitMaxT >= 3 ? 4 : 3) + multiAdd);
             const radius = Math.round((150 + (hasNova ? novaBonus * 0.5 : 0)) * st.aoeMult * aoeBonus);
             const orbDmg = Math.max(2, Math.round(holyDmgBase * 0.42));
             this.orbitals = this.orbitals.filter((o) => o.ownerSlotId !== ownerSlotId);
@@ -5342,44 +5393,86 @@
                 id: this.nextId++, ownerSlotId, slotIdx, spellId: spell.id, element: "lightning",
                 angle: (Math.PI * 2 * k) / count, angularSpeed: 4.2, radius, dmg: orbDmg,
                 color: "#86efac", isBlade: false, hitIcd: 0.25, life: 3.6, maxLife: 3.6,
-                hitCdMap: new Map(), forkCfg, opts: holyOpts
+                hitCdMap: new Map(), forkCfg, chainAdd: chainAdd > 0 ? Math.min(3, chainAdd) : 0, opts: holyOpts
               });
             }
-          } else if (hasNova) {
+          }
+          if (hasNova) {
             const rad = Math.round((190 + novaBonus) * st.aoeMult * aoeBonus);
             const cx = this.hero.x, cy = this.hero.y - 25;
+            this.spawnVfxSprite("lightning_burst", cx, cy, { radius: rad * 1.12, life: 0.58 });
             this.particles.push({ kind: "ring", x: cx, y: cy, radius: 18, maxRadius: rad, color: "#86efac", spellId: spell.id, life: 0.55, maxLife: 0.55 });
             for (const e of [...this.enemies]) {
               if (dist(cx, cy, e.x, e.y - 25) <= rad) this.damageEnemy(e, holyDmgBase, holyOpts, st);
             }
             this.damageTotemsInArea(cx, cy, rad, holyDmgBase);
-          } else if (chainAdd > 0) {
-            this._castBonusChainBolts(this.hero.x, this.hero.y - 44, chainAdd, holyDmgBase, "#86efac", holyOpts, st, hTarget);
-          } else if (hTarget) {
-            const count = Math.min(9, 1 + multiAdd);
-            const baseAng = Math.atan2((ty - 36) - (this.hero.y - 46), tx - this.hero.x);
-            for (let i = 0; i < count; i++) {
-              const spread = count === 1 ? 0 : ((i / (count - 1)) - 0.5) * 0.44;
-              this.spawnHeroProjectile(hTarget, {
-                ...holyOpts,
-                angle: baseAng + spread,
-                speed: hasPierce ? 660 : 540,
-                dmg: holyDmgBase,
-                color: "#86efac",
-                radius: 13,
-                pierce: hasPierce,
-                aoeRadius: hasPierce ? 0 : 62 * st.aoeMult * aoeBonus,
-                forkConfig: forkCfg,
-                vortexConfig: vortexCfg,
-                cursedConfig: cursedCfg
-              });
+            if (multiAdd > 0 && delOrbitMaxT === 0) {
+              const radBolts = Math.min(8, multiAdd * 2);
+              for (let i = 0; i < radBolts; i++) {
+                const ang = (Math.PI * 2 * i) / radBolts;
+                this.spawnHeroProjectile(hTarget || { x: cx + Math.cos(ang) * 120, y: cy + Math.sin(ang) * 120 }, {
+                  ...holyOpts,
+                  angle: ang,
+                  speed: hasPierce ? 640 : 520,
+                  dmg: Math.max(2, Math.round(holyDmgBase * 0.62)),
+                  color: "#86efac",
+                  radius: 12,
+                  pierce: hasPierce,
+                  chainOnHit: chainAdd,
+                  forkConfig: forkCfg,
+                  aoeRadius: hasPierce ? 0 : 56 * st.aoeMult * aoeBonus
+                });
+              }
             }
           }
-          if (forkCfg && (delOrbitMaxT > 0 || hasNova || chainAdd > 0)) {
-            const baseAng = Math.atan2((ty - 36) - (this.hero.y - 46), tx - this.hero.x);
+          if (delOrbitMaxT === 0 && !hasNova && (hasPierce || multiAdd > 0 || (chainAdd === 0 && hTarget))) {
+            const count = Math.min(9, 1 + multiAdd);
+            for (let i = 0; i < count; i++) {
+              const spread = count === 1 ? 0 : ((i / (count - 1)) - 0.5) * 0.44;
+              this.spawnHeroProjectile(hTarget || { x: tx, y: ty }, {
+                ...holyOpts,
+                angle: baseAng + spread,
+                speed: hasPierce ? 680 : 540,
+                dmg: holyDmgBase,
+                color: hasPierce ? "#fef08a" : "#86efac",
+                radius: hasPierce ? 15 : 13,
+                pierce: hasPierce,
+                chainOnHit: chainAdd,
+                aoeRadius: hasPierce ? 0 : 62 * st.aoeMult * aoeBonus,
+                forkConfig: forkCfg,
+                vortexConfig: i === 0 ? vortexCfg : null,
+                cursedConfig: i === 0 ? cursedCfg : null
+              });
+              if (i === 0 && vortexCfg) holyVortexSpawned = true;
+            }
+          }
+          if (chainAdd > 0 && delOrbitMaxT === 0) {
+            this._castBonusChainBolts(this.hero.x, this.hero.y - 44, chainAdd + (hasNova ? 0 : multiAdd), holyDmgBase, "#86efac", holyOpts, st, hTarget);
+          }
+          // Holy ±90° Cross-Beams when heal is paired with del_fork!
+          if (forkCfg) {
+            const hx = hTarget ? hTarget.x : clamp(this.hero.x + Math.cos(baseAng) * 240, ARENA_BOX.minX + 40, ARENA_BOX.maxX - 40);
+            const hy = (hTarget ? hTarget.y : this.hero.y) - 28;
+            const crossLen = hasPierce ? 560 : 420;
+            const crossDmg = Math.max(2, Math.round(holyDmgBase * (forkCfg.dmgRatio || 0.6) * 0.95));
+            const crossAngles = forkCfg.count >= 3 ? [baseAng + Math.PI / 2, baseAng - Math.PI / 2, baseAng + Math.PI] : [baseAng + Math.PI / 2, baseAng - Math.PI / 2];
+            for (const cAng of crossAngles) {
+              const x2 = hx + Math.cos(cAng) * crossLen;
+              const y2 = hy + Math.sin(cAng) * crossLen;
+              this.beams.push({ x1: hx, y1: hy, x2, y2, width: 28, color: "#fef08a", isSubBeam: true, life: 0.30, maxLife: 0.30 });
+              for (const e of [...this.enemies]) {
+                if (this._pointToSegDist(e.x, e.y - e.size * 0.35, hx, hy, x2, y2) <= 28 + e.size * 0.25) {
+                  this.damageEnemy(e, crossDmg, holyOpts, st);
+                }
+              }
+              for (const tm of [...this.totems]) {
+                if (this._pointToSegDist(tm.x, tm.y - 28, hx, hy, x2, y2) <= 44) this.damageTotem(tm, crossDmg);
+              }
+            }
+            this.spawnVfxSprite("lightning_burst", hx, hy, { radius: 130, life: 0.48 });
             this._spawnForkSplinters(this.hero.x, this.hero.y - 40, baseAng, forkCfg, holyOpts, st, hTarget?.id || null);
           }
-          if (vortexCfg && (delOrbitMaxT > 0 || hasNova || chainAdd > 0)) {
+          if (vortexCfg && !holyVortexSpawned) {
             this.spawnGravityVortex(tx, ty, vortexCfg, holyOpts, st);
           }
         }
@@ -5421,8 +5514,8 @@
           ? (skillT >= 5 ? 6 : skillT >= 4 ? 5 : skillT >= 2 ? 4 : 3)
           : (delOrbitMaxT >= 3 ? 4 : 3);
         const count = isOrbitBlades
-          ? Math.min(6, baseBlades + (delOrbitMaxT > 0 ? 1 : 0) + multiAdd)
-          : Math.min(5, baseBlades + multiAdd);
+          ? Math.min(8, baseBlades + (delOrbitMaxT > 0 ? 1 : 0) + multiAdd)
+          : Math.min(8, baseBlades + multiAdd);
         const radius = Math.round(((isOrbitBlades ? (132 + (skillT >= 3 ? 28 : 0)) : 152) + (hasNova ? novaBonus * 0.65 : 0)) * st.aoeMult * aoeBonus);
         const dur = isOrbitBlades ? (3.6 + (skillT >= 3 ? 0.8 : 0)) : 3.6;
         const angSpd = isOrbitBlades
@@ -5430,6 +5523,7 @@
           : 4.2;
         const bladeDmg = Math.max(2, Math.round(rawDmg * (isOrbitBlades ? 0.40 : 0.28) * pierceMul));
         const hitIcd = isOrbitBlades ? 0.22 : 0.25;
+        const orbChainAdd = chainAdd > 0 ? Math.min(4, chainAdd) : 0;
 
         const existing = this.orbitals.filter((o) => o.ownerSlotId === ownerSlotId);
         const wasRefreshed = existing.length > 0;
@@ -5451,6 +5545,7 @@
             orb.life = dur;
             orb.maxLife = dur;
             orb.forkCfg = forkCfg;
+            orb.chainAdd = orbChainAdd;
             orb.opts = opts;
           }
         } else {
@@ -5477,6 +5572,7 @@
               maxLife: dur,
               hitCdMap: new Map(),
               forkCfg,
+              chainAdd: orbChainAdd,
               opts
             });
           }
@@ -5514,8 +5610,8 @@
           }
           this.damageTotemsInArea(cx, cy, novaRad, novaDmg);
         }
-        // Synergy: del_pierce on orbit_blades unleashes a piercing spectral blade wave forward!
-        if (hasPierce && isOrbitBlades) {
+        // Synergy: del_pierce on orbit_blades OR del_orbit unleashes a piercing elemental wave forward!
+        if (hasPierce) {
           const baseAng = Math.atan2((mainTarget.y - 36) - (this.hero.y - 46), mainTarget.x - this.hero.x);
           this.spawnHeroProjectile(mainTarget, {
             ...opts,
@@ -5525,6 +5621,8 @@
             color: spell.color,
             radius: 17,
             pierce: true,
+            chainOnHit: chainAdd,
+            forkConfig: forkCfg,
             life: 1.4
           });
         }
@@ -5532,10 +5630,18 @@
         if (chainAdd > 0) {
           this._castBonusChainBolts(this.hero.x, this.hero.y - 44, chainAdd, Math.max(2, Math.round(rawDmg * 0.55 * pierceMul)), spell.color, opts, st, mainTarget);
         }
-        // Synergy: del_fork fires ±32° blade splinters toward target!
+        // Synergy: del_fork fires ±32° splinters (or ±90° Solar Cross-Beams for light_beam!) toward target!
         if (forkCfg) {
           const baseAng = Math.atan2((mainTarget.y - 36) - (this.hero.y - 46), mainTarget.x - this.hero.x);
           this._spawnForkSplinters(this.hero.x + this.hero.facing * 20, this.hero.y - 40, baseAng, forkCfg, opts, st, null);
+          if (spell.id === "light_beam") {
+            const rx = mainTarget.x;
+            const ry = mainTarget.y - (mainTarget.size || 60) * 0.35;
+            for (const cAng of [baseAng + Math.PI / 2, baseAng - Math.PI / 2]) {
+              this.beams.push({ x1: rx, y1: ry, x2: rx + Math.cos(cAng) * 420, y2: ry + Math.sin(cAng) * 420, width: 28, color: "#fef08a", isSubBeam: true, life: 0.30, maxLife: 0.30 });
+            }
+            this.spawnVfxSprite("fire_wave", rx, ry, { radius: 125, life: 0.54 });
+          }
         }
         // Synergy: del_vortex opens a Gravity Singularity pulling mobs into the orbit!
         if (vortexCfg) {
@@ -5555,34 +5661,42 @@
         const baseAng = Math.atan2((mainTarget.y - 36) - (this.hero.y - 46), mainTarget.x - this.hero.x);
 
         if (hasPierce) {
-          // Linia Przebijających Meteorów: rolling straight line of 3-4+ staggered fiery meteors ahead!
-          const lineCount = Math.min(6, 3 + (pierceTierSum >= 3 ? 1 : 0) + Math.min(2, multiAdd));
-          for (let m = 0; m < lineCount; m++) {
-            const isApoc = (skillT >= 5 && m === lineCount - 1);
-            const distAhead = 115 + m * 140;
-            const tx = clamp(this.hero.x + Math.cos(baseAng) * distAhead, ARENA_BOX.minX + 36, ARENA_BOX.maxX - 36);
-            const ty = clamp(this.hero.y + Math.sin(baseAng) * distAhead, ARENA_BOX.minY + 20, ARENA_BOX.maxY - 20);
-            const dly = (0.18 + m * 0.11) * delayScale;
-            this.skyMeteors.push({
-              x: tx, y: ty, delay: dly, maxDelay: dly,
-              radius: Math.round(impactRad * (isApoc ? 1.55 : 1.08)),
-              dmg: Math.round(meteorDmg * (isApoc ? 1.75 : 1.0)),
-              leaveFireCrater: skillT >= 3, isApocalypse: isApoc,
-              chainJumps: chainAdd > 0 ? Math.min(6, chainAdd) : 0,
-              forkCfg, vortexCfg: m === 0 ? vortexCfg : null,
-              color: isApoc ? "#fde047" : spell.color, opts
-            });
+          // Linia Przebijających Meteorów (+ fanned multi-lines when combined with del_multi!):
+          const lineTracks = multiAdd > 0 ? Math.min(3, 1 + Math.min(2, multiAdd)) : 1;
+          const meteorsPerLine = pierceTierSum >= 3 ? 4 : 3;
+          let idxM = 0;
+          for (let lt = 0; lt < lineTracks; lt++) {
+            const lineSpread = lineTracks === 1 ? 0 : ((lt / (lineTracks - 1)) - 0.5) * 0.54;
+            const lineAng = baseAng + lineSpread;
+            for (let m = 0; m < meteorsPerLine; m++) {
+              const isApoc = (skillT >= 5 && lt === Math.floor(lineTracks / 2) && m === meteorsPerLine - 1);
+              const distAhead = 115 + m * 138;
+              const tx = clamp(this.hero.x + Math.cos(lineAng) * distAhead, ARENA_BOX.minX + 36, ARENA_BOX.maxX - 36);
+              const ty = clamp(this.hero.y + Math.sin(lineAng) * distAhead, ARENA_BOX.minY + 20, ARENA_BOX.maxY - 20);
+              const dly = (0.18 + m * 0.11 + lt * 0.04) * delayScale;
+              this.skyMeteors.push({
+                x: tx, y: ty, delay: dly, maxDelay: dly,
+                radius: Math.round(impactRad * (isApoc ? 1.55 : 1.08)),
+                dmg: Math.round(meteorDmg * (isApoc ? 1.75 : 1.0)),
+                leaveFireCrater: skillT >= 3, isApocalypse: isApoc,
+                chainJumps: chainAdd > 0 ? Math.min(6, chainAdd) : 0,
+                forkCfg, vortexCfg: idxM === 0 ? vortexCfg : null,
+                color: isApoc ? "#fde047" : spell.color, opts
+              });
+              idxM++;
+            }
           }
         } else if (hasNova) {
-          // Wybuch 360°: 360° ring of 5-6+ meteors around the hero!
-          const ringCount = Math.min(9, 5 + (skillT >= 3 ? 1 : 0) + multiAdd);
-          const ringDist = Math.round((195 + novaBonus * 0.35) * st.aoeMult);
+          // Wybuch 360° (+ concentric double ring when combined with del_multi!):
+          const ringCount = Math.min(11, 5 + (skillT >= 3 ? 1 : 0) + multiAdd * 2);
+          const baseRingDist = Math.round((195 + novaBonus * 0.35) * st.aoeMult);
           for (let m = 0; m < ringCount; m++) {
             const ang = (Math.PI * 2 * m) / ringCount;
             const isApoc = (skillT >= 5 && m === ringCount - 1);
+            const ringDist = (multiAdd > 0 && m % 2 === 1) ? Math.round(baseRingDist * 1.42) : baseRingDist;
             const tx = clamp(this.hero.x + Math.cos(ang) * ringDist, ARENA_BOX.minX + 36, ARENA_BOX.maxX - 36);
             const ty = clamp(this.hero.y + Math.sin(ang) * ringDist * 0.72, ARENA_BOX.minY + 20, ARENA_BOX.maxY - 20);
-            const dly = (0.22 + m * 0.08) * delayScale;
+            const dly = (0.22 + m * 0.07) * delayScale;
             this.skyMeteors.push({
               x: tx, y: ty, delay: dly, maxDelay: dly,
               radius: Math.round(impactRad * (isApoc ? 1.55 : 1.0)),
@@ -5635,25 +5749,30 @@
           this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
         }
       } else if (spell.id === "light_beam") {
-        // Signature Skill: Promień Światła — T2 (+35% width, +15% dmg), T3 (reverse beam 180°), T4 (Burn), T5 (triple fan + reverse + Solar Nova)!
+        // Signature Skill: Promień Światła — EPIC ±90° Solar Prism Refraction + Full 8-Delivery Matrix!
         const tierExtraBeams = skillT >= 5 ? 2 : 0;
         const count = Math.min(9, 1 + tierExtraBeams + multiAdd);
         const baseAng = Math.atan2((mainTarget.y - 36) - (this.hero.y - 46), mainTarget.x - this.hero.x);
-        const beamLen = 1550;
-        const beamHalfW = Math.round(40 * (skillT >= 2 ? 1.35 : 1.0) * (hasPierce ? 1.22 : 1.0) * st.aoeMult * aoeBonus);
-        const beamDmg = Math.round(rawDmg * pierceMul * (skillT >= 2 ? 1.15 : 1.0));
+        const beamLen = hasPierce ? 1750 : 1550;
+        const beamHalfW = Math.round(40 * (skillT >= 2 ? 1.35 : 1.0) * (hasPierce ? 1.35 : 1.0) * st.aoeMult * aoeBonus);
+        const beamDmg = Math.round(rawDmg * pierceMul * (skillT >= 2 ? 1.15 : 1.0) * (hasPierce ? 1.25 : 1.0));
         const beamHits = [];
-        const fireBeam = (ang) => {
+        const firedBeams = [];
+        const fireBeam = (ang, recordForRefract = true) => {
           const x1 = this.hero.x + Math.cos(ang) * 20;
           const y1 = this.hero.y - 44 + Math.sin(ang) * 20;
           const x2 = x1 + Math.cos(ang) * beamLen;
           const y2 = y1 + Math.sin(ang) * beamLen;
           this.beams.push({ x1, y1, x2, y2, width: beamHalfW * 1.15, color: spell.color, life: 0.36, maxLife: 0.36 });
+          let firstHit = null;
+          let firstDist = Infinity;
           for (const e of [...this.enemies]) {
             const dLine = this._pointToSegDist(e.x, e.y - e.size * 0.35, x1, y1, x2, y2);
             if (dLine <= beamHalfW + e.size * 0.28) {
               this.damageEnemy(e, beamDmg, opts, st);
-              if (beamHits.length < 3) beamHits.push({ e, ang });
+              if (beamHits.length < 4) beamHits.push({ e, ang });
+              const dOrigin = Math.hypot(e.x - x1, (e.y - e.size * 0.35) - y1);
+              if (dOrigin < firstDist) { firstDist = dOrigin; firstHit = e; }
             }
           }
           for (const tm of [...this.totems]) {
@@ -5661,45 +5780,137 @@
               this.damageTotem(tm, beamDmg);
             }
           }
+          if (recordForRefract) firedBeams.push({ ang, x1, y1, firstHit });
         };
         for (let i = 0; i < count; i++) {
           const spread = count === 1 ? 0 : ((i / (count - 1)) - 0.5) * 0.42;
-          fireBeam(baseAng + spread);
+          fireBeam(baseAng + spread, true);
         }
         // T3: Krzyż Światła — additional reverse beam (180°)!
         if (skillT >= 3) {
-          fireBeam(baseAng + Math.PI);
+          fireBeam(baseAng + Math.PI, false);
         }
-        // T5 Sąd Niebios OR Synergy del_nova unleashes a 360° Solar Nova ring around hero!
+        // Synergy: del_fork — EACH beam (up to 4 refractions) splits at ±90° into massive Solar Sub-Beams + Solar Prism Explosion!
+        let firstRefractPos = null;
+        if (forkCfg) {
+          const maxRefract = Math.min(4, firedBeams.length);
+          const subLen = hasPierce ? 760 : 540;
+          const backLen = hasPierce ? 520 : 380;
+          const subHalfW = Math.round(beamHalfW * (hasPierce ? 0.92 : 0.76));
+          const prismDmg = Math.max(2, Math.round(beamDmg * (forkCfg.dmgRatio || 0.6) * 0.95));
+          const prismRad = Math.round(145 * st.aoeMult * aoeBonus);
+          for (let bi = 0; bi < maxRefract; bi++) {
+            const fb = firedBeams[bi];
+            const rx = fb.firstHit
+              ? fb.firstHit.x
+              : clamp(fb.x1 + Math.cos(fb.ang) * 340, ARENA_BOX.minX + 45, ARENA_BOX.maxX - 45);
+            const ry = fb.firstHit
+              ? (fb.firstHit.y - (fb.firstHit.size || 60) * 0.35)
+              : clamp(fb.y1 + Math.sin(fb.ang) * 340, ARENA_BOX.minY + 40, ARENA_BOX.maxY - 40);
+            if (!firstRefractPos) firstRefractPos = { x: rx, y: ry };
+
+            const subSpecs = [
+              { ang: fb.ang + Math.PI / 2, len: subLen },
+              { ang: fb.ang - Math.PI / 2, len: subLen }
+            ];
+            if (forkCfg.count >= 3) {
+              subSpecs.push({ ang: fb.ang + Math.PI, len: backLen });
+            }
+            for (const sub of subSpecs) {
+              const sx2 = rx + Math.cos(sub.ang) * sub.len;
+              const sy2 = ry + Math.sin(sub.ang) * sub.len;
+              this.beams.push({ x1: rx, y1: ry, x2: sx2, y2: sy2, width: subHalfW * 1.15, color: "#fef08a", isSubBeam: true, life: 0.34, maxLife: 0.34 });
+              for (const e of [...this.enemies]) {
+                if (this._pointToSegDist(e.x, e.y - e.size * 0.35, rx, ry, sx2, sy2) <= subHalfW + e.size * 0.28) {
+                  this.damageEnemy(e, prismDmg, opts, st);
+                }
+              }
+              for (const tm of [...this.totems]) {
+                if (this._pointToSegDist(tm.x, tm.y - 28, rx, ry, sx2, sy2) <= subHalfW + 28) {
+                  this.damageTotem(tm, prismDmg);
+                }
+              }
+            }
+            // Solar Prism Explosion at refraction epicenter!
+            this.spawnVfxSprite("fire_wave", rx, ry, { radius: prismRad * 1.18, life: 0.72 });
+            this.particles.push({ kind: "ring", x: rx, y: ry, radius: 18, maxRadius: prismRad, color: "#fef08a", spellId: spell.id, life: 0.38, maxLife: 0.38 });
+            this.spawnBurst(rx, ry, "#fef08a", 12);
+            for (const e of [...this.enemies]) {
+              if (dist(rx, ry, e.x, e.y - e.size * 0.35) <= prismRad) {
+                this.damageEnemy(e, prismDmg, opts, st);
+              }
+            }
+            this.damageTotemsInArea(rx, ry, prismRad, prismDmg);
+          }
+          this.triggerShake(0.14, 4.5);
+        }
+        // T5 Sąd Niebios OR Synergy del_nova unleashes a 360° Solar Nova + 6 radial mini-beams around hero!
         if (hasNova || skillT >= 5) {
           const rad = Math.round((185 + novaBonus) * st.aoeMult * aoeBonus);
           const cx = this.hero.x, cy = this.hero.y - 25;
           const novaDmg = Math.round(rawDmg * 0.62 * pierceMul);
-          if (skillT >= 5) this.spawnVfxSprite("fire_wave", cx, cy, { radius: rad * 1.12, life: 0.62 });
-          else this.particles.push({ kind: "ring", x: cx, y: cy, radius: 20, maxRadius: rad, color: "#fcd34d", spellId: spell.id, life: 0.36, maxLife: 0.36 });
+          this.spawnVfxSprite("fire_wave", cx, cy, { radius: rad * 1.15, life: 0.66 });
+          this.particles.push({ kind: "ring", x: cx, y: cy, radius: 20, maxRadius: rad, color: "#fcd34d", spellId: spell.id, life: 0.36, maxLife: 0.36 });
           this.spawnBurst(cx, cy, "#fde047", 12);
           for (const e of [...this.enemies]) {
             if (dist(cx, cy, e.x, e.y - 25) <= rad) this.damageEnemy(e, novaDmg, opts, st);
           }
           this.damageTotemsInArea(cx, cy, rad, novaDmg);
-        }
-        // Synergy: del_chain fires jumping solar bolts across enemies!
-        if (chainAdd > 0) {
-          this._castBonusChainBolts(this.hero.x, this.hero.y - 44, chainAdd, Math.max(2, Math.round(rawDmg * 0.55 * pierceMul)), "#fde047", opts, st, mainTarget);
-        }
-        // Synergy: del_fork erupts ±32° prism splinters from hit targets!
-        if (forkCfg) {
-          if (beamHits.length > 0) {
-            for (const bh of beamHits) {
-              this._spawnForkSplinters(bh.e.x, bh.e.y - bh.e.size * 0.35, bh.ang, forkCfg, opts, st, bh.e.id);
+          if (hasNova) {
+            const miniLen = Math.round((380 + novaBonus) * st.aoeMult);
+            const miniDmg = Math.max(2, Math.round(beamDmg * 0.55));
+            for (let k = 0; k < 6; k++) {
+              const rAng = baseAng + (Math.PI * 2 * k) / 6;
+              const rx2 = cx + Math.cos(rAng) * miniLen;
+              const ry2 = cy + Math.sin(rAng) * miniLen;
+              this.beams.push({ x1: cx, y1: cy, x2: rx2, y2: ry2, width: 24, color: "#fef08a", isSubBeam: true, life: 0.30, maxLife: 0.30 });
+              for (const e of [...this.enemies]) {
+                if (this._pointToSegDist(e.x, e.y - e.size * 0.35, cx, cy, rx2, ry2) <= 24 + e.size * 0.25) {
+                  this.damageEnemy(e, miniDmg, opts, st);
+                }
+              }
             }
-          } else {
-            this._spawnForkSplinters(mainTarget.x, mainTarget.y - 28, baseAng, forkCfg, opts, st, mainTarget.id);
           }
         }
-        // Synergy: del_vortex opens a Gravity Singularity at mainTarget!
+        // Synergy: del_chain fires visible golden Laser Prism Reflections jumping across enemies!
+        if (chainAdd > 0) {
+          const hitSet = new Set();
+          let curr = beamHits[0]?.e || mainTarget;
+          let px = curr ? curr.x : (this.hero.x + this.hero.facing * 24);
+          let py = curr ? (curr.y - (curr.size || 60) * 0.35) : (this.hero.y - 44);
+          if (curr) hitSet.add(curr.id);
+          let next = null, bestD = 420;
+          for (const cand of this.enemies) {
+            if (hitSet.has(cand.id) || cand.hp <= 0) continue;
+            const d = dist(px, py, cand.x, cand.y - (cand.size || 60) * 0.35);
+            if (d < bestD) { bestD = d; next = cand; }
+          }
+          curr = next;
+          const reflBase = Math.max(2, Math.round(beamDmg * 0.62));
+          for (let j = 0; j < chainAdd && curr; j++) {
+            hitSet.add(curr.id);
+            const cy = curr.y - (curr.size || 60) * 0.35;
+            this.beams.push({ x1: px, y1: py, x2: curr.x, y2: cy, width: 22, color: "#fef08a", isSubBeam: true, life: 0.28, maxLife: 0.28 });
+            this.lightningBolts.push({ x1: px, y1: py, x2: curr.x, y2: cy, color: "#fde047", life: 0.22, maxLife: 0.22 });
+            this.spawnBurst(curr.x, cy, "#fef08a", 7);
+            const reflDmg = Math.max(2, Math.round(reflBase * Math.pow(0.9, j)));
+            if (curr.isTotem) this.damageTotem(curr, reflDmg);
+            else this.damageEnemy(curr, reflDmg, opts, st);
+            px = curr.x; py = cy;
+            next = null; bestD = 420;
+            for (const cand of this.enemies) {
+              if (hitSet.has(cand.id) || cand.hp <= 0) continue;
+              const d = dist(px, py, cand.x, cand.y - (cand.size || 60) * 0.35);
+              if (d < bestD) { bestD = d; next = cand; }
+            }
+            curr = next;
+          }
+        }
+        // Synergy: del_vortex opens a Solar Gravity Singularity at impact/refraction point!
         if (vortexCfg) {
-          this.spawnGravityVortex(mainTarget.x, mainTarget.y, vortexCfg, opts, st);
+          const vx = firstRefractPos ? firstRefractPos.x : (beamHits[0]?.e ? beamHits[0].e.x : mainTarget.x);
+          const vy = firstRefractPos ? firstRefractPos.y : (beamHits[0]?.e ? beamHits[0].e.y : mainTarget.y);
+          this.spawnGravityVortex(vx, vy, vortexCfg, opts, st);
         }
         if (cursedCfg) {
           this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
@@ -5725,6 +5936,7 @@
             boomerang: true,
             returnDmgMul: skillT >= 4 ? 1.45 : 1.0,
             returnDoubleBleed: skillT >= 4,
+            chainOnHit: chainAdd,
             forkConfig: forkCfg,
             vortexConfig: i === 0 ? vortexCfg : null,
             cursedConfig: i === 0 ? cursedCfg : null,
@@ -5736,8 +5948,8 @@
           const rad = Math.round((195 + novaBonus) * st.aoeMult * aoeBonus);
           const cx = this.hero.x, cy = this.hero.y - 25;
           const novaDmg = Math.round(rawDmg * 0.65 * pierceMul);
-          if (skillT >= 5) this.spawnVfxSprite("corpse_boom", cx, cy, { radius: rad * 1.12, life: 0.66 });
-          else this.particles.push({ kind: "ring", x: cx, y: cy, radius: 20, maxRadius: rad, color: "#e11d48", spellId: spell.id, life: 0.38, maxLife: 0.38 });
+          this.spawnVfxSprite("corpse_boom", cx, cy, { radius: rad * 1.12, life: 0.66 });
+          this.particles.push({ kind: "ring", x: cx, y: cy, radius: 20, maxRadius: rad, color: "#e11d48", spellId: spell.id, life: 0.38, maxLife: 0.38 });
           this.spawnBurst(cx, cy, "#f43f5e", 14);
           for (const e of [...this.enemies]) {
             if (dist(cx, cy, e.x, e.y - 25) <= rad) this.damageEnemy(e, novaDmg, opts, st);
@@ -5761,12 +5973,22 @@
         const novaDmg = Math.round(rawDmg * pierceMul * (stackedNova ? 1.15 : 1.0));
         const cx = this.hero.x;
         const cy = this.hero.y - 25;
-        if (spell.id === "splash" && skillT >= 5) {
+        if (spell.id === "splash" && (skillT >= 5 || hasNova)) {
           this.spawnVfxSprite("frost_nova", cx, cy, { radius: radius * 1.15, life: 0.82 });
+          if (stackedNova && multiAdd > 0) {
+            this.particles.push({ kind: "ring", x: cx, y: cy, radius: 14, maxRadius: Math.round(radius * 0.72), color: "#67e8f9", spellId: spell.id, life: 0.45, maxLife: 0.45 });
+          }
         } else if (spell.id === "fireball") {
           this.spawnVfxSprite("fire_wave", cx, cy, { radius: radius * 1.12, life: 0.68 });
         } else {
-          this.particles.push({ kind: "ring", x: cx, y: cy, radius: 22, maxRadius: radius, color: spell.color, spellId: spell.id, life: 0.72, maxLife: 0.72 });
+          if (spell.id === "arcane_nova") {
+            this.spawnVfxSprite("arcane_nova", cx, cy, { radius: radius * 1.12, life: 0.68 });
+            if (stackedNova && multiAdd > 0) {
+              this.particles.push({ kind: "ring", x: cx, y: cy, radius: 16, maxRadius: Math.round(radius * 0.70), color: "#c084fc", spellId: spell.id, life: 0.45, maxLife: 0.45 });
+            }
+          } else {
+            this.particles.push({ kind: "ring", x: cx, y: cy, radius: 22, maxRadius: radius, color: spell.color, spellId: spell.id, life: 0.72, maxLife: 0.72 });
+          }
         }
         this.spawnBurst(cx, cy, spell.color, 14);
         this.triggerShake(0.11, 3.5);
@@ -5834,6 +6056,8 @@
               color: spell.color,
               radius: 13,
               pierce: radPierce,
+              chainOnHit: chainAdd,
+              forkConfig: forkCfg,
               aoeRadius: radPierce ? 0 : 68 * st.aoeMult * aoeBonus
             });
           }
@@ -5844,7 +6068,7 @@
           for (const off of [-0.18, 0, 0.18]) {
             this.spawnHeroProjectile(mainTarget, {
               ...opts, angle: baseAng + off, speed: 680, dmg: Math.max(2, Math.round(rawDmg * 0.52 * pierceMul)),
-              color: spell.color, radius: 14, pierce: true, life: 1.4
+              color: spell.color, radius: 14, pierce: true, chainOnHit: chainAdd, forkConfig: forkCfg, life: 1.4
             });
           }
         }
@@ -5871,19 +6095,69 @@
         if (cursedCfg) {
           this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
         }
-      } else if (chainAdd > 0 || (spell.id === "spark" && multiAdd === 0 && !hasPierce && !hasNova && delOrbitMaxT === 0)) {
+      } else if (spell.id === "spark" && hasPierce) {
+        // Signature Skill: Błyskawica + Przebijająca Linia — Piercing Railgun Lightning Beam (+ Chain + Fork + Multi)!
+        const railCount = Math.min(5, 1 + multiAdd);
+        const baseAng = Math.atan2((mainTarget.y - 36) - (this.hero.y - 46), mainTarget.x - this.hero.x);
+        const beamLen = 1380;
+        const beamHalfW = Math.round(32 * (st.aoeMult || 1) * aoeBonus);
+        const railDmg = Math.round(rawDmg * pierceMul);
+        const railHits = [];
+        for (let i = 0; i < railCount; i++) {
+          const spread = railCount === 1 ? 0 : ((i / (railCount - 1)) - 0.5) * 0.42;
+          const ang = baseAng + spread;
+          const x1 = this.hero.x + Math.cos(ang) * 20;
+          const y1 = this.hero.y - 44 + Math.sin(ang) * 20;
+          const x2 = x1 + Math.cos(ang) * beamLen;
+          const y2 = y1 + Math.sin(ang) * beamLen;
+          this.beams.push({ x1, y1, x2, y2, width: beamHalfW * 1.1, color: "#38bdf8", isSubBeam: true, life: 0.30, maxLife: 0.30 });
+          this.lightningBolts.push({ x1, y1, x2: mainTarget.x, y2: mainTarget.y - 26, color: "#fde047", life: 0.24, maxLife: 0.24 });
+          for (const e of [...this.enemies]) {
+            if (this._pointToSegDist(e.x, e.y - e.size * 0.35, x1, y1, x2, y2) <= beamHalfW + e.size * 0.28) {
+              this.damageEnemy(e, railDmg, opts, st);
+              if (railHits.length < 3) railHits.push({ e, ang });
+            }
+          }
+          for (const tm of [...this.totems]) {
+            if (this._pointToSegDist(tm.x, tm.y - 28, x1, y1, x2, y2) <= beamHalfW + 28) {
+              this.damageTotem(tm, railDmg);
+            }
+          }
+        }
+        if (chainAdd > 0) {
+          const anchor = railHits[0]?.e || mainTarget;
+          this._castBonusChainBolts(anchor.x, anchor.y - 28, chainAdd, Math.max(2, Math.round(railDmg * 0.58)), "#fde047", opts, st, anchor);
+        }
+        if (forkCfg) {
+          if (railHits.length > 0) {
+            for (const rh of railHits.slice(0, 2)) {
+              this._spawnSparkForkArcs(rh.e.x, rh.e.y - (rh.e.size || 60) * 0.35, rh.ang, forkCfg, opts, st, rh.e.id);
+            }
+          } else {
+            this._spawnSparkForkArcs(mainTarget.x, mainTarget.y - 28, baseAng, forkCfg, opts, st, mainTarget.id);
+          }
+        }
+        if (vortexCfg) {
+          this.spawnGravityVortex(mainTarget.x, mainTarget.y, vortexCfg, opts, st);
+        }
+        if (cursedCfg) {
+          this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
+        }
+      } else if ((chainAdd > 0 && (spell.id === "spark" || (!hasPierce && multiAdd === 0))) || (spell.id === "spark" && multiAdd === 0 && !hasPierce && !hasNova && delOrbitMaxT === 0)) {
         // Chain Lightning — T2 (+2 jumps, +25% range), T3 (2 parallel forks), T4 (final target Lightning Burst 130px 75%), T5 (+4 jumps & 35% per-hit burst)!
         const baseJumps = spell.id === "spark" ? (skillT * 2 + (skillT >= 5 ? 4 : skillT >= 2 ? 2 : 0)) : 0;
         const jumps = Math.min(18, 2 + baseJumps + chainAdd + multiAdd);
         const jumpRange = (spell.id === "spark" && skillT >= 2) ? 475 : 380;
-        const forks = (spell.id === "spark" && skillT >= 3) ? 2 : 1;
+        const forks = (spell.id === "spark")
+          ? Math.min(5, ((skillT >= 3) ? 2 : 1) + (chainAdd > 0 ? multiAdd : 0))
+          : 1;
         const chainDmg = Math.round(rawDmg * pierceMul);
         const forkTargets = [];
         for (let f = 0; f < forks; f++) {
           const hitSet = new Set();
           let curr = mainTarget;
-          if (f === 1 && this.enemies.length > 1) {
-            const alt = this.enemies.find((e) => e.id !== mainTarget.id && e.hp > 0);
+          if (f > 0 && this.enemies.length > f) {
+            const alt = this.enemies.filter((e) => e.id !== mainTarget.id && e.hp > 0)[f - 1];
             if (alt) curr = alt;
           }
           let lastTarget = curr;
@@ -5897,7 +6171,7 @@
             const hitDmg = Math.round(chainDmg * Math.pow(0.92, j));
             if (curr.isTotem) this.damageTotem(curr, hitDmg);
             else this.damageEnemy(curr, hitDmg, opts, st);
-            if (forkCfg && forkTargets.length < 2 && !curr.isTotem) {
+            if (forkCfg && forkTargets.length < 3 && !curr.isTotem) {
               forkTargets.push({ x: curr.x, y: cy, ang: Math.atan2(cy - py, curr.x - px), id: curr.id });
             }
             if (j === 0 && spell.id === "poison_orb" && !curr.isTotem) {
@@ -5941,7 +6215,8 @@
         }
         if (forkCfg) {
           for (const ft of forkTargets) {
-            this._spawnForkSplinters(ft.x, ft.y, ft.ang, forkCfg, opts, st, ft.id);
+            if (spell.id === "spark") this._spawnSparkForkArcs(ft.x, ft.y, ft.ang, forkCfg, opts, st, ft.id);
+            else this._spawnForkSplinters(ft.x, ft.y, ft.ang, forkCfg, opts, st, ft.id);
           }
         }
         if (vortexCfg) {
@@ -5951,7 +6226,7 @@
           this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
         }
       } else {
-        // Projectile spells: Kula Ognia (T2..T5), Kula Trucizny (T2..T5), or any spell with del_single / del_multi / del_pierce / del_fork / del_vortex!
+        // Projectile spells: Kula Ognia (T2..T5), Kula Trucizny (T2..T5), or any spell with del_single / del_multi / del_pierce / del_fork / del_vortex (+ del_chain)!
         let tierExtra = 0;
         if (spell.id === "fireball" || spell.id === "poison_orb") {
           tierExtra = skillT >= 5 ? 2 : skillT >= 3 ? 1 : 0;
@@ -5981,6 +6256,7 @@
             color: spell.color,
             radius: hasPierce ? 16 : spell.id === "poison_orb" ? 17 : 14,
             pierce: hasPierce,
+            chainOnHit: chainAdd,
             spawnPoisonPool: spell.id === "poison_orb",
             poolRadiusMul: poolRadMul,
             poolDuration: poolDur,
@@ -6073,15 +6349,53 @@
             this.orbitSlotHitCd.set(slotEnemyKey, this.time);
             if (o.hitCdMap) o.hitCdMap.set(e.id, this.time);
             this.damageEnemy(e, o.dmg, o.opts || {}, st);
-            if (o.isMeteorOrb) {
-              this.spawnVfxSprite("fire_wave", o.x, o.y, { radius: 66, life: 0.36 });
-              for (const nb of [...this.enemies]) {
-                if (nb.id !== e.id && dist(o.x, o.y, nb.x, nb.y) <= 62) {
-                  this.damageEnemy(nb, Math.max(2, Math.round(o.dmg * 0.5)), { ...(o.opts || {}), allowCrit: false }, st);
+            if (!o._contactFxAt || (this.time - o._contactFxAt) >= 0.35) {
+              o._contactFxAt = this.time;
+              if (o.spellId === "light_beam") {
+                const beamTarget = this.enemies.find((nb) => nb.id !== e.id && nb.hp > 0 && dist(o.x, o.y, nb.x, nb.y) <= 260) || e;
+                const bx2 = beamTarget.x;
+                const by2 = beamTarget.y - (beamTarget.size || 60) * 0.35;
+                this.beams.push({ x1: o.x, y1: o.y, x2: bx2, y2: by2, width: 18, color: "#fef08a", isSubBeam: true, life: 0.22, maxLife: 0.22 });
+                this.spawnBurst(bx2, by2, "#fef08a", 6);
+                if (beamTarget.id !== e.id) {
+                  this.damageEnemy(beamTarget, Math.max(2, Math.round(o.dmg * 0.45)), { ...(o.opts || {}), allowCrit: false }, st);
                 }
+              } else if (o.isMeteorOrb || o.spellId === "fireball") {
+                this.spawnVfxSprite("fire_wave", o.x, o.y, { radius: 66, life: 0.36 });
+                for (const nb of [...this.enemies]) {
+                  if (nb.id !== e.id && dist(o.x, o.y, nb.x, nb.y) <= 64) {
+                    this.damageEnemy(nb, Math.max(2, Math.round(o.dmg * 0.48)), { ...(o.opts || {}), allowCrit: false }, st);
+                  }
+                }
+              } else if (o.spellId === "spark") {
+                const nb = this.enemies.find((c) => c.id !== e.id && c.hp > 0 && dist(o.x, o.y, c.x, c.y) <= 240);
+                if (nb) {
+                  this.lightningBolts.push({ x1: o.x, y1: o.y, x2: nb.x, y2: nb.y - (nb.size || 60) * 0.35, color: "#fde047", life: 0.24, maxLife: 0.24 });
+                  this.damageEnemy(nb, Math.max(2, Math.round(o.dmg * 0.48)), { ...(o.opts || {}), allowCrit: false }, st);
+                }
+              } else if (o.spellId === "splash") {
+                this.particles.push({ kind: "ring", x: o.x, y: o.y, radius: 10, maxRadius: 78, color: "#67e8f9", life: 0.26, maxLife: 0.26 });
+                for (const nb of [...this.enemies]) {
+                  if (dist(o.x, o.y, nb.x, nb.y) <= 80) nb.chillTimer = Math.max(nb.chillTimer || 0, 2.5);
+                }
+              } else if (o.spellId === "poison_orb") {
+                const orbClouds = this.poisonClouds.filter((c) => c && c.isOrbitalPuddle).length;
+                if (orbClouds < 6) {
+                  this.poisonClouds.push({ x: o.x, y: o.y + 10, element: "poison", isOrbitalPuddle: true, radius: 66, dps: Math.max(6, Math.round(o.dmg * 0.45)), life: 2.2, maxLife: 2.2, tick: 0 });
+                }
+              } else if (o.spellId === "arcane_nova") {
+                this.spawnBurst(o.x, o.y, "#c084fc", 5);
+                if (!e.isDummy) e.vx += (e.x >= this.hero.x ? 1 : -1) * 70;
+              } else if (o.spellId === "heal") {
+                this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + 1);
+                this.spawnBurst(o.x, o.y, "#86efac", 4);
               }
             }
-            if (o.forkCfg && (!o._lastForkAt || (this.time - o._lastForkAt) >= 0.85)) {
+            if ((o.chainAdd || 0) > 0 && (!o._lastChainAt || (this.time - o._lastChainAt) >= 0.45)) {
+              o._lastChainAt = this.time;
+              this._castBonusChainBolts(o.x, o.y, Math.min(3, o.chainAdd), Math.max(2, Math.round(o.dmg * 0.52)), o.color, o.opts || {}, st, e);
+            }
+            if (o.forkCfg && (!o._lastForkAt || (this.time - o._lastForkAt) >= 0.35)) {
               o._lastForkAt = this.time;
               const tangentAng = o.angle + Math.PI * 0.5;
               this._spawnForkSplinters(o.x, o.y, tangentAng, o.forkCfg, o.opts || {}, st, e.id);
@@ -6151,10 +6465,11 @@
             }
             this._castBonusChainBolts(m.x, m.y - 18, m.chainJumps, Math.max(2, Math.round(m.dmg * 0.48)), m.color || "#fb923c", m.opts || {}, st, null);
           }
-          // Synergy: del_fork erupts ±32° lava boulders outward from meteor crater!
+          // Synergy: del_fork erupts ±32° blazing lava boulders + fiery blast from meteor crater!
           if (m.forkCfg && !m.isMiniBounce) {
             const outAng = Math.atan2(m.y - this.hero.y, m.x - this.hero.x);
-            this._spawnForkSplinters(m.x, m.y - 14, outAng, m.forkCfg, m.opts || {}, st, null);
+            this.spawnVfxSprite("fire_wave", m.x, m.y - 16, { radius: Math.round(m.radius * 0.95), life: 0.46 });
+            this._spawnForkSplinters(m.x, m.y - 14, outAng, { ...m.forkCfg, color: "#fb923c" }, m.opts || {}, st, null);
           }
           // Synergy: del_vortex opens a Gravity Singularity sucking mobs into the crater!
           if (m.vortexCfg) {
@@ -6169,6 +6484,36 @@
         this.beams[i].life -= dt;
         if (this.beams[i].life <= 0) this.beams.splice(i, 1);
       }
+    }
+
+    _spawnSparkForkArcs(originX, originY, baseAngle, forkCfg, opts, st, excludeEnemyId = null) {
+      if (!forkCfg) return;
+      const deg32 = (32 * Math.PI) / 180;
+      const deg90 = Math.PI / 2;
+      const arcOffsets = forkCfg.count >= 3 ? [-deg90, 0, deg90] : [-deg32, deg32];
+      const arcDmg = Math.max(2, Math.round(forkCfg.splinterDmg * 0.85));
+      for (const off of arcOffsets) {
+        const ang = baseAngle + off;
+        let hitTarget = null;
+        let bestScore = Infinity;
+        for (const cand of this.enemies) {
+          if (!cand || cand.hp <= 0 || cand.id === excludeEnemyId) continue;
+          const cy = cand.y - (cand.size || 60) * 0.35;
+          const d = dist(originX, originY, cand.x, cy);
+          if (d <= 280) {
+            const cAng = Math.atan2(cy - originY, cand.x - originX);
+            const diff = Math.abs(Math.atan2(Math.sin(cAng - ang), Math.cos(cAng - ang)));
+            if (diff <= 0.85 && d < bestScore) { bestScore = d; hitTarget = cand; }
+          }
+        }
+        const tx = hitTarget ? hitTarget.x : originX + Math.cos(ang) * 210;
+        const ty = hitTarget ? (hitTarget.y - (hitTarget.size || 60) * 0.35) : originY + Math.sin(ang) * 210;
+        this.lightningBolts.push({ x1: originX, y1: originY, x2: tx, y2: ty, color: "#fde047", life: 0.28, maxLife: 0.28 });
+        if (hitTarget) {
+          this.damageEnemy(hitTarget, arcDmg, opts, st);
+        }
+      }
+      this._spawnForkSplinters(originX, originY, baseAngle, { ...forkCfg, color: "#fde047" }, { ...opts, element: "lightning" }, st, excludeEnemyId);
     }
 
     _spawnForkSplinters(originX, originY, baseAngle, forkCfg, opts, st, excludeEnemyId = null) {
@@ -6201,7 +6546,7 @@
     spawnGravityVortex(x, y, vortexCfg, opts, st) {
       if (!vortexCfg) return;
       if (!Array.isArray(this.gravityVortexes)) this.gravityVortexes = [];
-      while (this.gravityVortexes.length >= 8) this.gravityVortexes.shift();
+      while (this.gravityVortexes.length >= 3) this.gravityVortexes.shift();
       const vx = clamp(x, ARENA_BOX.minX + 32, ARENA_BOX.maxX - 32);
       const vy = clamp(y, ARENA_BOX.minY + 24, ARENA_BOX.maxY - 24);
       const dur = vortexCfg.duration || 1.8;
@@ -6326,6 +6671,12 @@
     }
 
     spawnHeroProjectile(target, cfg) {
+      if (this.projectiles.length >= 180) {
+        if (cfg.isForkSplinter || cfg.isShrapnel) return null;
+        const dropIdx = this.projectiles.findIndex((x) => x && (x.isForkSplinter || x.isShrapnel));
+        if (dropIdx !== -1) this.projectiles.splice(dropIdx, 1);
+        else this.projectiles.shift();
+      }
       const sx = Number.isFinite(cfg.startX) ? cfg.startX : (this.hero.x + this.hero.facing * 26);
       const sy = Number.isFinite(cfg.startY) ? cfg.startY : (this.hero.y - 46);
       const ang = Number.isFinite(cfg.angle) ? cfg.angle : Math.atan2((target.y - 36) - sy, target.x - sx);
@@ -6342,6 +6693,7 @@
         pierce: Boolean(cfg.pierce),
         maxHits: cfg.maxHits || (cfg.pierce ? 99 : 1),
         bouncesLeft: cfg.bounces || 0,
+        chainOnHit: cfg.chainOnHit || 0,
         boomerang: Boolean(cfg.boomerang),
         returnDmgMul: cfg.returnDmgMul || 1.0,
         returnDoubleBleed: Boolean(cfg.returnDoubleBleed),
@@ -7360,10 +7712,13 @@
       const whirlwindGuard = this.hasBreakthrough("sword_whirlwind_guard");
       const guardRad = whirlwindGuard ? 210 : 175;
       this.particles.push({ kind: "ring", x: this.hero.x, y: this.hero.y - 25, radius: 22, maxRadius: guardRad, color: whirlwindGuard ? "#fb923c" : isMagmaShield ? "#fb923c" : "#facc15", life: 0.32, maxLife: 0.32 });
+      if (isMagmaShield) {
+        this.spawnVfxSprite("fire_wave", this.hero.x, this.hero.y - 24, { radius: guardRad * 1.08, life: 0.56 });
+      }
       const dmg = Math.round(st.attackDmg * (whirlwindGuard ? 1.45 : 0.75));
       for (const e of [...this.enemies]) {
         if (dist(this.hero.x, this.hero.y, e.x, e.y) <= guardRad) {
-          e.vx += (e.x >= this.hero.x ? 1 : -1) * 120;
+          e.vx += (e.x >= this.hero.x ? 1 : -1) * (isMagmaShield ? 195 : 120);
           this.damageEnemy(e, dmg, { element: isMagmaShield ? "fire" : "physical", source: "guard", applyBurn: isMagmaShield, applyBleed: whirlwindGuard }, st);
         }
       }
@@ -7383,6 +7738,10 @@
           }
         }
       }
+      // v0.5.5 Item Power: Krwawa Fala Pędu (blood_nova_dash) — triggers on [SPACJA] OR [Q]!
+      if (this.hasItemPower("blood_nova_dash")) {
+        this._triggerBloodNovaDash(st);
+      }
 
       this.damageTotemsInArea(this.hero.x, this.hero.y, guardRad, dmg);
       this.damageCageSegmentsInArea(this.hero.x, this.hero.y, guardRad + 60, 99, st);
@@ -7390,6 +7749,24 @@
       this.fireTrigger("trig_guard", st, this.pickTarget());
       this.addFloatingText(this.hero.x, this.hero.y - 115, whirlwindGuard ? "⚔️ WIRUJĄCA PARADA (360°)!" : "🛡️ PARADA GOTOWA!", "#facc15", 19, 0.9);
       return true;
+    }
+
+    _triggerBloodNovaDash(st) {
+      const s = st || this.getHeroStats();
+      const pScale = this.getItemPowerScale("blood_nova_dash");
+      const rad = Math.round(220 * (s.aoeMult || 1));
+      const bDmg = Math.round(Math.max(s.attackDmg, s.spellPower) * 1.55 * pScale);
+      const healAmt = Math.round(this.hero.maxHp * 0.06);
+      this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + healAmt);
+      this.spawnVfxSprite("corpse_boom", this.hero.x, this.hero.y - 26, { radius: rad * 1.14, life: 0.84 });
+      this.spawnBurst(this.hero.x, this.hero.y - 26, "#e11d48", 16);
+      this.triggerShake(0.16, 5);
+      this.playSound("death_boom");
+      for (const e of [...this.enemies]) {
+        if (dist(this.hero.x, this.hero.y, e.x, e.y) <= rad) {
+          this.damageEnemy(e, bDmg, { element: "blood", applyBleed: true, source: "power_blood_nova" }, s);
+        }
+      }
     }
 
     useLifeFlask() {
@@ -7429,21 +7806,7 @@
       this.spawnBurst(this.hero.x, this.hero.y - 35, "#38bdf8", 14);
       // v0.5.5 Item Power: Krwawa Fala Pędu (blood_nova_dash)
       if (this.hasItemPower("blood_nova_dash")) {
-        const st = this.getHeroStats();
-        const pScale = this.getItemPowerScale("blood_nova_dash");
-        const rad = Math.round(235 * (st.aoeMult || 1));
-        const bDmg = Math.round(Math.max(st.attackDmg, st.spellPower) * 1.55 * pScale);
-        const healAmt = Math.round(this.hero.maxHp * 0.06);
-        this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + healAmt);
-        this.spawnVfxSprite("corpse_boom", this.hero.x, this.hero.y - 26, { radius: rad * 1.14, life: 0.84 });
-        this.spawnBurst(this.hero.x, this.hero.y - 26, "#e11d48", 16);
-        this.triggerShake(0.16, 5);
-        this.playSound("death_boom");
-        for (const e of [...this.enemies]) {
-          if (dist(this.hero.x, this.hero.y, e.x, e.y) <= rad) {
-            this.damageEnemy(e, bDmg, { element: "blood", applyBleed: true, source: "power_blood_nova" }, st);
-          }
-        }
+        this._triggerBloodNovaDash(this.getHeroStats());
       }
       return true;
     }
@@ -7510,13 +7873,21 @@
     _resolveSourceOrigin(key, subKey) {
       const powerKeyMap = {
         power_frost_nova: "frost_nova_3rd",
-        power_chain_lightning: "chain_lightning_crit",
+        power_chain_lightning: "crit_chain_lightning",
         power_fire_wave: "guard_fire_wave",
         power_corpse_boom: "corpse_explosion_30",
-        power_volley: "bonus_volley_2",
+        power_volley: "volley_plus_2",
         power_orbit_blades: "orbiting_blades_proc",
+        power_venom_fissure: "venom_fissure_hit",
         power_blood_nova: "blood_nova_dash"
       };
+      const hasTraitOnItem = (x, tid) => Boolean(
+        x && (
+          x.trait?.id === tid ||
+          x.secondTrait?.id === tid ||
+          (Array.isArray(x.traits) && x.traits.some((t) => t.id === tid))
+        )
+      );
       const pId = powerKeyMap[key] || powerKeyMap[subKey];
       if (pId) {
         const items = this._findEquippedByPredicate((it) => it.power?.id === pId);
@@ -7537,22 +7908,22 @@
           return `Klejnot Wsparcia «Krwawa Eksplozja»${ch.length ? ` z: ${ch.join(", ")}` : ""} • krwawiący wrogowie wybuchają przy śmierci`;
         },
         death_detonation: () => {
-          const it = this._findEquippedByPredicate((x) => Array.isArray(x.traits) && x.traits.some((t) => t.id === "death_detonation"));
+          const it = this._findEquippedByPredicate((x) => hasTraitOnItem(x, "death_detonation"));
           return `Cecha Sprzętu «Wybuch Śmierci»${it.length ? ` (${it.join(", ")})` : ""} • podpaleni wrogowie eksplodują (6.5% maks. HP)`;
         },
         venom_bloom: () => {
-          const it = this._findEquippedByPredicate((x) => Array.isArray(x.traits) && x.traits.some((t) => t.id === "venom_bloom"));
+          const it = this._findEquippedByPredicate((x) => hasTraitOnItem(x, "venom_bloom"));
           return `Cecha Sprzętu «Rozkwit Jadu»${it.length ? ` (${it.join(", ")})` : ""} • toksyczny wybuch przy 5 ładunkach Trucizny`;
         },
         trait_nova: () => {
-          const it = this._findEquippedByPredicate((x) => Array.isArray(x.traits) && x.traits.some((t) => t.id === "lightning_pulse"));
+          const it = this._findEquippedByPredicate((x) => hasTraitOnItem(x, "lightning_pulse"));
           return `Cecha Sprzętu «Błyskawiczny Impuls»${it.length ? ` (${it.join(", ")})` : ""} • impuls piorunów co 4. cios bronią`;
         },
         arena_barrel: () => "Interaktywna Beczka Prochu na arenie (zdetonowana atakiem lub zaklęciem)",
         map_meteor: () => "Afiks Mapy «Deszcz Meteorów» — spadające meteory ranią również potwory",
         storm_obelisk: () => "Zdarzenie na mapie «Obelisk Burzy» — wyładowania piorunów po przejęciu",
         bone_spike: () => {
-          const it = this._findEquippedByPredicate((x) => x.uniqueId === "bone_king_bow");
+          const it = this._findEquippedByPredicate((x) => x.uniqueId === "skeletal_sovereign_bow");
           return `Unikat Bossa «Taniec Strzał»${it.length ? ` (${it.join(", ")})` : ""} • kościane kolce AoE za trafionym celem`;
         },
         orbital_unique: () => {
@@ -7589,7 +7960,8 @@
       if (key === "basic_weapon") {
         const wpn = this.equipment?.weapon;
         const wc = getWeaponClassDef(wpn?.weaponClass || (wpn?.isStaff ? "staff" : "sword"));
-        const traits = Array.isArray(wpn?.traits) && wpn.traits.length ? ` • Cechy: ${wpn.traits.map((t) => t.name).join(", ")}` : "";
+        const wpnTraitNames = [wpn?.trait?.name, wpn?.secondTrait?.name, ...(Array.isArray(wpn?.traits) ? wpn.traits.map((t) => t.name) : [])].filter(Boolean);
+        const traits = wpnTraitNames.length ? ` • Cechy: ${wpnTraitNames.join(", ")}` : "";
         return wpn ? `Broń: «${wpn.name}» (${wc.name})${traits}` : `Podstawowy atak (${wc.name})`;
       }
 
@@ -8049,31 +8421,44 @@
         const holyTags = [];
         if (hasExplicitDelivery) {
           const holyRaw = Math.max(2, Math.round(s.spellPower * 0.72 * mult * movingDmgFactor * pierceMul));
-          let hHitsS = 1;
-          let hHitsA = 1;
+          let hHitsS = 0;
+          let hHitsA = 0;
+          let holyUsedProj = false;
+          holyHit = forkSpec ? Math.max(2, Math.round(holyRaw * 0.85)) : holyRaw;
           if (delOrbitMaxT > 0) {
-            const cnt = Math.min(5, (delOrbitMaxT >= 3 ? 4 : 3) + multiAdd);
-            hHitsS = 2.6; hHitsA = cnt * 2.2;
+            const cnt = Math.min(8, (delOrbitMaxT >= 3 ? 4 : 3) + multiAdd);
+            hHitsS += 2.6; hHitsA += cnt * 2.2;
             holyHit = Math.max(2, Math.round(holyRaw * 0.42));
             holyTags.push(`${cnt}× Święta Orbita`);
-          } else if (hasNova) {
-            hHitsS = 1.0; hHitsA = 3.2;
-            holyHit = holyRaw;
+          }
+          if (hasNova) {
+            hHitsS += 1.0; hHitsA += 3.2;
             holyTags.push(`Święta Nowa ${190 + novaBonus}px`);
-          } else if (chainAdd > 0) {
-            hHitsS = 1.0; hHitsA = Math.min(6, chainAdd) * 0.9;
-            holyHit = holyRaw;
-            holyTags.push(`Święty Łańcuch ×${chainAdd}`);
-          } else {
-            const cnt = 1 + multiAdd;
-            hHitsS = cnt > 1 ? Math.min(2.2, 1 + (cnt - 1) * 0.3) : 1;
-            hHitsA = hasPierce ? cnt * 3.0 : Math.max(1.8, cnt * 1.6);
-            holyHit = forkSpec ? Math.max(2, Math.round(holyRaw * 0.85)) : holyRaw;
-            holyTags.push(hasPierce ? "Święty Przeszywający Promień" : cnt > 1 ? `${cnt}× Święty Pocisk` : "Święty Cios");
+            if (multiAdd > 0 && delOrbitMaxT === 0) {
+              const radBolts = Math.min(8, multiAdd * 2);
+              hHitsS += 0.45; hHitsA += radBolts * 0.62;
+              holyTags.push(`+${radBolts} pocisków`);
+            }
+          }
+          if (delOrbitMaxT === 0 && !hasNova && (hasPierce || multiAdd > 0 || chainAdd === 0)) {
+            const cnt = Math.min(9, 1 + multiAdd);
+            hHitsS += cnt > 1 ? Math.min(2.2, 1 + (cnt - 1) * 0.3) : 1;
+            hHitsA += hasPierce ? cnt * 3.0 : Math.max(1.8, cnt * 1.6);
+            holyUsedProj = true;
+            holyTags.push(hasPierce ? (cnt > 1 ? `${cnt}× Święta Włócznia` : "Święta Włócznia") : cnt > 1 ? `${cnt}× Święty Pocisk` : "Święty Cios");
+          }
+          if (chainAdd > 0 && delOrbitMaxT === 0) {
+            hHitsS += holyUsedProj ? 0.55 : 1.0;
+            hHitsA += Math.min(6, chainAdd + (hasNova || holyUsedProj ? 0 : multiAdd)) * 0.85;
+            holyTags.push(`+Święty Łańcuch ×${chainAdd}`);
+          } else if (chainAdd > 0 && delOrbitMaxT > 0) {
+            hHitsS += 0.45; hHitsA += Math.min(4, chainAdd) * 0.55;
+            holyTags.push(`+Łańcuch ×${chainAdd}`);
           }
           if (forkSpec) {
-            hHitsS += 0.35; hHitsA += forkSpec.count * 0.9;
-            holyTags.push(`+Rozszczepienie ×${forkSpec.count}`);
+            hHitsS += 0.85 * (forkSpec.dmgRatio || 0.6);
+            hHitsA += (2.4 + forkSpec.count * 0.9) * (forkSpec.dmgRatio || 0.6);
+            holyTags.push(`+Krzyż ±90°`);
           }
           if (vortexSpec) {
             hHitsS += 3 * vortexSpec.pulseRatio; hHitsA += 3 * vortexSpec.pulseRatio * 2.5;
@@ -8141,14 +8526,15 @@
       let deliverySummary = "Pojedynczy cel";
       const extraTags = [];
 
+      let customForkHandled = false;
       if (spell.id === "orbit_blades" || delOrbitMaxT > 0) {
         const isOrbitBlades = spell.id === "orbit_blades";
         const baseBlades = isOrbitBlades
           ? (tSkill >= 5 ? 6 : tSkill >= 4 ? 5 : tSkill >= 2 ? 4 : 3)
           : (delOrbitMaxT >= 3 ? 4 : 3);
         const count = isOrbitBlades
-          ? Math.min(6, baseBlades + (delOrbitMaxT > 0 ? 1 : 0) + multiAdd)
-          : Math.min(5, baseBlades + multiAdd);
+          ? Math.min(8, baseBlades + (delOrbitMaxT > 0 ? 1 : 0) + multiAdd)
+          : Math.min(8, baseBlades + multiAdd);
         const dur = isOrbitBlades ? (3.6 + (tSkill >= 3 ? 0.8 : 0)) : 3.6;
         const rad = Math.round(((isOrbitBlades ? (132 + (tSkill >= 3 ? 28 : 0)) : 152) + (hasNova ? novaBonus * 0.65 : 0)) * (s.aoeMult || 1) * aoeBonus);
         const hitIcd = isOrbitBlades ? 0.22 : 0.25;
@@ -8158,36 +8544,42 @@
         const refreshPulseSingle = realCdSingle < dur ? 0.35 / (isOrbitBlades ? 0.40 : 0.28) : 0;
         const refreshPulseAoe = realCdAoe < dur ? 0.35 / (isOrbitBlades ? 0.40 : 0.28) : 0;
         hitsSingle = Math.max(1.2, (activeDurSingle / hitIcd) * 0.60) + refreshPulseSingle * 0.9;
-        hitsAoe = Math.max(2.5, (activeDurAoe / hitIcd) * Math.min(3.4, 1.3 + count * 0.32)) + refreshPulseAoe * 2.8;
+        hitsAoe = Math.max(2.5, (activeDurAoe / hitIcd) * Math.min(3.8, 1.3 + count * 0.32)) + refreshPulseAoe * 2.8;
+        if (spell.id === "light_beam" || spell.id === "fireball" || spell.id === "meteor_rain" || spell.id === "spark") {
+          hitsSingle += 0.42;
+          hitsAoe += 1.35;
+        }
         if (hasNova || (isOrbitBlades && tSkill >= 5)) {
           hitsSingle += 0.75;
           hitsAoe += 2.2;
           extraTags.push(`+Nowa 360°`);
         }
-        if (hasPierce && isOrbitBlades) {
+        if (hasPierce) {
           hitsSingle += 0.72;
           hitsAoe += 2.2;
           extraTags.push(`+Fala Przebijająca`);
         }
         if (chainAdd > 0) {
-          hitsSingle += 0.65;
-          hitsAoe += Math.min(5, chainAdd) * 0.65;
+          hitsSingle += 0.95;
+          hitsAoe += Math.min(6, chainAdd) * 0.95;
           extraTags.push(`+Łańcuch ×${chainAdd}`);
         }
         deliverySummary = `${count}× orbita (${rad}px, ${dur.toFixed(1)}s, ICD ${hitIcd.toFixed(2)}s)${extraTags.length ? " " + extraTags.join(" ") : ""}`;
       } else if (spell.id === "meteor_rain") {
         const tierExtraMeteors = (tSkill >= 2 ? 2 : 0) + (tSkill >= 4 ? 1 : 0);
+        const lineTracks = hasPierce && multiAdd > 0 ? Math.min(3, 1 + Math.min(2, multiAdd)) : 1;
+        const meteorsPerLine = pierceTierSum >= 3 ? 4 : 3;
         const count = hasPierce
-          ? Math.min(6, 3 + (pierceTierSum >= 3 ? 1 : 0) + Math.min(2, multiAdd))
+          ? lineTracks * meteorsPerLine
           : hasNova
-            ? Math.min(9, 5 + (tSkill >= 3 ? 1 : 0) + multiAdd)
+            ? Math.min(11, 5 + (tSkill >= 3 ? 1 : 0) + multiAdd * 2)
             : Math.min(11, 2 + tSkill + tierExtraMeteors + multiAdd);
         const impactRad = Math.round((130 + (hasNova ? 48 + novaBonus * 0.5 : 0)) * (tSkill >= 2 ? 1.18 : 1.0) * (s.aoeMult || 1) * aoeBonus);
         perHitRaw = Math.round(rawBase * 0.85 * pierceMul);
-        hitsSingle = Math.min(count, 1.45 + count * 0.38) + (tSkill >= 5 ? 0.9 : 0) + (tSkill >= 3 ? 0.65 : 0);
+        hitsSingle = Math.min(count, 1.45 + count * 0.36) + (tSkill >= 5 ? 0.9 : 0) + (tSkill >= 3 ? 0.65 : 0);
         hitsAoe = count * (hasPierce ? 2.8 : hasNova ? 2.55 : 2.35) + (tSkill >= 5 ? 2.8 : 0) + (tSkill >= 3 ? 1.8 : 0);
-        if (hasPierce) extraTags.push("+Linia Przebijająca");
-        else if (hasNova) extraTags.push("+Pierścień 360°");
+        if (hasPierce) extraTags.push(lineTracks > 1 ? `+${lineTracks}× Linia Przebijająca` : "+Linia Przebijająca");
+        else if (hasNova) extraTags.push(multiAdd > 0 ? "+Podwójny Pierścień 360°" : "+Pierścień 360°");
         else if (multiAdd > 0) extraTags.push("+Wachlarz");
         if (tSkill >= 5) extraTags.push("+Meteor Apokalipsy");
         if (chainAdd > 0) {
@@ -8199,22 +8591,34 @@
       } else if (spell.id === "light_beam") {
         const tierExtraBeams = tSkill >= 5 ? 2 : 0;
         const count = Math.min(9, 1 + tierExtraBeams + multiAdd);
-        const beamW = Math.round(40 * (tSkill >= 2 ? 1.35 : 1.0) * (hasPierce ? 1.22 : 1.0) * (s.aoeMult || 1) * aoeBonus);
-        perHitRaw = Math.round(rawBase * pierceMul * (tSkill >= 2 ? 1.15 : 1.0));
+        const beamW = Math.round(40 * (tSkill >= 2 ? 1.35 : 1.0) * (hasPierce ? 1.35 : 1.0) * (s.aoeMult || 1) * aoeBonus);
+        perHitRaw = Math.round(rawBase * pierceMul * (tSkill >= 2 ? 1.15 : 1.0) * (hasPierce ? 1.25 : 1.0));
         hitsSingle = count > 1 ? Math.min(2.4, 1 + (count - 1) * 0.25) : 1;
-        hitsAoe = (count + (tSkill >= 3 ? 1 : 0)) * (hasPierce ? 4.1 : 3.6);
+        hitsAoe = (count + (tSkill >= 3 ? 1 : 0)) * (hasPierce ? 4.3 : 3.6);
         if (tSkill >= 3) extraTags.push("+Krzyż 180°");
         if (hasNova || tSkill >= 5) {
-          hitsSingle += 0.62;
-          hitsAoe += 2.2;
-          extraTags.push(`+Nowa 360°`);
+          hitsSingle += hasNova ? 0.97 : 0.62;
+          hitsAoe += hasNova ? 4.0 : 2.2;
+          extraTags.push(hasNova ? `+Nowa 360° + 6× Wiązka` : `+Nowa 360°`);
         }
         if (chainAdd > 0) {
-          hitsSingle += 0.55;
-          hitsAoe += Math.min(5, chainAdd) * 0.55;
+          hitsSingle += 0.58;
+          hitsAoe += Math.min(6, chainAdd) * 0.72;
           extraTags.push(`+Łańcuch ×${chainAdd}`);
         }
-        deliverySummary = `${count}× promień (szer. ${beamW * 2}px)${extraTags.length ? " " + extraTags.join(" ") : ""}`;
+        if (forkSpec) {
+          customForkHandled = true;
+          perHitRaw = Math.max(2, Math.round(perHitRaw * 0.85));
+          const prismRatio = (forkSpec.dmgRatio || 0.6) * 0.95;
+          const hasBackFlare = forkSpec.count >= 3;
+          const refractCount = Math.min(4, count);
+          hitsSingle += (1.15 + (hasBackFlare ? 0.45 : 0)) * prismRatio;
+          hitsAoe += refractCount * (5.2 + (hasBackFlare ? 1.8 : 0) + (hasPierce ? 1.4 : 0)) * prismRatio;
+          const prismTag = `+ Pryzmat ±90°${hasBackFlare ? "/180°" : ""} + Wybuch`;
+          deliverySummary = `${count}× promień ${prismTag}${extraTags.length ? " " + extraTags.join(" ") : ""}`;
+        } else {
+          deliverySummary = `${count}× promień (szer. ${beamW * 2}px)${extraTags.length ? " " + extraTags.join(" ") : ""}`;
+        }
       } else if (spell.id === "blood_magic") {
         const tierExtra = tSkill >= 5 ? 2 : tSkill >= 3 ? 1 : 0;
         const count = Math.min(9, 1 + tierExtra + multiAdd);
@@ -8228,8 +8632,8 @@
           extraTags.push(`+Krwawa Nowa`);
         }
         if (chainAdd > 0) {
-          hitsSingle += 0.55;
-          hitsAoe += Math.min(5, chainAdd) * 0.55;
+          hitsSingle += 0.72;
+          hitsAoe += Math.min(6, chainAdd) * 0.82;
           extraTags.push(`+Łańcuch ×${chainAdd}`);
         }
         deliverySummary = `${count}× kosa-bumerang${extraTags.length ? " " + extraTags.join(" ") : ""}`;
@@ -8263,10 +8667,23 @@
           extraTags.push(`+Łańcuch ×${chainAdd}`);
         }
         deliverySummary = `Nowa 360° (${rad}px)${extraTags.length ? " " + extraTags.join(" ") : ""}`;
-      } else if (chainAdd > 0 || (spell.id === "spark" && multiAdd === 0 && !hasPierce && !hasNova && delOrbitMaxT === 0)) {
+      } else if (spell.id === "spark" && hasPierce) {
+        const railCount = Math.min(5, 1 + multiAdd);
+        perHitRaw = Math.round(rawBase * pierceMul);
+        hitsSingle = railCount > 1 ? Math.min(2.2, 1 + (railCount - 1) * 0.25) : 1;
+        hitsAoe = railCount * 3.8;
+        if (chainAdd > 0) {
+          hitsSingle += 0.58;
+          hitsAoe += Math.min(6, chainAdd) * 0.72;
+          extraTags.push(`+Łańcuch ×${chainAdd}`);
+        }
+        deliverySummary = `${railCount}× Wiązka Piorunów${extraTags.length ? " " + extraTags.join(" ") : ""}`;
+      } else if ((chainAdd > 0 && (spell.id === "spark" || (!hasPierce && multiAdd === 0))) || (spell.id === "spark" && multiAdd === 0 && !hasPierce && !hasNova && delOrbitMaxT === 0)) {
         const baseJumps = spell.id === "spark" ? (tSkill * 2 + (tSkill >= 5 ? 4 : tSkill >= 2 ? 2 : 0)) : 0;
         const jumps = Math.min(18, 2 + baseJumps + chainAdd + multiAdd);
-        const forks = (spell.id === "spark" && tSkill >= 3) ? 2 : 1;
+        const forks = (spell.id === "spark")
+          ? Math.min(5, ((tSkill >= 3) ? 2 : 1) + (chainAdd > 0 ? multiAdd : 0))
+          : 1;
         perHitRaw = Math.round(rawBase * pierceMul);
         hitsSingle = forks + (spell.id === "spark" && tSkill >= 4 ? 0.75 : 0);
         const effJumps = Math.min(jumps, 9);
@@ -8292,15 +8709,22 @@
           hitsAoe = Math.max(count * 1.6, 1.8);
           deliverySummary = count > 1 ? `${count}× pocisk w wachlarzu` : "Celny pocisk";
         }
+        if (chainAdd > 0) {
+          hitsSingle += 0.52;
+          hitsAoe += Math.min(6, chainAdd) * 0.62;
+          deliverySummary += ` +Łańcuch ×${chainAdd}`;
+        }
       }
 
       // Unified Delivery Extensions: del_fork & del_vortex across ALL 10 Active Skills!
-      if (forkSpec) {
+      if (forkSpec && !customForkHandled) {
         perHitRaw = Math.max(2, Math.round(perHitRaw * 0.85));
         const splinterRel = forkSpec.dmgRatio / 0.85;
-        hitsSingle += (forkSpec.ricochet > 0 ? 0.55 : 0.25) * splinterRel;
-        hitsAoe += forkSpec.count * (1 + forkSpec.ricochet * 0.75) * splinterRel * 0.85;
-        deliverySummary += ` +Rozszczepienie ×${forkSpec.count}`;
+        const effectiveRicochet = Math.max(forkSpec.ricochet || 0, chainAdd > 0 ? Math.max(1, Math.min(2, chainAdd)) : 0);
+        const orbitForkScale = delOrbitMaxT > 0 ? 1.65 : 1.0; // 0.35s ICD on orbitals triggers splinters frequently!
+        hitsSingle += (effectiveRicochet > 0 ? 0.55 : 0.25) * splinterRel * orbitForkScale;
+        hitsAoe += forkSpec.count * (1 + effectiveRicochet * 0.75) * splinterRel * 0.85 * orbitForkScale;
+        deliverySummary += spell.id === "spark" ? ` +Rozszczepienie Łuków ×${forkSpec.count}` : ` +Rozszczepienie ×${forkSpec.count}`;
       }
       if (vortexSpec) {
         const pulseRel = forkSpec ? (vortexSpec.pulseRatio / 0.85) : vortexSpec.pulseRatio;
@@ -8723,18 +9147,20 @@
           hitDmg = Math.round(baseStat * 1.55 * pScale);
           critHitDmg = Math.round(hitDmg * critMult);
           const avg = hitDmg * critExpected;
-          pDpsSingle = Math.round(avg / 6.5);
-          pDpsAoe = Math.round((avg * 4.0) / 6.5);
-          cadenceLabel = `Mikstura Pędu [Q] (co ~6.5s)`;
-          detail = `Fala krwi za ${hitDmg} obr. + Krwawienie + Leczenie +${Math.round(s.maxHp * 0.06)} HP`;
+          const guardCd = Math.max(3.2, s.guardMaxCd || 6.5);
+          const freq = (1 / guardCd) + (1 / 6.5);
+          pDpsSingle = Math.round(avg * freq);
+          pDpsAoe = Math.round(avg * 4.0 * freq);
+          cadenceLabel = `Tarcza [SPACJA] / Pęd [Q]`;
+          detail = `Fala krwi 220px za ${hitDmg} obr. + Krwawienie + Leczenie +${Math.round(s.maxHp * 0.06)} HP`;
           addStatusSource("bleed", `Moc: ${p.name}`);
         } else if (pid === "corpse_explosion_30") {
-          hitDmg = Math.min(Math.max(10, Math.round(avgMobHpRef * 0.055 * pScale)), Math.round(baseStat * 1.05 * pScale));
-          const boostedDmg = Math.min(Math.max(14, Math.round(avgMobHpRef * 0.090 * pScale)), Math.round(baseStat * 1.50 * pScale));
+          hitDmg = Math.min(Math.max(10, Math.round(avgMobHpRef * 0.045 * pScale)), Math.max(18, Math.round(baseStat * 0.85 * pScale)));
+          const boostedDmg = Math.min(Math.max(14, Math.round(avgMobHpRef * 0.070 * pScale)), Math.max(24, Math.round(baseStat * 1.15 * pScale)));
           critHitDmg = boostedDmg;
           pDpsSingle = 0; // requires enemy kills
           pDpsAoe = Math.round(hitDmg * 1.8 * 1.1);
-          cadenceLabel = `Przy zabiciu (5.5%–9% HP wroga)`;
+          cadenceLabel = `Przy zabiciu (4.5%–7% HP wroga)`;
           detail = `Wybuch zwłok za ~${hitDmg} obr. (do ${boostedDmg} przy ≥2 statusach, ×${pScale.toFixed(1)})`;
         }
 
@@ -8801,6 +9227,9 @@
       }
       for (const it of Object.values(this.equipment || {})) {
         if (it && it.isUnique && it.uniquePassive) {
+          if (it.uniqueId === "magma_colossus_aegis") addStatusSource("burn", `Unikat: ${it.name} (Ślad Lawy)`);
+          else if (it.uniqueId === "ignis_worldbreaker_hammer") addStatusSource("sunder", `Unikat: ${it.name} (Kowadło Rozbicia)`);
+          else if (it.uniqueId === "lichwala_orbital_staff") addStatusSource("shock", `Unikat: ${it.name} (Wiązka z Orbity)`);
           powers.push({
             id: `unique_${it.uniqueId || it.name}`,
             name: `Unikat: ${it.uniquePassive.name}`,
@@ -13642,7 +14071,28 @@
                 // Delivery: Rozszczepienie (del_fork) — splits into 2-3 ±32° glowing splinters on first impact!
                 if (p.forkConfig && !p.isForkSplinter && !p._hasForked) {
                   p._hasForked = true;
-                  this._spawnForkSplinters(p.x, p.y, Math.atan2(p.vy, p.vx), p.forkConfig, p.opts || {}, st, e.id);
+                  const forkOriginX = p.x;
+                  const forkOriginY = p.y;
+                  const forkAng = Math.atan2(p.vy, p.vx);
+                  if (p.spellId === "spark") {
+                    this._spawnSparkForkArcs(forkOriginX, forkOriginY, forkAng, p.forkConfig, p.opts || {}, st, e.id);
+                  } else {
+                    this._spawnForkSplinters(forkOriginX, forkOriginY, forkAng, p.forkConfig, p.opts || {}, st, e.id);
+                  }
+                }
+                // Delivery: Przeskok (del_chain) composed with Pierce/Multi projectiles — arcs jumping bolts on first hit!
+                if (p.chainOnHit > 0 && !p._hasChained) {
+                  p._hasChained = true;
+                  this._castBonusChainBolts(
+                    e.x,
+                    e.y - (e.size || 60) * 0.35,
+                    p.chainOnHit,
+                    Math.max(2, Math.round(hitDmg * 0.58)),
+                    p.color,
+                    p.opts || {},
+                    st,
+                    e
+                  );
                 }
                 if (p.isForkSplinter) {
                   this.particles.push({ kind: "fork_starburst", x: p.x, y: p.y, radius: 12, maxRadius: 40, color: p.color || "#38bdf8", life: 0.26, maxLife: 0.26 });
@@ -16912,9 +17362,19 @@
         ctx.stroke();
         ctx.restore();
 
-        // Animated Solar Burst sprite at muzzle origin (Sheet 2, Row 3!)
+        // Animated Solar Burst sprite at muzzle / prism refraction origin (Sheet 2, Row 3!)
         const frame = Math.floor(time * 16) % 4;
-        this.drawVfxSprite(ctx, 2, 3, frame, b.x1, b.y1, 78 + a * 34, time * 5, a, true);
+        this.drawVfxSprite(ctx, 2, 3, frame, b.x1, b.y1, (b.isSubBeam ? 64 : 78) + a * 34, time * 5, a, true);
+        if (b.isSubBeam) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = a * 0.9;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(b.x1, b.y1, 7 + a * 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
 
         // Crackling golden energy sparks scattered along beam length
         const dx = b.x2 - b.x1;

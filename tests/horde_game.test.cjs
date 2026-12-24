@@ -4432,3 +4432,268 @@ test("v0.9.0 Partia 5: Dynamic Weapon Glow Profiles (Unique/Legendary/Empowered/
   const srcText = fs.readFileSync(path.join(__dirname, "../scripts/horde_game.js"), "utf8");
   assert.equal(/\bctx\.(shadowBlur|filter)\s*=/.test(srcText), false, "horde_game.js must contain ZERO ctx.shadowBlur or ctx.filter assignments");
 });
+
+test("v0.9.0 Maximum Audit: light_beam + del_fork ±90° Refraction, ALL 2x Delivery Pair Combos, <=180 Projectile Cap, DPS Math Sync & All 8 ITEM_POWERS / 5 BOSS_UNIQUES", () => {
+  const jargonRe = /\b(APS|IIQ|IIR|CWDT|CoC|Alch\s*&\s*Go|Proliferacja)\b/i;
+
+  // 1. light_beam + del_fork AND light_beam + del_multi + del_fork
+  const lbEng = new H.HordeEngine({ rng: makeRng(9980) });
+  lbEng.selectStarterWeapon("staff");
+  lbEng.startMap(1, false);
+  lbEng.hero.x = 1200;
+  lbEng.hero.y = 950;
+  const lbSt = lbEng.getHeroStats();
+
+  const lbBaseMath = lbEng._computeSpellMath("light_beam", 1, [], lbSt);
+  const lbForkMath = lbEng._computeSpellMath("light_beam", 1, [{ gemId: "del_fork", tier: 2 }], lbSt);
+  const lbMultiForkMath = lbEng._computeSpellMath("light_beam", 1, [{ gemId: "del_multi", tier: 1 }, { gemId: "del_fork", tier: 2 }], lbSt);
+
+  assert.ok(lbForkMath.dpsSingle > lbBaseMath.dpsSingle, "light_beam + del_fork must boost Boss DPS");
+  assert.ok(lbForkMath.dpsAoe > lbBaseMath.dpsAoe * 1.4, "light_beam + del_fork ±90° + Prism Explosion must massively boost Horde AoE DPS");
+  assert.ok(lbMultiForkMath.dpsAoe > lbForkMath.dpsAoe, "light_beam + del_multi + del_fork must exceed single beam + del_fork AoE DPS");
+  assert.ok(lbMultiForkMath.deliverySummary.includes("2× promień") && lbMultiForkMath.deliverySummary.includes("Pryzmat ±90°") && lbMultiForkMath.deliverySummary.includes("Wybuch"),
+    `Polish summary pill must read clearly like '2× promień + Pryzmat ±90° + Wybuch', got: ${lbMultiForkMath.deliverySummary}`);
+  assert.equal(jargonRe.test(lbMultiForkMath.deliverySummary), false, "Summary pill must have zero forbidden jargon");
+
+  // Live cast: single light_beam + del_fork (T2 -> 1 main + 2 ±90° sub-beams = >= 3 beams; off-beam enemy hit by Solar Prism Explosion!)
+  lbEng.enemies = [];
+  lbEng.beams = [];
+  lbEng.particles = [];
+  const mainTarget = lbEng.spawnEnemy("crypt_guard", "normal", 1500, 950);
+  const offBeamNear = lbEng.spawnEnemy("crypt_guard", "normal", 1500, 865); // ~85px perpendicular, inside 145px Solar Prism Explosion & ±90° beam
+  const perpFar = lbEng.spawnEnemy("crypt_guard", "normal", 1500, 720); // ~230px perpendicular (outside 145px explosion, hit ONLY by ±90° sub-beam!)
+  for (const e of [mainTarget, offBeamNear, perpFar]) {
+    e.maxHp = 50000; e.hp = 50000; e.enteredArena = true;
+  }
+  lbEng.gemStash = [];
+  lbEng.spellSlots[0] = { unlocked: true, spellId: null, skillUid: null, supportUids: [null, null, null], cd: 0, maxCd: 2, lastProcAt: -99 };
+  const gBeam = lbEng.grantGem("skill", "light_beam", false, 1);
+  const gForkT2 = lbEng.grantGem("delivery", "del_fork", false, 2);
+  lbEng.socketGemUid(0, "skill", gBeam.uid);
+  lbEng.socketGemUid(0, 0, gForkT2.uid);
+  lbEng.tryCastSpellSlot(lbEng.spellSlots[0], lbSt, mainTarget, { forceFreeCast: true });
+
+  assert.ok(lbEng.beams.length >= 3, `light_beam + del_fork must spawn >= 3 beams (main + ±90° sub-beams), got ${lbEng.beams.length}`);
+  assert.ok(lbEng.beams.some((b) => b.isSubBeam), "Must push perpendicular isSubBeam laser refractions");
+  assert.ok(lbEng.particles.some((p) => p.kind === "vfx_sprite" && p.vfxKey === "fire_wave"), "Must trigger Solar Prism Explosion (fire_wave)");
+  assert.ok(offBeamNear.hp < 50000, "Solar Prism Explosion + ±90° sub-beam must damage off-beam enemy");
+  assert.ok(perpFar.hp < 50000, "±90° Solar Sub-Beam must reach and damage perpendicular enemies up to 540px away");
+
+  // Live cast: light_beam + del_multi + del_fork -> >= 6 beams (2 main + 4 ±90° sub-beams)!
+  lbEng.beams = [];
+  lbEng.particles = [];
+  const gMulti = lbEng.grantGem("delivery", "del_multi", false, 1);
+  lbEng.socketGemUid(0, 1, gMulti.uid);
+  lbEng.tryCastSpellSlot(lbEng.spellSlots[0], lbSt, mainTarget, { forceFreeCast: true });
+  assert.ok(lbEng.beams.length >= 6, `light_beam + del_multi + del_fork must spawn >= 6 beams (2× main + 4× ±90°), got ${lbEng.beams.length}`);
+
+  // T4 del_fork adds 3rd 180° back-prism flare -> single beam >= 4 beams
+  lbEng.unsocketGem(0, 1);
+  lbEng.unsocketGem(0, 0);
+  const gForkT4 = lbEng.grantGem("delivery", "del_fork", false, 4);
+  lbEng.socketGemUid(0, 0, gForkT4.uid);
+  lbEng.beams = [];
+  lbEng.tryCastSpellSlot(lbEng.spellSlots[0], lbSt, mainTarget, { forceFreeCast: true });
+  assert.ok(lbEng.beams.length >= 4, `light_beam + T4 del_fork must spawn >= 4 beams (main + ±90° + 180° back-prism), got ${lbEng.beams.length}`);
+
+  // 2. ALL 2x Delivery Pair Combos across signature Active Skills
+  const pairCombos = [
+    ["del_multi", "del_fork"],
+    ["del_pierce", "del_fork"],
+    ["del_nova", "del_fork"],
+    ["del_chain", "del_fork"],
+    ["del_pierce", "del_chain"],
+    ["del_multi", "del_vortex"],
+    ["del_nova", "del_vortex"],
+    ["del_orbit", "del_fork"],
+    ["del_orbit", "del_multi"],
+    ["del_orbit", "del_chain"]
+  ];
+  const testSkills = ["fireball", "meteor_rain", "light_beam", "spark", "blood_magic", "splash", "orbit_blades", "heal"];
+
+  const cEng = new H.HordeEngine({ rng: makeRng(9981) });
+  cEng.selectStarterWeapon("staff");
+  cEng.startMap(1, true);
+  const cSt = cEng.getHeroStats();
+
+  for (const skId of testSkills) {
+    for (const [d1, d2] of pairCombos) {
+      cEng.enemies = [];
+      cEng.projectiles = [];
+      cEng.orbitals = [];
+      cEng.skyMeteors = [];
+      cEng.beams = [];
+      cEng.lightningBolts = [];
+      cEng.gravityVortexes = [];
+      cEng.cursedZones = [];
+      cEng.pendingSpellEchoes = [];
+      cEng.particles = [];
+      cEng.poisonClouds = [];
+      cEng.hero.x = 1200;
+      cEng.hero.y = 950;
+      cEng.hero.hp = Math.round(cEng.hero.maxHp * 0.5);
+      cEng.hero.mana = cEng.hero.maxMana;
+
+      const e1 = cEng.spawnEnemy("crypt_guard", "normal", 1310, 950);
+      const e2 = cEng.spawnEnemy("crypt_guard", "normal", 1390, 980);
+      const e3 = cEng.spawnEnemy("crypt_guard", "normal", 1470, 920);
+      const e4 = cEng.spawnEnemy("crypt_guard", "normal", 1290, 880);
+      for (const e of [e1, e2, e3, e4]) {
+        e.maxHp = 100000; e.hp = 100000; e.enteredArena = true;
+      }
+      const hpBefore = e1.hp + e2.hp + e3.hp + e4.hp;
+
+      cEng.gemStash = [];
+      cEng.spellSlots[0] = { unlocked: true, spellId: null, skillUid: null, supportUids: [null, null, null], cd: 0, maxCd: 2, lastProcAt: -99 };
+      const gSk = cEng.grantGem("skill", skId, false, 2);
+      const g1 = cEng.grantGem("delivery", d1, false, 3);
+      const g2 = cEng.grantGem("delivery", d2, false, 3);
+      cEng.socketGemUid(0, "skill", gSk.uid);
+      cEng.socketGemUid(0, 0, g1.uid);
+      cEng.socketGemUid(0, 1, g2.uid);
+
+      const mathRep = cEng._computeSpellMath(skId, 2, [{ gemId: d1, tier: 3 }, { gemId: d2, tier: 3 }], cSt);
+      assert.ok(mathRep && mathRep.deliverySummary, `${skId} + ${d1} + ${d2} must compute math summary`);
+      if (skId !== "heal") {
+        assert.ok(mathRep.dpsSingle > 0 && mathRep.dpsAoe > 0, `${skId} + ${d1} + ${d2} must have >0 Boss & Horde DPS`);
+      }
+
+      const castOk = cEng.tryCastSpellSlot(cEng.spellSlots[0], cSt, e1, { forceFreeCast: true });
+      assert.equal(castOk, true, `${skId} + ${d1} + ${d2} must cast cleanly`);
+      assert.ok(cEng.projectiles.length <= 180, `${skId} + ${d1} + ${d2} projectile count must stay <= 180`);
+      assert.ok(cEng.gravityVortexes.length <= 3, `${skId} + ${d1} + ${d2} active vortexes must stay <= 3`);
+
+      // Simulate 0.75s combat ticks (move enemy onto orbital ring if del_orbit / orbit_blades!)
+      if (d1 === "del_orbit" || d2 === "del_orbit" || skId === "orbit_blades") {
+        if (cEng.orbitals.length > 0) {
+          cEng.orbitals[0].x = e1.x;
+          cEng.orbitals[0].y = e1.y - 25;
+        }
+      }
+      for (let t = 0; t < 25; t++) {
+        cEng.time += 0.03;
+        cEng.updateOrbitals(0.03, cSt);
+        cEng.updateSkyMeteors(0.03, cSt);
+        cEng.updateProjectiles(0.03, cSt);
+        cEng.updateGravityVortexes(0.03, cSt);
+        assert.ok(cEng.projectiles.length <= 180, `${skId} + ${d1} + ${d2} exceeded 180 projectile cap during simulation`);
+      }
+      const hpAfter = e1.hp + e2.hp + e3.hp + e4.hp;
+      assert.ok(hpAfter < hpBefore, `${skId} + ${d1} + ${d2} must deal real damage in combat`);
+
+      // Verify specific multi-delivery signatures
+      if (d2 === "del_vortex") {
+        assert.ok(cEng.gravityVortexes.length >= 1, `${skId} + ${d1} + del_vortex must spawn Gravity Singularity`);
+      }
+      if (d1 === "del_orbit" && d2 === "del_multi" && skId !== "heal") {
+        assert.ok(cEng.orbitals.length >= 5, `${skId} + del_orbit + del_multi must spawn >= 5 orbitals (got ${cEng.orbitals.length})`);
+      }
+      if (skId === "spark" && d1 === "del_pierce" && d2 === "del_chain") {
+        assert.ok(cEng.beams.length >= 1 && cEng.lightningBolts.length >= 2, "spark + del_pierce + del_chain must fire Railgun Beam AND Chain Lightning");
+      }
+      if (skId === "fireball" && d1 === "del_pierce" && d2 === "del_chain") {
+        assert.ok(cEng.lightningBolts.length >= 2, "fireball + del_pierce + del_chain must fire piercing fireball AND chain bolts on hit");
+      }
+      if (skId === "heal" && d2 === "del_fork") {
+        assert.ok(cEng.beams.length >= 2, "heal + del_fork must fire ±90° Holy Cross-Beams");
+      }
+    }
+  }
+
+  // Verify 4+ vortex cap never exceeds 3
+  for (let i = 0; i < 6; i++) {
+    cEng.spawnGravityVortex(1200 + i * 30, 950, { duration: 2.0, radius: 160, pulseRatio: 0.35 }, {}, cSt);
+  }
+  assert.equal(cEng.gravityVortexes.length, 3, "Active gravity vortexes must be capped at 3 for 60 FPS");
+
+  // 3. Exhaustive Audit of ALL 8 ITEM_POWERS & ALL 5 BOSS_UNIQUES
+  const allPowerIds = Object.keys(ContentCatalog.ITEM_POWERS);
+  assert.equal(allPowerIds.length, 8);
+  const pEng = new H.HordeEngine({ rng: makeRng(9982) });
+  pEng.selectStarterWeapon("sword");
+  pEng.startMap(1, false);
+  pEng.enemies = [];
+  const pTarget = pEng.spawnEnemy("crypt_guard", "normal", pEng.hero.x + 100, pEng.hero.y);
+  pTarget.maxHp = 50000; pTarget.hp = 50000; pTarget.enteredArena = true;
+
+  // blood_nova_dash triggers on BOTH Guard [SPACJA] AND Speed Flask [Q]
+  pEng.equipment.boots = { ...H.generateItem(2, "boots", true, false, makeRng(55)), power: ContentCatalog.getItemPower("blood_nova_dash") };
+  const hpBeforeGuard = pTarget.hp;
+  pEng.hero.guardCd = 0;
+  pEng.triggerGuard();
+  assert.ok(pTarget.hp < hpBeforeGuard, "blood_nova_dash must deal wave damage on Guard [SPACJA]");
+  assert.ok(pEng.particles.some((p) => p.kind === "vfx_sprite" && p.vfxKey === "corpse_boom"), "blood_nova_dash on Guard must spawn corpse_boom VFX");
+  pEng.particles = [];
+  pEng.hero.speedFlask = 100;
+  pEng.hero.speedFlaskCd = 0;
+  const hpBeforeFlask = pTarget.hp;
+  pEng.useSpeedFlask();
+  assert.ok(pTarget.hp < hpBeforeFlask, "blood_nova_dash must deal wave damage on Speed Flask [Q]");
+
+  // venom_fissure_hit spawns acid fissure + applies 2x poison stacks immediately
+  pEng.equipment.boots = null;
+  pEng.equipment.ring = { ...H.generateItem(2, "ring", true, false, makeRng(56)), power: ContentCatalog.getItemPower("venom_fissure_hit") };
+  pEng.hero.attackCount = 2; // next attack is 3rd
+  pTarget.poisonStacks = 0;
+  pEng.performBasicAttack(pTarget, pEng.getHeroStats());
+  assert.ok(pTarget.poisonStacks >= 2, "venom_fissure_hit 3rd attack must immediately apply 2x poison stacks");
+
+  // _resolveSourceOrigin verifies ALL 8 power_* keys + bone_spike + traits
+  const sourceChecks = [
+    ["power_frost_nova", "frost_nova_3rd"],
+    ["power_chain_lightning", "crit_chain_lightning"],
+    ["power_fire_wave", "guard_fire_wave"],
+    ["power_corpse_boom", "corpse_explosion_30"],
+    ["power_volley", "volley_plus_2"],
+    ["power_orbit_blades", "orbiting_blades_proc"],
+    ["power_venom_fissure", "venom_fissure_hit"],
+    ["power_blood_nova", "blood_nova_dash"]
+  ];
+  for (const [srcKey, pId] of sourceChecks) {
+    pEng.equipment.amulet = { id: `test_${pId}`, name: `Relikwia ${pId}`, slot: "amulet", rarityKey: "epic", isEmpowered: true, power: ContentCatalog.getItemPower(pId) };
+    const origin = pEng._resolveSourceOrigin(srcKey, null);
+    assert.ok(origin.includes(`Relikwia ${pId}`), `_resolveSourceOrigin(${srcKey}) must resolve equipped item for ${pId}, got: ${origin}`);
+  }
+
+  // Boss Uniques: all 5 generate cleanly with up to 2 traits & execute in combat
+  assert.equal(ContentCatalog.BOSS_UNIQUES.length, 5);
+  for (const u of ContentCatalog.BOSS_UNIQUES) {
+    const uItem = H.generateBossUniqueItem(u.bossId, 2, makeRng(9983), "normal");
+    assert.ok(uItem && uItem.uniqueId === u.id && uItem.isUnique, `generateBossUniqueItem must create ${u.id}`);
+    if ((u.traitIds || []).length >= 2) {
+      assert.ok(uItem.trait && uItem.secondTrait, `${u.id} must attach BOTH defined traits`);
+    }
+  }
+
+  // skeletal_sovereign_bow origin resolution
+  const bowUniq = H.generateBossUniqueItem("SkeletonKing", 2, makeRng(9984), "normal");
+  pEng.equipment.weapon = bowUniq;
+  assert.ok(pEng._resolveSourceOrigin("explosions", "bone_spike").includes(bowUniq.name), "bone_spike origin must resolve skeletal_sovereign_bow");
+
+  // magma_colossus_aegis movement lava trail + guard wave + DPS burn detection
+  const magmaShield = H.generateBossUniqueItem("MagmaColossus", 2, makeRng(9985), "normal");
+  pEng.equipment.weapon = H.generateItem(2, "weapon", true, false, makeRng(57), { forcedWeaponClass: "sword" });
+  pEng.equipment.shield = magmaShield;
+  pEng.poisonClouds = [];
+  pEng.hero.lavaTrailDist = 0;
+  pEng.keys = { KeyD: true };
+  for (let i = 0; i < 15; i++) pEng.step(1 / 30);
+  assert.ok(pEng.poisonClouds.some((c) => c.element === "fire" && c.isLavaTrail), "magma_colossus_aegis must drop burning lava trail on WASD movement");
+  const magmaRep = pEng.computeBuildDpsReport(1);
+  assert.ok(magmaRep.activeStatuses.some((s) => s.id === "burn"), "computeBuildDpsReport must recognize Burn from magma_colossus_aegis");
+
+  // ignis_worldbreaker_hammer momentum slam applies 3x Sunder + pushes secondary seismic aftershock
+  const ignisHammer = H.generateBossUniqueItem("Ignis", 2, makeRng(9986), "normal");
+  pEng.equipment.shield = null;
+  pEng.equipment.weapon = ignisHammer;
+  pEng.aftershocks = [];
+  pEng.hero.moveChargeDist = 240;
+  pEng.hero.facing = 1;
+  pTarget.sunderStacks = 0;
+  pTarget.bleedTimer = 0;
+  pTarget.x = pEng.hero.x + 80;
+  pTarget.y = pEng.hero.y;
+  pEng.performBasicAttack(pTarget, pEng.getHeroStats());
+  assert.equal(pTarget.sunderStacks, 3, "ignis_worldbreaker_hammer charged slam must apply max 3x Sunder stacks");
+  assert.ok(pEng.aftershocks.length >= 1, "ignis_worldbreaker_hammer charged slam must trigger secondary seismic aftershock");
+});
