@@ -10103,6 +10103,151 @@ body.is-hideout .hd-dummy-reset {
   box-shadow: 0 0 24px rgba(250, 204, 21, 0.35), inset 0 0 18px rgba(250, 204, 21, 0.12);
 }
 
+/* Kuźnia Ignisa QoL: Roll Range Tags, Reforge Summary & Bulk Salvage Bar */
+.forge-roll-range {
+  font-style: normal;
+  font-size: 0.66rem;
+  color: #94a3b8;
+  margin-left: 2px;
+  font-weight: 600;
+}
+
+.forge-roll-range.is-near-max {
+  color: #fde047;
+}
+
+.forge-roll-range.is-max {
+  color: #facc15;
+  text-shadow: 0 0 6px rgba(250, 204, 21, 0.4);
+}
+
+.forge-reforge-summary {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(6, 5, 14, 0.72);
+  border: 1px solid rgba(251, 146, 60, 0.24);
+}
+
+.forge-reforge-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: #fdba74;
+  margin-bottom: 4px;
+}
+
+.forge-reforge-hint {
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.forge-reforge-hint.up {
+  color: #86efac;
+}
+
+.forge-reforge-hint.maxed {
+  color: #facc15;
+}
+
+.forge-reforge-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.forge-reforge-chip {
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.66rem;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+
+.forge-reforge-chip.can-up {
+  border-color: rgba(74, 222, 128, 0.35);
+}
+
+.forge-reforge-chip.is-max {
+  border-color: rgba(250, 204, 21, 0.45);
+}
+
+.forge-bulk-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 146, 60, 0.34);
+  background: linear-gradient(125deg, rgba(34, 16, 12, 0.92), rgba(14, 10, 24, 0.96));
+}
+
+.forge-bulk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.forge-bulk-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fed7aa;
+  font-family: var(--font-display, "Cinzel", serif);
+}
+
+.forge-bulk-note {
+  font-size: 0.66rem;
+  color: #94a3b8;
+}
+
+.forge-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.forge-bulk-btn {
+  flex: 1 1 210px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(251, 146, 60, 0.62);
+  background: linear-gradient(180deg, rgba(194, 65, 12, 0.9), rgba(124, 45, 18, 0.95));
+  color: #fff7ed;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.14s ease, border-color 0.14s ease;
+}
+
+.forge-bulk-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.14);
+  border-color: #fdba74;
+}
+
+.forge-bulk-btn.danger {
+  border-color: rgba(244, 63, 94, 0.6);
+  background: linear-gradient(180deg, rgba(159, 18, 57, 0.92), rgba(76, 5, 25, 0.96));
+  color: #ffe4e6;
+}
+
+.forge-bulk-btn.danger:hover:not(:disabled) {
+  border-color: #fda4af;
+}
+
+.forge-bulk-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
 @media (max-width: 960px) {
   .forge-layout {
     grid-template-columns: 1fr;
@@ -10110,4 +10255,117 @@ body.is-hideout .hd-dummy-reset {
   .forge-recipes-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ============================================================================
+ * v0.9.0 PARTIA 3: NON-OVERLAPPING TOP LEVEL-UP BANNER & EXIT PORTAL CARD
+ * ============================================================================ */
+.levelup-hud-banner {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 22px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(46, 30, 12, 0.96) 0%, rgba(22, 16, 40, 0.97) 55%, rgba(54, 34, 10, 0.96) 100%);
+  border: 1.5px solid #facc15;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.82),
+    0 0 24px rgba(250, 204, 21, 0.36),
+    inset 0 1px 0 rgba(254, 249, 195, 0.5);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 65;
+  white-space: nowrap;
+  animation: lvlBannerIn 0.34s var(--ease-bounce), lvlBannerOut 0.38s ease-in 2.22s forwards;
+}
+
+body.is-hideout .levelup-hud-banner {
+  top: 102px;
+}
+
+.levelup-banner-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 15%, rgba(254, 249, 195, 0.34) 48%, rgba(250, 204, 21, 0.25) 56%, transparent 85%);
+  animation: gemSheenSweep 1.05s var(--ease-out) 0.1s 1;
+  pointer-events: none;
+}
+
+.levelup-banner-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.levelup-banner-title {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fef08a;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.levelup-banner-sep {
+  color: rgba(250, 204, 21, 0.55);
+  font-weight: 700;
+}
+
+.levelup-banner-sub {
+  font-family: var(--font-ui);
+  font-size: 0.80rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+@keyframes lvlBannerIn {
+  0% { opacity: 0; transform: translate(-50%, -14px) scale(0.88); }
+  70% { opacity: 1; transform: translate(-50%, 2px) scale(1.03); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes lvlBannerOut {
+  to { opacity: 0; transform: translate(-50%, -10px) scale(0.95); }
+}
+
+.exit-portal-card {
+  border-color: rgba(56, 189, 248, 0.82);
+  box-shadow: var(--shadow-modal), 0 0 46px rgba(56, 189, 248, 0.26);
+}
+
+.portal-loot-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px 0 14px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.portal-loot-banner.is-warn {
+  background: rgba(120, 53, 15, 0.42);
+  border: 1.5px solid rgba(251, 191, 36, 0.72);
+  color: #fef3c7;
+}
+
+.portal-loot-banner.is-clear {
+  background: rgba(20, 83, 45, 0.42);
+  border: 1.5px solid rgba(74, 222, 128, 0.65);
+  color: #dcfce7;
+}
+
+.exit-portal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
 }

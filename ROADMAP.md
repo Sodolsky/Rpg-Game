@@ -1,8 +1,8 @@
 # ROADMAP.md — Plan Wersji, Lista Poprawek i Podział Zadań
 
 **Projekt:** Horda Podziemi — Pełnoekranowy 2.5D WASD Action-Autobattler w duchu Path of Exile  
-**Aktualna wersja w repo:** `v0.8.0` *(„Kuźnia Ignisa, Przejrzysta Walka & Balans Hordy” — **DONE ✅**)*  
-**Następna wersja do wdrożenia:** `v0.9.0` *(Drzewko Talentów PoE pod zachowane Punkty Umiejętności + Boss Rush / Endgame Atlasu)*  
+**Aktualna wersja w repo:** `v0.9.0` *(„Showcase Edition” — **DONE ✅**)*  
+**Następna wersja do wdrożenia:** `v0.10.0` *(Drzewko Talentów PoE pod zachowane Punkty Umiejętności + Boss Rush / Endgame Atlasu)*  
 **Archiwum poprzedniej wersji:** `classic.html` (stary RPG turowy) oraz branch `backup-prototype-ui-wip`.
 
 ---
@@ -439,6 +439,17 @@
   - Powiększono i skontrastowano wszystkie wrogie pociski o `+65–75%` z ciemnym pierścieniem + pulsującym rdzeniem zagrożenia (bez `ctx.shadowBlur`) przy uczciwym `0.80×` hitboxie gracza oraz pogrubiono wiązki celowania snajperów.
   - Przebudowano nagrody Wyłomu (`computeBreachRewards`) na 4 rangi (**Brąz / Srebro / Złoto / Otchłań**) skalujące się z `kills`, Dłońmi Wyłomu, liczbą afiksów mapy, rzadkością i trudnością (`1–3` przedmioty + fontanna Żaru i Esencji); podwojono cenę Hazardu u Zdzisława (`0.52×`, min. `200g`).
 - **Weryfikacja:** `node -c` OK na wszystkich skryptach, `npm test` — **10/10 PASS (`0` fail, `67/67` w `tests/horde_game.test.cjs`, `25/25` w `tests/content_catalog.test.cjs`, `15/15` w `tests/audio_engine.test.cjs`)**, `0` `ctx.shadowBlur`/`ctx.filter`, `52/52` ID Kontraktu DOM zachowane.
+
+### 2026-12-24 — `v0.9.0` („Showcase Edition”) — Zespół AI (Partia 1–5 + Kuźnia Ignisa QoL)
+- **Partia 1 (Rework Bossów & Animacji):** czyste archetypy wszystkich 5 Bossów (bez zachowań samobójczych ani cofania się przy kontakcie), rozpakowane wieloklatkowe arkusze PNG, `animLockTimer`, 5 Bossów × 3 unikalne ataki oraz Faza 2.
+- **Kuźnia Ignisa QoL & Ekonomia:** podgląd zakresów ról przy Przekuciu, podbite uzyski, hurtowe przetapianie (Bulk Salvage) i ~50% redukcja nadmiarowych dropów walut/śmieci.
+- **Partia 2 (Taktyka Hordy, Ruch & Game Feel):** 3-pierścieniowe otaczanie bohatera, 2-przebiegowa separacja ważona masą, poduszka bohatera (Hero Cushion), Pursuit Surge & Anti-Kite, taktyczna Parada, flaszki oraz scalanie powtarzalnych tekstów unoszących się.
+- **Partia 3 (Dwuetapowe Czyszczenie Areny, Portal & Level-Up):** fizyczny Portal Wyjścia po walce, ręczne podsumowanie łupu, bezpieczne Anuluj/Potwierdź, epicki efekt Level-Up i 0× `ctx.shadowBlur`.
+- **Partia 4 (6 Nowych Klejnotów Wsparcia & Macierz 10×8):** 6 przełomowych Klejnotów Wsparcia (`trig_echo`, `trig_blood_sacrifice`, `del_fork`, `del_vortex`, `eff_executioner`, `eff_cursed_ground`) oraz pełna macierz **10 aktywnych zaklęć × 8 kształtów dostawy** z pełną integracją kalkulatora DPS.
+- **Partia 5 (Dynamiczna Poświata Broni & Żywiołowe Nasycenie Zaklęć + `v0.9.0`):**
+  - Dodano `getHeroWeaponGlowProfile()` dla wszystkich 5 klas broni (`sword`, `bow`, `daggers`, `warhammer`, `staff`) rozróżniający Unikaty (`1.0`), Legendy (`0.92`), Poświatę (`0.85`), Hartowanie Kuźni `+3..+5` (`0.55 / 0.72 / 0.88`), Epiki (`0.28`) i brak blasku dla zwykłych broni Common (`null`).
+  - Dodano `hero.spellEnchant` (`1.85s` po rzuceniu aktywnego zaklęcia: ogień, błyskawice, mróz, krew, tajemna moc, trucizna, światło) dynamicznie barwiący aurę broni, smugę cięcia/uderzenia broni białej oraz lekkie iskry `weapon_enchant_spark` (60 FPS, ZERO `ctx.shadowBlur` / `ctx.filter`).
+  - Zaktualizowano `GAME_VERSION` (`scripts/horde_game.js`), `#hud-version` (`index.html`) oraz testy jednostkowe (`tests/horde_game.test.cjs`).
 
 ---
 

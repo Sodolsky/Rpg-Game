@@ -428,11 +428,11 @@ test("WEAPON_CLASSES defines all 5 WASD archetypes with dedicated non-recycled i
   assert.equal(Catalog.WEAPON_CLASSES.bow.attackParams.projectileSprite, "img/projectiles/arrow01.png");
 
   // Signature classPassive mechanics
-  assert.equal(Catalog.WEAPON_CLASSES.sword.classPassive.params.guardCdSec, 4.2);
-  assert.equal(Catalog.WEAPON_CLASSES.sword.classPassive.params.guardCdMul, 0.75);
+  assert.equal(Catalog.WEAPON_CLASSES.sword.classPassive.params.guardCdSec, 6.5);
+  assert.equal(Catalog.WEAPON_CLASSES.sword.classPassive.params.guardCdMul, 0.8125);
   assert.equal(Catalog.WEAPON_CLASSES.sword.classPassive.params.barrierMaxHpPct, 12);
   assert.equal(Catalog.WEAPON_CLASSES.sword.classPassive.params.fullShieldBonus, true);
-  assert.equal(Catalog.WEAPON_CLASSES.bow.classPassive.params.moveSpeedBonus, 0.15);
+  assert.equal(Catalog.WEAPON_CLASSES.bow.classPassive.params.moveSpeedBonus, 0.10);
   assert.equal(Catalog.WEAPON_CLASSES.bow.classPassive.params.volleyEveryN, 4);
   assert.equal(Catalog.WEAPON_CLASSES.bow.classPassive.params.volleyArrowCount, 5);
   assert.equal(Catalog.WEAPON_CLASSES.daggers.classPassive.params.shadowStepOnGuard, true);
@@ -1221,4 +1221,9 @@ test("v0.8.0 FORGE_CURRENCIES, IGNIS_FORGE_RECIPES (6 equipment + 6 gem), and Da
   const daggers = Catalog.WEAPON_CLASSES.daggers;
   assert.ok(daggers.damageScale.atkMul >= 0.95, `v0.8.0 Daggers atkMul should be >= 0.95 (got ${daggers.damageScale.atkMul})`);
   assert.ok(daggers.attackSpeedMul >= 1.6, `v0.8.0 Daggers attackSpeedMul should be >= 1.6 (got ${daggers.attackSpeedMul})`);
+
+  const salv = recipes.equipment.find((r) => r.id === "salvage_item");
+  assert.deepEqual(salv.yields, { common: 2, rare: 4, epic: 7, empowered: 14, legendary: 14, unique: 18 });
+  const crush = recipes.gems.find((r) => r.id === "gem_crush");
+  assert.equal(crush.yieldPerTier, 5);
 });

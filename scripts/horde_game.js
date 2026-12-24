@@ -15,7 +15,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
 
-  const GAME_VERSION = "v0.8.0";
+  const GAME_VERSION = "v0.9.0";
   const MAX_PLAYER_LEVEL = 50;
   const MAX_GEM_TIER = 5;
   const SELL_PRICE_RATIO = 0.22; // v0.7.1: 22% of vendor price — prevents Gamble > Sell infinite gold loop!
@@ -185,12 +185,16 @@
     trig_crit_reset: { minLevel: 2, minTier: 1 },
     trig_hit_proc: { minLevel: 2, minTier: 1 },
     trig_overcharge: { minLevel: 3, minTier: 2 },
+    trig_echo: { minLevel: 2, minTier: 1 },
+    trig_blood_sacrifice: { minLevel: 3, minTier: 2 },
     del_single: { minLevel: 1, minTier: 1 },
     del_multi: { minLevel: 1, minTier: 1 },
     del_chain: { minLevel: 1, minTier: 1 },
     del_pierce: { minLevel: 2, minTier: 1 },
     del_nova: { minLevel: 2, minTier: 1 },
     del_orbit: { minLevel: 3, minTier: 2 },
+    del_fork: { minLevel: 2, minTier: 1 },
+    del_vortex: { minLevel: 3, minTier: 2 },
     eff_none: { minLevel: 1, minTier: 1 },
     eff_burn_spread: { minLevel: 1, minTier: 1 },
     eff_ice_boom: { minLevel: 1, minTier: 1 },
@@ -199,7 +203,9 @@
     eff_shield: { minLevel: 2, minTier: 1 },
     eff_poison_cloud: { minLevel: 2, minTier: 1 },
     eff_blood_boom: { minLevel: 3, minTier: 2 },
-    eff_gold: { minLevel: 3, minTier: 2 }
+    eff_gold: { minLevel: 3, minTier: 2 },
+    eff_executioner: { minLevel: 2, minTier: 1 },
+    eff_cursed_ground: { minLevel: 3, minTier: 2 }
   };
 
   const WEAPON_CLASS_IDS = ["sword", "staff", "bow", "daggers", "warhammer"];
@@ -220,6 +226,13 @@
         idle: "img/enemies/animated/boss_skeleton_king_idle.png",
         attack: "img/enemies/animated/boss_skeleton_king_attack.png",
         hurt: "img/enemies/animated/boss_skeleton_king_hurt.png",
+        idleSheet: "img/enemies/sheets/boss_skeleton_king_idle_sheet.png",
+        idleFrames: 4,
+        attackSheet: "img/enemies/sheets/boss_skeleton_king_attack_sheet.png",
+        attackFrames: 3,
+        facesLeft: false,
+        baseSpeed: 120,
+        baseRange: 150,
         telegraphName: "KOŚCIANA FALA — Uciekaj [WASD] lub Blokuj [SPACJA]!",
         color: "#c4b5fd",
         summons: "tomb_wraith"
@@ -238,6 +251,13 @@
         idle: "img/enemies/animated/boss_magma_colossus_idle.png",
         attack: "img/enemies/animated/boss_magma_colossus_attack.png",
         hurt: "img/enemies/animated/boss_magma_colossus_hurt.png",
+        idleSheet: "img/enemies/sheets/boss_magma_colossus_idle_sheet.png",
+        idleFrames: 4,
+        attackSheet: "img/enemies/sheets/boss_magma_colossus_attack_sheet.png",
+        attackFrames: 3,
+        facesLeft: true,
+        baseSpeed: 116,
+        baseRange: 165,
         telegraphName: "UDERZENIE MAGMY — Uciekaj lub Blokuj!",
         color: "#fb923c",
         summons: "ember_sapper"
@@ -256,6 +276,13 @@
         idle: "img/enemies/animated/boss_shadow_gargoyle_idle.png",
         attack: "img/enemies/animated/boss_shadow_gargoyle_attack.png",
         hurt: "img/enemies/animated/boss_shadow_gargoyle_hurt.png",
+        idleSheet: "img/enemies/sheets/boss_shadow_gargoyle_idle_sheet.png",
+        idleFrames: 4,
+        attackSheet: "img/enemies/sheets/boss_shadow_gargoyle_attack_sheet.png",
+        attackFrames: 3,
+        facesLeft: true,
+        baseSpeed: 135,
+        baseRange: 145,
         telegraphName: "KATAKLIZM CIENIA — Uciekaj lub Blokuj!",
         color: "#d8b4fe",
         summons: "blood_cultist"
@@ -274,6 +301,15 @@
         idle: "img/enemies/animated/boss_ignis_idle.png",
         attack: "img/enemies/animated/boss_ignis_attack.png",
         hurt: "img/enemies/animated/boss_ignis_hurt.png",
+        idleSheet: "img/enemies/sheets/boss_ignis_idle_sheet.png",
+        idleFrames: 4,
+        attackSheet: "img/enemies/sheets/boss_ignis_attack_sheet.png",
+        attackFrames: 3,
+        specialSheet: "img/enemies/sheets/boss_ignis_special_sheet.png",
+        specialFrames: 2,
+        facesLeft: true,
+        baseSpeed: 118,
+        baseRange: 158,
         telegraphName: "MŁOT OGNIA — Uciekaj lub Blokuj!",
         color: "#f59e0b",
         summons: "spark_cauldron"
@@ -292,6 +328,10 @@
         idle: "img/UfoLichwaly.png",
         attack: "img/UfoLichwaly.png",
         hurt: "img/UfoLichwaly.png",
+        idleFrames: 1,
+        facesLeft: false,
+        baseSpeed: 128,
+        baseRange: 260,
         telegraphName: "PROMIEŃ ORBITALNY — Uciekaj lub Blokuj!",
         color: "#38bdf8",
         summons: "orbital_drone"
@@ -303,26 +343,26 @@
   const ENEMIES = {
     crypt_guard: {
       key: "crypt_guard", name: "Strażnik Krypty", role: "melee",
-      hpMul: 0.96, dmgMul: 0.86, speed: 78, range: 92, atkCd: 1.65, armor: 0.10, size: 118, xp: 6
+      hpMul: 0.96, dmgMul: 0.86, speed: 88, range: 92, atkCd: 1.65, armor: 0.10, size: 118, xp: 6
     },
     bone_archer: {
       key: "bone_archer", name: "Kościany Łucznik", role: "ranged",
-      hpMul: 0.62, dmgMul: 0.78, speed: 88, range: 430, atkCd: 2.25, armor: 0.03, size: 110, xp: 6,
+      hpMul: 0.62, dmgMul: 0.78, speed: 84, range: 430, atkCd: 2.25, armor: 0.03, size: 110, xp: 6,
       projColor: "#e2e8f0", projSpeed: 310
     },
     grave_hexer: {
       key: "grave_hexer", name: "Klątwiarz", role: "caster",
-      hpMul: 0.68, dmgMul: 0.86, speed: 74, range: 400, atkCd: 2.4, armor: 0.04, size: 114, xp: 7,
+      hpMul: 0.68, dmgMul: 0.86, speed: 78, range: 400, atkCd: 2.4, armor: 0.04, size: 114, xp: 7,
       projColor: "#c084fc", projSpeed: 265, statusOnHit: "poison"
     },
     cinder_imp: {
       key: "cinder_imp", name: "Ognisty Imp", role: "swarmer",
-      hpMul: 0.50, dmgMul: 0.68, speed: 122, range: 78, atkCd: 1.35, armor: 0, size: 96, xp: 5,
+      hpMul: 0.50, dmgMul: 0.68, speed: 124, range: 78, atkCd: 1.35, armor: 0, size: 96, xp: 5,
       statusOnHit: "burn"
     },
     basalt_golem: {
       key: "basalt_golem", name: "Kamienny Golem", role: "bruiser",
-      hpMul: 1.65, dmgMul: 1.28, speed: 56, range: 108, atkCd: 2.45, armor: 0.20, size: 142, xp: 11,
+      hpMul: 1.65, dmgMul: 1.28, speed: 66, range: 108, atkCd: 2.45, armor: 0.20, size: 142, xp: 11,
       hasTelegraph: true
     },
     furnace_maw: {
@@ -336,7 +376,7 @@
     },
     void_bellkeeper: {
       key: "void_bellkeeper", name: "Dzwonnik Pustki", role: "buffer",
-      hpMul: 0.98, dmgMul: 0.84, speed: 68, range: 360, atkCd: 2.45, armor: 0.08, size: 126, xp: 9,
+      hpMul: 0.98, dmgMul: 0.84, speed: 74, range: 360, atkCd: 2.45, armor: 0.08, size: 126, xp: 9,
       projColor: "#818cf8", projSpeed: 260, allyHasteAura: true
     },
     forge_hound: {
@@ -345,7 +385,7 @@
     },
     soul_automaton: {
       key: "soul_automaton", name: "Automat Dusz", role: "caster",
-      hpMul: 1.22, dmgMul: 1.02, speed: 66, range: 390, atkCd: 2.25, armor: 0.18, size: 126, xp: 9,
+      hpMul: 1.22, dmgMul: 1.02, speed: 73, range: 390, atkCd: 2.25, armor: 0.18, size: 126, xp: 9,
       projColor: "#38bdf8", projSpeed: 300
     }
   };
@@ -464,10 +504,22 @@
       desc: (t) => `Otrzymanie ciosu lub Tarcza [SPACJA] natychmiast odpala zaklęcie (+${15 + t * 7}% DMG, CD ${Math.max(1.05, 2.3 - t * 0.25).toFixed(2)}s).`
     },
     trig_overcharge: {
-      id: "trig_overcharge", slot: "trigger", name: "Przeciążenie",
+      id: "trig_overcharge", slot: "trigger", category: "trigger", name: "Przeciążenie",
       icon: "img/icons/gems/prototype/trigger.png", color: "#f97316",
       shortStat: (t) => `+${38 + t * 14}% DMG, +35% CD`,
       desc: (t) => `Wydłuża odnowienie o +35%, ale daje potężne +${38 + t * 14}% obrażeń i +24% zasięgu!`
+    },
+    trig_echo: {
+      id: "trig_echo", slot: "trigger", category: "trigger", name: "Echo Zaklęcia",
+      icon: "img/icons/gems/prototype/trigger.png", color: "#a78bfa",
+      shortStat: (t) => `Echo ${60 + t * 6}% (+22% CD)`,
+      desc: (t) => `Każde rzucenie zaklęcia tworzy po 0.28s darmowe widmowe Echo (0 Many) za ${60 + t * 6}% obrażeń! Wydłuża odnowienie o +22%.`
+    },
+    trig_blood_sacrifice: {
+      id: "trig_blood_sacrifice", slot: "trigger", category: "trigger", name: "Krwawa Ofiara",
+      icon: "img/icons/spells/blood_magic.png", color: "#e11d48",
+      shortStat: (t) => `0 Many, +${28 + t * 10}% DMG, -18% CD`,
+      desc: (t) => `Magia Krwi: zaklęcie kosztuje 0 Many! Poświęca 6% obecnego Życia (zostawia min. 1 HP), dając +${28 + t * 10}% więcej obrażeń i -18% czasu odnowienia.`
     },
 
     // 2. SPOSÓB LOTU / KSZTAŁT (Delivery)
@@ -505,10 +557,22 @@
       desc: (t) => `Pocisk przelatuje przez całą linię hordy (+${10 + t * 10}% obrażeń).`
     },
     del_orbit: {
-      id: "del_orbit", slot: "delivery", name: "Orbita Energii",
+      id: "del_orbit", slot: "delivery", category: "delivery", name: "Orbita Energii",
       icon: "img/icons/gems/prototype/delivery.png", color: "#2dd4bf",
       shortStat: (t) => `${t >= 3 ? 4 : 3} kule / 3.6s`,
       desc: (t) => `Zamienia zaklęcie w ${t >= 3 ? 4 : 3} sfery (maks. 5) krążące przez 3.6s (0.28× mocy, wspólny ICD 0.25s). Ponowny rzut odświeża czas i wyzwala Impuls Odnowienia!`
+    },
+    del_fork: {
+      id: "del_fork", slot: "delivery", category: "delivery", name: "Rozszczepienie",
+      icon: "img/icons/gems/prototype/delivery.png", color: "#38bdf8",
+      shortStat: (t) => `${t >= 4 ? 3 : 2} odłamki (${52 + t * 8}%)${t >= 3 ? " +1 odbicie" : ""}`,
+      desc: (t) => `Główne trafienie zadaje -15% obrażeń, ale rozszczepia się przy trafieniu na ${t >= 4 ? "3 odłamki (0°, ±32°)" : "2 odłamki (±32°)"} za ${52 + t * 8}% obrażeń${t >= 3 ? " oraz +1 rykoszet!" : "."}`
+    },
+    del_vortex: {
+      id: "del_vortex", slot: "delivery", category: "delivery", name: "Wir Grawitacji",
+      icon: "img/icons/gems/prototype/delivery.png", color: "#818cf8",
+      shortStat: (t) => `Wir ${(1.5 + t * 0.3).toFixed(1)}s (${29 + t * 3}% ×3)`,
+      desc: (t) => `Tworzy w miejscu trafienia osobliwość (${152 + t * 8}px, ${(1.5 + t * 0.3).toFixed(1)}s, +15% CD), która wciąga wrogów, spowalnia o 35% i pulsuje 3× za ${29 + t * 3}% mocy zaklęcia!`
     },
 
     // 3. EFEKT DODATKOWY (Effect)
@@ -561,10 +625,22 @@
       desc: (t) => `Wrogowie zabici tym zaklęciem dają +${20 + t * 12}% Złota i lepszy łup.`
     },
     eff_shield: {
-      id: "eff_shield", slot: "effect", name: "Magiczna Tarcza",
+      id: "eff_shield", slot: "effect", category: "effect", name: "Magiczna Tarcza",
       icon: "img/icons/gems/prototype/utility.png", color: "#60a5fa",
       shortStat: (t) => `+${(3 + t * 1.5).toFixed(1)}% Bariery`,
       desc: (t) => `Każde rzucenie zaklęcia daje tarczę równą ${(3 + t * 1.5).toFixed(1)}% Maks. Życia.`
+    },
+    eff_executioner: {
+      id: "eff_executioner", slot: "effect", category: "effect", name: "Kat Egzekutor",
+      icon: "img/icons/gems/prototype/payoff.png", color: "#f43f5e",
+      shortStat: (t) => `+${35 + t * 12}% (<40% HP), Dobitka ${(10 + t * 1.5).toFixed(1)}%`,
+      desc: (t) => `Zadaje +${35 + t * 12}% więcej obrażeń celom poniżej 40% Życia. Natychmiast dobija wrogów poniżej ${(10 + t * 1.5).toFixed(1)}% Życia oraz Bossów poniżej ${6 + t}% Życia!`
+    },
+    eff_cursed_ground: {
+      id: "eff_cursed_ground", slot: "effect", category: "effect", name: "Przeklęta Ziemia",
+      icon: "img/icons/gems/prototype/infusion.png", color: "#c084fc",
+      shortStat: (t) => `Klątwa +${14 + t * 4}% obr. (${(2.7 + t * 0.5).toFixed(1)}s)`,
+      desc: (t) => `Zostawia na ziemi runiczną pieczęć (145px, ${(2.7 + t * 0.5).toFixed(1)}s): wrogowie mają -20% Pancerza, -25% Szybkości i otrzymują +${14 + t * 4}% więcej obrażeń ze WSZYSTKICH źródeł!`
     }
   };
 
@@ -616,6 +692,69 @@
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function dist(ax, ay, bx, by) { return Math.hypot(bx - ax, by - ay); }
   function pick(arr, rng) { return arr[Math.floor(rng() * arr.length)]; }
+
+  function hexToRgba(hex, alpha = 1) {
+    const a = clamp(Number.isFinite(alpha) ? alpha : 1, 0, 1);
+    const raw = String(hex || "").trim();
+    if (!raw.startsWith("#")) return raw || `rgba(255, 255, 255, ${a.toFixed(3)})`;
+    let h = raw.slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (h.length !== 6) return `rgba(255, 255, 255, ${a.toFixed(3)})`;
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) {
+      return `rgba(255, 255, 255, ${a.toFixed(3)})`;
+    }
+    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+  }
+
+  const SPELL_ENCHANT_PROFILES = {
+    fireball: { color: "#fb923c", accent: "#fde047", element: "fire" },
+    meteor_rain: { color: "#fb923c", accent: "#fde047", element: "fire" },
+    spark: { color: "#38bdf8", accent: "#bae6fd", element: "lightning" },
+    splash: { color: "#67e8f9", accent: "#e0f2fe", element: "frost" },
+    blood_magic: { color: "#ef4444", accent: "#fda4af", element: "blood" },
+    arcane_nova: { color: "#c084fc", accent: "#e9d5ff", element: "arcane" },
+    orbit_blades: { color: "#c084fc", accent: "#e9d5ff", element: "arcane" },
+    poison_orb: { color: "#4ade80", accent: "#bbf7d0", element: "poison" },
+    light_beam: { color: "#fde047", accent: "#fef9c3", element: "holy" },
+    heal: { color: "#fde047", accent: "#fef9c3", element: "holy" }
+  };
+
+  function getSpellEnchantProfile(spell) {
+    if (!spell) return null;
+    if (SPELL_ENCHANT_PROFILES[spell.id]) return SPELL_ENCHANT_PROFILES[spell.id];
+    const byElem = {
+      fire: SPELL_ENCHANT_PROFILES.fireball,
+      lightning: SPELL_ENCHANT_PROFILES.spark,
+      cold: SPELL_ENCHANT_PROFILES.splash,
+      blood: SPELL_ENCHANT_PROFILES.blood_magic,
+      arcane: SPELL_ENCHANT_PROFILES.arcane_nova,
+      poison: SPELL_ENCHANT_PROFILES.poison_orb,
+      holy: SPELL_ENCHANT_PROFILES.light_beam
+    };
+    return byElem[spell.element] || { color: spell.color || "#c084fc", accent: "#f8fafc", element: spell.element || "arcane" };
+  }
+
+  function getHeroWeaponAnchorOffset(weaponClass, facing = 1, isAttacking = false) {
+    const cls = weaponClass === "hammer" ? "warhammer" : (weaponClass || "sword");
+    const dir = facing < 0 ? -1 : 1;
+    const reach = isAttacking ? 8 : 0;
+    switch (cls) {
+      case "bow":
+        return { x: dir * (34 + reach), y: -54, radius: 34 };
+      case "daggers":
+        return { x: dir * (32 + reach), y: -44, secondaryX: -dir * 16, secondaryY: -40, radius: 28 };
+      case "warhammer":
+        return { x: dir * (40 + reach), y: -64, radius: 40 };
+      case "staff":
+        return { x: dir * (38 + reach), y: -74, radius: 38 };
+      case "sword":
+      default:
+        return { x: dir * (36 + reach), y: -54, radius: 34 };
+    }
+  }
 
   // Segment vs circle intersection: returns smallest t in [0, 1] or null
   function segmentIntersectsCircle(x1, y1, x2, y2, cx, cy, r) {
@@ -1044,12 +1183,33 @@
     };
   }
 
+  function getEffectiveItemStats(it) {
+    if (!it) return { atk: 0, spell: 0, hp: 0, armor: 0, crit: 0, leech: 0, movePct: 0, cdrPct: 0, power: 0, offense: 0, defense: 0, tempo: 0 };
+    const upMul = 1 + (it.upgrade || 0) * 0.14;
+    const forgeMul = 1 + (it.forgeTier || 0) * 0.07; // v0.8.0 Kuźnia Ignisa: +7% per Poziom Kuźni!
+    const statMul = upMul * forgeMul;
+    const atk = Math.round((it.atk || 0) * statMul);
+    const spell = Math.round((it.spell || 0) * statMul);
+    const hp = Math.round((it.hp || 0) * statMul);
+    const armor = Math.round((it.armor || 0) * (1 + (it.upgrade || 0) * 0.06 + (it.forgeTier || 0) * 0.07));
+    const crit = it.crit || 0;
+    const leech = it.leech || 0;
+    const movePct = it.movePct || 0;
+    const cdrPct = it.cdrPct || 0;
+    const power = atk * 2.2 + spell * 2.1 + hp * 0.55 + armor * 3.0 + crit * 2.4 + leech * 4.0 + movePct * 2.2 + cdrPct * 2.6;
+    const offense = Math.round(atk * 2.4 + spell * 2.3 + crit * 3.0);
+    const defense = Math.round(hp * 0.7 + armor * 3.6 + leech * 4.2);
+    const tempo = Math.round(movePct * 3.0 + cdrPct * 3.4);
+    return { atk, spell, hp, armor, crit, leech, movePct, cdrPct, power, offense, defense, tempo };
+  }
+
   // =========================================================================
   // STANDALONE 2.5D WASD HORDE ENGINE
   // =========================================================================
   class HordeEngine {
     constructor(options = {}) {
       this.rng = options.rng || Math.random;
+      this.onExitPortalPrompt = typeof options.onExitPortalPrompt === "function" ? options.onExitPortalPrompt : null;
       this.listeners = {};
       this.keys = {};
 
@@ -1172,7 +1332,15 @@
       this.waveTimer = 0.7;
       this.mapKills = 0;
       this.bossSpawned = false;
+      this.bossActive = false;
       this.bossDefeated = false;
+      this.waveDone = false;
+      this.arenaClearPhase = null;
+      this.exitPortal = null;
+      this._victoryTimer = 0;
+      this.levelUpFx = null;
+      this.levelUpFlashTimer = 0;
+      this.slotAssignTimer = 0;
       this.altarBonuses = { lootBonus: 0, mobDmg: 0, mobSpeed: 0, packMul: 0 };
       this.activeAltar = null;
       this.pendingLevelUp = null;
@@ -1208,6 +1376,7 @@
       this.hero = {
         x: HERO_START_X,
         y: HERO_START_Y,
+        radius: 22,
         vx: 0,
         vy: 0,
         moveDirX: 1,
@@ -1234,13 +1403,24 @@
         animTimer: 0,
         animDuration: 0.4,
         guardCd: 0,
-        guardMaxCd: 5.6,
+        guardMaxCd: 8.0,
         guardActive: 0,
+        guardWindowDuration: 0.70,
+        guardParryWindow: 0.35,
+        guardElapsed: 0,
+        guardBlockedHit: false,
         counterBuff: 0,
+        counterDmgBonus: 0,
+        counterCritBonus: 0,
         leechPool: 24,
         lifeFlask: 100,
+        lifeFlaskCd: 0,
+        lifeFlaskHotTimer: 0,
+        lifeFlaskHotRate: 0,
         speedFlask: 100,
+        speedFlaskCd: 0,
         speedBuff: 0,
+        speedBurstTimer: 0,
         shadowStepBuff: 0,
         frenzyStacks: 0,
         frenzyTimer: 0,
@@ -1257,6 +1437,8 @@
         chillTimer: 0,
         shockTimer: 0,
         sunderTimer: 0,
+        spellEnchant: null,
+        weaponSparkTimer: 0,
         focusEnemyId: null
       };
 
@@ -1283,6 +1465,9 @@
       this.lightningBolts = [];
       this.hazardZones = [];
       this.poisonClouds = [];
+      this.pendingSpellEchoes = [];
+      this.gravityVortexes = [];
+      this.cursedZones = [];
       this.floatingTexts = [];
       this.lootDrops = [];
       this.lootFountain = [];
@@ -1578,6 +1763,14 @@
 
     enterHideout(refreshVendor = true) {
       this.state = "hideout";
+      this.bossActive = false;
+      this.bossDefeated = false;
+      this.waveDone = false;
+      this.arenaClearPhase = null;
+      this.exitPortal = null;
+      this._victoryTimer = 0;
+      this.levelUpFx = null;
+      this.levelUpFlashTimer = 0;
       this.activeAltar = null;
       this.pendingLevelUp = null;
       this.breach = null;
@@ -1601,6 +1794,9 @@
       this.lightningBolts = [];
       this.hazardZones = [];
       this.poisonClouds = [];
+      this.pendingSpellEchoes = [];
+      this.gravityVortexes = [];
+      this.cursedZones = [];
       this.floatingTexts = [];
       this.lootDrops = [];
       this.lootFountain = [];
@@ -1625,13 +1821,28 @@
       this.hero.maxMana = st.maxMana;
       this.hero.barrier = Math.round(st.maxHp * 0.05);
       this.hero.lifeFlask = 100;
+      this.hero.lifeFlaskCd = 0;
+      this.hero.lifeFlaskHotTimer = 0;
+      this.hero.lifeFlaskHotRate = 0;
       this.hero.speedFlask = 100;
+      this.hero.speedFlaskCd = 0;
+      this.hero.speedBuff = 0;
+      this.hero.speedBurstTimer = 0;
+      this.hero.guardCd = 0;
+      this.hero.guardActive = 0;
+      this.hero.guardElapsed = 0;
+      this.hero.guardBlockedHit = false;
+      this.hero.counterBuff = 0;
+      this.hero.counterDmgBonus = 0;
+      this.hero.counterCritBonus = 0;
       this.hero.burnTimer = 0;
       this.hero.poisonTimer = 0;
       this.hero.bleedTimer = 0;
       this.hero.chillTimer = 0;
       this.hero.shockTimer = 0;
       this.hero.sunderTimer = 0;
+      this.hero.spellEnchant = null;
+      this.hero.weaponSparkTimer = 0;
       this.hero.focusEnemyId = null;
       for (const s of this.spellSlots) { s.cd = 0; s.hitProcCd = 0; }
 
@@ -1709,13 +1920,28 @@
       this.hero.maxMana = st.maxMana;
       this.hero.mana = clamp(this.hero.mana + st.manaRegen * 2 * dt, 0, st.maxMana);
       this.hero.guardCd = Math.max(0, this.hero.guardCd - dt);
-      this.hero.counterBuff = Math.max(0, this.hero.counterBuff - dt);
+      if (this.hero.guardActive > 0) {
+        this.hero.guardActive = Math.max(0, this.hero.guardActive - dt);
+        this.hero.guardElapsed = Math.min(this.hero.guardWindowDuration || 0.70, (this.hero.guardElapsed || 0) + dt);
+        if (this.hero.guardActive <= 0) this.hero.guardElapsed = 0;
+      }
+      if (this.hero.counterBuff > 0) {
+        this.hero.counterBuff = Math.max(0, this.hero.counterBuff - dt);
+        if (this.hero.counterBuff <= 0) {
+          this.hero.counterDmgBonus = 0;
+          this.hero.counterCritBonus = 0;
+        }
+      }
       this.hero.speedBuff = Math.max(0, this.hero.speedBuff - dt);
+      this.hero.speedBurstTimer = Math.max(0, (this.hero.speedBurstTimer || 0) - dt);
+      this.hero.speedFlaskCd = Math.max(0, (this.hero.speedFlaskCd || 0) - dt);
+      this.hero.lifeFlaskCd = Math.max(0, (this.hero.lifeFlaskCd || 0) - dt);
       this.hero.shadowStepBuff = Math.max(0, (this.hero.shadowStepBuff || 0) - dt);
       if ((this.hero.frenzyTimer || 0) > 0) {
         this.hero.frenzyTimer -= dt;
         if (this.hero.frenzyTimer <= 0) this.hero.frenzyStacks = 0;
       }
+      this._tickHeroWeaponGlow(dt);
 
       // WASD overrides click-to-walk
       let mx = 0, my = 0;
@@ -1854,6 +2080,9 @@
           this.updateBeams(dt);
           this.updateProjectiles(dt, st);
           this.updatePoisonClouds(dt, st);
+          this.updatePendingSpellEchoes(dt, st);
+          this.updateGravityVortexes(dt, st);
+          this.updateCursedZones(dt, st);
           for (const d of dummies) {
             if (d.hp < d.maxHp * 0.5) d.hp = d.maxHp;
           }
@@ -1863,6 +2092,9 @@
           this.updateOrbitals(dt, st);
           this.updateProjectiles(dt, st);
           this.updatePoisonClouds(dt, st);
+          this.updatePendingSpellEchoes(dt, st);
+          this.updateGravityVortexes(dt, st);
+          this.updateCursedZones(dt, st);
         }
       }
 
@@ -1933,6 +2165,11 @@
       }
       if (dummy.bleedAmpTimer > 0) dummy.bleedAmpTimer = Math.max(0, dummy.bleedAmpTimer - dt);
       if (dummy.frozenChainTimer > 0) dummy.frozenChainTimer = Math.max(0, dummy.frozenChainTimer - dt);
+      if (dummy.vortexSlowTimer > 0) dummy.vortexSlowTimer = Math.max(0, dummy.vortexSlowTimer - dt);
+      if (dummy.cursedGroundTimer > 0) {
+        dummy.cursedGroundTimer = Math.max(0, dummy.cursedGroundTimer - dt);
+        if (dummy.cursedGroundTimer <= 0) dummy.cursedGroundAmp = 0;
+      }
       if (dummy.hp < dummy.maxHp * 0.5) dummy.hp = dummy.maxHp;
       if (dummy.maxEs > 0) {
         dummy.esRegenDelay = Math.max(0, (dummy.esRegenDelay || 0) - dt);
@@ -2609,6 +2846,129 @@
       };
     }
 
+    getHeroWeaponGlowProfile() {
+      const wpn = this.equipment?.weapon;
+      if (!wpn) return null;
+      const weaponClass = wpn.weaponClass || (wpn.isStaff ? "staff" : "sword");
+      const forgeTier = Math.max(0, Number(wpn.forgeTier) || 0);
+      const rarityKey = String(wpn.rarityKey || "common").toLowerCase();
+
+      if (wpn.uniqueId || wpn.isUnique || rarityKey === "unique") {
+        return { tier: "unique", weaponClass, color: "#f59e0b", accent: "#fb7185", intensity: 1.0 };
+      }
+      if (rarityKey === "legendary") {
+        return { tier: "legendary", weaponClass, color: "#facc15", accent: "#fb923c", intensity: 0.92 };
+      }
+      if (wpn.isEmpowered) {
+        return { tier: "empowered", weaponClass, color: "#38bdf8", accent: "#c084fc", intensity: 0.85 };
+      }
+      if (forgeTier >= 3) {
+        const forgeIntensities = { 3: 0.55, 4: 0.72, 5: 0.88 };
+        const intensity = forgeIntensities[Math.min(5, forgeTier)] || 0.88;
+        return { tier: "forged", forgeTier, weaponClass, color: "#fb923c", accent: "#fde047", intensity };
+      }
+      if (rarityKey === "epic") {
+        return { tier: "epic", weaponClass, color: "#a855f7", accent: "#d8b4fe", intensity: 0.28 };
+      }
+      if (rarityKey === "rare" || forgeTier >= 1) {
+        return { tier: rarityKey === "rare" ? "rare" : "forged_low", weaponClass, color: "#38bdf8", accent: "#bae6fd", intensity: 0.16 };
+      }
+      return null;
+    }
+
+    _applySpellWeaponEnchant(spell) {
+      const prof = getSpellEnchantProfile(spell);
+      if (!prof || !this.hero) return null;
+      this.hero.spellEnchant = {
+        color: prof.color,
+        accent: prof.accent,
+        element: prof.element,
+        spellId: spell.id,
+        timer: 1.85,
+        maxTimer: 1.85
+      };
+      if (this.particles.length < 190) {
+        const wClass = this.equipment?.weapon?.weaponClass || (this.equipment?.weapon?.isStaff ? "staff" : "sword");
+        const dir = this.hero.isMoving ? (this.hero.bodyFacing || this.hero.facing || 1) : (this.hero.facing || 1);
+        const anchor = getHeroWeaponAnchorOffset(wClass, dir, true);
+        for (let i = 0; i < 3; i++) {
+          const jx = Math.cos(i * 2.1 + (this.time || 0) * 5) * 8;
+          const jy = Math.sin(i * 2.7 + (this.time || 0) * 5) * 8;
+          this.particles.push({
+            kind: "weapon_enchant_spark",
+            x: this.hero.x + anchor.x + jx,
+            y: this.hero.y + anchor.y + jy,
+            vx: jx * 3.5,
+            vy: -38 - i * 10,
+            size: 3.2 + (i % 2) * 1.1,
+            color: i % 2 === 0 ? prof.color : prof.accent,
+            accent: prof.accent,
+            element: prof.element,
+            life: 0.42 + i * 0.04,
+            maxLife: 0.52
+          });
+        }
+      }
+      return this.hero.spellEnchant;
+    }
+
+    _tickHeroWeaponGlow(dt) {
+      if (!this.hero) return;
+      if (this.hero.spellEnchant) {
+        this.hero.spellEnchant.timer = Math.max(0, (this.hero.spellEnchant.timer || 0) - dt);
+        if (this.hero.spellEnchant.timer <= 0) {
+          this.hero.spellEnchant = null;
+        }
+      }
+      const enchant = (this.hero.spellEnchant && this.hero.spellEnchant.timer > 0) ? this.hero.spellEnchant : null;
+      const glow = this.getHeroWeaponGlowProfile();
+      if (!enchant && !glow) {
+        this.hero.weaponSparkTimer = 0;
+        return;
+      }
+      const isFighting = this.hero.anim !== "idle" || (this.enemies && this.enemies.length > 0);
+      const active = Boolean(enchant) || this.hero.isMoving || isFighting;
+      if (!active && (!glow || glow.intensity < 0.55)) return;
+
+      const interval = enchant ? 0.095 : (active ? 0.13 : 0.28);
+      this.hero.weaponSparkTimer = (this.hero.weaponSparkTimer || 0) + dt;
+      if (this.hero.weaponSparkTimer < interval) return;
+      this.hero.weaponSparkTimer = 0;
+
+      if (this.particles.length >= 180) return;
+      let activeSparks = 0;
+      for (let i = 0; i < this.particles.length; i++) {
+        if (this.particles[i].kind === "weapon_enchant_spark") {
+          activeSparks++;
+          if (activeSparks >= 14) return;
+        }
+      }
+
+      const wClass = glow?.weaponClass || this.equipment?.weapon?.weaponClass || "sword";
+      const dir = this.hero.isMoving ? (this.hero.bodyFacing || this.hero.facing || 1) : (this.hero.facing || 1);
+      const isAttacking = ["attack_bow", "attack_daggers", "attack_warhammer", "slash", "thrust"].includes(this.hero.anim);
+      const anchor = getHeroWeaponAnchorOffset(wClass, dir, isAttacking);
+      const useSecondary = wClass === "daggers" && anchor.secondaryX !== undefined && Math.random() < 0.4;
+      const ox = useSecondary ? anchor.secondaryX : anchor.x;
+      const oy = useSecondary ? anchor.secondaryY : anchor.y;
+      const mainColor = enchant ? enchant.color : glow.color;
+      const accentColor = enchant ? enchant.accent : glow.accent;
+
+      this.particles.push({
+        kind: "weapon_enchant_spark",
+        x: this.hero.x + ox + (Math.random() - 0.5) * 14,
+        y: this.hero.y + oy + (Math.random() - 0.5) * 14,
+        vx: (Math.random() - 0.5) * 32 - (this.hero.vx || 0) * 0.10,
+        vy: -24 - Math.random() * 34,
+        size: (enchant ? 3.1 : 2.2 + (glow?.intensity || 0.3) * 1.4) + Math.random() * 1.2,
+        color: Math.random() < 0.35 ? accentColor : mainColor,
+        accent: accentColor,
+        element: enchant ? enchant.element : glow.tier,
+        life: 0.32 + Math.random() * 0.16,
+        maxLife: 0.48
+      });
+    }
+
     getHeroStats() {
       let gearAtk = 0, gearSpell = 0, gearHp = 0, gearArmor = 0, gearCrit = 0, gearLeech = 0, gearMove = 0, gearCdr = 0;
       for (const slot of GEAR_SLOT_KEYS) {
@@ -2639,7 +2999,7 @@
       const hpClassMul = weaponClass === "warhammer" ? 1.20 : 1.0;
       const spellClassMul = weaponClass === "staff" ? 1.30 : 1.0;
       const manaClassMul = weaponClass === "staff" ? 1.35 : 1.0;
-      const bowMoveBonus = weaponClass === "bow" ? 0.15 : 0;
+      const bowMoveBonus = weaponClass === "bow" ? 0.10 : 0;
       const daggerMoveBonus = weaponClass === "daggers" ? 0.08 : 0; // v0.8.0 Rekompensata braku tarczy (Zwinność Zabójcy)
       const evasionPct = weaponClass === "daggers" ? 0.15 : 0;       // v0.8.0 +15% stałej szansy na Unik dla Sztyletów!
       // Breakthroughs & Pacts
@@ -2650,7 +3010,9 @@
       const pactCritDmg = (this.hasBreakthrough("glass_cannon") ? 60 : 0) + (this.hasBreakthrough("bow_frost_rain") ? 30 : 0);
       const pactLeech = this.hasBreakthrough("blood_pact") ? 6 : 0;
       const pactCdr = (this.hasBreakthrough("arcane_frenzy") ? 28 : 0) + (this.hasBreakthrough("staff_overload_surge") ? 18 : 0);
-      const guardMaxCd = Math.max(2.2, (weaponClass === "sword" ? 4.2 : 5.6) - (this.hasBreakthrough("sword_whirlwind_guard") ? 0.8 : 0));
+      const cdrPct = clamp(gearCdr + (this.bonuses.cdrPct || 0) + pactCdr + (totals.playerCdrBonus || 0) + ((this.hero.hasteCrystalBuff || 0) > 0 ? 20 : 0), 0, 62);
+      const baseGuardCd = (weaponClass === "sword" ? 6.5 : 8.0) - (this.hasBreakthrough("sword_whirlwind_guard") ? 0.8 : 0);
+      const guardMaxCd = Math.max(3.2, baseGuardCd * (1 - cdrPct / 100));
 
       // v0.6.0 Clean, modest per-level growth (no free OP crit inflation — PoE Skill Tree will spend skillPoints!)
       const maxHp = Math.round((130 + (this.level - 1) * 14 + gearHp + this.bonuses.maxHpFlat) * hpClassMul * pactHpMul);
@@ -2659,11 +3021,12 @@
       const baseSpell = (12 + (this.level - 1) * 2.0 + gearSpell) * (1 + this.bonuses.spellPct / 100) * spellClassMul * pactSpellMul;
 
       const shrineFrenzyMul = (this.hero.shrineFrenzyTimer || 0) > 0 ? 1.28 : 1.0;
-      const dmgMult = (this.hero.counterBuff > 0 ? 1.35 : 1.0) * (1 + frenzy * 0.06) * pactDmgMul * shrineFrenzyMul;
+      const counterDmgMul = this.hero.counterBuff > 0 ? (1 + (this.hero.counterDmgBonus !== undefined ? this.hero.counterDmgBonus : 0.35)) : 1.0;
+      const dmgMult = counterDmgMul * (1 + frenzy * 0.06) * pactDmgMul * shrineFrenzyMul;
       const baseAps = 1.50 * (wc.attackSpeedMul || 1.0);
       const aps = baseAps
         * (1 + this.bonuses.apsPct / 100 + frenzy * 0.08 + (this.hasBreakthrough("daggers_blood_tempo") ? 0.12 : 0))
-        * (this.hero.speedBuff > 0 ? 1.45 : 1.0)
+        * (this.hero.speedBuff > 0 ? 1.35 : 1.0)
         * ((this.hero.hasteCrystalBuff || 0) > 0 ? 1.25 : 1.0)
         * shrineFrenzyMul;
       const bowUniqueMove = (wpn?.uniqueId === "skeletal_sovereign_bow" && this.hero.isMoving) ? 0.18 : 0;
@@ -2677,20 +3040,21 @@
         + frenzy * 0.04
         - (this.hasBreakthrough("juggernaut_oath") ? 0.12 : 0);
       const chillMul = this.hero.chillTimer > 0 ? 0.72 : 1.0;
-      const moveSpeed = 335 * Math.max(0.55, 1 + this.bonuses.movePct / 100 + moveBonus) * (this.hero.speedBuff > 0 ? 1.42 : 1.0) * chillMul;
+      const speedFlaskMoveMul = this.hero.speedBuff > 0 ? (1.38 + ((this.hero.speedBurstTimer || 0) > 0 ? 0.14 : 0)) : 1.0;
+      const moveSpeed = 335 * Math.max(0.55, 1 + this.bonuses.movePct / 100 + moveBonus) * speedFlaskMoveMul * chillMul;
       const wcCritBonus = Math.min(8, wc.damageScale?.critBonus || 0);
       const wcCritDmg = wc.damageScale?.critDmgBonus || 0;
       const torchCrit = this.hero.inTorchLight ? 8 : 0;
-      const critChance = clamp((5 + gearCrit + wcCritBonus + this.bonuses.critFlat + pactCritFlat + torchCrit + (this.hero.counterBuff > 0 ? 10 : 0)) / 100, 0.05, 0.85);
+      const counterCritAdd = this.hero.counterBuff > 0 ? (this.hero.counterCritBonus !== undefined ? this.hero.counterCritBonus : 12) : 0;
+      const critChance = clamp((5 + gearCrit + wcCritBonus + this.bonuses.critFlat + pactCritFlat + torchCrit + counterCritAdd) / 100, 0.05, 0.85);
       const critMult = 1.65 + (this.bonuses.critDmgPct + wcCritDmg + pactCritDmg) / 100;
       const sunderPenalty = this.hero.sunderTimer > 0 ? 0.14 : 0;
       const pactArmorMod = (this.hasBreakthrough("juggernaut_oath") ? 0.20 : 0) - (this.hasBreakthrough("arcane_frenzy") ? 0.25 : 0) + ((this.hero.shrineBastionTimer || 0) > 0 ? 0.22 : 0);
       const dmgReduction = clamp((gearArmor / 100) + pactArmorMod - sunderPenalty, -0.25, 0.72);
       const leech = clamp((gearLeech + this.bonuses.leechPct + pactLeech) / 100, 0, 0.28);
-      const cdrPct = clamp(gearCdr + (this.bonuses.cdrPct || 0) + pactCdr + (totals.playerCdrBonus || 0) + ((this.hero.hasteCrystalBuff || 0) > 0 ? 20 : 0), 0, 62);
 
-      const reach = weaponClass === "bow" ? 690
-        : weaponClass === "staff" ? 650
+      const reach = weaponClass === "bow" ? 600
+        : weaponClass === "staff" ? 560
         : weaponClass === "warhammer" ? 195
         : weaponClass === "daggers" ? 172
         : 188;
@@ -2715,7 +3079,8 @@
         leech,
         cdrPct,
         reactionDmgMul: this.hasBreakthrough("staff_overload_surge") ? 1.35 : 1.0,
-        dmgTakenMul: this.hasBreakthrough("glass_cannon") ? 1.30 : 1.0,
+        dmgTakenMul: (this.hasBreakthrough("glass_cannon") ? 1.30 : 1.0)
+          * (weaponClass === "warhammer" ? 0.74 : weaponClass === "sword" ? 0.80 : weaponClass === "daggers" ? 0.86 : 1.0),
         aoeMult: 1 + this.bonuses.aoePct / 100,
         manaRegen: (3.2 + maxMana * 0.08) * manaClassMul
       };
@@ -2756,7 +3121,15 @@
       this.waveTimer = 0.65;
       this.mapKills = 0;
       this.bossSpawned = false;
+      this.bossActive = false;
       this.bossDefeated = false;
+      this.waveDone = false;
+      this.arenaClearPhase = null;
+      this.exitPortal = null;
+      this._victoryTimer = 0;
+      this.levelUpFx = null;
+      this.levelUpFlashTimer = 0;
+      this.slotAssignTimer = 0;
       this.altarBonuses = { lootBonus: 0, mobDmg: 0, mobSpeed: 0, packMul: 0 };
       this.activeAltar = null;
       this.activeBreakthroughs = {};
@@ -2783,6 +3156,9 @@
       this.lightningBolts = [];
       this.hazardZones = [];
       this.poisonClouds = [];
+      this.pendingSpellEchoes = [];
+      this.gravityVortexes = [];
+      this.cursedZones = [];
       this.floatingTexts = [];
       this.lootDrops = [];
       this.lootFountain = [];
@@ -2874,10 +3250,21 @@
       this.hero.guardCd = 0;
       this.hero.guardMaxCd = st.guardMaxCd;
       this.hero.guardActive = 0;
+      this.hero.guardWindowDuration = 0.70;
+      this.hero.guardParryWindow = 0.35;
+      this.hero.guardElapsed = 0;
+      this.hero.guardBlockedHit = false;
       this.hero.counterBuff = 0;
+      this.hero.counterDmgBonus = 0;
+      this.hero.counterCritBonus = 0;
       this.hero.lifeFlask = 100;
+      this.hero.lifeFlaskCd = 0;
+      this.hero.lifeFlaskHotTimer = 0;
+      this.hero.lifeFlaskHotRate = 0;
       this.hero.speedFlask = 100;
+      this.hero.speedFlaskCd = 0;
       this.hero.speedBuff = 0;
+      this.hero.speedBurstTimer = 0;
       this.hero.shadowStepBuff = 0;
       this.hero.frenzyStacks = 0;
       this.hero.frenzyTimer = 0;
@@ -2890,6 +3277,8 @@
       this.hero.shockTimer = 0;
       this.hero.sunderTimer = 0;
       this.hero.invulnTimer = 0.8;
+      this.hero.spellEnchant = null;
+      this.hero.weaponSparkTimer = 0;
       this.hero.focusEnemyId = null;
       for (const s of this.spellSlots) { s.cd = 0; s.hitProcCd = 0; }
       this.save();
@@ -3179,9 +3568,31 @@
 
       // Cooldowns & timers
       this.hero.guardCd = Math.max(0, this.hero.guardCd - dt);
-      this.hero.guardActive = Math.max(0, this.hero.guardActive - dt);
-      this.hero.counterBuff = Math.max(0, this.hero.counterBuff - dt);
+      if (this.hero.guardActive > 0) {
+        this.hero.guardActive = Math.max(0, this.hero.guardActive - dt);
+        this.hero.guardElapsed = Math.min(this.hero.guardWindowDuration || 0.70, (this.hero.guardElapsed || 0) + dt);
+        if (this.hero.guardActive <= 0) this.hero.guardElapsed = 0;
+      }
+      if (this.hero.counterBuff > 0) {
+        this.hero.counterBuff = Math.max(0, this.hero.counterBuff - dt);
+        if (this.hero.counterBuff <= 0) {
+          this.hero.counterDmgBonus = 0;
+          this.hero.counterCritBonus = 0;
+        }
+      }
       this.hero.speedBuff = Math.max(0, this.hero.speedBuff - dt);
+      this.hero.speedBurstTimer = Math.max(0, (this.hero.speedBurstTimer || 0) - dt);
+      this.hero.speedFlaskCd = Math.max(0, (this.hero.speedFlaskCd || 0) - dt);
+      this.hero.lifeFlaskCd = Math.max(0, (this.hero.lifeFlaskCd || 0) - dt);
+      if ((this.hero.lifeFlaskHotTimer || 0) > 0) {
+        const hotDt = Math.min(dt, this.hero.lifeFlaskHotTimer);
+        this.hero.hp = Math.min(st.maxHp, this.hero.hp + (this.hero.lifeFlaskHotRate || 0) * hotDt);
+        this.hero.lifeFlaskHotTimer = Math.max(0, this.hero.lifeFlaskHotTimer - dt);
+        if (this.hero.lifeFlaskHotTimer <= 0) this.hero.lifeFlaskHotRate = 0;
+      }
+      if ((this.bossActive || this.enemies.some((e) => e && e.rarity === "boss" && e.hp > 0)) && !this.bossDefeated) {
+        this.hero.lifeFlask = Math.min(100, (this.hero.lifeFlask || 0) + 2.0 * dt);
+      }
       this.hero.shadowStepBuff = Math.max(0, (this.hero.shadowStepBuff || 0) - dt);
       this.hero.critSpeedBuff = Math.max(0, (this.hero.critSpeedBuff || 0) - dt);
       this.hero.hasteCrystalBuff = Math.max(0, (this.hero.hasteCrystalBuff || 0) - dt);
@@ -3195,6 +3606,7 @@
         this.hero.frenzyTimer -= dt;
         if (this.hero.frenzyTimer <= 0) this.hero.frenzyStacks = 0;
       }
+      this._tickHeroWeaponGlow(dt);
       this.hero.animTimer += dt;
       if (this.hero.animTimer >= this.hero.animDuration && !["idle", "walk"].includes(this.hero.anim)) {
         this.hero.anim = this.hero.isMoving ? "walk" : "idle";
@@ -3296,6 +3708,7 @@
           }
         }
       }
+      this.updatePendingSpellEchoes(dt, st);
 
       // WASD Movement + Auto-Attack
       this.updateHeroMovementAndAttack(dt, st);
@@ -3323,32 +3736,43 @@
       this.updateProjectiles(dt, st);
       this.updateHazardZones(dt);
       this.updatePoisonClouds(dt, st);
+      this.updateGravityVortexes(dt, st);
+      this.updateCursedZones(dt, st);
       this.updateLootFountain(dt);
       this.updateLootDrops(dt);
       this.updateParticles(dt);
 
-      // Victory delay
-      if (this._victoryTimer > 0) {
-        this._victoryTimer -= dt;
-        if (this._victoryTimer <= 0 && this.bossDefeated) {
-          if (this.lootFountain.length > 0) this.updateLootFountain(99);
-          while (this.lootDrops.length > 0) this.collectLoot(this.lootDrops.pop());
-          // Track flawless modded map contract!
-          this.trackContractProgress("map_clear_modded_flawless", 1, {
-            modCount: (this.mapMods || []).length,
-            portalsLost: this.portalsLostThisMap || 0
-          });
-          this.state = "map_complete";
-          this.emit("map_complete", {
-            tier: this.tier,
-            kills: this.mapKills,
-            time: this.mapTime,
-            bestDps: this.bestDps,
-            peakDps: this.mapPeakDps,
-            damageLog: this.getDamageBreakdown(),
-            lootStats: { ...this.mapLootStats },
-            eventsCompleted: this.mapEventsCompleted || 0
-          });
+      // Update Epic Level-Up VFX timer & subtle screen triumph flash
+      if (this.levelUpFx) {
+        this.levelUpFx.x = this.hero.x;
+        this.levelUpFx.y = this.hero.y;
+        this.levelUpFx.timer = Math.max(0, this.levelUpFx.timer - dt);
+        if (this.levelUpFx.timer <= 0) this.levelUpFx = null;
+      }
+      if (this.levelUpFlashTimer > 0) {
+        this.levelUpFlashTimer = Math.max(0, this.levelUpFlashTimer - rawDt);
+      }
+
+      // Two-Stage Post-Boss Arena Clear: Transition from "cleanup" to Physical Exit Portal once all enemies die
+      if (this.bossDefeated && this.arenaClearPhase === "cleanup") {
+        const aliveCount = this.enemies.filter((e) => e && e.hp > 0).length;
+        if (aliveCount === 0) {
+          this.spawnExitPortal();
+        }
+      }
+
+      // Physical Exit Portal proximity, pulse & prompt trigger
+      if (this.exitPortal && this.state === "running") {
+        const ep = this.exitPortal;
+        ep.pulse = (ep.pulse || 0) + dt;
+        ep.openAnim = Math.min(1, (ep.openAnim || 0) + dt * 2.4);
+        if (ep.promptCooldown > 0) ep.promptCooldown = Math.max(0, ep.promptCooldown - dt);
+        const dPortal = dist(this.hero.x, this.hero.y, ep.x, ep.y);
+        if (dPortal > (ep.radius || 74) + 18) {
+          ep.wasInside = false;
+        } else if (dPortal <= (ep.radius || 74) && !ep.wasInside && ep.promptCooldown <= 0) {
+          ep.wasInside = true;
+          this.triggerExitPortalPrompt();
         }
       }
 
@@ -3465,7 +3889,7 @@
       const target = this.pickTarget();
       if (!target) return;
 
-      const reach = st.reach || (st.isStaff ? 650 : 185);
+      const reach = st.reach || (st.isStaff ? 560 : 185);
       const d = dist(this.hero.x, this.hero.y, target.x, target.y);
       if (d <= reach) {
         // v0.5.0 Anti-Moonwalk: only flip bodyFacing when standing still; attack direction still aims at target!
@@ -3791,12 +4215,22 @@
         const lz = this.enemyLasers[i];
         lz.age = (lz.age || 0) + dt;
         lz.life -= dt;
-        if (lz.life <= 0) {
+        if (lz.life <= 0 || (lz.anchorToSource && (!lz.sourceEnemy || lz.sourceEnemy.hp <= 0))) {
           this.enemyLasers.splice(i, 1);
           continue;
         }
+        if (lz.anchorToSource && lz.sourceEnemy) {
+          lz.x = lz.sourceEnemy.x;
+          lz.y = lz.sourceEnemy.y + (lz.anchorOffsetY !== undefined ? lz.anchorOffsetY : -68);
+          lz.x1 = lz.x;
+          lz.y1 = lz.y;
+        } else {
+          if (lz.x1 === undefined) lz.x1 = lz.x;
+          if (lz.y1 === undefined) lz.y1 = lz.y;
+        }
         const prog = clamp(lz.age / Math.max(0.05, lz.maxLife), 0, 1);
         const curAngle = lz.startAngle + (lz.endAngle - lz.startAngle) * prog;
+        lz.angle = curAngle;
         const range = lz.range || 560;
         const rawX2 = lz.x1 + Math.cos(curAngle) * range;
         const rawY2 = lz.y1 + Math.sin(curAngle) * range;
@@ -3812,10 +4246,16 @@
           const dHero = this._pointToSegDist(this.hero.x, this.hero.y - 36, lz.x1, lz.y1, lz.x2, lz.y2);
           if (dHero <= (lz.width || 22)) {
             lz.hitHero = true;
-            const dealt = this.damageHero(lz.dmg || 16, "lightning", true, false, lz.sourceEnemy || null);
+            const elem = lz.element || "lightning";
+            const dealt = this.damageHero(lz.dmg || 16, elem, true, false, lz.sourceEnemy || null);
             if (this.state !== "running" && this.state !== "altar") return;
             if (dealt > 0) {
-              this.hero.shockTimer = Math.max(this.hero.shockTimer || 0, 2.8);
+              if (elem === "fire" || lz.statusOnHit === "burn") {
+                this.hero.burnTimer = Math.max(this.hero.burnTimer || 0, 3.0);
+                this.hero.burnDps = Math.max(this.hero.burnDps || 0, Math.max(3, Math.round((lz.dmg || 16) * 0.2)));
+              } else {
+                this.hero.shockTimer = Math.max(this.hero.shockTimer || 0, 2.8);
+              }
             }
           }
         }
@@ -4206,6 +4646,7 @@
       const wClass = st.weaponClass || "sword";
       const hasRicochet = this.hasTrait("ricochet_barrage");
       const bounces = hasRicochet ? 2 : 0;
+      const activeEnchant = (this.hero.spellEnchant && this.hero.spellEnchant.timer > 0) ? this.hero.spellEnchant : null;
       let anyCrit = false;
 
       if (wClass === "staff") {
@@ -4267,7 +4708,9 @@
           y: this.hero.y - 40,
           facing: this.hero.facing,
           radius: isHeavy ? 84 : 70,
-          color: isHeavy ? "#fda4af" : "#f43f5e",
+          color: activeEnchant ? activeEnchant.color : (isHeavy ? "#fda4af" : "#f43f5e"),
+          enchantColor: activeEnchant ? activeEnchant.color : null,
+          enchantAccent: activeEnchant ? activeEnchant.accent : null,
           life: 0.20,
           maxLife: 0.20
         });
@@ -4322,10 +4765,13 @@
           radius: 18,
           maxRadius: slamRadius,
           color: thunderCard && isHeavy ? "#fde047" : isMomentum ? "#f97316" : isHeavy ? "#fde047" : "#f59e0b",
+          enchantColor: activeEnchant ? activeEnchant.color : null,
+          enchantAccent: activeEnchant ? activeEnchant.accent : null,
+          enchantElement: activeEnchant ? activeEnchant.element : null,
           life: 0.34,
           maxLife: 0.34
         });
-        this.spawnBurst(slamX, slamY, isMomentum ? "#f97316" : "#f59e0b", isMomentum ? 15 : isHeavy ? 11 : 7);
+        this.spawnBurst(slamX, slamY, activeEnchant ? activeEnchant.color : (isMomentum ? "#f97316" : "#f59e0b"), isMomentum ? 15 : isHeavy ? 11 : 7);
         this.triggerShake(isMomentum ? 0.20 : isHeavy ? 0.15 : 0.10, isMomentum ? 6 : isHeavy ? 5 : 3);
         if (isMomentum || isHeavy) this.hitstopTimer = Math.max(this.hitstopTimer || 0, 0.032);
         if (isMomentum) this.addFloatingText(slamX, slamY - 82, "⚡ FURIA MŁOTA!", "#fb923c", 18, 0.9);
@@ -4366,7 +4812,9 @@
           y: this.hero.y - 42,
           facing: this.hero.facing,
           radius: Math.round((isHeavy ? 96 : 78) * (crimsonArc ? 1.28 : 1.0)),
-          color: crimsonArc ? "#fb7185" : isHeavy ? "#fde047" : "#f8fafc",
+          color: crimsonArc ? "#fb7185" : activeEnchant ? activeEnchant.color : isHeavy ? "#fde047" : "#f8fafc",
+          enchantColor: activeEnchant ? activeEnchant.color : null,
+          enchantAccent: activeEnchant ? activeEnchant.accent : null,
           life: 0.22,
           maxLife: 0.22
         });
@@ -4375,10 +4823,11 @@
         const maxTargets = crimsonArc ? 17 : 14;
         const bleedChance = crimsonArc ? 0.30 : 0;
         const swordDmgMul = isHeavy ? 1.50 : 1.15;
+        const backReach = isHeavy ? -125 : -78;
         for (const e of [...this.enemies]) {
           const dx = (e.x - this.hero.x) * this.hero.facing;
           const dy = Math.abs(e.y - this.hero.y);
-          if (dx >= -54 && dx <= cleaveRange && dy <= (crimsonArc ? 152 : 126) && hits < maxTargets) {
+          if (dx >= backReach && dx <= cleaveRange && dy <= (crimsonArc ? 152 : 134) && hits < maxTargets) {
             hits++;
             const res = this.damageEnemy(e, Math.round(st.attackDmg * swordDmgMul), {
               element: "physical",
@@ -4554,6 +5003,9 @@
       const sups = this.getSlotSupportGems(slot);
       for (const g of sups) {
         if (g.gemId === "trig_overcharge") cd *= 1.35;
+        else if (g.gemId === "trig_echo") cd *= 1.22;
+        else if (g.gemId === "trig_blood_sacrifice") cd *= 0.82;
+        else if (g.gemId === "del_vortex") cd *= 1.15;
         else if (g.gemId === "trig_atk_cdr" || g.gemId === "trig_kill_cdr" || g.gemId === "trig_crit_reset" || g.gemId === "trig_move_cdr") {
           cd *= 0.92;
         }
@@ -4568,13 +5020,14 @@
       if (!castOpts.forceFreeCast && slot.cd > 0) return false;
       const spell = SPELLS[slot.spellId];
       if (!spell) return false;
-      if (!castOpts.forceFreeCast && !castOpts.isEcho && this.hero.mana < spell.manaCost) return false;
 
       const skGem = this.getGemByUid(slot.skillUid);
       const skillT = clamp(skGem ? (skGem.tier || 1) : 1, 1, MAX_GEM_TIER);
       const skillQual = clamp(skGem ? (skGem.quality || 0) : 0, 0, 25);
       const skillQualMul = 1 + (skillQual / 5) * 0.03; // +3% DMG per 5% quality (up to +12% at 20%, +15% Awakened)
       const sups = this.getSlotSupportGems(slot);
+      const hasBloodSacrifice = sups.some((g) => g.gemId === "trig_blood_sacrifice");
+      if (!castOpts.forceFreeCast && !castOpts.isEcho && !hasBloodSacrifice && this.hero.mana < spell.manaCost) return false;
 
       // Aggregate ALL 3 universal support sockets with v0.6.1 diminishing returns soft-cap (>2.0×) + v0.8.0 Gem Quality!
       let mult = (1 + (skillT - 1) * 0.16) * skillQualMul * (castOpts.bonusDmgMul || 1.0);
@@ -4583,6 +5036,7 @@
       let chainAdd = 0;
       let delOrbitMaxT = 0;
       let novaBonus = 0;
+      let hasSingleDel = false;
       let hasNova = false;
       let hasPierce = false;
       let pierceTierSum = 0;
@@ -4594,6 +5048,11 @@
       let leechBonus = 0;
       let goldBonus = 0;
       let shieldPct = 0;
+      let echoMult = 0;
+      let forkSpec = null;
+      let vortexSpec = null;
+      let execCfg = null;
+      let cursedSpec = null;
       let hasExplicitDelivery = false;
       const isMovingNow = Math.hypot(this.hero.vx, this.hero.vy) > 25;
 
@@ -4608,8 +5067,15 @@
           case "trig_move_cdr":
             if (isMovingNow) mult *= 1 + ((10 + t * 6) / 100) * qMul;
             break;
+          case "trig_echo":
+            echoMult = Math.max(echoMult, (0.60 + t * 0.06) * qMul);
+            break;
+          case "trig_blood_sacrifice":
+            mult *= 1 + (0.28 + t * 0.10) * qMul;
+            break;
           case "del_single":
             mult *= 1 + (0.16 + t * 0.10) * qMul;
+            hasSingleDel = true;
             hasExplicitDelivery = true;
             break;
           case "del_multi":
@@ -4638,6 +5104,32 @@
             if (qMul > 1) mult *= 1 + (qMul - 1) * 0.6;
             hasExplicitDelivery = true;
             break;
+          case "del_fork": {
+            hasExplicitDelivery = true;
+            const fCount = t >= 4 ? 3 : 2;
+            const fRatio = (0.52 + t * 0.08) * qMul;
+            const fBounce = t >= 3 ? 1 : 0;
+            if (!forkSpec) forkSpec = { count: fCount, dmgRatio: fRatio, ricochet: fBounce };
+            else {
+              forkSpec.count = Math.max(forkSpec.count, fCount);
+              forkSpec.dmgRatio = Math.max(forkSpec.dmgRatio, fRatio);
+              forkSpec.ricochet = Math.max(forkSpec.ricochet, fBounce);
+            }
+            break;
+          }
+          case "del_vortex": {
+            hasExplicitDelivery = true;
+            const vDur = 1.5 + t * 0.3;
+            const vRad = 152 + t * 8;
+            const vPulse = (0.29 + t * 0.03) * qMul;
+            if (!vortexSpec) vortexSpec = { duration: vDur, radius: vRad, pulseRatio: vPulse };
+            else {
+              vortexSpec.duration = Math.max(vortexSpec.duration, vDur);
+              vortexSpec.radius = Math.max(vortexSpec.radius, vRad);
+              vortexSpec.pulseRatio = Math.max(vortexSpec.pulseRatio, vPulse);
+            }
+            break;
+          }
           case "eff_none":
             mult *= 1 + (0.12 + t * 0.08) * qMul;
             break;
@@ -4667,90 +5159,91 @@
           case "eff_shield":
             shieldPct += (0.03 + t * 0.015) * qMul;
             break;
+          case "eff_executioner": {
+            const exLow = (0.35 + t * 0.12) * qMul;
+            const exMob = Math.min(0.30, (0.10 + t * 0.015) * qMul);
+            const exBoss = Math.min(0.20, (0.06 + t * 0.01) * qMul);
+            if (!execCfg) execCfg = { lowHpBonus: exLow, mobCullPct: exMob, bossCullPct: exBoss };
+            else {
+              execCfg.lowHpBonus = Math.max(execCfg.lowHpBonus, exLow);
+              execCfg.mobCullPct = Math.max(execCfg.mobCullPct, exMob);
+              execCfg.bossCullPct = Math.max(execCfg.bossCullPct, exBoss);
+            }
+            break;
+          }
+          case "eff_cursed_ground": {
+            const cgDur = 2.7 + t * 0.5;
+            const cgAmp = (0.14 + t * 0.04) * qMul;
+            if (!cursedSpec) cursedSpec = { duration: cgDur, radius: 145, amp: cgAmp };
+            else {
+              cursedSpec.duration = Math.max(cursedSpec.duration, cgDur);
+              cursedSpec.amp = Math.max(cursedSpec.amp, cgAmp);
+            }
+            break;
+          }
         }
       }
       // v0.6.1 Diminishing returns soft-cap so triple-support combos feel strong without breaking the game!
       if (mult > 2.0) mult = 2.0 + (mult - 2.0) * 0.55;
-      if (castOpts.isEcho) mult *= 0.72;
+      if (castOpts.isEcho) mult *= (castOpts.echoDmgMul || 0.72);
 
       const fullCd = this.getEffectiveSpellCd(slot, st);
       if (!castOpts.forceFreeCast && !castOpts.isEcho) {
         slot.maxCd = fullCd;
         slot.cd = fullCd;
-        this.hero.mana = Math.max(0, this.hero.mana - spell.manaCost);
+        if (hasBloodSacrifice) {
+          const sacHp = Math.min(Math.max(0, Math.floor(this.hero.hp - 1)), Math.max(0, Math.round(this.hero.hp * 0.06)));
+          if (sacHp > 0) this.hero.hp = Math.max(1, this.hero.hp - sacHp);
+          this.particles.push({ kind: "blood_sigil", x: this.hero.x, y: this.hero.y - 20, radius: 22, maxRadius: 86, color: "#e11d48", life: 0.42, maxLife: 0.42 });
+          this.spawnBurst(this.hero.x, this.hero.y - 34, "#e11d48", 12);
+          if (sacHp > 0) this.addFloatingText(this.hero.x, this.hero.y - 98, `-${sacHp} 🩸`, "#fb7185", 14, 0.75);
+        } else {
+          this.hero.mana = Math.max(0, this.hero.mana - spell.manaCost);
+        }
       }
       slot.lastProcAt = this.time;
 
-      const rawDmg = Math.max(2, Math.round(st.spellPower * spell.scale * mult));
+      if (castOpts.isEchoRune) {
+        this.particles.push({ kind: "echo_ripple", x: this.hero.x, y: this.hero.y - 28, radius: 18, maxRadius: 112, color: "#a78bfa", accent: "#22d3ee", life: 0.46, maxLife: 0.46 });
+        this.spawnBurst(this.hero.x, this.hero.y - 34, "#22d3ee", 10);
+      }
+
+      if (!castOpts.isEcho && echoMult > 0) {
+        this.pendingSpellEchoes.push({
+          slotIdx: Number.isInteger(slot.slotIdx) ? slot.slotIdx : this.spellSlots.indexOf(slot),
+          slotRef: slot,
+          spellId: spell.id,
+          delay: 0.28,
+          echoMult,
+          targetId: target ? target.id : null
+        });
+      }
+
+      const preForkRaw = Math.max(2, Math.round(st.spellPower * spell.scale * mult));
+      const rawDmg = forkSpec ? Math.max(2, Math.round(preForkRaw * 0.85)) : preForkRaw;
+      const forkCfg = forkSpec ? {
+        count: forkSpec.count,
+        splinterDmg: Math.max(2, Math.round(preForkRaw * forkSpec.dmgRatio)),
+        ricochet: forkSpec.ricochet,
+        color: spell.color
+      } : null;
+      const vortexCfg = vortexSpec ? {
+        duration: vortexSpec.duration,
+        radius: Math.round(vortexSpec.radius * st.aoeMult * aoeBonus),
+        pulseDmg: Math.max(2, Math.round(preForkRaw * vortexSpec.pulseRatio)),
+        color: spell.color
+      } : null;
+      const cursedCfg = cursedSpec ? {
+        duration: cursedSpec.duration,
+        radius: Math.round(cursedSpec.radius * st.aoeMult * aoeBonus),
+        amp: cursedSpec.amp
+      } : null;
 
       if (shieldPct > 0) {
         this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(this.hero.maxHp * Math.min(0.18, shieldPct)));
       }
 
-      // Unique Skill 10: Tarcza Odnowy (heal) — T2..T5 Evolutions!
-      if (spell.id === "heal") {
-        const healAmt = Math.round(this.hero.maxHp * (0.14 + skillT * 0.03 + Math.min(0.12, leechBonus)));
-        this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + healAmt);
-        const barrierMul = skillT >= 2 ? 0.55 : 0.42;
-        if (skillT >= 5) {
-          this.hero.barrier = Math.round(this.hero.maxHp * 0.35);
-        } else {
-          this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(healAmt * barrierMul));
-        }
-        this.hero.burnTimer = 0;
-        this.hero.poisonTimer = 0;
-        if (skillT >= 2) {
-          this.hero.chillTimer = 0;
-          this.hero.shockTimer = 0;
-        }
-        if (skillT >= 4) {
-          this.hero.speedBuff = Math.max(this.hero.speedBuff || 0, 2.5);
-        }
-        this.setHeroAnim("cast_barrier", 0.35);
-        this.playSound("heal");
-        this.addFloatingText(this.hero.x, this.hero.y - 105, `+${healAmt} HP`, "#4ade80", 18, 1.1);
-        this.spawnBurst(this.hero.x, this.hero.y - 40, "#4ade80", 14);
-        // T3: Impuls Odrodzenia — knockback & stun nearby enemies (165px)
-        if (skillT >= 3) {
-          const pushRad = skillT >= 5 ? 220 : 165;
-          const aegisDmg = skillT >= 5 ? Math.round(st.spellPower * 1.80) : 0;
-          this.particles.push({ kind: "ring", x: this.hero.x, y: this.hero.y - 24, radius: 18, maxRadius: pushRad, color: skillT >= 5 ? "#fde047" : "#4ade80", life: 0.42, maxLife: 0.42 });
-          if (skillT >= 5) {
-            this.spawnVfxSprite("lightning_burst", this.hero.x, this.hero.y - 26, { radius: pushRad * 1.12, life: 0.68 });
-            this.addFloatingText(this.hero.x, this.hero.y - 130, "✨ ŚWIĘTA AEGIS!", "#fde047", 20, 1.1);
-            this.triggerShake(0.14, 4);
-          }
-          for (const e of [...this.enemies]) {
-            if (dist(this.hero.x, this.hero.y, e.x, e.y) <= pushRad) {
-              e.vx += (e.x >= this.hero.x ? 1 : -1) * 240;
-              if (e.rarity !== "boss") e.stunTimer = Math.max(e.stunTimer || 0, 0.9);
-              if (aegisDmg > 0) {
-                this.damageEnemy(e, aegisDmg, { element: "lightning", source: "spell", spellId: "heal", spellName: spell.name }, st);
-              }
-            }
-          }
-        }
-        return true;
-      }
-
-      const mainTarget = target || this.pickTarget();
-      if (!mainTarget) return false;
-
-      // Bespoke v0.4.0 Custom Spell SFX (all strictly throttled in AudioEngine!)
-      const spellSfxMap = {
-        fireball: "fire",
-        spark: "electric",
-        splash: "freeze_crystallize",
-        orbit_blades: "blades",
-        meteor_rain: "meteor",
-        blood_magic: "blood",
-        arcane_nova: "arcane",
-        poison_orb: "poison",
-        light_beam: "light_beam"
-      };
-      this.playSound(spellSfxMap[spell.id] || "arcane");
-
-      const opts = {
+      const baseOpts = {
         element: spell.element,
         source: "spell",
         spellId: spell.id,
@@ -4776,10 +5269,148 @@
           + (spell.element === "blood" ? 0.04 : 0)
           + (spell.id === "blood_magic" && skillT >= 2 ? 0.03 : 0)
           + (spell.id === "orbit_blades" && skillT >= 4 ? 0.03 : 0),
-        goldBonus
+        goldBonus,
+        execCfg,
+        cursedGroundAmp: cursedCfg ? cursedCfg.amp : 0,
+        cursedGroundDuration: cursedCfg ? cursedCfg.duration : 0
       };
 
       const pierceMul = hasPierce ? (1.10 + Math.min(5, pierceTierSum) * 0.10) : 1.0;
+
+      // Unique Skill 10: Tarcza Odnowy (heal) — T2..T5 Evolutions + Full Delivery Matrix Support!
+      if (spell.id === "heal") {
+        const singleBoost = hasSingleDel ? 1.15 : 1.0;
+        const healAmt = Math.round(this.hero.maxHp * (0.14 + skillT * 0.03 + Math.min(0.12, leechBonus)) * singleBoost);
+        this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + healAmt);
+        const barrierMul = skillT >= 2 ? 0.55 : 0.42;
+        if (skillT >= 5) {
+          this.hero.barrier = Math.round(this.hero.maxHp * 0.35);
+        } else {
+          this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(healAmt * barrierMul * singleBoost));
+        }
+        this.hero.burnTimer = 0;
+        this.hero.poisonTimer = 0;
+        if (skillT >= 2) {
+          this.hero.chillTimer = 0;
+          this.hero.shockTimer = 0;
+        }
+        if (skillT >= 4) {
+          this.hero.speedBuff = Math.max(this.hero.speedBuff || 0, 2.5);
+        }
+        this.setHeroAnim("cast_barrier", 0.35);
+        this.playSound("heal");
+        this.addFloatingText(this.hero.x, this.hero.y - 105, `+${healAmt} HP`, "#4ade80", 18, 1.1);
+        this.spawnBurst(this.hero.x, this.hero.y - 40, "#4ade80", 14);
+
+        const holyDmgBase = Math.max(2, Math.round(st.spellPower * 0.72 * mult * pierceMul));
+        const holyOpts = { ...baseOpts, element: "lightning", spellColor: "#fef08a" };
+        // T3: Impuls Odrodzenia — knockback & stun nearby enemies (165px)
+        if (skillT >= 3) {
+          const pushRad = skillT >= 5 ? 220 : 165;
+          const aegisDmg = skillT >= 5 ? Math.round(st.spellPower * 1.80) : 0;
+          this.particles.push({ kind: "ring", x: this.hero.x, y: this.hero.y - 24, radius: 18, maxRadius: pushRad, color: skillT >= 5 ? "#fde047" : "#4ade80", life: 0.42, maxLife: 0.42 });
+          if (skillT >= 5) {
+            this.spawnVfxSprite("lightning_burst", this.hero.x, this.hero.y - 26, { radius: pushRad * 1.12, life: 0.68 });
+            this.addFloatingText(this.hero.x, this.hero.y - 130, "✨ ŚWIĘTA AEGIS!", "#fde047", 20, 1.1);
+            this.triggerShake(0.14, 4);
+          }
+          for (const e of [...this.enemies]) {
+            if (dist(this.hero.x, this.hero.y, e.x, e.y) <= pushRad) {
+              e.vx += (e.x >= this.hero.x ? 1 : -1) * 240;
+              if (e.rarity !== "boss") e.stunTimer = Math.max(e.stunTimer || 0, 0.9);
+              if (aegisDmg > 0) {
+                this.damageEnemy(e, aegisDmg, holyOpts, st);
+              }
+            }
+          }
+        }
+        // Offensive Holy Delivery Matrix when heal is paired with any del_* rune!
+        const hTarget = target || this.pickTarget();
+        if (hasExplicitDelivery && (hTarget || this.enemies.length > 0 || this.totems.length > 0)) {
+          const tx = hTarget ? hTarget.x : this.hero.x + this.hero.facing * 120;
+          const ty = hTarget ? hTarget.y : this.hero.y;
+          if (delOrbitMaxT > 0) {
+            const slotIdx = Number.isInteger(slot.slotIdx) ? slot.slotIdx : Math.max(0, this.spellSlots.indexOf(slot));
+            const ownerSlotId = slot.ownerSlotId || `slot_${slotIdx}`;
+            const count = Math.min(5, (delOrbitMaxT >= 3 ? 4 : 3) + multiAdd);
+            const radius = Math.round((150 + (hasNova ? novaBonus * 0.5 : 0)) * st.aoeMult * aoeBonus);
+            const orbDmg = Math.max(2, Math.round(holyDmgBase * 0.42));
+            this.orbitals = this.orbitals.filter((o) => o.ownerSlotId !== ownerSlotId);
+            while (this.orbitals.length + count > 12) this.orbitals.shift();
+            for (let k = 0; k < count; k++) {
+              this.orbitals.push({
+                id: this.nextId++, ownerSlotId, slotIdx, spellId: spell.id, element: "lightning",
+                angle: (Math.PI * 2 * k) / count, angularSpeed: 4.2, radius, dmg: orbDmg,
+                color: "#86efac", isBlade: false, hitIcd: 0.25, life: 3.6, maxLife: 3.6,
+                hitCdMap: new Map(), forkCfg, opts: holyOpts
+              });
+            }
+          } else if (hasNova) {
+            const rad = Math.round((190 + novaBonus) * st.aoeMult * aoeBonus);
+            const cx = this.hero.x, cy = this.hero.y - 25;
+            this.particles.push({ kind: "ring", x: cx, y: cy, radius: 18, maxRadius: rad, color: "#86efac", spellId: spell.id, life: 0.55, maxLife: 0.55 });
+            for (const e of [...this.enemies]) {
+              if (dist(cx, cy, e.x, e.y - 25) <= rad) this.damageEnemy(e, holyDmgBase, holyOpts, st);
+            }
+            this.damageTotemsInArea(cx, cy, rad, holyDmgBase);
+          } else if (chainAdd > 0) {
+            this._castBonusChainBolts(this.hero.x, this.hero.y - 44, chainAdd, holyDmgBase, "#86efac", holyOpts, st, hTarget);
+          } else if (hTarget) {
+            const count = Math.min(9, 1 + multiAdd);
+            const baseAng = Math.atan2((ty - 36) - (this.hero.y - 46), tx - this.hero.x);
+            for (let i = 0; i < count; i++) {
+              const spread = count === 1 ? 0 : ((i / (count - 1)) - 0.5) * 0.44;
+              this.spawnHeroProjectile(hTarget, {
+                ...holyOpts,
+                angle: baseAng + spread,
+                speed: hasPierce ? 660 : 540,
+                dmg: holyDmgBase,
+                color: "#86efac",
+                radius: 13,
+                pierce: hasPierce,
+                aoeRadius: hasPierce ? 0 : 62 * st.aoeMult * aoeBonus,
+                forkConfig: forkCfg,
+                vortexConfig: vortexCfg,
+                cursedConfig: cursedCfg
+              });
+            }
+          }
+          if (forkCfg && (delOrbitMaxT > 0 || hasNova || chainAdd > 0)) {
+            const baseAng = Math.atan2((ty - 36) - (this.hero.y - 46), tx - this.hero.x);
+            this._spawnForkSplinters(this.hero.x, this.hero.y - 40, baseAng, forkCfg, holyOpts, st, hTarget?.id || null);
+          }
+          if (vortexCfg && (delOrbitMaxT > 0 || hasNova || chainAdd > 0)) {
+            this.spawnGravityVortex(tx, ty, vortexCfg, holyOpts, st);
+          }
+        }
+        if (cursedCfg) {
+          const cx = hTarget ? hTarget.x : this.hero.x;
+          const cy = hTarget ? hTarget.y : this.hero.y;
+          this.spawnCursedZone(cx, cy, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, "#86efac");
+        }
+        this._applySpellWeaponEnchant(spell);
+        return true;
+      }
+
+      const mainTarget = target || this.pickTarget();
+      if (!mainTarget) return false;
+
+      // Bespoke v0.4.0 Custom Spell SFX (all strictly throttled in AudioEngine!)
+      const spellSfxMap = {
+        fireball: "fire",
+        spark: "electric",
+        splash: "freeze_crystallize",
+        orbit_blades: "blades",
+        meteor_rain: "meteor",
+        blood_magic: "blood",
+        arcane_nova: "arcane",
+        poison_orb: "poison",
+        light_beam: "light_beam"
+      };
+      this.playSound(spellSfxMap[spell.id] || "arcane");
+      this._applySpellWeaponEnchant(spell);
+
+      const opts = baseOpts;
 
       // Delivery Override: Orbita Energii (del_orbit) OR Signature Skill: Wirujące Ostrza (orbit_blades)
       if (spell.id === "orbit_blades" || delOrbitMaxT > 0) {
@@ -4815,9 +5446,11 @@
             orb.dmg = bladeDmg;
             orb.color = spell.color;
             orb.isBlade = isOrbitBlades;
+            orb.isMeteorOrb = spell.id === "meteor_rain";
             orb.hitIcd = hitIcd;
             orb.life = dur;
             orb.maxLife = dur;
+            orb.forkCfg = forkCfg;
             orb.opts = opts;
           }
         } else {
@@ -4838,10 +5471,12 @@
               dmg: bladeDmg,
               color: spell.color,
               isBlade: isOrbitBlades,
+              isMeteorOrb: spell.id === "meteor_rain",
               hitIcd,
               life: dur,
               maxLife: dur,
               hitCdMap: new Map(),
+              forkCfg,
               opts
             });
           }
@@ -4879,36 +5514,125 @@
           }
           this.damageTotemsInArea(cx, cy, novaRad, novaDmg);
         }
+        // Synergy: del_pierce on orbit_blades unleashes a piercing spectral blade wave forward!
+        if (hasPierce && isOrbitBlades) {
+          const baseAng = Math.atan2((mainTarget.y - 36) - (this.hero.y - 46), mainTarget.x - this.hero.x);
+          this.spawnHeroProjectile(mainTarget, {
+            ...opts,
+            angle: baseAng,
+            speed: 680,
+            dmg: Math.max(2, Math.round(rawDmg * 0.72 * pierceMul)),
+            color: spell.color,
+            radius: 17,
+            pierce: true,
+            life: 1.4
+          });
+        }
         // Synergy: del_chain arcs lightning/blade bolts to nearby enemies on cast!
         if (chainAdd > 0) {
           this._castBonusChainBolts(this.hero.x, this.hero.y - 44, chainAdd, Math.max(2, Math.round(rawDmg * 0.55 * pierceMul)), spell.color, opts, st, mainTarget);
         }
+        // Synergy: del_fork fires ±32° blade splinters toward target!
+        if (forkCfg) {
+          const baseAng = Math.atan2((mainTarget.y - 36) - (this.hero.y - 46), mainTarget.x - this.hero.x);
+          this._spawnForkSplinters(this.hero.x + this.hero.facing * 20, this.hero.y - 40, baseAng, forkCfg, opts, st, null);
+        }
+        // Synergy: del_vortex opens a Gravity Singularity pulling mobs into the orbit!
+        if (vortexCfg) {
+          this.spawnGravityVortex(mainTarget.x, mainTarget.y, vortexCfg, opts, st);
+        }
+        if (cursedCfg) {
+          this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
+        }
       } else if (spell.id === "meteor_rain") {
-        // Signature Skill: Deszcz Meteorów — T2 (+2 meteors, +18% rad), T3 (Fire Craters 2.6s), T4 (+1 meteor, -25% delay), T5 (Apocalypse Giant Meteor 1.65x rad / 1.9x dmg)!
+        // Signature Skill: Deszcz Meteorów — Full 8-Delivery Shape Matrix!
         const tierExtraMeteors = (skillT >= 2 ? 2 : 0) + (skillT >= 4 ? 1 : 0);
         const count = Math.min(11, 2 + skillT + tierExtraMeteors + multiAdd);
         const radMul = skillT >= 2 ? 1.18 : 1.0;
         const impactRad = Math.round((130 + (hasNova ? 48 + novaBonus * 0.5 : 0)) * radMul * st.aoeMult * aoeBonus);
         const meteorDmg = Math.round(rawDmg * 0.85 * pierceMul);
         const delayScale = skillT >= 4 ? 0.75 : 1.0;
-        for (let m = 0; m < count; m++) {
-          const isApoc = (skillT >= 5 && m === count - 1);
-          const picked = this.enemies.length > 0 ? this.enemies[Math.floor(this.rng() * this.enemies.length)] : mainTarget;
-          const tx = clamp((picked ? picked.x : mainTarget.x) + (this.rng() - 0.5) * 120, ARENA_BOX.minX + 36, ARENA_BOX.maxX - 36);
-          const ty = clamp((picked ? picked.y : mainTarget.y) + (this.rng() - 0.5) * 70, ARENA_BOX.minY + 20, ARENA_BOX.maxY - 20);
-          const dly = (0.25 + m * 0.13) * delayScale + (isApoc ? 0.14 : 0);
-          this.skyMeteors.push({
-            x: tx, y: ty,
-            delay: dly,
-            maxDelay: dly,
-            radius: Math.round(impactRad * (isApoc ? 1.65 : 1.0)),
-            dmg: Math.round(meteorDmg * (isApoc ? 1.9 : 1.0)),
-            leaveFireCrater: skillT >= 3,
-            isApocalypse: isApoc,
-            chainJumps: chainAdd > 0 ? Math.min(6, chainAdd) : 0,
-            color: isApoc ? "#fde047" : spell.color,
-            opts
-          });
+        const baseAng = Math.atan2((mainTarget.y - 36) - (this.hero.y - 46), mainTarget.x - this.hero.x);
+
+        if (hasPierce) {
+          // Linia Przebijających Meteorów: rolling straight line of 3-4+ staggered fiery meteors ahead!
+          const lineCount = Math.min(6, 3 + (pierceTierSum >= 3 ? 1 : 0) + Math.min(2, multiAdd));
+          for (let m = 0; m < lineCount; m++) {
+            const isApoc = (skillT >= 5 && m === lineCount - 1);
+            const distAhead = 115 + m * 140;
+            const tx = clamp(this.hero.x + Math.cos(baseAng) * distAhead, ARENA_BOX.minX + 36, ARENA_BOX.maxX - 36);
+            const ty = clamp(this.hero.y + Math.sin(baseAng) * distAhead, ARENA_BOX.minY + 20, ARENA_BOX.maxY - 20);
+            const dly = (0.18 + m * 0.11) * delayScale;
+            this.skyMeteors.push({
+              x: tx, y: ty, delay: dly, maxDelay: dly,
+              radius: Math.round(impactRad * (isApoc ? 1.55 : 1.08)),
+              dmg: Math.round(meteorDmg * (isApoc ? 1.75 : 1.0)),
+              leaveFireCrater: skillT >= 3, isApocalypse: isApoc,
+              chainJumps: chainAdd > 0 ? Math.min(6, chainAdd) : 0,
+              forkCfg, vortexCfg: m === 0 ? vortexCfg : null,
+              color: isApoc ? "#fde047" : spell.color, opts
+            });
+          }
+        } else if (hasNova) {
+          // Wybuch 360°: 360° ring of 5-6+ meteors around the hero!
+          const ringCount = Math.min(9, 5 + (skillT >= 3 ? 1 : 0) + multiAdd);
+          const ringDist = Math.round((195 + novaBonus * 0.35) * st.aoeMult);
+          for (let m = 0; m < ringCount; m++) {
+            const ang = (Math.PI * 2 * m) / ringCount;
+            const isApoc = (skillT >= 5 && m === ringCount - 1);
+            const tx = clamp(this.hero.x + Math.cos(ang) * ringDist, ARENA_BOX.minX + 36, ARENA_BOX.maxX - 36);
+            const ty = clamp(this.hero.y + Math.sin(ang) * ringDist * 0.72, ARENA_BOX.minY + 20, ARENA_BOX.maxY - 20);
+            const dly = (0.22 + m * 0.08) * delayScale;
+            this.skyMeteors.push({
+              x: tx, y: ty, delay: dly, maxDelay: dly,
+              radius: Math.round(impactRad * (isApoc ? 1.55 : 1.0)),
+              dmg: Math.round(meteorDmg * (isApoc ? 1.75 : 1.0)),
+              leaveFireCrater: skillT >= 3, isApocalypse: isApoc,
+              chainJumps: chainAdd > 0 ? Math.min(6, chainAdd) : 0,
+              forkCfg, vortexCfg: m === 0 ? vortexCfg : null,
+              color: isApoc ? "#fde047" : spell.color, opts
+            });
+          }
+        } else if (multiAdd > 0) {
+          // Wachlarz Meteorów: tight forward fan of meteors!
+          const aimDist = clamp(dist(this.hero.x, this.hero.y, mainTarget.x, mainTarget.y), 140, 360);
+          for (let m = 0; m < count; m++) {
+            const isApoc = (skillT >= 5 && m === count - 1);
+            const spread = count === 1 ? 0 : ((m / (count - 1)) - 0.5) * 0.96;
+            const distM = aimDist + ((m % 2 === 0) ? -35 : 55);
+            const tx = clamp(this.hero.x + Math.cos(baseAng + spread) * distM, ARENA_BOX.minX + 36, ARENA_BOX.maxX - 36);
+            const ty = clamp(this.hero.y + Math.sin(baseAng + spread) * distM, ARENA_BOX.minY + 20, ARENA_BOX.maxY - 20);
+            const dly = (0.22 + m * 0.10) * delayScale + (isApoc ? 0.12 : 0);
+            this.skyMeteors.push({
+              x: tx, y: ty, delay: dly, maxDelay: dly,
+              radius: Math.round(impactRad * (isApoc ? 1.65 : 1.0)),
+              dmg: Math.round(meteorDmg * (isApoc ? 1.9 : 1.0)),
+              leaveFireCrater: skillT >= 3, isApocalypse: isApoc,
+              chainJumps: chainAdd > 0 ? Math.min(6, chainAdd) : 0,
+              forkCfg, vortexCfg: m === 0 ? vortexCfg : null,
+              color: isApoc ? "#fde047" : spell.color, opts
+            });
+          }
+        } else {
+          for (let m = 0; m < count; m++) {
+            const isApoc = (skillT >= 5 && m === count - 1);
+            const picked = m === 0 ? mainTarget : (this.enemies.length > 0 ? this.enemies[Math.floor(this.rng() * this.enemies.length)] : mainTarget);
+            const tx = clamp((picked ? picked.x : mainTarget.x) + (m === 0 ? 0 : (this.rng() - 0.5) * 120), ARENA_BOX.minX + 36, ARENA_BOX.maxX - 36);
+            const ty = clamp((picked ? picked.y : mainTarget.y) + (m === 0 ? 0 : (this.rng() - 0.5) * 70), ARENA_BOX.minY + 20, ARENA_BOX.maxY - 20);
+            const dly = (0.25 + m * 0.13) * delayScale + (isApoc ? 0.14 : 0);
+            this.skyMeteors.push({
+              x: tx, y: ty, delay: dly, maxDelay: dly,
+              radius: Math.round(impactRad * (isApoc ? 1.65 : 1.0)),
+              dmg: Math.round(meteorDmg * (isApoc ? 1.9 : 1.0)),
+              leaveFireCrater: skillT >= 3, isApocalypse: isApoc,
+              chainJumps: chainAdd > 0 ? Math.min(6, chainAdd) : 0,
+              forkCfg, vortexCfg: m === 0 ? vortexCfg : null,
+              color: isApoc ? "#fde047" : spell.color, opts
+            });
+          }
+        }
+        if (cursedCfg) {
+          this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
         }
       } else if (spell.id === "light_beam") {
         // Signature Skill: Promień Światła — T2 (+35% width, +15% dmg), T3 (reverse beam 180°), T4 (Burn), T5 (triple fan + reverse + Solar Nova)!
@@ -4918,6 +5642,7 @@
         const beamLen = 1550;
         const beamHalfW = Math.round(40 * (skillT >= 2 ? 1.35 : 1.0) * (hasPierce ? 1.22 : 1.0) * st.aoeMult * aoeBonus);
         const beamDmg = Math.round(rawDmg * pierceMul * (skillT >= 2 ? 1.15 : 1.0));
+        const beamHits = [];
         const fireBeam = (ang) => {
           const x1 = this.hero.x + Math.cos(ang) * 20;
           const y1 = this.hero.y - 44 + Math.sin(ang) * 20;
@@ -4928,6 +5653,7 @@
             const dLine = this._pointToSegDist(e.x, e.y - e.size * 0.35, x1, y1, x2, y2);
             if (dLine <= beamHalfW + e.size * 0.28) {
               this.damageEnemy(e, beamDmg, opts, st);
+              if (beamHits.length < 3) beamHits.push({ e, ang });
             }
           }
           for (const tm of [...this.totems]) {
@@ -4961,6 +5687,23 @@
         if (chainAdd > 0) {
           this._castBonusChainBolts(this.hero.x, this.hero.y - 44, chainAdd, Math.max(2, Math.round(rawDmg * 0.55 * pierceMul)), "#fde047", opts, st, mainTarget);
         }
+        // Synergy: del_fork erupts ±32° prism splinters from hit targets!
+        if (forkCfg) {
+          if (beamHits.length > 0) {
+            for (const bh of beamHits) {
+              this._spawnForkSplinters(bh.e.x, bh.e.y - bh.e.size * 0.35, bh.ang, forkCfg, opts, st, bh.e.id);
+            }
+          } else {
+            this._spawnForkSplinters(mainTarget.x, mainTarget.y - 28, baseAng, forkCfg, opts, st, mainTarget.id);
+          }
+        }
+        // Synergy: del_vortex opens a Gravity Singularity at mainTarget!
+        if (vortexCfg) {
+          this.spawnGravityVortex(mainTarget.x, mainTarget.y, vortexCfg, opts, st);
+        }
+        if (cursedCfg) {
+          this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
+        }
       } else if (spell.id === "blood_magic") {
         // Signature Skill: Krwawa Kosa — T2 (+25% size, +3% leech), T3 (2 scythes), T4 (returning +45% dmg & 2× Bleed), T5 (3 scythes + Blood Nova 360°)!
         const tierExtra = skillT >= 5 ? 2 : skillT >= 3 ? 1 : 0;
@@ -4982,6 +5725,9 @@
             boomerang: true,
             returnDmgMul: skillT >= 4 ? 1.45 : 1.0,
             returnDoubleBleed: skillT >= 4,
+            forkConfig: forkCfg,
+            vortexConfig: i === 0 ? vortexCfg : null,
+            cursedConfig: i === 0 ? cursedCfg : null,
             life: 1.75
           });
         }
@@ -5002,6 +5748,9 @@
         if (chainAdd > 0) {
           this._castBonusChainBolts(this.hero.x, this.hero.y - 44, chainAdd, Math.max(2, Math.round(rawDmg * 0.55 * pierceMul)), "#f43f5e", opts, st, mainTarget);
         }
+        if (cursedCfg) {
+          this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
+        }
       } else if (hasNova || spell.id === "arcane_nova" || (spell.id === "splash" && !hasExplicitDelivery)) {
         // Nova / Shockwave 360° (default for Fala Tajemna & Lodowy Rozbłysk!)
         const stackedNova = (spell.id === "arcane_nova" || spell.id === "splash") && hasNova;
@@ -5014,6 +5763,8 @@
         const cy = this.hero.y - 25;
         if (spell.id === "splash" && skillT >= 5) {
           this.spawnVfxSprite("frost_nova", cx, cy, { radius: radius * 1.15, life: 0.82 });
+        } else if (spell.id === "fireball") {
+          this.spawnVfxSprite("fire_wave", cx, cy, { radius: radius * 1.12, life: 0.68 });
         } else {
           this.particles.push({ kind: "ring", x: cx, y: cy, radius: 22, maxRadius: radius, color: spell.color, spellId: spell.id, life: 0.72, maxLife: 0.72 });
         }
@@ -5021,14 +5772,27 @@
         this.triggerShake(0.11, 3.5);
         this.playSound("death_boom");
         let novaHits = 0;
+        const hitTargets = [];
         for (const e of [...this.enemies]) {
           if (dist(cx, cy, e.x, e.y - 25) <= radius) {
             novaHits++;
+            if (hitTargets.length < 3) hitTargets.push(e);
             this.damageEnemy(e, novaDmg, opts, st);
             if (spell.id === "arcane_nova") e.vx += (e.x >= cx ? 1 : -1) * (hasPierce ? 240 : 185);
           }
         }
         this.damageTotemsInArea(cx, cy, radius, novaDmg);
+        // Poison Orb + del_nova also drops 3 toxic puddles around the nova!
+        if (spell.id === "poison_orb") {
+          for (let k = 0; k < 3; k++) {
+            const pa = (Math.PI * 2 * k) / 3;
+            this.poisonClouds.push({
+              x: clamp(cx + Math.cos(pa) * 95, ARENA_BOX.minX + 30, ARENA_BOX.maxX - 30),
+              y: clamp(cy + 20 + Math.sin(pa) * 65, ARENA_BOX.minY + 20, ARENA_BOX.maxY - 20),
+              element: "poison", radius: 88 * st.aoeMult, dps: Math.max(8, Math.round(novaDmg * 0.4)), life: 3.2, maxLife: 3.2, tick: 0
+            });
+          }
+        }
         // T4 Arcane Nova: Kradzież Mocy — hitting >= 3 foes restores +4 Mana!
         if (spell.id === "arcane_nova" && skillT >= 4 && novaHits >= 3) {
           this.hero.mana = Math.min(this.hero.maxMana, this.hero.mana + 4);
@@ -5074,17 +5838,47 @@
             });
           }
         }
+        // Synergy: del_pierce on arcane_nova unleashes 3 piercing arcane lances toward mainTarget!
+        if (hasPierce && spell.id === "arcane_nova") {
+          const baseAng = Math.atan2((mainTarget.y - 36) - (this.hero.y - 46), mainTarget.x - this.hero.x);
+          for (const off of [-0.18, 0, 0.18]) {
+            this.spawnHeroProjectile(mainTarget, {
+              ...opts, angle: baseAng + off, speed: 680, dmg: Math.max(2, Math.round(rawDmg * 0.52 * pierceMul)),
+              color: spell.color, radius: 14, pierce: true, life: 1.4
+            });
+          }
+        }
         // Synergy: del_chain fires jumping bolts from the nova epicenter!
         if (chainAdd > 0) {
           this._castBonusChainBolts(cx, cy - 12, chainAdd, Math.max(2, Math.round(rawDmg * 0.55 * pierceMul)), spell.color, opts, st, mainTarget);
         }
-      } else if (chainAdd > 0 || (spell.id === "spark" && !hasExplicitDelivery)) {
+        // Synergy: del_fork erupts ±32° splinters outward from hit targets (or toward mainTarget)!
+        if (forkCfg) {
+          if (hitTargets.length > 0) {
+            for (const ht of hitTargets) {
+              const ang = Math.atan2((ht.y - 36) - cy, ht.x - cx);
+              this._spawnForkSplinters(ht.x, ht.y - ht.size * 0.35, ang, forkCfg, opts, st, ht.id);
+            }
+          } else {
+            const ang = Math.atan2((mainTarget.y - 36) - cy, mainTarget.x - cx);
+            this._spawnForkSplinters(cx, cy, ang, forkCfg, opts, st, null);
+          }
+        }
+        // Synergy: del_vortex opens a Gravity Singularity at mainTarget!
+        if (vortexCfg) {
+          this.spawnGravityVortex(mainTarget.x, mainTarget.y, vortexCfg, opts, st);
+        }
+        if (cursedCfg) {
+          this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
+        }
+      } else if (chainAdd > 0 || (spell.id === "spark" && multiAdd === 0 && !hasPierce && !hasNova && delOrbitMaxT === 0)) {
         // Chain Lightning — T2 (+2 jumps, +25% range), T3 (2 parallel forks), T4 (final target Lightning Burst 130px 75%), T5 (+4 jumps & 35% per-hit burst)!
         const baseJumps = spell.id === "spark" ? (skillT * 2 + (skillT >= 5 ? 4 : skillT >= 2 ? 2 : 0)) : 0;
         const jumps = Math.min(18, 2 + baseJumps + chainAdd + multiAdd);
         const jumpRange = (spell.id === "spark" && skillT >= 2) ? 475 : 380;
         const forks = (spell.id === "spark" && skillT >= 3) ? 2 : 1;
         const chainDmg = Math.round(rawDmg * pierceMul);
+        const forkTargets = [];
         for (let f = 0; f < forks; f++) {
           const hitSet = new Set();
           let curr = mainTarget;
@@ -5103,6 +5897,17 @@
             const hitDmg = Math.round(chainDmg * Math.pow(0.92, j));
             if (curr.isTotem) this.damageTotem(curr, hitDmg);
             else this.damageEnemy(curr, hitDmg, opts, st);
+            if (forkCfg && forkTargets.length < 2 && !curr.isTotem) {
+              forkTargets.push({ x: curr.x, y: cy, ang: Math.atan2(cy - py, curr.x - px), id: curr.id });
+            }
+            if (j === 0 && spell.id === "poison_orb" && !curr.isTotem) {
+              this.poisonClouds.push({ x: curr.x, y: curr.y, element: "poison", radius: 85 * st.aoeMult, dps: Math.max(8, Math.round(hitDmg * 0.42)), life: 3.0, maxLife: 3.0, tick: 0 });
+            } else if (j === 0 && spell.id === "fireball" && !curr.isTotem) {
+              this.spawnVfxSprite("fire_wave", curr.x, cy, { radius: 88, life: 0.45 });
+              for (const o of [...this.enemies]) {
+                if (o.id !== curr.id && dist(curr.x, curr.y, o.x, o.y) <= 85) this.damageEnemy(o, Math.round(hitDmg * 0.52), { ...opts, allowCrit: false }, st);
+              }
+            }
             // T5 Władca Gromów: 35% chance on every hit for mini Lightning Burst!
             if (spell.id === "spark" && skillT >= 5 && !curr.isTotem && this.rng() < 0.35) {
               this.spawnVfxSprite("lightning_burst", curr.x, cy, { radius: 115, life: 0.45 });
@@ -5134,8 +5939,19 @@
             }
           }
         }
+        if (forkCfg) {
+          for (const ft of forkTargets) {
+            this._spawnForkSplinters(ft.x, ft.y, ft.ang, forkCfg, opts, st, ft.id);
+          }
+        }
+        if (vortexCfg) {
+          this.spawnGravityVortex(mainTarget.x, mainTarget.y, vortexCfg, opts, st);
+        }
+        if (cursedCfg) {
+          this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
+        }
       } else {
-        // Projectile spells: Kula Ognia (T2..T5), Kula Trucizny (T2..T5), or any spell with del_single / del_multi / del_pierce!
+        // Projectile spells: Kula Ognia (T2..T5), Kula Trucizny (T2..T5), or any spell with del_single / del_multi / del_pierce / del_fork / del_vortex!
         let tierExtra = 0;
         if (spell.id === "fireball" || spell.id === "poison_orb") {
           tierExtra = skillT >= 5 ? 2 : skillT >= 3 ? 1 : 0;
@@ -5146,6 +5962,15 @@
         const fbRadMul = (spell.id === "fireball") ? (skillT >= 5 ? 1.50 : skillT >= 2 ? 1.25 : 1.0) : 1.0;
         const poolRadMul = (spell.id === "poison_orb") ? (skillT >= 5 ? 1.45 : skillT >= 2 ? 1.25 : 1.0) : 1.0;
         const poolDur = (spell.id === "poison_orb" && skillT >= 2) ? 5.0 : 3.4;
+        const defaultAoe = spell.element === "fire"
+          ? 105 * fbRadMul
+          : spell.id === "poison_orb"
+            ? 110 * poolRadMul
+            : spell.id === "splash"
+              ? 92
+              : spell.id === "spark"
+                ? 76
+                : 58;
         for (let i = 0; i < count; i++) {
           const spread = count === 1 ? 0 : ((i / (count - 1)) - 0.5) * 0.46;
           this.spawnHeroProjectile(mainTarget, {
@@ -5161,8 +5986,14 @@
             poolDuration: poolDur,
             poolApplySunder: spell.id === "poison_orb" && skillT >= 4,
             fireShrapnel: spell.id === "fireball" && skillT >= 4,
-            aoeRadius: (spell.element === "fire" ? 105 * fbRadMul : spell.id === "poison_orb" ? 110 * poolRadMul : 52) * st.aoeMult * aoeBonus
+            forkConfig: forkCfg,
+            vortexConfig: i === 0 ? vortexCfg : null,
+            cursedConfig: i === 0 ? cursedCfg : null,
+            aoeRadius: defaultAoe * st.aoeMult * aoeBonus
           });
+        }
+        if (cursedCfg) {
+          this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
         }
         // T5 Fireball: Supernowa Piekieł — erupts a 360° Fire Wave around hero!
         if (spell.id === "fireball" && skillT >= 5) {
@@ -5242,6 +6073,19 @@
             this.orbitSlotHitCd.set(slotEnemyKey, this.time);
             if (o.hitCdMap) o.hitCdMap.set(e.id, this.time);
             this.damageEnemy(e, o.dmg, o.opts || {}, st);
+            if (o.isMeteorOrb) {
+              this.spawnVfxSprite("fire_wave", o.x, o.y, { radius: 66, life: 0.36 });
+              for (const nb of [...this.enemies]) {
+                if (nb.id !== e.id && dist(o.x, o.y, nb.x, nb.y) <= 62) {
+                  this.damageEnemy(nb, Math.max(2, Math.round(o.dmg * 0.5)), { ...(o.opts || {}), allowCrit: false }, st);
+                }
+              }
+            }
+            if (o.forkCfg && (!o._lastForkAt || (this.time - o._lastForkAt) >= 0.85)) {
+              o._lastForkAt = this.time;
+              const tangentAng = o.angle + Math.PI * 0.5;
+              this._spawnForkSplinters(o.x, o.y, tangentAng, o.forkCfg, o.opts || {}, st, e.id);
+            }
           }
         }
         for (const tm of [...this.totems]) {
@@ -5286,9 +6130,35 @@
               life: 2.6, maxLife: 2.6, tick: 0
             });
           }
-          // Synergy: del_chain on meteor_rain arcs magma-lightning bolts from each crater!
-          if ((m.chainJumps || 0) > 0) {
+          // Synergy: del_chain on meteor_rain bounces secondary mini-meteor + arcs magma-lightning bolts!
+          if ((m.chainJumps || 0) > 0 && !m.isMiniBounce) {
+            const bounceTarget = this.enemies.find((e) => e.hp > 0 && dist(m.x, m.y, e.x, e.y) <= 340);
+            if (bounceTarget) {
+              this.skyMeteors.push({
+                x: bounceTarget.x,
+                y: bounceTarget.y,
+                delay: 0.22,
+                maxDelay: 0.22,
+                radius: Math.max(70, Math.round(m.radius * 0.72)),
+                dmg: Math.max(2, Math.round(m.dmg * 0.62)),
+                leaveFireCrater: false,
+                isApocalypse: false,
+                isMiniBounce: true,
+                chainJumps: 0,
+                color: "#fb923c",
+                opts: m.opts
+              });
+            }
             this._castBonusChainBolts(m.x, m.y - 18, m.chainJumps, Math.max(2, Math.round(m.dmg * 0.48)), m.color || "#fb923c", m.opts || {}, st, null);
+          }
+          // Synergy: del_fork erupts ±32° lava boulders outward from meteor crater!
+          if (m.forkCfg && !m.isMiniBounce) {
+            const outAng = Math.atan2(m.y - this.hero.y, m.x - this.hero.x);
+            this._spawnForkSplinters(m.x, m.y - 14, outAng, m.forkCfg, m.opts || {}, st, null);
+          }
+          // Synergy: del_vortex opens a Gravity Singularity sucking mobs into the crater!
+          if (m.vortexCfg) {
+            this.spawnGravityVortex(m.x, m.y, m.vortexCfg, m.opts || {}, st);
           }
         }
       }
@@ -5301,11 +6171,165 @@
       }
     }
 
+    _spawnForkSplinters(originX, originY, baseAngle, forkCfg, opts, st, excludeEnemyId = null) {
+      if (!forkCfg) return;
+      const deg32 = (32 * Math.PI) / 180;
+      const offsets = forkCfg.count >= 3 ? [-deg32, 0, deg32] : [-deg32, deg32];
+      this.particles.push({ kind: "fork_starburst", x: originX, y: originY, radius: 14, maxRadius: 46, color: forkCfg.color || opts.spellColor || "#38bdf8", life: 0.30, maxLife: 0.30 });
+      for (const off of offsets) {
+        const proj = this.spawnHeroProjectile(null, {
+          ...opts,
+          startX: originX,
+          startY: originY,
+          angle: baseAngle + off,
+          speed: 690,
+          dmg: forkCfg.splinterDmg,
+          color: forkCfg.color || opts.spellColor || "#38bdf8",
+          radius: 10,
+          pierce: false,
+          bounces: forkCfg.ricochet || 0,
+          isForkSplinter: true,
+          aoeRadius: 42,
+          life: 0.72
+        });
+        if (proj && excludeEnemyId !== null && excludeEnemyId !== undefined) {
+          proj.hitIds.add(excludeEnemyId);
+        }
+      }
+    }
+
+    spawnGravityVortex(x, y, vortexCfg, opts, st) {
+      if (!vortexCfg) return;
+      if (!Array.isArray(this.gravityVortexes)) this.gravityVortexes = [];
+      while (this.gravityVortexes.length >= 8) this.gravityVortexes.shift();
+      const vx = clamp(x, ARENA_BOX.minX + 32, ARENA_BOX.maxX - 32);
+      const vy = clamp(y, ARENA_BOX.minY + 24, ARENA_BOX.maxY - 24);
+      const dur = vortexCfg.duration || 1.8;
+      this.gravityVortexes.push({
+        id: this.nextId++,
+        x: vx,
+        y: vy,
+        radius: vortexCfg.radius || 160,
+        pulseDmg: vortexCfg.pulseDmg || 10,
+        color: vortexCfg.color || "#818cf8",
+        life: dur,
+        maxLife: dur,
+        elapsed: 0,
+        pulsesDone: 0,
+        opts: opts || {}
+      });
+      this.spawnBurst(vx, vy - 12, "#a78bfa", 10);
+    }
+
+    spawnCursedZone(x, y, radius, duration, amp, color = "#c084fc") {
+      if (!Array.isArray(this.cursedZones)) this.cursedZones = [];
+      const cx = clamp(x, ARENA_BOX.minX + 24, ARENA_BOX.maxX - 24);
+      const cy = clamp(y, ARENA_BOX.minY + 20, ARENA_BOX.maxY - 20);
+      const existing = this.cursedZones.find((z) => dist(z.x, z.y, cx, cy) <= 70);
+      if (existing) {
+        existing.life = Math.max(existing.life, duration);
+        existing.maxLife = Math.max(existing.maxLife, duration);
+        existing.amp = Math.max(existing.amp, amp);
+        existing.radius = Math.max(existing.radius, radius);
+        return;
+      }
+      while (this.cursedZones.length >= 6) this.cursedZones.shift();
+      this.cursedZones.push({
+        id: this.nextId++,
+        x: cx,
+        y: cy,
+        radius: radius || 145,
+        amp: amp || 0.18,
+        life: duration || 3.2,
+        maxLife: duration || 3.2,
+        color
+      });
+    }
+
+    updatePendingSpellEchoes(dt, st) {
+      if (!Array.isArray(this.pendingSpellEchoes) || this.pendingSpellEchoes.length === 0) return;
+      for (let i = this.pendingSpellEchoes.length - 1; i >= 0; i--) {
+        const eq = this.pendingSpellEchoes[i];
+        eq.delay -= dt;
+        if (eq.delay <= 0) {
+          this.pendingSpellEchoes.splice(i, 1);
+          const slot = (Number.isInteger(eq.slotIdx) && this.spellSlots[eq.slotIdx]) || eq.slotRef;
+          if (!slot || !slot.unlocked || slot.spellId !== eq.spellId) continue;
+          const target = (eq.targetId && this.enemies.find((e) => e.id === eq.targetId && e.hp > 0)) || this.pickTarget();
+          if (eq.spellId !== "heal" && !target && this.enemies.length === 0 && this.totems.length === 0) continue;
+          this.tryCastSpellSlot(slot, st, target, {
+            isEcho: true,
+            isEchoRune: true,
+            forceFreeCast: true,
+            echoDmgMul: eq.echoMult
+          });
+        }
+      }
+    }
+
+    updateGravityVortexes(dt, st) {
+      if (!Array.isArray(this.gravityVortexes) || this.gravityVortexes.length === 0) return;
+      for (let i = this.gravityVortexes.length - 1; i >= 0; i--) {
+        const v = this.gravityVortexes[i];
+        v.elapsed += dt;
+        v.life -= dt;
+        const pullRad = v.radius * 1.15;
+        for (const e of this.enemies) {
+          if (!e || e.hp <= 0) continue;
+          const dx = v.x - e.x;
+          const dy = v.y - e.y;
+          const d = Math.hypot(dx, dy);
+          if (d <= pullRad) {
+            e.vortexSlowTimer = Math.max(e.vortexSlowTimer || 0, 0.35);
+            if (!e.isDummy && d > 18) {
+              const pullSpd = e.rarity === "boss" ? 42 : 165;
+              const stepPull = Math.min(d - 14, pullSpd * dt);
+              const inv = 1 / d;
+              const nx = clamp(e.x + dx * inv * stepPull, ARENA_BOX.minX + 12, ARENA_BOX.maxX - 12);
+              const ny = clamp(e.y + dy * inv * stepPull, ARENA_BOX.minY + 12, ARENA_BOX.maxY - 12);
+              const safe = this.resolveObstacleCollision(nx, ny, clamp((e.size || 100) * 0.22, 18, 36));
+              e.x = clamp(safe.x, ARENA_BOX.minX, ARENA_BOX.maxX);
+              e.y = clamp(safe.y, ARENA_BOX.minY, ARENA_BOX.maxY);
+            }
+          }
+        }
+        const pulseInterval = v.maxLife / 3.2;
+        if (v.pulsesDone < 3 && v.elapsed >= (v.pulsesDone + 1) * pulseInterval) {
+          v.pulsesDone++;
+          this.particles.push({ kind: "ring", x: v.x, y: v.y - 10, radius: 18, maxRadius: v.radius, color: "#a78bfa", life: 0.32, maxLife: 0.32 });
+          this.spawnBurst(v.x, v.y - 12, "#818cf8", 8);
+          for (const e of [...this.enemies]) {
+            if (dist(v.x, v.y, e.x, e.y) <= v.radius) {
+              this.damageEnemy(e, v.pulseDmg, { ...(v.opts || {}), source: "spell", isVortexPulse: true }, st);
+            }
+          }
+          this.damageTotemsInArea(v.x, v.y, v.radius, v.pulseDmg);
+        }
+        if (v.life <= 0) this.gravityVortexes.splice(i, 1);
+      }
+    }
+
+    updateCursedZones(dt, st) {
+      if (!Array.isArray(this.cursedZones) || this.cursedZones.length === 0) return;
+      for (let i = this.cursedZones.length - 1; i >= 0; i--) {
+        const z = this.cursedZones[i];
+        z.life -= dt;
+        for (const e of this.enemies) {
+          if (!e || e.hp <= 0) continue;
+          if (dist(z.x, z.y, e.x, e.y) <= z.radius) {
+            e.cursedGroundTimer = Math.max(e.cursedGroundTimer || 0, 0.35);
+            e.cursedGroundAmp = Math.max(e.cursedGroundAmp || 0, z.amp);
+          }
+        }
+        if (z.life <= 0) this.cursedZones.splice(i, 1);
+      }
+    }
+
     spawnHeroProjectile(target, cfg) {
       const sx = Number.isFinite(cfg.startX) ? cfg.startX : (this.hero.x + this.hero.facing * 26);
       const sy = Number.isFinite(cfg.startY) ? cfg.startY : (this.hero.y - 46);
       const ang = Number.isFinite(cfg.angle) ? cfg.angle : Math.atan2((target.y - 36) - sy, target.x - sx);
-      this.projectiles.push({
+      const proj = {
         from: "hero",
         x: sx, y: sy,
         vx: Math.cos(ang) * (cfg.speed || 480),
@@ -5329,20 +6353,26 @@
         poolApplySunder: Boolean(cfg.poolApplySunder),
         fireShrapnel: Boolean(cfg.fireShrapnel),
         isShrapnel: Boolean(cfg.isShrapnel),
+        forkConfig: cfg.forkConfig || null,
+        isForkSplinter: Boolean(cfg.isForkSplinter),
+        vortexConfig: cfg.vortexConfig || null,
+        cursedConfig: cfg.cursedConfig || null,
         boneSpikeOnHit: Boolean(cfg.boneSpikeOnHit),
         sprite: cfg.sprite || null,
         hitIds: new Set(),
         aoeRadius: cfg.aoeRadius || 0,
         life: cfg.life || 2.8,
         opts: cfg
-      });
+      };
+      this.projectiles.push(proj);
+      return proj;
     }
 
     // =========================================================================
     // v0.5.0 2-3 MINUTE DENSE WAVE DIRECTOR + RUNIC SPAWN RIFTS + 6 PHYSICAL EVENTS
     // =========================================================================
     updateWaveDirector(dt) {
-      if (this.bossDefeated || this.breach) return;
+      if (this.bossDefeated || this.waveDone || this.breach) return;
 
       const plan = WAVE_PLAN[this.waveIdx];
       if (!plan) return;
@@ -5447,7 +6477,7 @@
         const bossHpModMul = totals.bossHpModMul || 1.0;
         hp = 2700 * hpScale * totals.mobHp * gemSealMul * bossHpModMul;
         dmg = 29 * dmgScale * totals.mobDmg;
-        speed = 96 * (1 + Math.min(0.24, d * 0.005)) * totals.mobSpeed;
+        speed = 122 * (1 + Math.min(0.24, d * 0.005)) * totals.mobSpeed;
         armor = Math.min(0.45, 0.16 + (totals.mobArmorAdd || 0) * 0.5);
         size = 264;
         xp = Math.round(520 * xpScale);
@@ -5462,15 +6492,22 @@
       const sx = x !== null ? x : (WORLD_W + 40 + this.rng() * 120);
       const sy = y !== null ? clamp(y, ARENA_BOX.minY, ARENA_BOX.maxY) : (ARENA_BOX.minY + this.rng() * (ARENA_BOX.maxY - ARENA_BOX.minY));
       const alreadyInside = sx >= ARENA_BOX.minX && sx <= ARENA_BOX.maxX;
-      const beh = arch.behavior || null;
+      const isBossRarity = rarity === "boss";
+      const beh = isBossRarity ? null : (arch.behavior || null);
       const customHp = extra.hp ? Math.round(extra.hp) : s.hp;
-      const resolvedRole = extra.role || arch.role;
+      const resolvedRole = isBossRarity ? "boss" : (extra.role || arch.role);
+      const enemySize = extra.size || s.size;
+      const enemySpeed = extra.speed || s.speed;
+      const enemyRadius = clamp(Math.round((enemySize || 110) * 0.30), 26, 62);
+      const enemyMass = isBossRarity ? 6 : (resolvedRole === "commander" || rarity === "rare" || resolvedRole === "bruiser") ? 2.5 : 1.0;
+      const isPressureFlanker = !isBossRarity && (["swarmer", "assassin", "charger", "roller", "volatile_bomber"].includes(resolvedRole) || arch.tacticalRole === "pressure");
+      const isPouncer = !isBossRarity && (resolvedRole === "assassin" || resolvedRole === "swarmer" || resolvedRole === "volatile_bomber" || (resolvedRole === "melee" && enemySpeed >= 120));
       const enemy = {
         id: this.nextId++,
         key: arch.key,
         name: extra.name || arch.name,
         role: resolvedRole,
-        tacticalRole: extra.tacticalRole || arch.tacticalRole || resolvedRole,
+        tacticalRole: isBossRarity ? "boss" : (extra.tacticalRole || arch.tacticalRole || resolvedRole),
         rarity,
         mLvl: extra.mLvl || s.mLvl || this.getMapMonsterLevel(this.tier, this.difficulty),
         isExpansion: Boolean(EXPANSION_ENEMIES[arch.key]),
@@ -5478,6 +6515,12 @@
         behavior: beh,
         x: sx, y: sy, vx: 0,
         lastX: sx, lastY: sy,
+        radius: enemyRadius,
+        mass: enemyMass,
+        slotX: sx,
+        slotY: sy,
+        slotRing: "inner",
+        isPincerInterceptor: isPressureFlanker && this.rng() < 0.60,
         flankSign: this.rng() < 0.5 ? -1 : 1,
         flankAngle: 0.34 + this.rng() * 0.44,
         flankShiftTimer: 2.2 + this.rng() * 2.6,
@@ -5485,23 +6528,32 @@
         facing: sx < this.hero.x ? 1 : -1,
         hp: customHp, maxHp: customHp,
         es: s.es, maxEs: s.maxEs, esRegenDelay: 0,
-        dmg: extra.dmg || s.dmg, speed: extra.speed || s.speed,
+        dmg: extra.dmg || s.dmg, speed: enemySpeed,
         range: extra.range || arch.range,
         atkCd: extra.atkCd || arch.atkCd,
         atkTimer: 0.6 + this.rng() * 0.8,
         armor: extra.armor !== undefined ? extra.armor : s.armor,
-        size: extra.size || s.size, xp: s.xp,
+        size: enemySize, xp: s.xp,
         mods: s.mods,
         projColor: (beh && beh.projColor) || arch.projColor || null,
         projSpeed: (beh && beh.projSpeed) || arch.projSpeed || 260,
         projSprite: (beh && beh.projectileSprite) ? "img/projectiles/arrow01.png" : null,
-        statusOnHit: arch.statusOnHit || (s.mods.find((m) => m.statusOnHit)?.statusOnHit) || null,
-        allyHasteAura: Boolean(arch.allyHasteAura || s.mods.some((m) => m.id === "haste_aura")),
-        hasTelegraph: Boolean(arch.hasTelegraph || rarity === "boss"),
-        telegraphTimer: rarity === "boss" ? 3.8 : 5.2,
-        bossSigTimer: rarity === "boss" ? 5.6 : 0,
+        statusOnHit: isBossRarity ? (extra.statusOnHit || null) : (arch.statusOnHit || (s.mods.find((m) => m.statusOnHit)?.statusOnHit) || null),
+        allyHasteAura: isBossRarity ? false : Boolean(arch.allyHasteAura || s.mods.some((m) => m.id === "haste_aura")),
+        hasTelegraph: isBossRarity ? false : Boolean(arch.hasTelegraph),
+        telegraphTimer: isBossRarity ? 0 : 5.2,
+        bossSigTimer: isBossRarity ? 3.0 : 0,
         bossSigIndex: 0,
         summonTimer: 6.0,
+        // Anti-kite pounce for assassins / swarmers / fast melee
+        pounceCd: isPouncer ? (1.8 + this.rng() * 1.8) : 0,
+        pounceWindup: 0,
+        pounceTimer: 0,
+        pounceDirX: 0,
+        pounceDirY: 0,
+        pounceTargetX: sx,
+        pounceTargetY: sy,
+        pounceHitHero: false,
         // Expansion tactical role timers (charger / volatile_bomber / totem_summoner / heavy_ranged / roller / cage_architect / commander)
         chargeCd: beh && resolvedRole === "charger" ? (1.8 + this.rng() * 1.6) : 0,
         chargeTelegraph: 0,
@@ -5537,7 +6589,7 @@
         aimMax: (beh && beh.aimSec) || 0.75,
         aimTargetX: sx,
         aimTargetY: sy,
-        anim: "idle", animTimer: this.rng(), hitFlash: 0,
+        anim: "idle", animTimer: this.rng(), animLockTimer: 0, walkPhase: 0, hitFlash: 0,
         burnTimer: 0, burnDps: 0,
         poisonStacks: 0, poisonTimer: 0, poisonDpsPerStack: 0,
         bleedStacks: 0, bleedTimer: 0, bleedDps: 0,
@@ -5675,6 +6727,7 @@
 
     spawnMapBoss() {
       this.bossSpawned = true;
+      this.bossActive = true;
       const biome = this.getBiome();
       const b = biome.boss;
       const rawBx = clamp(this.hero.x + (this.hero.x > WORLD_W * 0.5 ? -460 : 460), ARENA_BOX.minX + 180, ARENA_BOX.maxX - 180);
@@ -5683,8 +6736,29 @@
       const bx = safeBoss.x;
       const bossSummonKey = b.summons || biome.mobs[0];
       const boss = this.spawnEnemy(bossSummonKey, "boss", bx, safeBoss.y, {
-        name: b.name, range: 195, atkCd: 2.0, size: 255, bossData: b
+        name: b.name,
+        role: "boss",
+        tacticalRole: "boss",
+        speed: b.baseSpeed || 115,
+        range: b.baseRange || 160,
+        atkCd: 1.85,
+        size: 248,
+        bossData: b
       });
+      boss.role = "boss";
+      boss.tacticalRole = "boss";
+      boss.behavior = null;
+      boss.speed = b.baseSpeed || 115;
+      boss.range = b.baseRange || 160;
+      boss.atkCd = 1.85;
+      boss.size = 248;
+      boss.anim = "idle";
+      boss.animTimer = 0;
+      boss.animLockTimer = 0;
+      boss.bossSigTimer = 3.0;
+      boss.bossSigIndex = 0;
+      boss.hasTelegraph = false;
+      boss.walkPhase = 0;
       const bp = this.getBannerPos();
       this.addFloatingText(bp.x, bp.y, `☠️ BOSS MAPY: ${b.name.toUpperCase()}!`, b.color, 38, 2.8);
       this.triggerShake(0.4, 8);
@@ -5955,9 +7029,10 @@
             this.spawnBurst(h.x, h.y - 16, "#d8b4fe", 14);
             const handMLvl = this.getMapMonsterLevel(this.tier, this.difficulty);
             this.spawnGoldDrop(h.x, h.y, Math.round(16 * (1 + (handMLvl - 1) * 0.12)));
-            const forgeAmt = 1 + (this.rng() < 0.45 ? 1 : 0);
-            if (this.rng() < 0.5) this.spawnEmberDrop(h.x - 16, h.y - 8, forgeAmt);
-            else this.spawnEssenceDrop(h.x + 16, h.y - 8, forgeAmt);
+            if (this.rng() < 0.72) {
+              if (this.rng() < 0.5) this.spawnEmberDrop(h.x - 16, h.y - 8, 1);
+              else this.spawnEssenceDrop(h.x + 16, h.y - 8, 1);
+            }
             if (this.rng() < 0.16) this.spawnItemDrop(h.x, h.y, true, false, 3, null, false, true);
             this.addFloatingText(h.x, h.y - 58, "🖐️ DŁOŃ WYŁOMU (+3s + KUŹNIA)!", "#d8b4fe", 20, 1.4);
           }
@@ -6022,8 +7097,8 @@
       let itemCount = 1;
       let extraRarityBonus = 3;
       let gemChance = 0.12;
-      let baseEmbers = 3;
-      let baseEssence = 3;
+      let baseEmbers = 1.5;
+      let baseEssence = 1.5;
 
       if (score >= 55) {
         rankId = "abyss";
@@ -6032,8 +7107,8 @@
         itemCount = 3;
         extraRarityBonus = 14;
         gemChance = 0.55;
-        baseEmbers = 11;
-        baseEssence = 10;
+        baseEmbers = 5.5;
+        baseEssence = 5;
       } else if (score >= 34) {
         rankId = "gold";
         rankLabel = "Złoty Wyłom";
@@ -6041,8 +7116,8 @@
         itemCount = 2;
         extraRarityBonus = 9;
         gemChance = 0.38;
-        baseEmbers = 7;
-        baseEssence = 7;
+        baseEmbers = 3.5;
+        baseEssence = 3.5;
       } else if (score >= 18) {
         rankId = "silver";
         rankLabel = "Srebrny Wyłom";
@@ -6050,16 +7125,16 @@
         itemCount = 2;
         extraRarityBonus = 5;
         gemChance = 0.24;
-        baseEmbers = 5;
-        baseEssence = 4;
+        baseEmbers = 2.5;
+        baseEssence = 2;
       }
 
       const goldMult = 1 + Math.min(0.85, ((totals.lootBonus || 0) + (totals.goldBonus || 0)) / 100 * 0.55);
       const totalGold = Math.round((42 + kills * 2.8 + handsCollected * 14) * juiceMul * (1 + (breachMLvl - 1) * 0.085) * goldMult);
       const emberBonusMul = totals.emberBonusMul || 1.0;
       const essenceBonusMul = totals.essenceBonusMul || 1.0;
-      const embers = Math.max(2, Math.round(baseEmbers * (1 + (this.tier - 1) * 0.06) * Math.min(2.2, juiceMul * 0.78) * emberBonusMul));
-      const essence = Math.max(2, Math.round(baseEssence * (1 + (this.tier - 1) * 0.06) * Math.min(2.2, juiceMul * 0.78) * essenceBonusMul));
+      const embers = Math.max(1, Math.round(baseEmbers * (1 + (this.tier - 1) * 0.06) * Math.min(2.2, juiceMul * 0.78) * emberBonusMul));
+      const essence = Math.max(1, Math.round(baseEssence * (1 + (this.tier - 1) * 0.06) * Math.min(2.2, juiceMul * 0.78) * essenceBonusMul));
       const finalGemChance = Math.min(0.85, gemChance * (totals.gemBonus || 1) * getGemDropMLvlMul(breachMLvl));
 
       return {
@@ -6124,9 +7199,9 @@
         if (this.rng() < gemRoll * (totals.gemBonus || 1) * evGemMLvlMul) {
           drops.push({ kind: "rune", forceCategory: null });
         }
-        // v0.8.0 Forge Currencies on every Physical Event!
-        const evEmbers = Math.max(2, Math.round((3 + this.tier * 0.35) * mult * (totals.emberBonusMul || 1)));
-        const evEssence = Math.max(2, Math.round((2.5 + this.tier * 0.30) * mult * (totals.essenceBonusMul || 1)));
+        // v0.8.0 Forge Currencies on every Physical Event (rebalanced ~50% in Kuźnia QoL)!
+        const evEmbers = Math.max(1, Math.round((1.2 + this.tier * 0.17) * mult * (totals.emberBonusMul || 1)));
+        const evEssence = Math.max(1, Math.round((1.0 + this.tier * 0.15) * mult * (totals.essenceBonusMul || 1)));
         drops.push({ kind: "ember", amount: evEmbers });
         drops.push({ kind: "essence", amount: evEssence });
       }
@@ -6254,17 +7329,20 @@
       }
     }
 
-    // Active Tactical Controls
+    // Active Tactical Controls (v0.9.0 Partia 2: Tactical Parry + Rebalanced Flasks!)
     triggerGuard() {
       if (this.state !== "running" && this.state !== "altar") return false;
       if (this.hero.guardCd > 0) return false;
       const st = this.getHeroStats();
-      this.hero.guardMaxCd = st.guardMaxCd || 5.6;
+      this.hero.guardMaxCd = st.guardMaxCd || 8.0;
       this.hero.guardCd = this.hero.guardMaxCd;
-      this.hero.guardActive = 0.95;
-      this.hero.counterBuff = 3.2;
-      const swordShieldBonus = (st.weaponClass === "sword" && this.equipment.shield?.offhandSubtype === "shield") ? 0.12 : 0.08;
-      this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(this.hero.maxHp * swordShieldBonus));
+      this.hero.guardWindowDuration = 0.70;
+      this.hero.guardParryWindow = 0.35;
+      this.hero.guardActive = 0.70;
+      this.hero.guardElapsed = 0;
+      this.hero.guardBlockedHit = false;
+      // Whiffed guard grants only tiny 4% Max HP Barrier & light knockback (NO Counter Buff until blocking a hit!)
+      this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(this.hero.maxHp * 0.04));
       // Daggers Class Passive OR shadow_step trait: Shadow Step speed burst on Guard!
       if (st.weaponClass === "daggers" || this.hasTrait("shadow_step")) {
         this.hero.shadowStepBuff = 2.5;
@@ -6274,19 +7352,18 @@
         this.hero.guaranteedCrits = 3;
         this.addHeroFrenzy(2, 4.0);
       }
-      this.setHeroAnim("guard", 0.45);
+      this.setHeroAnim("guard", 0.42);
       this.playSound("block");
-      this.triggerShake(0.18, 5);
+      this.triggerShake(0.14, 4);
 
       const isMagmaShield = this.equipment.shield?.uniqueId === "magma_colossus_aegis";
       const whirlwindGuard = this.hasBreakthrough("sword_whirlwind_guard");
-      const guardRad = whirlwindGuard ? 245 : 235;
-      this.particles.push({ kind: "ring", x: this.hero.x, y: this.hero.y - 25, radius: 24, maxRadius: guardRad, color: whirlwindGuard ? "#fb923c" : isMagmaShield ? "#fb923c" : "#facc15", life: 0.35, maxLife: 0.35 });
-      const dmg = Math.round(st.attackDmg * (whirlwindGuard ? 1.60 : 0.9));
+      const guardRad = whirlwindGuard ? 210 : 175;
+      this.particles.push({ kind: "ring", x: this.hero.x, y: this.hero.y - 25, radius: 22, maxRadius: guardRad, color: whirlwindGuard ? "#fb923c" : isMagmaShield ? "#fb923c" : "#facc15", life: 0.32, maxLife: 0.32 });
+      const dmg = Math.round(st.attackDmg * (whirlwindGuard ? 1.45 : 0.75));
       for (const e of [...this.enemies]) {
         if (dist(this.hero.x, this.hero.y, e.x, e.y) <= guardRad) {
-          e.vx += (e.x >= this.hero.x ? 1 : -1) * 280;
-          if (e.rarity !== "boss") e.stunTimer = Math.max(e.stunTimer, 1.25);
+          e.vx += (e.x >= this.hero.x ? 1 : -1) * 120;
           this.damageEnemy(e, dmg, { element: isMagmaShield ? "fire" : "physical", source: "guard", applyBurn: isMagmaShield, applyBleed: whirlwindGuard }, st);
         }
       }
@@ -6311,37 +7388,44 @@
       this.damageCageSegmentsInArea(this.hero.x, this.hero.y, guardRad + 60, 99, st);
       this._checkMeleeBarrels(this.hero.x, this.hero.y, guardRad, st);
       this.fireTrigger("trig_guard", st, this.pickTarget());
-      this.addFloatingText(this.hero.x, this.hero.y - 115, whirlwindGuard ? "⚔️ WIRUJĄCY BASTION (360°)!" : "🛡️ TARCZA + KONTRATAK (+35% DMG)!", "#facc15", 20, 1.4);
+      this.addFloatingText(this.hero.x, this.hero.y - 115, whirlwindGuard ? "⚔️ WIRUJĄCA PARADA (360°)!" : "🛡️ PARADA GOTOWA!", "#facc15", 19, 0.9);
       return true;
     }
 
     useLifeFlask() {
+      if ((this.hero.lifeFlaskCd || 0) > 0) return false;
       if (this.hero.lifeFlask < 50) {
         this.addFloatingText(this.hero.x, this.hero.y - 105, "Zabij więcej wrogów, aby naładować miksturę!", "#94a3b8", 16, 1.2);
         return false;
       }
       this.hero.lifeFlask = Math.max(0, this.hero.lifeFlask - 50);
-      const heal = Math.round(this.hero.maxHp * 0.60);
-      this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + heal);
-      this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(this.hero.maxHp * 0.08));
+      this.hero.lifeFlaskCd = 1.5;
+      const maxHp = this.hero.maxHp || 130;
+      const instantHeal = Math.round(maxHp * 0.30);
+      this.hero.hp = Math.min(maxHp, this.hero.hp + instantHeal);
+      this.hero.lifeFlaskHotTimer = 2.0;
+      this.hero.lifeFlaskHotRate = (maxHp * 0.20) / 2.0;
       this.hero.burnTimer = 0;
       this.hero.poisonTimer = 0;
       this.hero.bleedTimer = 0;
       this.setHeroAnim("potion", 0.42);
       this.playSound("potion");
-      this.addFloatingText(this.hero.x, this.hero.y - 110, `🧪 +${heal} ŻYCIA!`, "#4ade80", 22, 1.3);
+      this.addFloatingText(this.hero.x, this.hero.y - 110, `🧪 +${instantHeal} ŻYCIA (+20% HoT)!`, "#4ade80", 21, 1.3);
       this.spawnBurst(this.hero.x, this.hero.y - 38, "#4ade80", 14);
       return true;
     }
 
     useSpeedFlask() {
+      if ((this.hero.speedFlaskCd || 0) > 0) return false;
       if (this.hero.speedFlask < 50) return false;
       this.hero.speedFlask = Math.max(0, this.hero.speedFlask - 50);
-      this.hero.speedBuff = 6.0;
+      this.hero.speedBuff = 3.5;
+      this.hero.speedBurstTimer = 0.5;
+      this.hero.speedFlaskCd = 6.5;
       if (this.hasTrait("shadow_step")) this.hero.shadowStepBuff = 2.5;
       this.setHeroAnim("dash", 0.36);
       this.playSound("potion");
-      this.addFloatingText(this.hero.x, this.hero.y - 110, "⚡ PRZYSPIESZENIE (+45% RUCH I ATAK)!", "#38bdf8", 20, 1.5);
+      this.addFloatingText(this.hero.x, this.hero.y - 110, "⚡ PRZYSPIESZENIE (+38% RUCH / +35% ATAK)!", "#38bdf8", 19, 1.3);
       this.spawnBurst(this.hero.x, this.hero.y - 35, "#38bdf8", 14);
       // v0.5.5 Item Power: Krwawa Fala Pędu (blood_nova_dash)
       if (this.hasItemPower("blood_nova_dash")) {
@@ -6372,6 +7456,10 @@
           this.lootDrops.splice(i, 1);
           return { type: "loot" };
         }
+      }
+      if (this.exitPortal && (dist(cx, cy, this.exitPortal.x, this.exitPortal.y - 42) <= 84 || dist(cx, cy, this.exitPortal.x, this.exitPortal.y) <= 84)) {
+        this.triggerExitPortalPrompt();
+        return { type: "exit_portal" };
       }
       let best = null, bestD = 85;
       for (const e of this.enemies) {
@@ -6740,6 +7828,7 @@
       let chainAdd = 0;
       let delOrbitMaxT = 0;
       let novaBonus = 0;
+      let hasSingleDel = false;
       let hasNova = false;
       let hasPierce = false;
       let pierceTierSum = 0;
@@ -6751,6 +7840,12 @@
       let leechBonus = 0;
       let goldBonus = 0;
       let shieldPct = 0;
+      let echoMult = 0;
+      let hasBloodSacrifice = false;
+      let forkSpec = null;
+      let vortexSpec = null;
+      let execCfg = null;
+      let cursedSpec = null;
       let hasExplicitDelivery = false;
 
       let atkCdrSum = 0;
@@ -6791,8 +7886,18 @@
           case "trig_hit_proc":
             hitProcTier += t;
             break;
+          case "trig_echo":
+            cdBase *= 1.22;
+            echoMult = Math.max(echoMult, (0.60 + t * 0.06) * qMul);
+            break;
+          case "trig_blood_sacrifice":
+            hasBloodSacrifice = true;
+            cdBase *= 0.82;
+            mult *= 1 + (0.28 + t * 0.10) * qMul;
+            break;
           case "del_single":
             mult *= 1 + (0.16 + t * 0.10) * qMul;
+            hasSingleDel = true;
             hasExplicitDelivery = true;
             break;
           case "del_multi":
@@ -6821,6 +7926,33 @@
             if (qMul > 1) mult *= 1 + (qMul - 1) * 0.6;
             hasExplicitDelivery = true;
             break;
+          case "del_fork": {
+            hasExplicitDelivery = true;
+            const fCount = t >= 4 ? 3 : 2;
+            const fRatio = (0.52 + t * 0.08) * qMul;
+            const fBounce = t >= 3 ? 1 : 0;
+            if (!forkSpec) forkSpec = { count: fCount, dmgRatio: fRatio, ricochet: fBounce };
+            else {
+              forkSpec.count = Math.max(forkSpec.count, fCount);
+              forkSpec.dmgRatio = Math.max(forkSpec.dmgRatio, fRatio);
+              forkSpec.ricochet = Math.max(forkSpec.ricochet, fBounce);
+            }
+            break;
+          }
+          case "del_vortex": {
+            hasExplicitDelivery = true;
+            cdBase *= 1.15;
+            const vDur = 1.5 + t * 0.3;
+            const vRad = 152 + t * 8;
+            const vPulse = (0.29 + t * 0.03) * qMul;
+            if (!vortexSpec) vortexSpec = { duration: vDur, radius: vRad, pulseRatio: vPulse };
+            else {
+              vortexSpec.duration = Math.max(vortexSpec.duration, vDur);
+              vortexSpec.radius = Math.max(vortexSpec.radius, vRad);
+              vortexSpec.pulseRatio = Math.max(vortexSpec.pulseRatio, vPulse);
+            }
+            break;
+          }
           case "eff_none":
             mult *= 1 + (0.12 + t * 0.08) * qMul;
             break;
@@ -6850,6 +7982,28 @@
           case "eff_shield":
             shieldPct += (0.03 + t * 0.015) * qMul;
             break;
+          case "eff_executioner": {
+            const exLow = (0.35 + t * 0.12) * qMul;
+            const exMob = Math.min(0.30, (0.10 + t * 0.015) * qMul);
+            const exBoss = Math.min(0.20, (0.06 + t * 0.01) * qMul);
+            if (!execCfg) execCfg = { lowHpBonus: exLow, mobCullPct: exMob, bossCullPct: exBoss };
+            else {
+              execCfg.lowHpBonus = Math.max(execCfg.lowHpBonus, exLow);
+              execCfg.mobCullPct = Math.max(execCfg.mobCullPct, exMob);
+              execCfg.bossCullPct = Math.max(execCfg.bossCullPct, exBoss);
+            }
+            break;
+          }
+          case "eff_cursed_ground": {
+            const cgDur = 2.7 + t * 0.5;
+            const cgAmp = (0.14 + t * 0.04) * qMul;
+            if (!cursedSpec) cursedSpec = { duration: cgDur, radius: 145, amp: cgAmp };
+            else {
+              cursedSpec.duration = Math.max(cursedSpec.duration, cgDur);
+              cursedSpec.amp = Math.max(cursedSpec.amp, cgAmp);
+            }
+            break;
+          }
         }
       }
       if (mult > 2.0) mult = 2.0 + (mult - 2.0) * 0.55;
@@ -6874,42 +8028,100 @@
 
       const movingDmgFactor = moveDmgBonus > 1 ? (1 + (moveDmgBonus - 1) * moveUptime) : 1;
       const staffEchoFactor = s.weaponClass === "staff" ? 1.18 : 1.0; // 25% chance for 72% power free echo!
+      const echoSupportFactor = echoMult > 0 ? (1 + echoMult) : 1.0;
       const critExpected = 1 + clamp(s.critChance || 0.12, 0, 0.95) * ((s.critMult || 1.75) - 1);
 
       const rawBase = Math.max(2, Math.round(s.spellPower * spell.scale * mult * movingDmgFactor));
       const shieldAmt = shieldPct > 0 ? Math.round(s.maxHp * Math.min(0.18, shieldPct)) : 0;
+      const effManaCost = hasBloodSacrifice ? 0 : spell.manaCost;
+      const pierceMul = hasPierce ? (1.10 + Math.min(5, pierceTierSum) * 0.10) : 1.0;
 
       // Healing spell (Tarcza Odnowy)
       if (spell.id === "heal") {
-        const healAmt = Math.round(s.maxHp * (0.14 + tSkill * 0.03 + Math.min(0.12, leechBonus)));
-        const barrierAmt = (tSkill >= 5 ? Math.round(s.maxHp * 0.35) : Math.round(healAmt * (tSkill >= 2 ? 0.55 : 0.42))) + shieldAmt;
+        const singleBoost = hasSingleDel ? 1.15 : 1.0;
+        const healAmt = Math.round(s.maxHp * (0.14 + tSkill * 0.03 + Math.min(0.12, leechBonus)) * singleBoost);
+        const barrierAmt = (tSkill >= 5 ? Math.round(s.maxHp * 0.35) : Math.round(healAmt * (tSkill >= 2 ? 0.55 : 0.42) * singleBoost)) + shieldAmt;
         const cps = 1 / realCdSingle;
-        const aegisDps = tSkill >= 5 ? Math.round(s.spellPower * 1.80 * critExpected * cps) : 0;
+        const cpsAoeH = 1 / realCdAoe;
+        let holySingleDps = tSkill >= 5 ? Math.round(s.spellPower * 1.80 * critExpected * cps) : 0;
+        let holyAoeDps = tSkill >= 5 ? Math.round(s.spellPower * 1.80 * critExpected * cps * 3) : 0;
+        let holyHit = tSkill >= 5 ? Math.round(s.spellPower * 1.80) : 0;
+        const holyTags = [];
+        if (hasExplicitDelivery) {
+          const holyRaw = Math.max(2, Math.round(s.spellPower * 0.72 * mult * movingDmgFactor * pierceMul));
+          let hHitsS = 1;
+          let hHitsA = 1;
+          if (delOrbitMaxT > 0) {
+            const cnt = Math.min(5, (delOrbitMaxT >= 3 ? 4 : 3) + multiAdd);
+            hHitsS = 2.6; hHitsA = cnt * 2.2;
+            holyHit = Math.max(2, Math.round(holyRaw * 0.42));
+            holyTags.push(`${cnt}× Święta Orbita`);
+          } else if (hasNova) {
+            hHitsS = 1.0; hHitsA = 3.2;
+            holyHit = holyRaw;
+            holyTags.push(`Święta Nowa ${190 + novaBonus}px`);
+          } else if (chainAdd > 0) {
+            hHitsS = 1.0; hHitsA = Math.min(6, chainAdd) * 0.9;
+            holyHit = holyRaw;
+            holyTags.push(`Święty Łańcuch ×${chainAdd}`);
+          } else {
+            const cnt = 1 + multiAdd;
+            hHitsS = cnt > 1 ? Math.min(2.2, 1 + (cnt - 1) * 0.3) : 1;
+            hHitsA = hasPierce ? cnt * 3.0 : Math.max(1.8, cnt * 1.6);
+            holyHit = forkSpec ? Math.max(2, Math.round(holyRaw * 0.85)) : holyRaw;
+            holyTags.push(hasPierce ? "Święty Przeszywający Promień" : cnt > 1 ? `${cnt}× Święty Pocisk` : "Święty Cios");
+          }
+          if (forkSpec) {
+            hHitsS += 0.35; hHitsA += forkSpec.count * 0.9;
+            holyTags.push(`+Rozszczepienie ×${forkSpec.count}`);
+          }
+          if (vortexSpec) {
+            hHitsS += 3 * vortexSpec.pulseRatio; hHitsA += 3 * vortexSpec.pulseRatio * 2.5;
+            holyTags.push(`+Wir Grawitacji`);
+          }
+          let hSingle = holyHit * critExpected * hHitsS * cps * echoSupportFactor;
+          let hAoe = holyHit * critExpected * hHitsA * cpsAoeH * echoSupportFactor;
+          if (execCfg) {
+            const below40Mul = 1 / (0.60 + 0.40 / (1 + execCfg.lowHpBonus));
+            hSingle *= below40Mul / Math.max(0.5, 1 - execCfg.bossCullPct);
+            hAoe *= below40Mul / Math.max(0.5, 1 - execCfg.mobCullPct);
+          }
+          if (cursedSpec) {
+            hSingle *= (1 + cursedSpec.amp * 0.92);
+            hAoe *= (1 + cursedSpec.amp * 0.92);
+          }
+          holySingleDps += Math.round(hSingle);
+          holyAoeDps += Math.round(hAoe);
+        }
         return {
           spellId: spell.id,
           spell,
           skillTier: tSkill,
           isSupportUtility: true,
-          rawHit: tSkill >= 5 ? Math.round(s.spellPower * 1.80) : 0,
-          critHit: tSkill >= 5 ? Math.round(s.spellPower * 1.80 * (s.critMult || 1.75)) : 0,
-          avgHit: tSkill >= 5 ? Math.round(s.spellPower * 1.80 * critExpected) : 0,
+          rawHit: holyHit,
+          critHit: Math.round(holyHit * (s.critMult || 1.75)),
+          avgHit: Math.round(holyHit * critExpected),
           healAmt,
           barrierAmt,
-          hps: Math.round(healAmt * cps),
+          hps: Math.round(healAmt * cps * echoSupportFactor),
           baseCd: spell.baseCd || 3.0,
-          effCd,
-          realCdSingle,
-          realCdAoe,
+          effCd: Math.round(effCd * 100) / 100,
+          realCdSingle: Math.round(realCdSingle * 100) / 100,
+          realCdAoe: Math.round(realCdAoe * 100) / 100,
           castsPerSecSingle: cps,
-          castsPerSecAoe: 1 / realCdAoe,
-          manaPerSec: Math.round((spell.manaCost / realCdSingle) * 10) / 10,
-          dpsSingle: aegisDps,
-          dpsAoe: aegisDps * 3,
-          deliverySummary: tSkill >= 5 ? `Leczy +${healAmt} HP + Fala Światła 220px` : `Leczy +${healAmt} HP + ${barrierAmt} Bariery`,
+          castsPerSecAoe: cpsAoeH,
+          manaPerSec: Math.round((effManaCost / realCdSingle) * 10) / 10,
+          dpsSingle: holySingleDps,
+          dpsAoe: holyAoeDps,
+          deliverySummary: holyTags.length > 0
+            ? `Leczy +${healAmt} HP + ${holyTags.join(" ")}`
+            : (tSkill >= 5 ? `Leczy +${healAmt} HP + Fala Światła 220px` : `Leczy +${healAmt} HP + ${barrierAmt} Bariery`),
           statuses: [],
           mechanics: [
             `Leczenie: +${healAmt} HP`,
             `Bariera: +${barrierAmt}`,
+            ...(hasBloodSacrifice ? ["Krwawa Ofiara (0 Many, -18% CD)"] : []),
+            ...(echoMult > 0 ? [`Echo Zaklęcia (+${Math.round(echoMult * 100)}%)`] : []),
             tSkill >= 2 ? "Usuwa Ogień, Truciznę, Mróz i Porażenie" : "Usuwa Podpalenie i Truciznę",
             ...(tSkill >= 3 ? ["T3: Odrzut i ogłuszenie (165px)"] : []),
             ...(tSkill >= 4 ? ["T4: +20% prędkości biegu (2.5s)"] : []),
@@ -6923,7 +8135,6 @@
       }
 
       // Compute exact per-hit damage & hit multiplicity matching tryCastSpellSlot() (including T2-T5 evolutions!)
-      const pierceMul = hasPierce ? (1.10 + Math.min(5, pierceTierSum) * 0.10) : 1.0;
       let perHitRaw = rawBase;
       let hitsSingle = 1;
       let hitsAoe = 1;
@@ -6953,6 +8164,11 @@
           hitsAoe += 2.2;
           extraTags.push(`+Nowa 360°`);
         }
+        if (hasPierce && isOrbitBlades) {
+          hitsSingle += 0.72;
+          hitsAoe += 2.2;
+          extraTags.push(`+Fala Przebijająca`);
+        }
         if (chainAdd > 0) {
           hitsSingle += 0.65;
           hitsAoe += Math.min(5, chainAdd) * 0.65;
@@ -6961,15 +8177,22 @@
         deliverySummary = `${count}× orbita (${rad}px, ${dur.toFixed(1)}s, ICD ${hitIcd.toFixed(2)}s)${extraTags.length ? " " + extraTags.join(" ") : ""}`;
       } else if (spell.id === "meteor_rain") {
         const tierExtraMeteors = (tSkill >= 2 ? 2 : 0) + (tSkill >= 4 ? 1 : 0);
-        const count = Math.min(11, 2 + tSkill + tierExtraMeteors + multiAdd);
+        const count = hasPierce
+          ? Math.min(6, 3 + (pierceTierSum >= 3 ? 1 : 0) + Math.min(2, multiAdd))
+          : hasNova
+            ? Math.min(9, 5 + (tSkill >= 3 ? 1 : 0) + multiAdd)
+            : Math.min(11, 2 + tSkill + tierExtraMeteors + multiAdd);
         const impactRad = Math.round((130 + (hasNova ? 48 + novaBonus * 0.5 : 0)) * (tSkill >= 2 ? 1.18 : 1.0) * (s.aoeMult || 1) * aoeBonus);
         perHitRaw = Math.round(rawBase * 0.85 * pierceMul);
         hitsSingle = Math.min(count, 1.45 + count * 0.38) + (tSkill >= 5 ? 0.9 : 0) + (tSkill >= 3 ? 0.65 : 0);
-        hitsAoe = count * 2.35 + (tSkill >= 5 ? 2.8 : 0) + (tSkill >= 3 ? 1.8 : 0);
+        hitsAoe = count * (hasPierce ? 2.8 : hasNova ? 2.55 : 2.35) + (tSkill >= 5 ? 2.8 : 0) + (tSkill >= 3 ? 1.8 : 0);
+        if (hasPierce) extraTags.push("+Linia Przebijająca");
+        else if (hasNova) extraTags.push("+Pierścień 360°");
+        else if (multiAdd > 0) extraTags.push("+Wachlarz");
         if (tSkill >= 5) extraTags.push("+Meteor Apokalipsy");
         if (chainAdd > 0) {
-          hitsSingle += Math.min(2.2, count * 0.32);
-          hitsAoe += count * Math.min(4, chainAdd) * 0.42;
+          hitsSingle += Math.min(2.6, count * 0.38);
+          hitsAoe += count * (Math.min(4, chainAdd) * 0.42 + 0.85);
           extraTags.push(`+Łańcuch ×${Math.min(6, chainAdd)}`);
         }
         deliverySummary = `${count}× meteor (obszar ${impactRad}px)${extraTags.length ? " " + extraTags.join(" ") : ""}`;
@@ -7029,13 +8252,18 @@
           hitsAoe += radCount * 0.65;
           extraTags.push(`+${radCount} pocisków 360°`);
         }
+        if (hasPierce && spell.id === "arcane_nova") {
+          hitsSingle += 0.65;
+          hitsAoe += 2.4;
+          extraTags.push("+3× Przebicie");
+        }
         if (chainAdd > 0) {
           hitsSingle += 0.55;
           hitsAoe += Math.min(5, chainAdd) * 0.55;
           extraTags.push(`+Łańcuch ×${chainAdd}`);
         }
         deliverySummary = `Nowa 360° (${rad}px)${extraTags.length ? " " + extraTags.join(" ") : ""}`;
-      } else if (chainAdd > 0 || (spell.id === "spark" && !hasExplicitDelivery)) {
+      } else if (chainAdd > 0 || (spell.id === "spark" && multiAdd === 0 && !hasPierce && !hasNova && delOrbitMaxT === 0)) {
         const baseJumps = spell.id === "spark" ? (tSkill * 2 + (tSkill >= 5 ? 4 : tSkill >= 2 ? 2 : 0)) : 0;
         const jumps = Math.min(18, 2 + baseJumps + chainAdd + multiAdd);
         const forks = (spell.id === "spark" && tSkill >= 3) ? 2 : 1;
@@ -7052,18 +8280,33 @@
         perHitRaw = hasPierce ? Math.round(rawBase * pierceMul) : (count > 1 ? Math.round(rawBase * 0.85) : rawBase);
         const fbRadMul = spell.id === "fireball" ? (tSkill >= 5 ? 1.50 : tSkill >= 2 ? 1.25 : 1.0) : 1.0;
         const poolRadMul = spell.id === "poison_orb" ? (tSkill >= 5 ? 1.45 : tSkill >= 2 ? 1.25 : 1.0) : 1.0;
-        const splashRad = Math.round((spell.element === "fire" ? 105 * fbRadMul : spell.id === "poison_orb" ? 110 * poolRadMul : 52) * (s.aoeMult || 1) * aoeBonus);
+        const splashRad = Math.round((spell.element === "fire" ? 105 * fbRadMul : spell.id === "poison_orb" ? 110 * poolRadMul : spell.id === "splash" ? 92 : spell.id === "spark" ? 76 : 58) * (s.aoeMult || 1) * aoeBonus);
         hitsSingle = (count > 1 ? Math.min(2.6, 1 + (count - 1) * 0.32) : 1) + (spell.id === "fireball" && tSkill >= 4 ? 0.7 : 0) + (spell.id === "fireball" && tSkill >= 5 ? 0.58 : 0);
         if (hasPierce) {
           hitsAoe = count * 3.4;
           deliverySummary = `${count}× przebijający pocisk`;
-        } else if (spell.element === "fire" || spell.id === "poison_orb") {
+        } else if (spell.element === "fire" || spell.id === "poison_orb" || spell.id === "splash") {
           hitsAoe = count * (spell.id === "poison_orb" ? 3.2 : 2.6) + (spell.id === "fireball" && tSkill >= 4 ? 1.8 : 0);
           deliverySummary = `${count}× pocisk + wybuch ${splashRad}px`;
         } else {
-          hitsAoe = Math.max(count, 1.5);
+          hitsAoe = Math.max(count * 1.6, 1.8);
           deliverySummary = count > 1 ? `${count}× pocisk w wachlarzu` : "Celny pocisk";
         }
+      }
+
+      // Unified Delivery Extensions: del_fork & del_vortex across ALL 10 Active Skills!
+      if (forkSpec) {
+        perHitRaw = Math.max(2, Math.round(perHitRaw * 0.85));
+        const splinterRel = forkSpec.dmgRatio / 0.85;
+        hitsSingle += (forkSpec.ricochet > 0 ? 0.55 : 0.25) * splinterRel;
+        hitsAoe += forkSpec.count * (1 + forkSpec.ricochet * 0.75) * splinterRel * 0.85;
+        deliverySummary += ` +Rozszczepienie ×${forkSpec.count}`;
+      }
+      if (vortexSpec) {
+        const pulseRel = forkSpec ? (vortexSpec.pulseRatio / 0.85) : vortexSpec.pulseRatio;
+        hitsSingle += 3 * pulseRel * 0.90;
+        hitsAoe += 3 * pulseRel * 2.60;
+        deliverySummary += ` +Wir (${vortexSpec.radius}px)`;
       }
 
       const critHit = Math.round(perHitRaw * (s.critMult || 1.75));
@@ -7081,8 +8324,21 @@
       if (iceBoomTier > 0) onDeathAoeBonus += Math.round(avgHit * (0.14 + iceBoomTier * 0.04));
       if (bloodBoomTier > 0) onDeathAoeBonus += Math.round(avgHit * (0.13 + bloodBoomTier * 0.04));
 
-      const dpsSingle = Math.round(avgHit * hitsSingle * cpsSingle * staffEchoFactor + poisonPoolDpsSingle);
-      const dpsAoe = Math.round(avgHit * hitsAoe * cpsAoe * staffEchoFactor + poisonPoolDpsAoe + onDeathAoeBonus);
+      let dpsSingle = Math.round(avgHit * hitsSingle * cpsSingle * staffEchoFactor * echoSupportFactor + poisonPoolDpsSingle);
+      let dpsAoe = Math.round(avgHit * hitsAoe * cpsAoe * staffEchoFactor * echoSupportFactor + poisonPoolDpsAoe + onDeathAoeBonus);
+
+      if (execCfg) {
+        const below40Mul = 1 / (0.60 + 0.40 / (1 + execCfg.lowHpBonus));
+        const bossCullMul = 1 / Math.max(0.5, 1 - execCfg.bossCullPct);
+        const mobCullMul = 1 / Math.max(0.5, 1 - execCfg.mobCullPct);
+        dpsSingle = Math.round(dpsSingle * below40Mul * bossCullMul);
+        dpsAoe = Math.round(dpsAoe * below40Mul * mobCullMul);
+      }
+      if (cursedSpec) {
+        const cursedAmpMul = 1 + cursedSpec.amp * 0.92;
+        dpsSingle = Math.round(dpsSingle * cursedAmpMul);
+        dpsAoe = Math.round(dpsAoe * cursedAmpMul);
+      }
 
       const statuses = [];
       if (spell.element === "fire" || hasBurnSpread) statuses.push("burn");
@@ -7094,6 +8350,12 @@
 
       const mechanics = [];
       if (overchargeCount > 0) mechanics.push(`Przeciążenie ×${overchargeCount}`);
+      if (echoMult > 0) mechanics.push(`Echo Zaklęcia (+${Math.round(echoMult * 100)}%)`);
+      if (hasBloodSacrifice) mechanics.push("Krwawa Ofiara (0 Many, -18% CD)");
+      if (forkSpec) mechanics.push(`Rozszczepienie (${forkSpec.count} odłamki${forkSpec.ricochet > 0 ? ", +1 odbicie" : ""})`);
+      if (vortexSpec) mechanics.push(`Wir Grawitacji (${vortexSpec.duration.toFixed(1)}s, -35% Ruchu)`);
+      if (execCfg) mechanics.push(`Kat Egzekutor (Dobitka ${(execCfg.mobCullPct * 100).toFixed(1)}% / Boss ${(execCfg.bossCullPct * 100).toFixed(0)}%)`);
+      if (cursedSpec) mechanics.push(`Przeklęta Ziemia (+${Math.round(cursedSpec.amp * 100)}% obr., -20% Pancerza)`);
       if (hasBurnSpread) mechanics.push("Szerzenie Ognia");
       if (iceBoomTier > 0) mechanics.push(`Wybuch Lodu (${(4.0 + iceBoomTier * 1.2).toFixed(1)}% HP)`);
       if (bloodBoomTier > 0) mechanics.push(`Krwawa Eksplozja (${(4.0 + bloodBoomTier * 1.1).toFixed(1)}% HP)`);
@@ -7122,7 +8384,7 @@
         realCdAoe: Math.round(realCdAoe * 100) / 100,
         castsPerSecSingle: Math.round(cpsSingle * 100) / 100,
         castsPerSecAoe: Math.round(cpsAoe * 100) / 100,
-        manaPerSec: Math.round((spell.manaCost / Math.max(0.35, realCdSingle)) * 10) / 10,
+        manaPerSec: Math.round((effManaCost / Math.max(0.35, realCdSingle)) * 10) / 10,
         dpsSingle,
         dpsAoe,
         deliverySummary,
@@ -7288,7 +8550,7 @@
         wpnDpsSingle = Math.round(avgSingleCycle * aps);
         wpnDpsAoe = Math.round(avgAoeCycle * aps);
         wpnSpecialLabel = `Co 4. strzał: Salwa ${arrowCount} przebijających strzał`;
-        wpnNotes.push("+15% szybkości biegu pod uniki WASD");
+        wpnNotes.push("+10% szybkości biegu pod uniki WASD");
         if (frostRain) {
           wpnNotes.push("Przełom: Lodowy Deszcz (+2 strzały, gwarantowany Mróz!)");
           addStatusSource("chill", "Łuk (Lodowy Deszcz)");
@@ -7335,8 +8597,8 @@
         const avgCycle = (wpnNormalRaw * 2 + wpnSpecialRaw) / 3 * critExpected;
         wpnDpsSingle = Math.round(avgCycle * aps);
         wpnDpsAoe = Math.round(avgCycle * (crimsonArc ? 3.5 : 2.9) * aps);
-        wpnSpecialLabel = "Co 3. cięcie (1.40×) + Odrzut Tarczą co 4.2s";
-        wpnNotes.push("Tarcza [SPACJA] szybciej (4.2s) + Bariera 12% Max HP");
+        wpnSpecialLabel = "Co 3. cięcie (1.40×) + Parada Tarczą co 6.5s";
+        wpnNotes.push("Parada / Tarcza [SPACJA] szybciej (6.5s) + Bariera 12% Max HP przy paradzie");
         if (crimsonArc) {
           wpnNotes.push("Przełom: Szkarłatny Łuk (+35% zasięgu, 30% Krwawienie)");
           addStatusSource("bleed", "Miecz (Przełom: Szkarłatny Łuk 30%)");
@@ -7451,7 +8713,7 @@
           hitDmg = Math.round(baseStat * 1.05 * pScale);
           critHitDmg = Math.round(hitDmg * critMult);
           const avg = hitDmg * critExpected;
-          const guardCd = Math.max(2.5, s.guardMaxCd || 5.2);
+          const guardCd = Math.max(3.2, s.guardMaxCd || 6.5);
           pDpsSingle = Math.round(avg / guardCd);
           pDpsAoe = Math.round((avg * 4.2) / guardCd);
           cadenceLabel = `Tarcza [SPACJA] (co ${guardCd.toFixed(1)}s)`;
@@ -7822,7 +9084,7 @@
           category: "Kombo Bastionu",
           name: "🛡️ Kontratak Bastionu",
           color: "#f59e0b",
-          formula: `Tarcza co ${(s.guardMaxCd || 4.2).toFixed(1)}s wyzwala darmowe kontry i fale ognia`,
+          formula: `Tarcza co ${(s.guardMaxCd || 6.5).toFixed(1)}s wyzwala darmowe kontry i fale ognia`,
           procDmg: Math.round(baseStat * 1.65),
           dpsSingle: 0,
           dpsAoe: 0,
@@ -7831,13 +9093,64 @@
         });
       }
 
-      // --- 6. GLOBAL AMPLIFIERS (Shock +25%, Sunder armor break) & TOTALS ---
-      // Apply realistic uptime amp: Shock (+25% at ~70% uptime = ×1.175), Sunder (~+10% effective vs armored boss)
-      const ampMul = (hasShock ? 1.175 : 1.0) * (hasSunder ? 1.10 : 1.0);
+      if (equippedSupIds.has("eff_cursed_ground")) {
+        let maxCursed = 0;
+        for (const ch of chains) {
+          if (!ch || ch.empty) continue;
+          for (const g of (ch.supportGems || [])) {
+            if (g.gemId === "eff_cursed_ground") {
+              const t = clamp(g.tier || 1, 1, MAX_GEM_TIER);
+              const qMul = 1 + (clamp(g.quality || 0, 0, 25) / 5) * 0.025;
+              maxCursed = Math.max(maxCursed, (0.14 + t * 0.04) * qMul);
+            }
+          }
+        }
+        activeCombos.push({
+          id: "syn_cursed_ground",
+          category: "Kombo Klątwy",
+          name: "💀 Przeklęta Ziemia (Wrażliwość)",
+          color: "#c084fc",
+          formula: `+${Math.round(maxCursed * 100)}% obrażeń ze WSZYSTKICH źródeł • -20% Pancerza • -25% Ruchu`,
+          procDmg: 0,
+          dpsSingle: 0,
+          dpsAoe: 0,
+          sourcesText: "Klejnot: Przeklęta Ziemia",
+          desc: "Wszystkie Twoje ataki bronią, łańcuchy zaklęć i obrażenia czasowe zadają znacznie więcej wrogom na pieczęci!"
+        });
+      }
+
+      // --- 6. GLOBAL AMPLIFIERS (Shock +25%, Sunder armor break, Cursed Ground vulnerability) & TOTALS ---
+      let maxCursedAmp = 0;
+      let nonCursedSpellsSingle = 0;
+      let nonCursedSpellsAoe = 0;
+      for (const ch of chains) {
+        if (!ch || ch.empty) continue;
+        let chHasCurse = false;
+        for (const g of (ch.supportGems || [])) {
+          if (g.gemId === "eff_cursed_ground") {
+            chHasCurse = true;
+            const t = clamp(g.tier || 1, 1, MAX_GEM_TIER);
+            const qMul = 1 + (clamp(g.quality || 0, 0, 25) / 5) * 0.025;
+            maxCursedAmp = Math.max(maxCursedAmp, (0.14 + t * 0.04) * qMul);
+          }
+        }
+        if (!chHasCurse) {
+          nonCursedSpellsSingle += ch.dpsSingle || 0;
+          nonCursedSpellsAoe += ch.dpsAoe || 0;
+        }
+      }
+      const hasCursedGround = maxCursedAmp > 0;
+      const cursedUptimeMul = hasCursedGround ? (1 + maxCursedAmp * 0.85) : 1.0;
+
+      // Apply realistic uptime amp: Shock (+25% at ~70% uptime = ×1.175), Sunder (~+10% effective vs armored boss), plus Cursed Ground vulnerability!
+      const baseAmpMul = (hasShock ? 1.175 : 1.0) * (hasSunder ? 1.10 : 1.0);
+      const ampMul = baseAmpMul * cursedUptimeMul;
       const rawTotalSingle = wpnDpsSingle + spellsDpsSingle + powersDpsSingle + dotDpsSingle + combosDpsSingle;
       const rawTotalAoe = wpnDpsAoe + spellsDpsAoe + powersDpsAoe + dotDpsAoe + combosDpsAoe;
-      const ampBonusSingle = Math.round(rawTotalSingle * (ampMul - 1));
-      const ampBonusAoe = Math.round(rawTotalAoe * (ampMul - 1));
+      const curseTargetSingle = wpnDpsSingle + nonCursedSpellsSingle + powersDpsSingle + dotDpsSingle + combosDpsSingle;
+      const curseTargetAoe = wpnDpsAoe + nonCursedSpellsAoe + powersDpsAoe + dotDpsAoe + combosDpsAoe;
+      const ampBonusSingle = Math.round(rawTotalSingle * (baseAmpMul - 1) + curseTargetSingle * baseAmpMul * (cursedUptimeMul - 1));
+      const ampBonusAoe = Math.round(rawTotalAoe * (baseAmpMul - 1) + curseTargetAoe * baseAmpMul * (cursedUptimeMul - 1));
 
       const totalDpsSingle = rawTotalSingle + ampBonusSingle;
       const totalDpsAoe = rawTotalAoe + ampBonusAoe;
@@ -7887,7 +9200,7 @@
       const bossHpScale = (1 + bossD * 0.075) * Math.pow(1.038, bossD);
       const bossHp = Math.round(2700 * bossHpScale * (diff.hpMul || 1) * modMobHp * (hasGemSeal ? 1.35 : 1.0));
       const bossArmor = Math.min(0.45, 0.16 + modMobArmorAdd * 0.5);
-      const effBossArmor = Math.max(0, bossArmor - (hasSunder ? 0.16 : 0));
+      const effBossArmor = Math.max(0, bossArmor - (hasSunder ? 0.16 : 0) - (hasCursedGround ? 0.20 : 0));
       const effBossDps = Math.max(1, Math.round(totalDpsSingle * (1 - effBossArmor)));
       const estBossTtk = Math.round((bossHp / effBossDps) * 10) / 10;
 
@@ -7941,7 +9254,7 @@
         activeStatuses,
         activeCombos,
         nearCombos: nearCombos.slice(0, 3),
-        amp: { hasShock, hasSunder, ampMul: Math.round(ampMul * 100) / 100, bonusSingle: ampBonusSingle, bonusAoe: ampBonusAoe },
+        amp: { hasShock, hasSunder, hasCursedGround, cursedGroundPct: Math.round(maxCursedAmp * 100), ampMul: Math.round(ampMul * 100) / 100, bonusSingle: ampBonusSingle, bonusAoe: ampBonusAoe },
         categories: catSingle,
         totals: {
           dpsSingle: totalDpsSingle,
@@ -8029,12 +9342,26 @@
         }
       }
 
+      // Effect: Przeklęta Ziemia (cursedGroundAmp) — apply/refresh cursed ground vulnerability & -20% armor immediately on spell hit!
+      if ((opts.cursedGroundAmp || 0) > 0) {
+        enemy.cursedGroundTimer = Math.max(enemy.cursedGroundTimer || 0, opts.cursedGroundDuration || 3.2);
+        enemy.cursedGroundAmp = Math.max(enemy.cursedGroundAmp || 0, opts.cursedGroundAmp);
+      }
+
       // Status: Shock (+25% damage taken from all sources!)
       if ((enemy.shockTimer || 0) > 0) dmg *= 1.25;
+      // Effect: Przeklęta Ziemia (+18% -> +34% MORE damage taken from ALL sources!)
+      if ((enemy.cursedGroundTimer || 0) > 0 && (enemy.cursedGroundAmp || 0) > 0) {
+        dmg *= (1 + enemy.cursedGroundAmp);
+      }
       // v0.7.0 M3 Pinball Stun: Roller slammed into an obstacle takes +50% damage!
       if ((enemy.pinballStunTimer || 0) > 0) dmg *= 1.50;
       // T4 Orbit Blades (Krwawy Wir): +20% bonus damage vs bleeding targets!
       if ((opts.bleedBonusMul || 1) > 1 && (enemy.bleedTimer || 0) > 0) dmg *= opts.bleedBonusMul;
+      // Effect: Kat Egzekutor (+47% -> +95% MORE damage vs enemies below 40% HP!)
+      if (opts.execCfg && opts.execCfg.lowHpBonus > 0 && enemy.maxHp > 0 && (enemy.hp / enemy.maxHp) < 0.40) {
+        dmg *= (1 + opts.execCfg.lowHpBonus);
+      }
 
       // Trait: Rozbijacz Tarcz (+30% vs armored or shielded enemies!)
       const baseArmor = Number.isFinite(enemy.armor) ? enemy.armor : 0;
@@ -8042,10 +9369,11 @@
         dmg *= 1.30;
       }
 
-      // Status: Sunder (-8% armor per stack, up to -24%) + Commander Armor Aura
+      // Status: Sunder (-8% armor per stack, up to -24%) + Cursed Ground (-20% armor) + Commander Armor Aura
       const sunderReduction = Math.min(0.24, (enemy.sunderStacks || 0) * 0.08);
+      const curseArmorRed = (enemy.cursedGroundTimer || 0) > 0 ? 0.20 : 0;
       const cmdArmorBonus = (enemy._commanderBuff && enemy._commanderBuff.armorAdd) || 0;
-      const effArmor = clamp(baseArmor + cmdArmorBonus - sunderReduction, -0.08, 0.70);
+      const effArmor = clamp(baseArmor + cmdArmorBonus - sunderReduction - curseArmorRed, -0.28, 0.70);
       dmg = Math.max(1, Math.round(dmg * (1 - effArmor)));
 
       const prevHp = Math.max(0, enemy.hp || 0);
@@ -8065,9 +9393,30 @@
         enemy.hitRecoilTimer = 0.42;
       }
       enemy.hitFlash = 0.14;
-      if (enemy.anim !== "attack") { enemy.anim = "hurt"; enemy.animTimer = 0; }
+      if (enemy.rarity !== "boss" && enemy.anim !== "attack" && enemy.anim !== "special") {
+        enemy.anim = "hurt";
+        enemy.animTimer = 0;
+        enemy.animLockTimer = 0.22;
+      }
       this.damageWindow.push({ t: this.time, dmg: effectiveDmg });
       this.recordDamage(effectiveDmg, opts);
+
+      // Effect: Kat Egzekutor — Instant Execution (Dobitka) below threshold!
+      if (!enemy.isDummy && enemy.hp > 0 && enemy.maxHp > 0 && opts.execCfg) {
+        const cullThreshold = enemy.rarity === "boss" ? (opts.execCfg.bossCullPct || 0.07) : (opts.execCfg.mobCullPct || 0.115);
+        if ((enemy.hp / enemy.maxHp) <= cullThreshold) {
+          const cullDmg = enemy.hp;
+          enemy.hp = 0;
+          enemy.es = 0;
+          this.damageWindow.push({ t: this.time, dmg: cullDmg });
+          this.recordDamage(cullDmg, { ...opts, isExecute: true });
+          this.particles.push({ kind: "execution_slash", x: enemy.x, y: enemy.y - enemy.size * 0.4, radius: Math.max(54, enemy.size * 0.72), life: 0.44, maxLife: 0.44 });
+          this.spawnVfxSprite("corpse_boom", enemy.x, enemy.y - 26, { radius: 112, life: 0.45 });
+          this.spawnBurst(enemy.x, enemy.y - 30, "#facc15", 12);
+          this.addFloatingText(enemy.x, enemy.y - enemy.size * 0.92, "☠️ EGZEKUCJA!", "#facc15", 22, 1.15);
+          this.playSound("crit");
+        }
+      }
 
       // Apply Status Effects
       if (opts.applyBurn) {
@@ -8372,17 +9721,20 @@
         }
       }
 
-      // v0.8.0 Rebalanced Flask Charges & Life-on-Kill (+40% charge/kill to match ~35% smaller, stronger waves!)
-      const charge = enemy.rarity === "boss" ? 75 : enemy.rarity === "rare" ? 30 : enemy.rarity === "magic" ? 12.5 : 6.4;
-      this.hero.lifeFlask = Math.min(100, this.hero.lifeFlask + charge);
-      this.hero.speedFlask = Math.min(100, this.hero.speedFlask + charge);
-      // v0.8.0 Map Mod: Berserk Elites (+2 bonus Żar Ignisa on Rare kill!)
+      // v0.9.0 Partia 2 Rebalanced Flask Charges per kill
+      const lifeCharge = enemy.rarity === "boss" ? 50 : enemy.rarity === "rare" ? 20 : enemy.rarity === "magic" ? 8 : 4;
+      const speedCharge = enemy.rarity === "boss" ? 40 : enemy.rarity === "rare" ? 16 : enemy.rarity === "magic" ? 6 : 3;
+      this.hero.lifeFlask = Math.min(100, this.hero.lifeFlask + lifeCharge);
+      this.hero.speedFlask = Math.min(100, this.hero.speedFlask + speedCharge);
+      // Map Mod: Berserk Elites (+1 bonus Żar Ignisa on Rare kill!)
       if (enemy.rarity === "rare" && this.hasMapMod("berserk_elites")) {
-        this.spawnEmberDrop(enemy.x + 18, enemy.y - 10, 2);
+        this.spawnEmberDrop(enemy.x + 18, enemy.y - 10, 1);
       }
       const lokPct = enemy.rarity === "boss" ? 0.14 : enemy.rarity === "rare" ? 0.025 : 0.004;
+      const wcId = this.equipment?.weapon?.weaponClass || "sword";
+      const meleeLokBonus = (wcId === "sword" || wcId === "warhammer" || wcId === "daggers") ? 0.016 : 0;
       const tempoHeal = this.hasBreakthrough("daggers_blood_tempo") ? (this.hero.frenzyStacks || 0) * 0.004 : 0;
-      this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + this.hero.maxHp * (lokPct + tempoHeal));
+      this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + this.hero.maxHp * (lokPct + meleeLokBonus + tempoHeal));
 
       // Trait: Żniwiarz Hordy (Frenzy stack on kill!)
       if (this.hasTrait("horde_reaper")) {
@@ -8635,15 +9987,37 @@
         this.hero.mana = st.maxMana;
         this.setHeroAnim("cheer", 0.65);
         this.playSound("levelup");
+        this.levelUpFx = {
+          timer: 1.75,
+          maxTimer: 1.75,
+          x: this.hero.x,
+          y: this.hero.y,
+          level: this.level
+        };
+        this.levelUpFlashTimer = 0.06;
         this.spawnBurst(this.hero.x, this.hero.y - 36, "#facc15", 22);
+        for (let i = 0; i < 36; i++) {
+          const ang = (i / 36) * Math.PI * 2 + (this.rng() - 0.5) * 0.25;
+          const rad = 16 + this.rng() * 54;
+          this.particles.push({
+            kind: "levelup_rune",
+            x: this.hero.x + Math.cos(ang) * rad,
+            y: this.hero.y - 10 + Math.sin(ang) * rad * 0.35,
+            vx: Math.cos(ang) * (14 + this.rng() * 24),
+            vy: -95 - this.rng() * 145,
+            swirlPhase: this.rng() * Math.PI * 2,
+            swirlAmp: 8 + this.rng() * 14,
+            size: 3.5 + this.rng() * 3.5,
+            color: i % 3 === 0 ? "#ffffff" : i % 3 === 1 ? "#fef08a" : "#f59e0b",
+            life: 0.95 + this.rng() * 0.75,
+            maxLife: 1.70
+          });
+        }
         this.particles.push({ kind: "ring", x: this.hero.x, y: this.hero.y - 24, radius: 18, maxRadius: 175, color: "#facc15", life: 0.55, maxLife: 0.55 });
-        const bp = this.getBannerPos();
-        const capTag = this.level >= MAX_PLAYER_LEVEL ? " (MAKS. POZIOM!)" : " (+1 Punkt Drzewka)";
-        this.addFloatingText(bp.x, bp.y - 14, `⭐ POZIOM ${this.level}!${capTag}`, "#fef08a", 32, 2.5);
         // Zawsze zaktualizuj ofertę Zdzisława pod nowy poziom gracza!
         this.refreshVendorStock(false);
         this.save();
-        this.emit("level_up", { level: this.level, skillPoints: this.skillPoints });
+        this.emit("level_up", { level: this.level, skillPoints: this.skillPoints, isMaxLevel: this.level >= MAX_PLAYER_LEVEL });
         this.emit("state_changed");
       }
     }
@@ -9009,19 +10383,19 @@
             enemy.rarity === "magic"
           );
         }
-        // v0.8.0 Kuźnia Ignisa Currencies (🔥 Żar Ignisa + 💎 Esencja Runiczna)
+        // Kuźnia Ignisa Currencies (🔥 Żar Ignisa + 💎 Esencja Runiczna, ~50% drop rate rebalance)
         const diffMul = this.difficulty === "nightmare" ? 1.40 : this.difficulty === "hard" ? 1.20 : 1.0;
         const emberMul = (totals.emberBonusMul || 1.0) * diffMul;
         const essenceMul = (totals.essenceBonusMul || 1.0) * diffMul;
-        const emberChance = enemy.rarity === "rare" ? 0.68 : enemy.rarity === "magic" ? 0.17 : 0.042;
-        if (this.rng() < Math.min(0.95, emberChance * emberMul)) {
-          const baseAmt = enemy.rarity === "rare" ? (2 + (this.rng() < 0.45 ? 1 : 0)) : 1;
+        const emberChance = enemy.rarity === "rare" ? 0.52 : enemy.rarity === "magic" ? 0.085 : 0.021;
+        if (this.rng() < Math.min(0.65, emberChance * emberMul)) {
+          const baseAmt = enemy.rarity === "rare" ? (1 + (this.rng() < 0.55 ? 1 : 0)) : 1;
           const amt = Math.max(1, Math.round(baseAmt * (1 + Math.floor(this.tier / 7) * 0.25) * (totals.emberBonusMul || 1.0)));
           this.spawnEmberDrop(enemy.x - 14, enemy.y + 4, amt);
         }
-        const essenceChance = enemy.rarity === "rare" ? 0.54 : enemy.rarity === "magic" ? 0.13 : 0.030;
-        if (this.rng() < Math.min(0.90, essenceChance * essenceMul)) {
-          const baseAmt = enemy.rarity === "rare" ? (2 + (this.rng() < 0.35 ? 1 : 0)) : 1;
+        const essenceChance = enemy.rarity === "rare" ? 0.42 : enemy.rarity === "magic" ? 0.065 : 0.015;
+        if (this.rng() < Math.min(0.60, essenceChance * essenceMul)) {
+          const baseAmt = enemy.rarity === "rare" ? (1 + (this.rng() < 0.45 ? 1 : 0)) : 1;
           const amt = Math.max(1, Math.round(baseAmt * (1 + Math.floor(this.tier / 8) * 0.25) * (totals.essenceBonusMul || 1.0)));
           this.spawnEssenceDrop(enemy.x + 14, enemy.y + 4, amt);
         }
@@ -9531,6 +10905,127 @@
       return { ok: true, item: it, forgeTier: it.forgeTier, msg: `Zahartowano ${it.name} do +${it.forgeTier}!` };
     }
 
+    getEffectiveStats(item) {
+      return getEffectiveItemStats(item);
+    }
+
+    getForgeReforgeRanges(item) {
+      if (!item || item.uniqueId || item.isUnique || item.uniqueKey) return null;
+      const slot = item.slot || "ring";
+      const itemLevel = Math.max(1, Math.round(item.itemLevel || 1));
+      const rar = RARITIES.find((r) => r.key === (item.rarityKey || "rare")) || RARITIES[0];
+      const dLvl = Math.max(0, itemLevel - 1);
+      const scale = (1 + dLvl * 0.026) * Math.pow(1.0068, dLvl) * rar.mult;
+      const critRarBonus = rar.key === "legendary" ? 2 : rar.key === "epic" ? 1 : 0;
+
+      const base = {
+        atk: 0,
+        spell: 0,
+        hp: 0,
+        armor: 0,
+        crit: [0, 0],
+        leech: [0, 0],
+        movePct: 0,
+        cdrPct: 0
+      };
+      const rngMax = 1 - 1e-9;
+
+      if (slot === "weapon") {
+        const weaponClass = item.weaponClass || "sword";
+        const wc = getWeaponClassDef(weaponClass);
+        const ds = (wc && wc.damageScale) || { atkMul: 1, spellMul: 0.55, critBonus: 2 };
+        const twoHandMul = (weaponClass === "daggers" || weaponClass === "warhammer") ? 1.18 : 1.0;
+        base.atk = Math.max(4, Math.round(12 * ds.atkMul * twoHandMul * scale));
+        base.spell = Math.max(3, Math.round(11 * ds.spellMul * scale));
+        if (rar.key !== "common") {
+          const cBase = 1.5 + (ds.critBonus || 0) * 0.22 + critRarBonus;
+          base.crit = [Math.min(7, Math.round(cBase)), Math.min(7, Math.round(cBase + rngMax * 2.2))];
+        }
+        if (rar.key === "epic" || rar.key === "legendary") {
+          base.leech = [1, Math.round(1 + rngMax * 2)];
+        }
+      } else if (slot === "shield") {
+        const sub = item.offhandSubtype || "shield";
+        if (sub === "quiver") {
+          base.atk = Math.round(6 * scale);
+          base.crit = rar.key === "common"
+            ? [1, 1]
+            : [Math.min(6, Math.round(1.5 + critRarBonus)), Math.min(6, Math.round(1.5 + rngMax * 2.2 + critRarBonus))];
+          base.movePct = Math.round(4 + 2.2 * rar.mult);
+        } else if (sub === "focus") {
+          base.spell = Math.round(10 * scale);
+          base.cdrPct = Math.min(16, Math.round(3 + 2.8 * rar.mult));
+          base.hp = Math.round(12 * scale);
+        } else {
+          base.hp = Math.round(24 * scale);
+          base.armor = Math.min(22, Math.round(4 + 2.8 * rar.mult));
+        }
+      } else if (slot === "helmet") {
+        base.hp = Math.round(26 * scale);
+        base.armor = Math.min(18, Math.round(3 + 2.2 * rar.mult));
+        base.spell = Math.round(4 * scale);
+        if (rar.key === "epic" || rar.key === "legendary") {
+          base.crit = [Math.min(4, Math.round(1 + critRarBonus)), Math.min(4, Math.round(1 + critRarBonus + rngMax * 1.2))];
+        }
+      } else if (slot === "armor") {
+        base.hp = Math.round(44 * scale);
+        base.armor = Math.min(24, Math.round(4 + 3.2 * rar.mult));
+      } else if (slot === "boots") {
+        base.hp = Math.round(18 * scale);
+        base.armor = Math.min(14, Math.round(2 + 1.8 * rar.mult));
+        base.movePct = Math.min(26, Math.round(5 + 4.2 * rar.mult));
+      } else if (slot === "amulet") {
+        base.spell = Math.round(7 * scale);
+        base.atk = Math.round(5 * scale);
+        base.cdrPct = Math.min(18, Math.round(4 + 3.2 * rar.mult));
+        if (rar.key !== "common") {
+          base.crit = [Math.min(6, Math.round(1.5 + critRarBonus)), Math.min(6, Math.round(1.5 + rngMax * 2.0 + critRarBonus))];
+        }
+      } else if (slot === "ring") {
+        base.atk = Math.round(4 * scale);
+        base.spell = Math.round(6 * scale);
+        base.crit = rar.key === "common"
+          ? [1, 1]
+          : [Math.min(5, Math.round(1.2 + critRarBonus)), Math.min(5, Math.round(1.2 + rngMax * 1.8 + critRarBonus))];
+        if (rar.key === "epic" || rar.key === "legendary") {
+          base.leech = [1, Math.round(1 + rngMax * 1.8)];
+        }
+      }
+
+      const upMul = 1 + (item.upgrade || 0) * 0.14;
+      const forgeMul = 1 + (item.forgeTier || 0) * 0.07;
+      const statMul = upMul * forgeMul;
+      const armorMul = 1 + (item.upgrade || 0) * 0.06 + (item.forgeTier || 0) * 0.07;
+      const eff = getEffectiveItemStats(item);
+      const result = {};
+
+      const addScaled = (key, rawBase, minVar, spanVar, mul) => {
+        if (rawBase > 0 || eff[key] > 0) {
+          const rawMin = rawBase > 0 ? Math.max(1, Math.round(rawBase * minVar)) : 0;
+          const rawMax = rawBase > 0 ? Math.max(1, Math.round(rawBase * (minVar + spanVar * rngMax))) : 0;
+          const min = rawMin > 0 ? Math.round(rawMin * mul) : 0;
+          const max = rawMax > 0 ? Math.round(rawMax * mul) : 0;
+          result[key] = { min, max, current: eff[key] };
+        }
+      };
+      const addTuple = (key, tuple) => {
+        const [min, max] = tuple;
+        if (max > 0 || eff[key] > 0) {
+          result[key] = { min, max, current: eff[key] };
+        }
+      };
+
+      addScaled("atk", base.atk, 0.90, 0.26, statMul);
+      addScaled("spell", base.spell, 0.90, 0.26, statMul);
+      addScaled("hp", base.hp, 0.90, 0.26, statMul);
+      addScaled("armor", base.armor, 0.92, 0.20, armorMul);
+      addTuple("crit", base.crit);
+      addTuple("leech", base.leech);
+      addScaled("movePct", base.movePct, 0.90, 0.22, 1);
+      addScaled("cdrPct", base.cdrPct, 0.90, 0.22, 1);
+      return result;
+    }
+
     getForgeReforgeCost() {
       const rec = this._getForgeRecipeDef("reforge_affixes") || { emberCost: 10, goldMul: 0.22 };
       return {
@@ -9559,7 +11054,7 @@
         itemLevel: Math.max(1, it.itemLevel || 1),
         forcedRarityKey: it.rarityKey || "rare",
         forcedWeaponClass: it.weaponClass || undefined,
-        forcedOffhandSubtype: it.offhandSubtype || undefined,
+        forcedOffhandSubtype: it.offhandSubtype || (it.slot === "shield" ? "shield" : undefined),
         forceEmpowered: false
       });
       const rollVar = () => 0.90 + this.rng() * 0.26; // 0.90x .. 1.16x real crafting variance!
@@ -9767,13 +11262,65 @@
 
     getForgeSalvageYield(item) {
       if (!item) return 0;
-      const rec = this._getForgeRecipeDef("salvage_item") || { yields: { common: 1, rare: 2, epic: 4, empowered: 8, legendary: 8 } };
-      const y = rec.yields || { common: 1, rare: 2, epic: 4, empowered: 8, legendary: 8 };
-      let base = y[item.rarityKey] || 1;
-      if (item.uniqueId || item.rarityKey === "legendary") base = Math.max(base, y.legendary || 8);
-      if (item.isEmpowered) base = Math.max(base, y.empowered || 8);
+      const rec = this._getForgeRecipeDef("salvage_item") || { yields: { common: 2, rare: 4, epic: 7, empowered: 14, legendary: 14, unique: 18 } };
+      const y = rec.yields || { common: 2, rare: 4, epic: 7, empowered: 14, legendary: 14, unique: 18 };
+      let base = y[item.rarityKey] || 2;
+      if (item.uniqueId || item.isUnique || item.uniqueKey) base = Math.max(base, y.unique || 18);
+      else if (item.rarityKey === "legendary") base = Math.max(base, y.legendary || 14);
+      if ((item.isEmpowered || item.empowered) && !item.uniqueId && !item.isUnique && !item.uniqueKey) {
+        base = Math.max(base, y.empowered || 14);
+      }
       const forgeRefund = Math.floor((item.forgeTier || 0) * 2);
       return base + forgeRefund;
+    }
+
+    _getForgeBulkSalvageTargets(mode) {
+      const bp = Array.isArray(this.backpack) ? this.backpack : [];
+      if (mode === "common_rare") {
+        return bp.filter((it) => it
+          && (it.rarityKey === "common" || it.rarityKey === "rare")
+          && !(it.isEmpowered || it.empowered)
+          && !(it.uniqueId || it.isUnique || it.uniqueKey));
+      }
+      if (mode === "all") {
+        return bp.filter((it) => Boolean(it));
+      }
+      return [];
+    }
+
+    getForgeBulkSalvagePreview(mode) {
+      const targets = this._getForgeBulkSalvageTargets(mode);
+      let embersTotal = 0;
+      for (const it of targets) embersTotal += this.getForgeSalvageYield(it);
+      return { count: targets.length, embersTotal };
+    }
+
+    forgeSalvageBulk(mode) {
+      if (!FEATURES.forging) return { ok: false, count: 0, embersGained: 0, msg: "Kuźnia Ignisa jest wyłączona." };
+      const targets = this._getForgeBulkSalvageTargets(mode);
+      if (targets.length === 0) {
+        return { ok: false, count: 0, embersGained: 0, msg: "Brak pasujących przedmiotów w plecaku do przetopienia." };
+      }
+      let embersGained = 0;
+      const targetIds = new Set();
+      for (const it of targets) {
+        embersGained += this.getForgeSalvageYield(it);
+        if (it.id !== undefined) targetIds.add(it.id);
+      }
+      const targetSet = new Set(targets);
+      this.backpack = (this.backpack || []).filter((it) => it && !targetSet.has(it) && !targetIds.has(it.id));
+      this.ignisEmbers = (this.ignisEmbers || 0) + embersGained;
+      this.playSound("forge_salvage");
+      this.save();
+      this.emit("forge_craft", { recipeId: "salvage_bulk", mode, count: targets.length, embersGained });
+      this.emit("state_changed");
+      const modeLabel = mode === "common_rare" ? "zwykłe/rzadkie" : "niezałożone";
+      return {
+        ok: true,
+        count: targets.length,
+        embersGained,
+        msg: `Przetopiono ${targets.length} ${modeLabel} przedm. → +${embersGained} 🔥 Żaru Ignisa!`
+      };
     }
 
     forgeSalvageItem(itemId) {
@@ -10016,8 +11563,8 @@
 
     getForgeCrushGemYield(gem) {
       if (!gem) return 0;
-      const rec = this._getForgeRecipeDef("gem_crush") || { yieldPerTier: 3 };
-      return (rec.yieldPerTier || 3) * clamp(gem.tier || 1, 1, MAX_GEM_TIER) + Math.floor((gem.quality || 0) / 5);
+      const rec = this._getForgeRecipeDef("gem_crush") || { yieldPerTier: 5 };
+      return (rec.yieldPerTier || 5) * clamp(gem.tier || 1, 1, MAX_GEM_TIER) + Math.floor((gem.quality || 0) / 5);
     }
 
     forgeCrushGem(gemUid) {
@@ -10043,9 +11590,10 @@
 
     handleBossDefeated(boss) {
       this.bossDefeated = true;
+      this.bossActive = false;
+      this.waveDone = true;
+      this.spawnRifts = [];
       const firstClear = !this.clearedTiers[this.tier];
-      this.clearedTiers[this.tier] = true;
-      this.highestTier = Math.max(this.highestTier, this.tier + 1);
       if (boss.bossData && boss.bossData.id) {
         this.bossTrophies[boss.bossData.id] = (this.bossTrophies[boss.bossData.id] || 0) + 1;
       }
@@ -10079,7 +11627,7 @@
         this.spawnRuneDrop(bx + 55, by - 14);
       }
       if (firstClear && [5, 10, 15, 20, 25].includes(this.tier)) {
-        const seals = this.getAtlasSealsCount();
+        const seals = this.getAtlasSealsCount() + 1;
         this.addFloatingText(bx, by - 64, `🏅 PIECZĘĆ ATLASU (${seals}/5): +5% Klejnoty, +4% Nasycone!`, "#fbbf24", 20, 2.4);
         this.emit("atlas_seal_unlocked", { tier: this.tier, seals });
       }
@@ -10089,10 +11637,10 @@
       }
       const bossGoldMult = 1 + Math.min(0.85, ((totals.lootBonus || 0) + (totals.goldBonus || 0)) / 100 * 0.55);
       this.spawnGoldDrop(bx, by + 26, Math.round(88 * (1 + (bossMLvl - 1) * 0.085) * bossGoldMult));
-      // v0.8.0 Guaranteed Boss Forge Currencies (🔥 Żar Ignisa + 💎 Esencja Runiczna)
+      // Guaranteed Boss Forge Currencies (🔥 Żar Ignisa + 💎 Esencja Runiczna, ~50% rebalanced)
       const diffForgeMul = this.difficulty === "nightmare" ? 1.45 : this.difficulty === "hard" ? 1.22 : 1.0;
-      const bossEmbers = Math.max(5, Math.round((6 + Math.min(8, Math.floor((this.tier - 1) * 0.55))) * diffForgeMul * (totals.emberBonusMul || 1.0)));
-      const bossEssence = Math.max(4, Math.round((5 + Math.min(7, Math.floor((this.tier - 1) * 0.50))) * diffForgeMul * (totals.essenceBonusMul || 1.0)));
+      const bossEmbers = Math.max(2, Math.round((3 + Math.min(4, Math.floor((this.tier - 1) * 0.28))) * diffForgeMul * (totals.emberBonusMul || 1.0)));
+      const bossEssence = Math.max(2, Math.round((2.5 + Math.min(3.5, Math.floor((this.tier - 1) * 0.25))) * diffForgeMul * (totals.essenceBonusMul || 1.0)));
       this.spawnEmberDrop(bx - 38, by + 28, bossEmbers);
       this.spawnEssenceDrop(bx + 38, by + 28, bossEssence);
       // Announce newly unlocked Kuźnia Ignisa recipes on first clear of milestone tiers!
@@ -10108,11 +11656,271 @@
           this.emit("forge_recipe_unlocked", { tier: this.tier, recipes: unlockedNow });
         }
       }
-      this._victoryTimer = 2.0;
+
+      // Two-Stage Post-Boss Flow: Check remaining alive mobs before spawning Exit Portal (NO auto-victory, NO loot vacuum!)
+      const rem = this.enemies.filter((e) => e && e.hp > 0).length;
+      if (rem > 0) {
+        this.arenaClearPhase = "cleanup";
+        this.emit("arena_cleanup_started", { remaining: rem });
+        const bp = this.getBannerPos();
+        this.addFloatingText(bp.x, bp.y, `⚔️ Boss pokonany! Wybij pozostałych wrogów (${rem}), aby otworzyć Portal Wyjścia!`, "#fef08a", 24, 3.0);
+      } else {
+        this.spawnExitPortal();
+      }
       this.save();
     }
 
+    spawnExitPortal() {
+      if (this.exitPortal) return this.exitPortal;
+      this.arenaClearPhase = "portal_ready";
+      const rawX = ARENA_BOX.minX + (ARENA_BOX.maxX - ARENA_BOX.minX) * 0.5;
+      const rawY = ARENA_BOX.minY + 135;
+      const safePos = this.resolveObstacleCollision(rawX, rawY, 48, { ignoreCages: true });
+      this.exitPortal = {
+        x: safePos.x,
+        y: safePos.y,
+        radius: 74,
+        pulse: 0,
+        openAnim: 0,
+        promptCooldown: 0,
+        wasInside: false
+      };
+      this.playSound("portal_open");
+      this.spawnBurst(safePos.x, safePos.y - 34, "#38bdf8", 24);
+      this.spawnBurst(safePos.x, safePos.y - 34, "#facc15", 16);
+      this.particles.push({ kind: "ring", x: safePos.x, y: safePos.y - 12, radius: 18, maxRadius: 155, color: "#67e8f9", life: 0.55, maxLife: 0.55 });
+      const bp = this.getBannerPos();
+      this.addFloatingText(bp.x, bp.y, "✦ PORTAL WYJŚCIA OTWARTY U GÓRY ARENY!", "#67e8f9", 26, 3.0);
+      this.emit("exit_portal_opened", this.exitPortal);
+      this.emit("state_changed");
+      return this.exitPortal;
+    }
+
+    isNearExitPortal(maxDist = 130) {
+      return Boolean(this.exitPortal && dist(this.hero.x, this.hero.y, this.exitPortal.x, this.exitPortal.y) <= maxDist);
+    }
+
+    getUncollectedValuableLootSummary() {
+      let rarePlusGear = 0;
+      let gems = 0;
+      let forgeCurrency = 0;
+      let goldCount = 0;
+      for (const d of (this.lootDrops || [])) {
+        if (!d) continue;
+        if (d.kind === "gold") {
+          goldCount++;
+        } else if (d.kind === "ember" || d.kind === "essence") {
+          forgeCurrency++;
+        } else if (d.kind === "rune" || d.kind === "gem" || d.isGem || d.isRune) {
+          gems++;
+        } else if (d.kind === "item") {
+          const rk = d.item?.rarityKey || d.rarityKey || "common";
+          if (rk !== "common" || d.item?.isUnique) {
+            rarePlusGear++;
+          }
+        }
+      }
+      return {
+        rarePlusGear,
+        gems,
+        forgeCurrency,
+        goldCount,
+        total: rarePlusGear + gems + forgeCurrency
+      };
+    }
+
+    triggerExitPortalPrompt() {
+      if (!this.exitPortal || this.state !== "running") return false;
+      const summary = this.getUncollectedValuableLootSummary();
+      this.state = "paused";
+      if (typeof this.onExitPortalPrompt === "function") {
+        this.onExitPortalPrompt(summary);
+      }
+      this.emit("exit_portal_prompt", summary);
+      this.emit("state_changed");
+      return true;
+    }
+
+    cancelExitPortal() {
+      if (this.exitPortal) {
+        this.exitPortal.promptCooldown = 2.5;
+        this.exitPortal.wasInside = true;
+      }
+      if (this.state === "paused") this.state = "running";
+      this.emit("exit_portal_cancelled");
+      this.emit("state_changed");
+      return true;
+    }
+
+    confirmExitPortal() {
+      if (!this.bossDefeated) return false;
+      this.playSound("portal_enter");
+      return this.completeMapVictory();
+    }
+
+    completeMapVictory() {
+      if (this.state === "map_complete") return false;
+      this.bossDefeated = true;
+      this.bossActive = false;
+      this.waveDone = true;
+      this.clearedTiers[this.tier] = true;
+      this.highestTier = Math.max(this.highestTier, this.tier + 1);
+      // Track flawless modded map contract (NEVER vacuum uncollected ground loot!)
+      this.trackContractProgress("map_clear_modded_flawless", 1, {
+        modCount: (this.mapMods || []).length,
+        portalsLost: this.portalsLostThisMap || 0
+      });
+      this.state = "map_complete";
+      this.save();
+      this.emit("map_complete", {
+        tier: this.tier,
+        kills: this.mapKills,
+        time: this.mapTime,
+        bestDps: this.bestDps,
+        peakDps: this.mapPeakDps,
+        damageLog: this.getDamageBreakdown(),
+        lootStats: { ...this.mapLootStats },
+        eventsCompleted: this.mapEventsCompleted || 0
+      });
+      return true;
+    }
+
+    getEnemyPursuitSpeedMult(e, distToHero) {
+      const d = Number.isFinite(distToHero) ? distToHero : (e ? dist(this.hero.x, this.hero.y, e.x, e.y) : 0);
+      if (d <= 240) return 1.0;
+      return 1 + clamp((d - 240) / 360, 0, 1) * 0.55;
+    }
+
+    getEnemySeparationMass(e) {
+      if (!e) return 1.0;
+      if (Number.isFinite(e.mass)) return e.mass;
+      if (e.rarity === "boss") return 6;
+      if (e.role === "commander" || e.rarity === "rare" || e.role === "bruiser") return 2.5;
+      return 1.0;
+    }
+
+    assignEnemyEncirclementSlots() {
+      const innerMobs = [];
+      const midMobs = [];
+      const outerMobs = [];
+      for (const e of this.enemies) {
+        if (!e || e.hp <= 0 || e.isDummy || e.isTreasureGoblin) continue;
+        if (e.rarity === "boss" || e.role === "commander" || (e.role === "charger" && (e.chargeCd || 0) > 0 && (e.chargeTimer || 0) <= 0 && (e.chargeTelegraph || 0) <= 0)) {
+          midMobs.push(e);
+        } else if (["ranged", "caster", "heavy_ranged", "buffer", "totem_summoner", "cage_architect"].includes(e.role)) {
+          outerMobs.push(e);
+        } else {
+          innerMobs.push(e);
+        }
+      }
+
+      const hx = this.hero.x;
+      const hy = this.hero.y;
+      const heroMoving = Math.hypot(this.hero.vx || 0, this.hero.vy || 0) > 15;
+      const anchorAngle = heroMoving
+        ? Math.atan2(this.hero.vy, this.hero.vx)
+        : ((this.hero.facing || 1) >= 0 ? 0 : Math.PI);
+
+      const normRelAngle = (ang, ref) => {
+        let a = (ang - ref) % (Math.PI * 2);
+        if (a < 0) a += Math.PI * 2;
+        return a;
+      };
+      const placeSlot = (e, ring, ang, rad) => {
+        const rawX = clamp(hx + Math.cos(ang) * rad, ARENA_BOX.minX + 20, ARENA_BOX.maxX - 20);
+        const rawY = clamp(hy + Math.sin(ang) * rad, ARENA_BOX.minY + 20, ARENA_BOX.maxY - 20);
+        const eRad = clamp((e.size || 110) * 0.22, 18, 36);
+        const safe = this.resolveObstacleCollision(rawX, rawY, eRad, { ignoreCages: true });
+        e.slotRing = ring;
+        e.slotX = safe.x;
+        e.slotY = safe.y;
+      };
+
+      // 1. Inner Ring (R = 92-112px, max 8 slots, slot #0 anchored ahead of hero velocity/facing)
+      innerMobs.sort((a, b) => dist(a.x, a.y, hx, hy) - dist(b.x, b.y, hx, hy));
+      const innerClaimers = innerMobs.slice(0, 8);
+      if (innerClaimers.length > 0) {
+        innerClaimers.sort((a, b) => {
+          const aa = normRelAngle(Math.atan2(a.y - hy, a.x - hx), anchorAngle);
+          const ab = normRelAngle(Math.atan2(b.y - hy, b.x - hx), anchorAngle);
+          return aa - ab;
+        });
+        const n = innerClaimers.length;
+        for (let k = 0; k < n; k++) {
+          const ang = anchorAngle + (k / n) * Math.PI * 2;
+          const r = 92 + (k % 3) * 10; // 92, 102, 112px
+          placeSlot(innerClaimers[k], "inner", ang, r);
+        }
+      }
+
+      // 1b. Staging Ring (R = 170px) for overflow melee mobs (> 8)
+      const stagingMobs = innerMobs.slice(8);
+      if (stagingMobs.length > 0) {
+        const stageAnchor = anchorAngle + Math.PI / 8;
+        stagingMobs.sort((a, b) => {
+          const aa = normRelAngle(Math.atan2(a.y - hy, a.x - hx), stageAnchor);
+          const ab = normRelAngle(Math.atan2(b.y - hy, b.x - hx), stageAnchor);
+          return aa - ab;
+        });
+        const ns = stagingMobs.length;
+        for (let k = 0; k < ns; k++) {
+          const ang = stageAnchor + (k / ns) * Math.PI * 2;
+          placeSlot(stagingMobs[k], "staging", ang, 170);
+        }
+      }
+
+      // 2. Mid Ring (R = 180-225px): Commanders, Chargers on CD, and Bosses
+      if (midMobs.length > 0) {
+        const midAnchor = anchorAngle + Math.PI / 6;
+        midMobs.sort((a, b) => {
+          const aa = normRelAngle(Math.atan2(a.y - hy, a.x - hx), midAnchor);
+          const ab = normRelAngle(Math.atan2(b.y - hy, b.x - hx), midAnchor);
+          return aa - ab;
+        });
+        const nm = midMobs.length;
+        for (let k = 0; k < nm; k++) {
+          const ang = midAnchor + (k / nm) * Math.PI * 2;
+          const r = 180 + (k % 3) * 22; // 180, 202, 224px
+          placeSlot(midMobs[k], "mid", ang, r);
+        }
+      }
+
+      // 3. Outer Firing Arc (R = 295-385px) with gentle lateral strafing
+      if (outerMobs.length > 0) {
+        let sumCos = 0, sumSin = 0;
+        for (const e of outerMobs) {
+          const a = Math.atan2(e.y - hy, e.x - hx);
+          sumCos += Math.cos(a);
+          sumSin += Math.sin(a);
+        }
+        const arcCenter = (Math.abs(sumCos) + Math.abs(sumSin) > 0.05) ? Math.atan2(sumSin, sumCos) : anchorAngle;
+        outerMobs.sort((a, b) => {
+          let da = Math.atan2(a.y - hy, a.x - hx) - arcCenter;
+          let db = Math.atan2(b.y - hy, b.x - hx) - arcCenter;
+          while (da > Math.PI) da -= Math.PI * 2;
+          while (da < -Math.PI) da += Math.PI * 2;
+          while (db > Math.PI) db -= Math.PI * 2;
+          while (db < -Math.PI) db += Math.PI * 2;
+          return da - db;
+        });
+        const no = outerMobs.length;
+        const arcSpan = Math.min(Math.PI * 1.65, Math.max(Math.PI * 0.72, no * 0.45));
+        for (let k = 0; k < no; k++) {
+          const e = outerMobs[k];
+          const baseAng = no > 1 ? arcCenter + ((k / (no - 1)) - 0.5) * arcSpan : arcCenter;
+          const strafe = Math.sin((this.time || 0) * 1.35 + (e.id || 0) * 1.7) * 0.22;
+          const r = 295 + (k % 4) * 30; // 295, 325, 355, 385px
+          placeSlot(e, "outer", baseAng + strafe, r);
+        }
+      }
+    }
+
     updateEnemies(dt, st) {
+      this.slotAssignTimer = (this.slotAssignTimer || 0) - dt;
+      if (this.slotAssignTimer <= 0) {
+        this.slotAssignTimer = 0.15;
+        this.assignEnemyEncirclementSlots();
+      }
       const auraSources = this.enemies.filter((e) => e.allyHasteAura);
       const hasteTotems = this.totems.filter((t) => (t.allyHasteMul || 1) > 1);
 
@@ -10164,6 +11972,10 @@
         if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
         if (e.rollHitCd > 0) e.rollHitCd = Math.max(0, e.rollHitCd - dt);
         e.animTimer += dt;
+        e.animLockTimer = Math.max(0, (e.animLockTimer || 0) - dt);
+        if (e.animLockTimer <= 0 && (e.anim === "hurt" || e.anim === "attack" || e.anim === "special")) {
+          e.anim = "idle";
+        }
 
         // Track enemy movement speed for Bleed's 2.25x moving damage multiplier!
         const prevX = e.lastX !== undefined ? e.lastX : e.x;
@@ -10216,6 +12028,11 @@
           if (e.sunderTimer <= 0) e.sunderStacks = 0;
         }
         if (e.chillTimer > 0) e.chillTimer = Math.max(0, e.chillTimer - dt);
+        if ((e.vortexSlowTimer || 0) > 0) e.vortexSlowTimer = Math.max(0, e.vortexSlowTimer - dt);
+        if ((e.cursedGroundTimer || 0) > 0) {
+          e.cursedGroundTimer = Math.max(0, e.cursedGroundTimer - dt);
+          if (e.cursedGroundTimer <= 0) e.cursedGroundAmp = 0;
+        }
         if ((e.pinballStunTimer || 0) > 0) e.pinballStunTimer = Math.max(0, e.pinballStunTimer - dt);
         const eRad = clamp((e.size || 110) * 0.22, 18, 36);
         if (e.stunTimer > 0) {
@@ -10252,7 +12069,9 @@
           haste = Math.max(haste, 1.35);
         }
         const chillMul = e.chillTimer > 0 ? 0.60 : 1.0;
-        const effSpeed = e.speed * haste * chillMul;
+        const vortexMul = (e.vortexSlowTimer || 0) > 0 ? 0.65 : 1.0;
+        const curseMul = (e.cursedGroundTimer || 0) > 0 ? 0.75 : 1.0;
+        const effSpeed = e.speed * haste * chillMul * vortexMul * curseMul;
 
         if (Math.abs(e.vx) > 2) {
           e.x += e.vx * dt;
@@ -10277,7 +12096,7 @@
             e.x = clamp(e.x, ARENA_BOX.minX, ARENA_BOX.maxX);
           }
           e.y = clamp(e.y, ARENA_BOX.minY, ARENA_BOX.maxY);
-          if (e.anim !== "hurt" && e.anim !== "special") e.anim = "idle";
+          if ((e.animLockTimer || 0) <= 0) e.anim = "idle";
           continue;
         }
 
@@ -10307,7 +12126,7 @@
         }
 
         // Tactical Role 1: Volatile Bomber (pulsing fuse ring -> fiery detonation!)
-        if (e.role === "volatile_bomber" && e.behavior) {
+        if (e.rarity !== "boss" && e.role === "volatile_bomber" && e.behavior) {
           if (e.fuseTimer > 0) {
             e.fuseTimer -= dt;
             e.anim = "special";
@@ -10365,7 +12184,7 @@
         }
 
         // Tactical Role 2: Charger (red line telegraph -> high-speed dash!)
-        if (e.role === "charger" && e.behavior) {
+        if (e.rarity !== "boss" && e.role === "charger" && e.behavior) {
           if (e.chargeTelegraph > 0) {
             e.chargeTelegraph -= dt;
             e.anim = "special";
@@ -10422,7 +12241,7 @@
         }
 
         // Tactical Role M3-A: Roller (fast ricochet + Pinball Stun on hitting hard obstacles!)
-        if (e.role === "roller" && e.behavior) {
+        if (e.rarity !== "boss" && e.role === "roller" && e.behavior) {
           const triggerBounceEffect = () => {
             if (e.behavior.fireTrailOnBounce) {
               this.poisonClouds.push({
@@ -10532,7 +12351,7 @@
         }
 
         // Tactical Role M3-B: Cage Architect (4-layer anti-softlock Jarvan Cage!)
-        if (e.role === "cage_architect") {
+        if (e.rarity !== "boss" && e.role === "cage_architect") {
           e.cageCd = Math.max(0, (e.cageCd || 0) - dt);
           if (e.cageCd <= 0 && d <= 440 && (this.activeCages || []).length === 0 && (this.cageGlobalCd || 0) <= 0) {
             const spawned = this.spawnJarvanCage(e);
@@ -10545,7 +12364,7 @@
         }
 
         // Tactical Role 3: Totem Summoner (plants destructible buffing/zapping Totems on floor!)
-        if (e.role === "totem_summoner" && e.behavior) {
+        if (e.rarity !== "boss" && e.role === "totem_summoner" && e.behavior) {
           e.totemCd = Math.max(0, (e.totemCd || 0) - dt);
           const myTotems = this.totems.filter((tm) => tm.ownerId === e.id).length;
           if (e.totemCd <= 0 && myTotems < (e.behavior.maxTotems || 2) && this.totems.length < 6) {
@@ -10607,7 +12426,7 @@
         }
 
         // Tactical Role 4: Heavy Ranged (Bug #5 Orbital Drone sweeping laser / Soul Ballista piercing bolt!)
-        if (e.role === "heavy_ranged" && e.behavior) {
+        if (e.rarity !== "boss" && e.role === "heavy_ranged" && e.behavior) {
           if (e.aimTimer > 0) {
             e.aimTimer -= dt;
             e.anim = "special";
@@ -10671,20 +12490,36 @@
 
         if (e.rarity === "boss" && !e.phase2 && e.hp <= e.maxHp * 0.5) {
           e.phase2 = true;
-          this.addFloatingText(e.x, e.y - 190, "🔥 FAZA 2 — BOSS PRZYZYWA STRAŻ!", "#ef4444", 26, 2.2);
-          this.triggerShake(0.35, 7);
+          e.speed = Math.round(e.speed * 1.20);
+          e.bossSigTimer = Math.min(e.bossSigTimer !== undefined ? e.bossSigTimer : 1.2, 1.2);
+          this.addFloatingText(e.x, e.y - 190, "🔥 FAZA 2 — BOSS WPADA W SZAŁ!", "#ef4444", 28, 2.4);
+          this.triggerShake(0.38, 8);
+          this.playSound("monster");
+          this.particles.push({ kind: "ring", x: e.x, y: e.y - 20, radius: 24, maxRadius: 260, color: "#ef4444", life: 0.45, maxLife: 0.45 });
+          this.spawnBurst(e.x, e.y - 40, "#facc15", 16);
+          if (d <= 260) {
+            const invK = 1 / Math.max(1, d);
+            const pushDist = 268 - d;
+            const rawKx = clamp(this.hero.x + dx * invK * pushDist, ARENA_BOX.minX + 30, ARENA_BOX.maxX - 30);
+            const rawKy = clamp(this.hero.y + dy * invK * pushDist, ARENA_BOX.minY + 30, ARENA_BOX.maxY - 30);
+            const kSafe = this.resolveObstacleCollision(rawKx, rawKy, 20);
+            this.hero.x = kSafe.x;
+            this.hero.y = kSafe.y;
+          }
+          const liveAdds = this.enemies.filter((o) => o && o.hp > 0 && o.rarity !== "boss").length;
+          const addCount = Math.min(4, Math.max(0, 6 - liveAdds));
           const sKey = e.bossData?.summons || "crypt_guard";
-          for (let k = 0; k < 10; k++) {
+          for (let k = 0; k < addCount; k++) {
             const addPos = this._pickCameraEdgeSpawnPos(k % 2 === 0 ? "left" : "right");
-            this.spawnEnemy(sKey, k < 2 ? "magic" : "normal", addPos.x, addPos.y);
+            this.spawnEnemy(sKey, k < 1 ? "magic" : "normal", addPos.x, addPos.y);
           }
         }
 
-        // v0.5.0 2 Unique Signature Attack Patterns per each of the 5 Bosses!
-        if (e.rarity === "boss" && e.bossData && d <= 680) {
-          e.bossSigTimer = (e.bossSigTimer || 5.2) - dt;
+        // v0.9.0 3 Unique Telegraphed Signature Attack Patterns per each of the 5 Bosses!
+        if (e.rarity === "boss" && e.bossData && d <= 760) {
+          e.bossSigTimer = (e.bossSigTimer !== undefined ? e.bossSigTimer : 3.0) - dt;
           if (e.bossSigTimer <= 0) {
-            e.bossSigTimer = e.phase2 ? 4.4 : 5.8;
+            e.bossSigTimer = e.phase2 ? 3.3 : 4.6;
             this.triggerBossSignatureAttack(e);
           }
         }
@@ -10696,6 +12531,7 @@
             e.telegraphTimer = e.rarity === "boss" ? 4.8 : 6.4;
             e.anim = "special";
             e.animTimer = 0;
+            e.animLockTimer = 0.65;
             this.hazardZones.push({
               x: clamp(this.hero.x, ARENA_BOX.minX, ARENA_BOX.maxX),
               y: clamp(this.hero.y, ARENA_BOX.minY, ARENA_BOX.maxY),
@@ -10709,7 +12545,95 @@
           }
         }
 
-        const keepDist = (e.behavior && e.behavior.keepDistance) || 0;
+        // Anti-Kite Pounce for fast melee / assassins / swarmers (d in 260..520px)
+        const isPouncer = e.rarity !== "boss" && (e.role === "assassin" || e.role === "swarmer" || e.role === "volatile_bomber" || (e.role === "melee" && (e.speed || 0) >= 120));
+        if (isPouncer) {
+          if ((e.pounceWindup || 0) > 0) {
+            e.pounceWindup -= dt;
+            e.anim = "special";
+            if (e.pounceWindup <= 0) {
+              e.pounceTimer = 0.34;
+              e.pounceHitHero = false;
+              e.anim = "attack";
+            }
+            continue;
+          }
+          if ((e.pounceTimer || 0) > 0) {
+            e.pounceTimer -= dt;
+            const pSpd = 580 * chillMul;
+            const rawPx = clamp(e.x + e.pounceDirX * pSpd * dt, ARENA_BOX.minX, ARENA_BOX.maxX);
+            const rawPy = clamp(e.y + e.pounceDirY * pSpd * dt, ARENA_BOX.minY, ARENA_BOX.maxY);
+            const pSafe = this.resolveObstacleCollision(rawPx, rawPy, eRad);
+            e.x = pSafe.x;
+            e.y = pSafe.y;
+            if (pSafe.collided) {
+              e.pounceTimer = 0;
+              continue;
+            }
+            if (!e.pounceHitHero && dist(e.x, e.y, this.hero.x, this.hero.y) <= 46) {
+              e.pounceHitHero = true;
+              const cmdMul = (e._commanderBuff && e._commanderBuff.dmgMul) || 1.0;
+              this.damageHero(Math.round(e.dmg * cmdMul), "physical", true, false, e);
+              e.pounceTimer = 0;
+            }
+            continue;
+          }
+          e.pounceCd = Math.max(0, (e.pounceCd || 0) - dt);
+          if (e.pounceCd <= 0 && d >= 260 && d <= 520 && (e.fuseTimer || 0) <= 0) {
+            e.pounceCd = 5.5 + this.rng() * 1.5;
+            e.pounceWindup = 0.45;
+            const tx = clamp(this.hero.x + (this.hero.vx || 0) * 0.40, ARENA_BOX.minX + 20, ARENA_BOX.maxX - 20);
+            const ty = clamp(this.hero.y + (this.hero.vy || 0) * 0.40, ARENA_BOX.minY + 20, ARENA_BOX.maxY - 20);
+            const pdx = tx - e.x, pdy = ty - e.y;
+            const pLen = Math.max(1, Math.hypot(pdx, pdy));
+            e.pounceDirX = pdx / pLen;
+            e.pounceDirY = pdy / pLen;
+            e.pounceTargetX = tx;
+            e.pounceTargetY = ty;
+            e.anim = "special";
+            continue;
+          }
+        }
+
+        const pursuitEffSpeed = effSpeed * this.getEnemyPursuitSpeedMult(e, d);
+        const moveTowardPoint = (tx, ty, spd) => {
+          const tdx = tx - e.x;
+          const tdy = ty - e.y;
+          const directSteer = this.steerAroundObstacles(e.x, e.y, tdx, tdy, eRad, 104);
+          let steer = directSteer;
+          if (!directSteer.steered) {
+            e.flankShiftTimer = (e.flankShiftTimer || 2.5) - dt;
+            if (e.flankShiftTimer <= 0) {
+              e.flankShiftTimer = 2.4 + this.rng() * 2.4;
+              if (this.rng() < 0.35) e.flankSign = -(e.flankSign || 1);
+            }
+            const flankStrength = clamp((d - 140) / 220, 0, 0.55);
+            const fAng = (e.flankSign || 1) * (e.flankAngle || 0.35) * 0.45 * flankStrength;
+            let aimDx = tdx, aimDy = tdy;
+            if (Math.abs(fAng) > 0.03) {
+              const ca = Math.cos(fAng), sa = Math.sin(fAng);
+              aimDx = tdx * ca - tdy * sa;
+              aimDy = tdx * sa + tdy * ca;
+            }
+            const flankSteer = this.steerAroundObstacles(e.x, e.y, aimDx, aimDy, eRad, 88);
+            const progressDot = (flankSteer.dirX * tdx + flankSteer.dirY * tdy) / Math.max(1, Math.hypot(tdx, tdy));
+            steer = (flankSteer.steered && progressDot < 0.18) ? directSteer : flankSteer;
+          }
+          const rawEx = clamp(e.x + steer.dirX * spd * dt, ARENA_BOX.minX, ARENA_BOX.maxX);
+          const rawEy = clamp(e.y + steer.dirY * spd * 0.85 * dt, ARENA_BOX.minY, ARENA_BOX.maxY);
+          const eSafe = this.resolveObstacleCollision(rawEx, rawEy, eRad);
+          const stepDist = Math.hypot(eSafe.x - e.x, eSafe.y - e.y);
+          e.x = eSafe.x;
+          e.y = eSafe.y;
+          if (stepDist > 0.2) e.walkPhase = (e.walkPhase || 0) + stepDist * 0.085;
+          if ((e.animLockTimer || 0) <= 0) e.anim = "idle";
+        };
+
+        const keepDist = (e.rarity !== "boss" && e.behavior && e.behavior.keepDistance) || 0;
+        const slotX = e.slotX !== undefined ? e.slotX : this.hero.x;
+        const slotY = e.slotY !== undefined ? e.slotY : this.hero.y;
+        const distToSlot = Math.hypot(slotX - e.x, slotY - e.y);
+
         if (keepDist > 0 && d < keepDist) {
           // True Kiter (e.g. tomb_wraith): retreat away from hero when closer than keepDistance while still firing!
           const steerBack = this.steerAroundObstacles(e.x, e.y, -dx, -dy, eRad, 82);
@@ -10726,51 +12650,80 @@
             this.performEnemyAttack(e);
             if (this.state !== "running" && this.state !== "altar") return;
           }
-        } else if (d > e.range) {
-          // v0.7.1 Tactical Flanking & Predictive Intercept AI (breaks conga-line stacking; respects obstacle tangent!)
-          const directSteer = this.steerAroundObstacles(e.x, e.y, dx, dy, eRad, 108);
-          let steer = directSteer;
-          if (!directSteer.steered) {
-            e.flankShiftTimer = (e.flankShiftTimer || 2.5) - dt;
-            if (e.flankShiftTimer <= 0) {
-              e.flankShiftTimer = 2.4 + this.rng() * 2.4;
-              if (this.rng() < 0.35) e.flankSign = -(e.flankSign || 1);
+        } else if (e.slotRing === "outer") {
+          if (d > e.range) {
+            moveTowardPoint(slotX, slotY, pursuitEffSpeed);
+          } else {
+            if (distToSlot > 18) {
+              moveTowardPoint(slotX, slotY, effSpeed * 0.68);
             }
-            const isFastIntercept = e.role === "swarmer" || e.role === "assassin" || e.role === "charger" || e.role === "roller" || e.role === "volatile_bomber" || e.tacticalRole === "pressure";
-            const isRangedWrap = e.role === "ranged" || e.role === "caster" || e.role === "heavy_ranged" || e.role === "totem_summoner" || e.role === "cage_architect";
-            let aimDx = dx;
-            let aimDy = dy;
-            if (isFastIntercept && d > 115) {
-              const leadT = clamp((d / Math.max(120, effSpeed)) * 0.42, 0.12, 0.55);
-              const predX = clamp(this.hero.x + (this.hero.vx || 0) * leadT, ARENA_BOX.minX, ARENA_BOX.maxX);
-              const predY = clamp(this.hero.y + (this.hero.vy || 0) * leadT, ARENA_BOX.minY, ARENA_BOX.maxY);
-              aimDx = predX - e.x;
-              aimDy = predY - e.y;
+            e.atkTimer -= dt * haste * chillMul;
+            if (e.atkTimer <= 0) {
+              if (e.rarity !== "boss" && e.role === "heavy_ranged" && e.behavior) {
+                e.aimMax = e.behavior.aimSec || 0.75;
+                e.aimTimer = e.aimMax;
+                e.aimTargetX = this.hero.x;
+                e.aimTargetY = this.hero.y;
+                e.anim = "special";
+                continue;
+              }
+              e.atkTimer = e.atkCd;
+              e.anim = "attack";
+              e.animTimer = 0;
+              e.animLockTimer = 0.42;
+              this.performEnemyAttack(e);
+              if (this.state !== "running" && this.state !== "altar") return;
             }
-            const flankStrength = clamp((d - 110) / 210, 0, 1);
-            const fAng = (e.flankSign || 1) * (e.flankAngle || 0.42) * (isRangedWrap ? 1.18 : 1.0) * flankStrength;
-            if (Math.abs(fAng) > 0.03) {
-              const ca = Math.cos(fAng), sa = Math.sin(fAng);
-              const rx = aimDx * ca - aimDy * sa;
-              const ry = aimDx * sa + aimDy * ca;
-              aimDx = rx;
-              aimDy = ry;
-            }
-            const flankSteer = this.steerAroundObstacles(e.x, e.y, aimDx, aimDy, eRad, 92);
-            // Prevent obstacle tangent on a flanked ray from reversing progress toward the hero
-            const progressDot = (flankSteer.dirX * dx + flankSteer.dirY * dy) / Math.max(1, d);
-            steer = (flankSteer.steered && progressDot < 0.18) ? directSteer : flankSteer;
           }
-          const rawEx = clamp(e.x + steer.dirX * effSpeed * dt, ARENA_BOX.minX, ARENA_BOX.maxX);
-          const rawEy = clamp(e.y + steer.dirY * effSpeed * 0.85 * dt, ARENA_BOX.minY, ARENA_BOX.maxY);
-          const eSafe = this.resolveObstacleCollision(rawEx, rawEy, eRad);
-          e.x = eSafe.x;
-          e.y = eSafe.y;
-          if (e.anim !== "hurt" && e.anim !== "special") e.anim = "idle";
+        } else if (e.slotRing === "staging") {
+          if (distToSlot > 14) {
+            moveTowardPoint(slotX, slotY, pursuitEffSpeed);
+          } else if (d <= e.range) {
+            e.atkTimer -= dt * haste * chillMul;
+            if (e.atkTimer <= 0) {
+              e.atkTimer = e.atkCd;
+              e.anim = "attack";
+              e.animTimer = 0;
+              e.animLockTimer = 0.42;
+              this.performEnemyAttack(e);
+              if (this.state !== "running" && this.state !== "altar") return;
+            }
+          }
+        } else if (e.slotRing === "mid") {
+          const isChargerOnCd = e.rarity !== "boss" && e.role === "charger" && (e.chargeCd || 0) > 0;
+          if (isChargerOnCd) {
+            if (distToSlot > 16) moveTowardPoint(slotX, slotY, pursuitEffSpeed);
+          } else if (d > Math.max(e.range, 195)) {
+            moveTowardPoint(slotX, slotY, pursuitEffSpeed);
+          } else if (d > e.range) {
+            moveTowardPoint(this.hero.x, this.hero.y, pursuitEffSpeed);
+          } else {
+            e.atkTimer -= dt * haste * chillMul;
+            if (e.atkTimer <= 0) {
+              e.atkTimer = e.atkCd;
+              e.anim = "attack";
+              e.animTimer = 0;
+              e.animLockTimer = e.rarity === "boss" ? 0.56 : 0.42;
+              this.performEnemyAttack(e);
+              if (this.state !== "running" && this.state !== "altar") return;
+            }
+          }
+        } else if (d > e.range) {
+          // Inner Ring / Pincer Interception steering
+          let targetX = slotX;
+          let targetY = slotY;
+          if (e.isPincerInterceptor && d > 145) {
+            targetX = clamp(this.hero.x + (this.hero.vx || 0) * 0.55, ARENA_BOX.minX, ARENA_BOX.maxX);
+            targetY = clamp(this.hero.y + (this.hero.vy || 0) * 0.55, ARENA_BOX.minY, ARENA_BOX.maxY);
+          } else if (distToSlot <= 28 || d <= e.range + 16) {
+            targetX = this.hero.x;
+            targetY = this.hero.y;
+          }
+          moveTowardPoint(targetX, targetY, pursuitEffSpeed);
         } else {
           e.atkTimer -= dt * haste * chillMul;
           if (e.atkTimer <= 0) {
-            if (e.role === "heavy_ranged" && e.behavior) {
+            if (e.rarity !== "boss" && e.role === "heavy_ranged" && e.behavior) {
               e.aimMax = e.behavior.aimSec || 0.75;
               e.aimTimer = e.aimMax;
               e.aimTargetX = this.hero.x;
@@ -10781,31 +12734,70 @@
             e.atkTimer = e.atkCd;
             e.anim = "attack";
             e.animTimer = 0;
+            e.animLockTimer = e.rarity === "boss" ? 0.56 : 0.42;
             this.performEnemyAttack(e);
             if (this.state !== "running" && this.state !== "altar") return;
           }
         }
       }
 
-      // v0.8.0 Wide Tactical Crowd Separation — prevents mob clumping so every enemy & silhouette is clearly readable!
+      // 2-Pass Mass-Weighted Separation + 42px Hero Cushion
       const hasObs = (this.arenaProps || []).some((p) => p && p.active && p.isObstacle);
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < this.enemies.length; i++) {
+          const a = this.enemies[i];
+          if (!a || a.hp <= 0 || !a.enteredArena) continue;
+          const rA = a.radius || clamp(Math.round((a.size || 110) * 0.30), 26, 62);
+          const mA = this.getEnemySeparationMass(a);
+          const invA = 1 / mA;
+          for (let j = i + 1; j < this.enemies.length; j++) {
+            const b = this.enemies[j];
+            if (!b || b.hp <= 0 || !b.enteredArena) continue;
+            const rB = b.radius || clamp(Math.round((b.size || 110) * 0.30), 26, 62);
+            const mB = this.getEnemySeparationMass(b);
+            const invB = 1 / mB;
+            const minDist = (rA + rB) * 1.08;
+            let sdx = b.x - a.x;
+            let sdy = b.y - a.y;
+            const d2 = sdx * sdx + sdy * sdy;
+            if (d2 < minDist * minDist) {
+              let sd = Math.sqrt(d2);
+              if (sd < 0.01) {
+                const ang = ((a.id || i) * 1.7 + (b.id || j) * 2.3) % (Math.PI * 2);
+                sdx = Math.cos(ang);
+                sdy = Math.sin(ang);
+                sd = 1;
+              }
+              const overlap = minDist - sd;
+              const push = Math.min(overlap * 0.56, 38);
+              const invSum = invA + invB;
+              const wA = invA / invSum;
+              const wB = invB / invSum;
+              const nx = sdx / sd;
+              const ny = sdy / sd;
+              a.x = clamp(a.x - nx * push * wA, ARENA_BOX.minX, ARENA_BOX.maxX);
+              a.y = clamp(a.y - ny * push * wA, ARENA_BOX.minY, ARENA_BOX.maxY);
+              b.x = clamp(b.x + nx * push * wB, ARENA_BOX.minX, ARENA_BOX.maxX);
+              b.y = clamp(b.y + ny * push * wB, ARENA_BOX.minY, ARENA_BOX.maxY);
+            }
+          }
+        }
+      }
+      const heroRad = this.hero.radius || 22;
       for (let i = 0; i < this.enemies.length; i++) {
         const a = this.enemies[i];
-        if (!a.enteredArena) continue;
-        for (let j = i + 1; j < this.enemies.length; j++) {
-          const b = this.enemies[j];
-          if (!b.enteredArena) continue;
-          const dx = b.x - a.x, dy = b.y - a.y;
-          const minSep = clamp(((a.size || 116) + (b.size || 116)) * 0.42, 82, 138);
-          const d2 = dx * dx + dy * dy;
-          if (d2 > 0.01 && d2 < minSep * minSep) {
-            const d = Math.sqrt(d2);
-            const push = Math.min(34, (minSep - d) * 6.2 * dt);
-            const px = (dx / d) * push, py = (dy / d) * push;
-            a.x = clamp(a.x - px, ARENA_BOX.minX, ARENA_BOX.maxX);
-            b.x = clamp(b.x + px, ARENA_BOX.minX, ARENA_BOX.maxX);
-            a.y = clamp(a.y - py, ARENA_BOX.minY, ARENA_BOX.maxY);
-            b.y = clamp(b.y + py, ARENA_BOX.minY, ARENA_BOX.maxY);
+        if (!a || a.hp <= 0 || !a.enteredArena || a.isDummy) continue;
+        if ((a.chargeTimer || 0) <= 0 && (a.rollTimer || 0) <= 0 && (a.pounceTimer || 0) <= 0) {
+          const aR = a.radius || clamp(Math.round((a.size || 110) * 0.30), 26, 62);
+          const cushion = Math.max(42, heroRad + aR * 0.72);
+          const hdx = a.x - this.hero.x;
+          const hdy = a.y - this.hero.y;
+          const hd = Math.hypot(hdx, hdy);
+          if (hd < cushion) {
+            const push = Math.min(cushion - hd, Math.max(240 * dt, (cushion - hd) * 0.75));
+            const ang = hd > 0.01 ? Math.atan2(hdy, hdx) : ((a.id || i) * 1.3);
+            a.x = clamp(a.x + Math.cos(ang) * push, ARENA_BOX.minX, ARENA_BOX.maxX);
+            a.y = clamp(a.y + Math.sin(ang) * push, ARENA_BOX.minY, ARENA_BOX.maxY);
           }
         }
         if (hasObs) {
@@ -10817,132 +12809,476 @@
       }
     }
 
-    triggerBossSignatureAttack(boss) {
+    triggerBossSignatureAttack(boss, forcedPattern = null) {
       const id = boss.bossData?.id || "SkeletonKing";
-      const pattern = (boss.bossSigIndex || 0) % 2;
+      const pattern = typeof forcedPattern === "number"
+        ? (((forcedPattern % 3) + 3) % 3)
+        : ((boss.bossSigIndex || 0) % 3);
       boss.bossSigIndex = (boss.bossSigIndex || 0) + 1;
       boss.anim = "special";
       boss.animTimer = 0;
-      const sx = boss.x, sy = boss.y - 68;
+      boss.animLockTimer = 0.85;
+      const sx = boss.x;
+      const sy = boss.y - 68;
       const baseAng = Math.atan2((this.hero.y - 42) - sy, this.hero.x - sx);
+      const groundAng = Math.atan2(this.hero.y - boss.y, this.hero.x - boss.x);
+      const p2 = Boolean(boss.phase2);
 
       if (id === "SkeletonKing") {
         if (pattern === 0) {
-          // Pattern 1: 7-Arrow Bone Fan
-          for (let i = -3; i <= 3; i++) {
-            const ang = baseAng + i * 0.16;
+          // P0: Rozległe Cięcie (Cone + Phase 2 delayed 2nd sweep)
+          this.hazardZones.push({
+            x: boss.x, y: boss.y,
+            shape: "cone",
+            angle: groundAng,
+            halfArc: 1.25,
+            radius: 255,
+            charge: 0,
+            duration: 0.90,
+            dmg: Math.round(boss.dmg * 1.75),
+            statusOnHit: "bleed",
+            vfxOnBoom: "corpse_boom",
+            playBoom: true,
+            sourceEnemy: boss,
+            label: "⚔️ ROZLEGŁE CIĘCIE",
+            color: "#c4b5fd"
+          });
+          if (p2) {
+            this.hazardZones.push({
+              x: boss.x, y: boss.y,
+              shape: "cone",
+              angle: groundAng + 0.36,
+              halfArc: 1.25,
+              radius: 255,
+              charge: 0,
+              duration: 1.45,
+              dmg: Math.round(boss.dmg * 1.65),
+              statusOnHit: "bleed",
+              vfxOnBoom: "corpse_boom",
+              playBoom: true,
+              sourceEnemy: boss,
+              hideLabel: true,
+              label: "⚔️ PODWÓJNE CIĘCIE KRÓLA!",
+              color: "#e879f9"
+            });
+          }
+          this.addFloatingText(boss.x, boss.y - 185, "⚔️ ROZLEGŁE CIĘCIE!", "#c4b5fd", 22, 1.4);
+        } else if (pattern === 1) {
+          // P1: Kościana Nowa (10 piercing bone spears 360°, 14 in Phase 2)
+          const count = p2 ? 14 : 10;
+          const volleyId = `sk_nova_${this.nextId++}`;
+          for (let i = 0; i < count; i++) {
+            const ang = baseAng + (i / count) * Math.PI * 2;
             this.projectiles.push({
-              from: "enemy", sourceEnemy: boss, x: sx, y: sy,
-              vx: Math.cos(ang) * 340, vy: Math.sin(ang) * 340,
-              dmg: Math.round(boss.dmg * 0.95), color: "#c4b5fd", radius: 10,
+              from: "enemy", sourceEnemy: boss, volleyId, x: sx, y: sy,
+              vx: Math.cos(ang) * 335, vy: Math.sin(ang) * 335,
+              dmg: Math.round(boss.dmg * 0.95), color: "#c4b5fd", radius: 12,
+              pierce: true,
               sprite: "img/projectiles/arrow01.png", statusOnHit: "bleed", life: 3.2
             });
           }
-          this.addFloatingText(boss.x, boss.y - 185, "🏹 SALWA KOŚCI!", "#c4b5fd", 22, 1.4);
+          this.addFloatingText(boss.x, boss.y - 185, "💀 KOŚCIANA NOWA!", "#c4b5fd", 22, 1.4);
         } else {
-          // Pattern 2: 3 Bone Tomb Circles around Hero
-          for (let k = 0; k < 3; k++) {
-            const ang = (k / 3) * Math.PI * 2 + this.rng() * 0.6;
+          // P2: Falanga Krypty (summon up to 3 adds respecting max 6 live non-boss cap + 2 Bone Tomb circles)
+          const liveAdds = this.enemies.filter((o) => o && o.hp > 0 && o.rarity !== "boss").length;
+          const room = Math.max(0, 6 - liveAdds);
+          const toSpawn = Math.min(3, room);
+          for (let k = 0; k < toSpawn; k++) {
+            const ang = (k / Math.max(1, toSpawn)) * Math.PI * 2 + this.rng() * 0.6;
+            const rawAx = clamp(boss.x + Math.cos(ang) * 145, ARENA_BOX.minX + 50, ARENA_BOX.maxX - 50);
+            const rawAy = clamp(boss.y + Math.sin(ang) * 95, ARENA_BOX.minY + 40, ARENA_BOX.maxY - 40);
+            const safeAdd = this.resolveObstacleCollision(rawAx, rawAy, 28, { ignoreCages: true });
+            const archKey = k === 0 ? "tomb_wraith" : "crypt_guard";
+            const add = this.spawnEnemy(archKey, k === 0 && p2 ? "magic" : "normal", safeAdd.x, safeAdd.y);
+            if (add) add.enteredArena = true;
+          }
+          for (let k = 0; k < 2; k++) {
+            const leadX = this.hero.x + (this.hero.vx || 0) * 0.45 + (k === 0 ? -75 : 75);
+            const leadY = this.hero.y + (this.hero.vy || 0) * 0.45 + (k === 0 ? -35 : 35);
             this.hazardZones.push({
-              x: clamp(this.hero.x + Math.cos(ang) * 115, ARENA_BOX.minX + 50, ARENA_BOX.maxX - 50),
-              y: clamp(this.hero.y + Math.sin(ang) * 80, ARENA_BOX.minY + 40, ARENA_BOX.maxY - 40),
-              radius: 96, charge: 0, duration: 1.55, dmg: Math.round(boss.dmg * 1.65),
-              label: "💀 KRĄG KRYPTY", color: "#c4b5fd"
+              x: clamp(leadX, ARENA_BOX.minX + 50, ARENA_BOX.maxX - 50),
+              y: clamp(leadY, ARENA_BOX.minY + 40, ARENA_BOX.maxY - 40),
+              shape: "circle",
+              radius: 95, charge: 0, duration: 1.45,
+              dmg: Math.round(boss.dmg * 1.65),
+              statusOnHit: "bleed",
+              vfxOnBoom: "arcane_nova",
+              playBoom: true,
+              sourceEnemy: boss,
+              hideLabel: k > 0,
+              label: "💀 FALANGA KRYPTY",
+              color: "#c4b5fd"
             });
           }
+          this.addFloatingText(boss.x, boss.y - 185, "🛡️ FALANGA KRYPTY!", "#c4b5fd", 22, 1.4);
         }
       } else if (id === "MagmaColossus") {
         if (pattern === 0) {
-          // Pattern 1: Triple Magma Fissure line toward hero
-          for (let k = 1; k <= 3; k++) {
+          // P0: Skok Magmowy (predictive slam ring, magma pool, boss leaps onto impact spot; Phase 2 spawns 2 staggered slams)
+          const rawJx = clamp(this.hero.x + (this.hero.vx || 0) * 0.35, ARENA_BOX.minX + 75, ARENA_BOX.maxX - 75);
+          const rawJy = clamp(this.hero.y + (this.hero.vy || 0) * 0.35, ARENA_BOX.minY + 65, ARENA_BOX.maxY - 65);
+          const safeJump = this.resolveObstacleCollision(rawJx, rawJy, 44, { ignoreCages: true });
+          this.spawnBurst(boss.x, boss.y - 45, "#fb923c", 14);
+          boss.x = safeJump.x;
+          boss.y = safeJump.y;
+          boss.facing = this.hero.x >= boss.x ? 1 : -1;
+          this.hazardZones.push({
+            x: safeJump.x, y: safeJump.y,
+            shape: "circle",
+            radius: 145, charge: 0, duration: 0.95,
+            dmg: Math.round(boss.dmg * 1.85),
+            statusOnHit: "burn",
+            leaveMagmaPool: true,
+            vfxOnBoom: "meteor_drop",
+            playBoom: true,
+            sourceEnemy: boss,
+            label: "🌋 SKOK MAGMOWY",
+            color: "#fb923c"
+          });
+          if (p2) {
+            const rawJx2 = clamp(this.hero.x + (this.hero.vx || 0) * 0.55 + (this.rng() - 0.5) * 90, ARENA_BOX.minX + 75, ARENA_BOX.maxX - 75);
+            const rawJy2 = clamp(this.hero.y + (this.hero.vy || 0) * 0.55 + (this.rng() - 0.5) * 60, ARENA_BOX.minY + 65, ARENA_BOX.maxY - 65);
+            const safeJump2 = this.resolveObstacleCollision(rawJx2, rawJy2, 44, { ignoreCages: true });
             this.hazardZones.push({
-              x: clamp(boss.x + Math.cos(baseAng) * k * 145, ARENA_BOX.minX + 60, ARENA_BOX.maxX - 60),
-              y: clamp(boss.y + Math.sin(baseAng) * k * 100, ARENA_BOX.minY + 50, ARENA_BOX.maxY - 50),
-              radius: 95, charge: 0, duration: 1.2 + k * 0.25, dmg: Math.round(boss.dmg * 1.75),
-              label: "🌋 SZCZELINA MAGMY", color: "#fb923c", playBoom: true
+              x: safeJump2.x, y: safeJump2.y,
+              shape: "circle",
+              radius: 145, charge: 0, duration: 1.50,
+              dmg: Math.round(boss.dmg * 1.75),
+              statusOnHit: "burn",
+              leaveMagmaPool: true,
+              vfxOnBoom: "meteor_drop",
+              playBoom: true,
+              sourceEnemy: boss,
+              hideLabel: true,
+              label: "🌋 PODWÓJNY SKOK MAGMOWY",
+              color: "#fb923c"
             });
           }
+          this.addFloatingText(boss.x, boss.y - 185, "🌋 SKOK MAGMOWY!", "#fb923c", 22, 1.4);
+        } else if (pattern === 1) {
+          // P1: Fala Magmy (donut ring — safe inside d < 112 OR outside d > 265!)
+          this.hazardZones.push({
+            x: boss.x, y: boss.y,
+            shape: "donut",
+            innerRadius: 112,
+            radius: 265,
+            charge: 0, duration: 1.0,
+            dmg: Math.round(boss.dmg * 1.80),
+            statusOnHit: "burn",
+            vfxOnBoom: "fire_wave",
+            playBoom: true,
+            sourceEnemy: boss,
+            label: "🔥 FALA MAGMY — WEJDŹ DO ŚRODKA!",
+            color: "#fb923c"
+          });
+          this.addFloatingText(boss.x, boss.y - 185, "🔥 FALA MAGMY!", "#fb923c", 22, 1.4);
         } else {
-          // Pattern 2: 8-Way Molten Orb Burst
-          for (let i = 0; i < 8; i++) {
-            const ang = (i / 8) * Math.PI * 2;
-            this.projectiles.push({
-              from: "enemy", sourceEnemy: boss, x: sx, y: sy,
-              vx: Math.cos(ang) * 265, vy: Math.sin(ang) * 265,
-              dmg: Math.round(boss.dmg * 0.9), color: "#fb923c", radius: 12, statusOnHit: "burn", life: 3.4
-            });
+          // P2: Erupcja Szczeliny (4 staggered blasts along hero vector; Phase 2 adds ±28° side prongs)
+          const dirs = p2 ? [groundAng, groundAng - 0.49, groundAng + 0.49] : [groundAng];
+          for (let dIdx = 0; dIdx < dirs.length; dIdx++) {
+            const ang = dirs[dIdx];
+            for (let k = 1; k <= 4; k++) {
+              this.hazardZones.push({
+                x: clamp(boss.x + Math.cos(ang) * k * 125, ARENA_BOX.minX + 60, ARENA_BOX.maxX - 60),
+                y: clamp(boss.y + Math.sin(ang) * k * 95, ARENA_BOX.minY + 50, ARENA_BOX.maxY - 50),
+                shape: "circle",
+                radius: 90, charge: 0, duration: 0.90 + k * 0.22,
+                dmg: Math.round(boss.dmg * 1.65),
+                statusOnHit: "burn",
+                vfxOnBoom: "barrel_explosion",
+                playBoom: true,
+                sourceEnemy: boss,
+                hideLabel: !(dIdx === 0 && k === 2),
+                label: "🌋 ERUPCJA SZCZELINY",
+                color: "#fb923c"
+              });
+            }
           }
-          this.addFloatingText(boss.x, boss.y - 185, "🔥 ERUPCJA MAGMY!", "#fb923c", 22, 1.4);
+          this.addFloatingText(boss.x, boss.y - 185, "🌋 ERUPCJA SZCZELINY!", "#fb923c", 22, 1.4);
         }
       } else if (id === "ShadowGargoyle") {
         if (pattern === 0) {
-          // Pattern 1: Shadow Blink near hero + delayed slam
-          const bx = clamp(this.hero.x + (this.hero.facing * -110), ARENA_BOX.minX + 90, ARENA_BOX.maxX - 90);
-          const by = clamp(this.hero.y, ARENA_BOX.minY + 60, ARENA_BOX.maxY - 60);
+          // P0: Skok-Cięcie Cienia (blink to hero flank + telegraphed cone slash; Phase 2 adds circular follow-up slam)
+          const flankAng = groundAng + (this.rng() < 0.5 ? 1.45 : -1.45);
+          const rawBx = clamp(this.hero.x + Math.cos(flankAng) * 125, ARENA_BOX.minX + 90, ARENA_BOX.maxX - 90);
+          const rawBy = clamp(this.hero.y + Math.sin(flankAng) * 90, ARENA_BOX.minY + 60, ARENA_BOX.maxY - 60);
+          const safeBlink = this.resolveObstacleCollision(rawBx, rawBy, 44, { ignoreCages: true });
           this.spawnBurst(boss.x, boss.y - 50, "#a855f7", 14);
-          boss.x = bx; boss.y = by;
+          boss.x = safeBlink.x;
+          boss.y = safeBlink.y;
+          boss.facing = this.hero.x >= boss.x ? 1 : -1;
+          const slashAng = Math.atan2(this.hero.y - boss.y, this.hero.x - boss.x);
           this.hazardZones.push({
-            x: bx, y: by, radius: 135, charge: 0, duration: 1.25, dmg: Math.round(boss.dmg * 1.85),
-            label: "🦇 SKOK CIENIA!", color: "#a855f7"
+            x: boss.x, y: boss.y,
+            shape: "cone",
+            angle: slashAng,
+            halfArc: 1.05,
+            radius: 215,
+            charge: 0, duration: 0.78,
+            dmg: Math.round(boss.dmg * 1.75),
+            statusOnHit: "bleed",
+            vfxOnBoom: "corpse_boom",
+            playBoom: true,
+            sourceEnemy: boss,
+            label: "🦇 SKOK-CIĘCIE CIENIA",
+            color: "#d8b4fe"
           });
-        } else {
-          // Pattern 2: Void Spiral (8 purple projectiles)
-          for (let i = 0; i < 8; i++) {
-            const ang = baseAng + (i / 8) * Math.PI * 2;
-            this.projectiles.push({
-              from: "enemy", sourceEnemy: boss, x: sx, y: sy,
-              vx: Math.cos(ang) * 295, vy: Math.sin(ang) * 295,
-              dmg: Math.round(boss.dmg * 0.95), color: "#d8b4fe", radius: 11, statusOnHit: "chill", life: 3.2
+          if (p2) {
+            this.hazardZones.push({
+              x: boss.x, y: boss.y,
+              shape: "circle",
+              radius: 135, charge: 0, duration: 1.28,
+              dmg: Math.round(boss.dmg * 1.60),
+              statusOnHit: "chill",
+              vfxOnBoom: "arcane_nova",
+              playBoom: true,
+              sourceEnemy: boss,
+              hideLabel: true,
+              label: "🌑 UDERZENIE CIENIA",
+              color: "#a855f7"
             });
           }
-          this.addFloatingText(boss.x, boss.y - 185, "🌀 SPIRALA PUSTKI!", "#d8b4fe", 22, 1.4);
+          this.addFloatingText(boss.x, boss.y - 185, "🦇 SKOK-CIĘCIE CIENIA!", "#d8b4fe", 22, 1.4);
+        } else if (pattern === 1) {
+          // P1: Krwawe Pierścienie (3 pulsing blood circles around hero with boss lifesteal; 4 in Phase 2)
+          const count = p2 ? 4 : 3;
+          for (let k = 0; k < count; k++) {
+            const ang = (k / count) * Math.PI * 2 + this.rng() * 0.5;
+            const distOff = k === 0 ? 30 : 120;
+            this.hazardZones.push({
+              x: clamp(this.hero.x + Math.cos(ang) * distOff, ARENA_BOX.minX + 60, ARENA_BOX.maxX - 60),
+              y: clamp(this.hero.y + Math.sin(ang) * distOff * 0.78, ARENA_BOX.minY + 50, ARENA_BOX.maxY - 50),
+              shape: "circle",
+              radius: 105, charge: 0, duration: 1.20 + k * 0.14,
+              dmg: Math.round(boss.dmg * 1.55),
+              statusOnHit: "bleed",
+              lifestealBoss: true,
+              vfxOnBoom: "corpse_boom",
+              playBoom: true,
+              sourceEnemy: boss,
+              hideLabel: k > 0,
+              label: "🩸 KRWAWE PIERŚCIENIE",
+              color: "#e11d48"
+            });
+          }
+          this.addFloatingText(boss.x, boss.y - 185, "🩸 KRWAWE PIERŚCIENIE!", "#fb7185", 22, 1.4);
+        } else {
+          // P2: Rój Nietoperzy (fan of 7 fast shadow bolts across 110° cone with velocity lead; 10 in Phase 2)
+          const count = p2 ? 10 : 7;
+          const volleyId = `sg_bats_${this.nextId++}`;
+          const totalCone = (110 * Math.PI) / 180;
+          const spd = 415;
+          const leadT = clamp(dist(boss.x, boss.y, this.hero.x, this.hero.y) / spd * 0.55, 0.08, 0.42);
+          const aimX = this.hero.x + (this.hero.vx || 0) * leadT;
+          const aimY = (this.hero.y - 42) + (this.hero.vy || 0) * leadT;
+          const leadAng = Math.atan2(aimY - sy, aimX - sx);
+          for (let i = 0; i < count; i++) {
+            const frac = count > 1 ? (i / (count - 1) - 0.5) : 0;
+            const ang = leadAng + frac * totalCone;
+            this.projectiles.push({
+              from: "enemy", sourceEnemy: boss, volleyId, x: sx, y: sy,
+              vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+              dmg: Math.round(boss.dmg * 0.92), color: "#d8b4fe", radius: 11,
+              statusOnHit: "chill", life: 3.0
+            });
+          }
+          this.addFloatingText(boss.x, boss.y - 185, "🦇 RÓJ NIETOPERZY!", "#d8b4fe", 22, 1.4);
         }
       } else if (id === "Ignis") {
         if (pattern === 0) {
-          // Pattern 1: Anvil Hammer Cross (4 directional slams)
-          const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-          for (const [ox, oy] of dirs) {
+          // P0: Fala Kowadła (4 seismic lane beams in + cross; Phase 2 adds diagonal × lanes)
+          const plusAngles = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+          for (let k = 0; k < plusAngles.length; k++) {
             this.hazardZones.push({
-              x: clamp(boss.x + ox * 170, ARENA_BOX.minX + 60, ARENA_BOX.maxX - 60),
-              y: clamp(boss.y + oy * 115, ARENA_BOX.minY + 50, ARENA_BOX.maxY - 50),
-              radius: 108, charge: 0, duration: 1.45, dmg: Math.round(boss.dmg * 1.85),
-              label: "🔨 KRZYŻ KOWADŁA", color: "#f59e0b", playBoom: true
+              x: boss.x, y: boss.y,
+              shape: "lane",
+              angle: plusAngles[k],
+              length: 360,
+              halfWidth: 38,
+              charge: 0, duration: 0.95,
+              dmg: Math.round(boss.dmg * 1.80),
+              statusOnHit: "sunder",
+              vfxOnBoom: "fire_wave",
+              playBoom: true,
+              sourceEnemy: boss,
+              hideLabel: k > 0,
+              label: "🔨 FALA KOWADŁA",
+              color: "#f59e0b"
             });
           }
+          if (p2) {
+            const diagAngles = [Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4, -Math.PI / 4];
+            for (let k = 0; k < diagAngles.length; k++) {
+              this.hazardZones.push({
+                x: boss.x, y: boss.y,
+                shape: "lane",
+                angle: diagAngles[k],
+                length: 360,
+                halfWidth: 38,
+                charge: 0, duration: 1.55,
+                dmg: Math.round(boss.dmg * 1.70),
+                statusOnHit: "sunder",
+                vfxOnBoom: "fire_wave",
+                playBoom: true,
+                sourceEnemy: boss,
+                hideLabel: true,
+                label: "🔨 KRZYŻOWY WSTRZĄS",
+                color: "#ef4444"
+              });
+            }
+          }
+          this.addFloatingText(boss.x, boss.y - 185, "🔨 FALA KOWADŁA!", "#f59e0b", 22, 1.4);
+        } else if (pattern === 1) {
+          // P1: Łańcuch Kuźni (fast glowing chain projectile speed 540, pullHeroToBoss on unguarded hit -> Anvil Smash)
+          const offsets = p2 ? [-0.24, 0, 0.24] : [0];
+          const volleyId = `ig_chain_${this.nextId++}`;
+          for (const off of offsets) {
+            const ang = baseAng + off;
+            this.projectiles.push({
+              from: "enemy", sourceEnemy: boss, volleyId, x: sx, y: sy,
+              vx: Math.cos(ang) * 540, vy: Math.sin(ang) * 540,
+              dmg: Math.round(boss.dmg * 1.05),
+              color: "#fbbf24", radius: 15,
+              pullHeroToBoss: true,
+              anvilFollowup: true,
+              statusOnHit: "burn",
+              life: 2.4
+            });
+          }
+          this.addFloatingText(boss.x, boss.y - 185, "⛓️ ŁAŃCUCH KUŹNI!", "#fbbf24", 22, 1.4);
         } else {
-          // Pattern 2: Molten Sparks Rain (4 burning rings near hero)
-          for (let k = 0; k < 4; k++) {
-            this.hazardZones.push({
-              x: clamp(this.hero.x + (this.rng() - 0.5) * 320, ARENA_BOX.minX + 60, ARENA_BOX.maxX - 60),
-              y: clamp(this.hero.y + (this.rng() - 0.5) * 200, ARENA_BOX.minY + 50, ARENA_BOX.maxY - 50),
-              radius: 90, charge: 0, duration: 1.35, dmg: Math.round(boss.dmg * 1.55),
-              label: "🔥 DESZCZ ŻARU", color: "#fb923c", playBoom: true
+          // P2: Dysze Pieca (2 opposite sweeping flame enemyLasers anchored to Ignis; Phase 2 spawns 3 jets 120° apart)
+          const count = p2 ? 3 : 2;
+          const sweepRad = (155 * Math.PI) / 180;
+          const dur = 2.1;
+          for (let k = 0; k < count; k++) {
+            const sAng = baseAng + (k * Math.PI * 2) / count;
+            this.enemyLasers.push({
+              sourceEnemy: boss,
+              anchorToSource: true,
+              anchorOffsetY: -68,
+              x: sx, y: sy,
+              x1: sx, y1: sy,
+              angle: sAng,
+              startAngle: sAng,
+              endAngle: sAng + sweepRad,
+              range: 330,
+              width: 24,
+              dmg: Math.round(boss.dmg * 1.15),
+              color: "#fb923c",
+              element: "fire",
+              statusOnHit: "burn",
+              life: dur,
+              maxLife: dur,
+              hitTick: 0
             });
           }
+          this.addFloatingText(boss.x, boss.y - 185, "🔥 DYSZE PIECA!", "#fb923c", 22, 1.4);
         }
       } else {
         // UfoLichwaly
         if (pattern === 0) {
-          // Pattern 1: 3 Sequential Orbital Beams tracking hero path
-          for (let k = 0; k < 3; k++) {
-            this.hazardZones.push({
-              x: clamp(this.hero.x + (k - 1) * 125, ARENA_BOX.minX + 60, ARENA_BOX.maxX - 60),
-              y: clamp(this.hero.y + (this.rng() - 0.5) * 70, ARENA_BOX.minY + 50, ARENA_BOX.maxY - 50),
-              radius: 98, charge: 0, duration: 1.2 + k * 0.35, dmg: Math.round(boss.dmg * 1.85),
-              label: "🛰️ WIĄZKA ORBITALNA", color: "#38bdf8", playBoom: true
+          // P0: Siatka Laserowa (2 scissor-sweeping cyan enemyLasers, range 520, 1.5s; Phase 2 spawns 4 rotating pulsar beams)
+          const dur = 1.5;
+          if (!p2) {
+            this.enemyLasers.push({
+              sourceEnemy: boss,
+              anchorToSource: true,
+              anchorOffsetY: -68,
+              x: sx, y: sy, x1: sx, y1: sy,
+              angle: baseAng - 0.85,
+              startAngle: baseAng - 0.85,
+              endAngle: baseAng + 0.45,
+              range: 520, width: 22,
+              dmg: Math.round(boss.dmg * 1.15),
+              color: "#38bdf8", element: "lightning", statusOnHit: "shock",
+              life: dur, maxLife: dur, hitTick: 0
             });
+            this.enemyLasers.push({
+              sourceEnemy: boss,
+              anchorToSource: true,
+              anchorOffsetY: -68,
+              x: sx, y: sy, x1: sx, y1: sy,
+              angle: baseAng + 0.85,
+              startAngle: baseAng + 0.85,
+              endAngle: baseAng - 0.45,
+              range: 520, width: 22,
+              dmg: Math.round(boss.dmg * 1.15),
+              color: "#22d3ee", element: "lightning", statusOnHit: "shock",
+              life: dur, maxLife: dur, hitTick: 0
+            });
+          } else {
+            for (let k = 0; k < 4; k++) {
+              const sAng = baseAng + (k * Math.PI) / 2;
+              this.enemyLasers.push({
+                sourceEnemy: boss,
+                anchorToSource: true,
+                anchorOffsetY: -68,
+                x: sx, y: sy, x1: sx, y1: sy,
+                angle: sAng,
+                startAngle: sAng,
+                endAngle: sAng + 1.85,
+                range: 520, width: 22,
+                dmg: Math.round(boss.dmg * 1.15),
+                color: k % 2 === 0 ? "#38bdf8" : "#22d3ee", element: "lightning", statusOnHit: "shock",
+                life: dur, maxLife: dur, hitTick: 0
+              });
+            }
           }
+          this.addFloatingText(boss.x, boss.y - 185, "🛰️ SIATKA LASEROWA!", "#38bdf8", 22, 1.4);
+        } else if (pattern === 1) {
+          // P1: Studnia Grawitacji (circle hazard at boss r:175, pullHero during charge, shock + arcane_nova)
+          this.hazardZones.push({
+            x: boss.x, y: boss.y,
+            shape: "circle",
+            radius: 175, charge: 0, duration: 1.35,
+            pullHero: true,
+            pullStrength: p2 ? 195 : 155,
+            dmg: Math.round(boss.dmg * 1.85),
+            statusOnHit: "shock",
+            vfxOnBoom: "arcane_nova",
+            playBoom: true,
+            sourceEnemy: boss,
+            label: "🌀 STUDNIA GRAWITACJI",
+            color: "#38bdf8"
+          });
+          this.addFloatingText(boss.x, boss.y - 185, "🌀 STUDNIA GRAWITACJI!", "#38bdf8", 22, 1.4);
         } else {
-          // Pattern 2: 6-Orb Plasma Drone Salvo
-          for (let i = -2; i <= 3; i++) {
-            const ang = baseAng + (i - 0.5) * 0.22;
-            this.projectiles.push({
-              from: "enemy", sourceEnemy: boss, x: sx, y: sy,
-              vx: Math.cos(ang) * 340, vy: Math.sin(ang) * 340,
-              dmg: Math.round(boss.dmg * 0.92), color: "#22d3ee", radius: 11, statusOnHit: "shock", life: 3.4
+          // P2: Deszcz Meteorów (6 velocity-led orbital strikes r:92; Phase 2 fires 8 strikes + 8-orb Plasma Ring)
+          const strikes = p2 ? 8 : 6;
+          for (let k = 0; k < strikes; k++) {
+            const dur = 1.0 + k * 0.22;
+            const leadT = Math.min(0.65, dur * 0.38);
+            const tx = clamp(this.hero.x + (this.hero.vx || 0) * leadT + (this.rng() - 0.5) * 140, ARENA_BOX.minX + 60, ARENA_BOX.maxX - 60);
+            const ty = clamp(this.hero.y + (this.hero.vy || 0) * leadT + (this.rng() - 0.5) * 95, ARENA_BOX.minY + 50, ARENA_BOX.maxY - 50);
+            this.hazardZones.push({
+              x: tx, y: ty,
+              shape: "circle",
+              radius: 92, charge: 0, duration: dur,
+              dmg: Math.round(boss.dmg * 1.55),
+              statusOnHit: "burn",
+              cometDrop: true,
+              vfxOnBoom: "meteor_drop",
+              playBoom: true,
+              sourceEnemy: boss,
+              hideLabel: k > 0,
+              label: "☄️ DESZCZ METEORÓW",
+              color: "#38bdf8"
             });
           }
-          this.addFloatingText(boss.x, boss.y - 185, "⚡ SALWA PLAZMOWA!", "#38bdf8", 22, 1.4);
+          if (p2) {
+            const volleyId = `ufo_ring_${this.nextId++}`;
+            for (let i = 0; i < 8; i++) {
+              const ang = (i / 8) * Math.PI * 2;
+              this.projectiles.push({
+                from: "enemy", sourceEnemy: boss, volleyId, x: sx, y: sy,
+                vx: Math.cos(ang) * 315, vy: Math.sin(ang) * 315,
+                dmg: Math.round(boss.dmg * 0.92), color: "#22d3ee", radius: 12,
+                statusOnHit: "shock", life: 3.4
+              });
+            }
+          }
+          this.addFloatingText(boss.x, boss.y - 185, "☄️ DESZCZ METEORÓW!", "#38bdf8", 22, 1.4);
         }
       }
       this.playSound("totem_spawn");
@@ -10997,9 +13333,31 @@
         return;
       }
 
+      // UfoLichwaly basic ranged plasma bolt (matches baseRange 260!) with 60% Velocity-Lead
+      if (e.rarity === "boss" && e.bossData && e.bossData.id === "UfoLichwaly") {
+        const sx = e.x, sy = e.y - e.size * 0.44;
+        const pSpd = 375;
+        const dHero = Math.hypot(this.hero.x - sx, (this.hero.y - 42) - sy);
+        const tLead = clamp(dHero / pSpd, 0, 0.85) * 0.60;
+        const aimX = clamp(this.hero.x + (this.hero.vx || 0) * tLead, ARENA_BOX.minX, ARENA_BOX.maxX);
+        const aimY = clamp(this.hero.y + (this.hero.vy || 0) * tLead, ARENA_BOX.minY, ARENA_BOX.maxY);
+        const ang = Math.atan2((aimY - 42) - sy, aimX - sx);
+        this.projectiles.push({
+          from: "enemy", sourceEnemy: e, x: sx, y: sy,
+          vx: Math.cos(ang) * pSpd, vy: Math.sin(ang) * pSpd,
+          dmg, color: "#38bdf8", radius: 12, statusOnHit: "shock", life: 3.4
+        });
+        return;
+      }
+
       if (e.role === "ranged" || e.role === "caster" || e.role === "buffer" || e.role === "totem_summoner" || e.role === "cage_architect") {
         const sx = e.x + e.facing * 20, sy = e.y - e.size * 0.42;
-        const baseAng = Math.atan2((this.hero.y - 42) - sy, this.hero.x - sx);
+        const pSpd = Math.max(80, e.projSpeed || 260);
+        const dHero = Math.hypot(this.hero.x - sx, (this.hero.y - 42) - sy);
+        const tLead = clamp(dHero / pSpd, 0, 0.85) * 0.60;
+        const aimX = clamp(this.hero.x + (this.hero.vx || 0) * tLead, ARENA_BOX.minX, ARENA_BOX.maxX);
+        const aimY = clamp(this.hero.y + (this.hero.vy || 0) * tLead, ARENA_BOX.minY, ARENA_BOX.maxY);
+        const baseAng = Math.atan2((aimY - 42) - sy, aimX - sx);
         const fanCount = (e.behavior && e.behavior.fanCount) || 1;
         const fanSpread = (e.behavior && e.behavior.fanSpreadRad) || 0.48;
         const projLifesteal = (e.behavior && e.behavior.lifestealRatio) || ((e._commanderBuff && e._commanderBuff.lifestealRatio) || 0);
@@ -11033,7 +13391,8 @@
           }
         }
       } else {
-        const dealt = this.damageHero(dmg, "physical", true, false, e);
+        const hitDmg = e.rarity === "boss" ? Math.max(1, Math.round(dmg * 0.68)) : dmg;
+        const dealt = this.damageHero(hitDmg, "physical", true, false, e);
         if (dealt > 0 && (e.statusOnHit === "burn" || this.getMapTotals().burnHits)) {
           this.hero.burnTimer = 3.0; this.hero.burnDps = Math.max(2, Math.round(dmg * 0.18));
         }
@@ -11074,9 +13433,54 @@
       let dmg = rawDmg * (1 - st.dmgReduction) * (st.dmgTakenMul || 1.0);
       if ((this.hero.shockTimer || 0) > 0) dmg *= 1.22;
       if (this.hero.guardActive > 0) {
-        dmg *= 0.15;
-        this.addFloatingText(this.hero.x, this.hero.y - 108, "🛡️ ZABLOKOWANO!", "#38bdf8", 18, 0.9);
-        this.playSound("block");
+        const windowDur = this.hero.guardWindowDuration || 0.70;
+        const parryWin = this.hero.guardParryWindow || 0.35;
+        const elapsed = Number.isFinite(this.hero.guardElapsed)
+          ? this.hero.guardElapsed
+          : Math.max(0, windowDur - this.hero.guardActive);
+        const isPerfectParry = elapsed <= parryWin;
+        if (isPerfectParry) {
+          dmg *= 0.05; // 95% damage reduction
+          if (!this.hero.guardBlockedHit) {
+            this.hero.guardBlockedHit = true;
+            this.hero.guardCd = Math.max(0, (this.hero.guardCd || 0) * 0.60);
+            this.hero.counterBuff = 3.5;
+            this.hero.counterDmgBonus = 0.35;
+            this.hero.counterCritBonus = 12;
+            this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(this.hero.maxHp * 0.12));
+            if (attacker && attacker.rarity !== "boss") {
+              attacker.stunTimer = Math.max(attacker.stunTimer || 0, 1.1);
+            }
+            for (const e of this.enemies) {
+              if (!e || e.hp <= 0 || e.rarity === "boss") continue;
+              const isMeleeEnemy = !["ranged", "caster", "heavy_ranged", "buffer", "totem_summoner", "cage_architect"].includes(e.role);
+              if (isMeleeEnemy && dist(this.hero.x, this.hero.y, e.x, e.y) <= 135) {
+                e.stunTimer = Math.max(e.stunTimer || 0, 1.1);
+              }
+            }
+            this.hitstopTimer = Math.max(this.hitstopTimer || 0, 0.045);
+            this.particles.push({ kind: "ring", x: this.hero.x, y: this.hero.y - 25, radius: 18, maxRadius: 155, color: "#facc15", life: 0.36, maxLife: 0.36 });
+            this.spawnBurst(this.hero.x, this.hero.y - 28, "#fef08a", 14);
+            this.triggerShake(0.18, 5);
+            this.playSound("block");
+            this.playSound("crit");
+            this.addFloatingText(this.hero.x, this.hero.y - 120, "⚡ IDEALNA PARADA!", "#facc15", 21, 1.25);
+          } else {
+            this.addFloatingText(this.hero.x, this.hero.y - 108, "🛡️ ZABLOKOWANO!", "#facc15", 18, 0.9);
+            this.playSound("block");
+          }
+        } else {
+          dmg *= 0.30; // Standard Guard: 70% damage reduction
+          if (!this.hero.guardBlockedHit) {
+            this.hero.guardBlockedHit = true;
+            this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(this.hero.maxHp * 0.06));
+            this.hero.counterBuff = 2.0;
+            this.hero.counterDmgBonus = 0.15;
+            this.hero.counterCritBonus = 0;
+          }
+          this.addFloatingText(this.hero.x, this.hero.y - 108, "🛡️ ZABLOKOWANO!", "#38bdf8", 18, 0.9);
+          this.playSound("block");
+        }
       }
       dmg = Math.max(isDot ? 0 : 1, Math.round(dmg));
       if (dmg <= 0) return 0;
@@ -11186,6 +13590,10 @@
         p.y += p.vy * dt;
         p.life -= dt;
         if (p.life <= 0 || p.x < -120 || p.x > WORLD_W + 160 || p.y < 80 || p.y > WORLD_H + 100) {
+          if (p.from === "hero" && p.vortexConfig && !p._spawnedVortex && p.x >= 0 && p.x <= WORLD_W && p.y >= 100 && p.y <= WORLD_H) {
+            p._spawnedVortex = true;
+            this.spawnGravityVortex(p.x, p.y, p.vortexConfig, p.opts || {}, st);
+          }
           this.projectiles.splice(i, 1);
           continue;
         }
@@ -11231,6 +13639,24 @@
                 p.hitIds.add(e.id);
                 const hitDmg = (p.boomerang && p.returning && p.returnDmgMul > 1) ? Math.round(p.dmg * p.returnDmgMul) : p.dmg;
                 this.damageEnemy(e, hitDmg, p.opts || {}, st);
+                // Delivery: Rozszczepienie (del_fork) — splits into 2-3 ±32° glowing splinters on first impact!
+                if (p.forkConfig && !p.isForkSplinter && !p._hasForked) {
+                  p._hasForked = true;
+                  this._spawnForkSplinters(p.x, p.y, Math.atan2(p.vy, p.vx), p.forkConfig, p.opts || {}, st, e.id);
+                }
+                if (p.isForkSplinter) {
+                  this.particles.push({ kind: "fork_starburst", x: p.x, y: p.y, radius: 12, maxRadius: 40, color: p.color || "#38bdf8", life: 0.26, maxLife: 0.26 });
+                }
+                // Delivery: Wir Grawitacji (del_vortex) — impact opens a Gravitational Singularity!
+                if (p.vortexConfig && !p._spawnedVortex) {
+                  p._spawnedVortex = true;
+                  this.spawnGravityVortex(e.x, e.y, p.vortexConfig, p.opts || {}, st);
+                }
+                // Effect: Przeklęta Ziemia (eff_cursed_ground) — refreshes seal right under hit enemy!
+                if (p.cursedConfig && !p._spawnedCurse) {
+                  p._spawnedCurse = true;
+                  this.spawnCursedZone(e.x, e.y, p.cursedConfig.radius, p.cursedConfig.duration, p.cursedConfig.amp, p.color);
+                }
                 // T4+ Blood Magic (Żniwa Powrotu): double Bleed stack on returning scythe!
                 if (p.boomerang && p.returning && p.returnDoubleBleed && e.hp > 0) {
                   e.bleedStacks = Math.min(3, (e.bleedStacks || 0) + 1);
@@ -11367,13 +13793,54 @@
               const idx = this.projectiles.indexOf(p);
               if (idx !== -1) this.projectiles.splice(idx, 1);
             }
+            if (p.volleyId) {
+              this._bossVolleyHitAt = this._bossVolleyHitAt || {};
+              const lastVolleyHit = this._bossVolleyHitAt[p.volleyId];
+              if (lastVolleyHit !== undefined && (this.time - lastVolleyHit) < 0.28) {
+                continue;
+              }
+              this._bossVolleyHitAt[p.volleyId] = this.time;
+            }
+            const wasGuarded = this.hero.guardActive > 0;
             const dealt = this.damageHero(p.dmg, "magic", true, false, p.sourceEnemy);
             if (this.state !== "running" && this.state !== "altar") return;
             if (dealt > 0 && p.lifestealRatio > 0 && p.sourceEnemy && p.sourceEnemy.hp > 0) {
               p.sourceEnemy.hp = Math.min(p.sourceEnemy.maxHp, p.sourceEnemy.hp + Math.max(1, Math.round(dealt * p.lifestealRatio)));
             }
+            if (dealt > 0 && p.pullHeroToBoss && !wasGuarded && p.sourceEnemy && p.sourceEnemy.hp > 0) {
+              const b = p.sourceEnemy;
+              const hdx = this.hero.x - b.x;
+              const hdy = this.hero.y - b.y;
+              const hd = Math.max(1, Math.hypot(hdx, hdy));
+              const targetDist = Math.min(hd, 95);
+              const rawPx = clamp(b.x + (hdx / hd) * targetDist, ARENA_BOX.minX + 30, ARENA_BOX.maxX - 30);
+              const rawPy = clamp(b.y + (hdy / hd) * targetDist, ARENA_BOX.minY + 30, ARENA_BOX.maxY - 30);
+              const safePull = this.resolveObstacleCollision(rawPx, rawPy, 20);
+              this.hero.x = safePull.x;
+              this.hero.y = safePull.y;
+              this.addFloatingText(this.hero.x, this.hero.y - 108, "⛓️ PRZYCIĄGNIĘTY!", "#fbbf24", 20, 1.1);
+              this.triggerShake(0.18, 5);
+              if (p.anvilFollowup) {
+                this.hazardZones.push({
+                  x: clamp(b.x, ARENA_BOX.minX + 60, ARENA_BOX.maxX - 60),
+                  y: clamp(b.y, ARENA_BOX.minY + 50, ARENA_BOX.maxY - 50),
+                  shape: "circle",
+                  radius: 150,
+                  charge: 0,
+                  duration: 0.95,
+                  dmg: Math.round(b.dmg * 1.9),
+                  statusOnHit: "sunder",
+                  vfxOnBoom: "fire_wave",
+                  playBoom: true,
+                  sourceEnemy: b,
+                  label: "🔨 MIAŻDŻENIE KOWADŁA — BLOKUJ [SPACJA]!",
+                  color: "#f59e0b"
+                });
+              }
+            }
             if (dealt > 0 && p.statusOnHit === "burn") { this.hero.burnTimer = 3; this.hero.burnDps = Math.max(2, Math.round(p.dmg * 0.16)); }
             if (dealt > 0 && p.statusOnHit === "poison") { this.hero.poisonTimer = 3.2; this.hero.poisonDps = Math.max(2, Math.round(p.dmg * 0.16)); }
+            if (dealt > 0 && p.statusOnHit === "bleed") { this.hero.bleedTimer = Math.max(this.hero.bleedTimer || 0, 3.2); this.hero.bleedDps = Math.max(this.hero.bleedDps || 0, Math.max(3, Math.round(p.dmg * 0.20))); }
             if (dealt > 0 && p.statusOnHit === "sunder") { this.hero.sunderTimer = 3.8; }
             if (dealt > 0 && p.statusOnHit === "shock") { this.hero.shockTimer = 2.8; }
             if (dealt > 0 && p.statusOnHit === "chill") { this.hero.chillTimer = 1.35; }
@@ -11383,19 +13850,83 @@
       }
     }
 
+    _isPointInHazard(px, py, hz) {
+      const shape = hz.shape || "circle";
+      if (shape === "donut") {
+        const d = dist(px, py, hz.x, hz.y);
+        return d >= (hz.innerRadius || 0) && d <= (hz.radius || 260) + 10;
+      }
+      if (shape === "cone") {
+        const dx = px - hz.x;
+        const dy = py - hz.y;
+        const d = Math.hypot(dx, dy);
+        if (d > (hz.radius || 240) + 12) return false;
+        if (d < 18) return true;
+        const ang = Math.atan2(dy, dx);
+        const diff = Math.abs(Math.atan2(Math.sin(ang - (hz.angle || 0)), Math.cos(ang - (hz.angle || 0))));
+        return diff <= (hz.halfArc || 1.0) + 0.06;
+      }
+      if (shape === "lane") {
+        const ang = hz.angle || 0;
+        const len = hz.length || hz.radius || 340;
+        const ex = hz.x + Math.cos(ang) * len;
+        const ey = hz.y + Math.sin(ang) * len;
+        return this._pointToSegDist(px, py, hz.x, hz.y, ex, ey) <= (hz.halfWidth || 38) + 8;
+      }
+      return dist(px, py, hz.x, hz.y) <= (hz.radius || 100) + 14;
+    }
+
     updateHazardZones(dt) {
       for (let i = this.hazardZones.length - 1; i >= 0; i--) {
         if (i >= this.hazardZones.length) continue;
         const hz = this.hazardZones[i];
         if (!hz) continue;
         hz.charge += dt;
+        // Gravity Well / pullHero pulls player toward zone center while charging!
+        if (hz.pullHero && hz.charge < hz.duration && this.hero) {
+          const pdx = hz.x - this.hero.x;
+          const pdy = hz.y - this.hero.y;
+          const pd = Math.hypot(pdx, pdy);
+          const maxPullR = (hz.radius || 175) * 1.65;
+          if (pd > 18 && pd <= maxPullR) {
+            const pullSpd = (hz.pullStrength || 155) * dt;
+            const invP = 1 / pd;
+            const nx = clamp(this.hero.x + pdx * invP * pullSpd, ARENA_BOX.minX, ARENA_BOX.maxX);
+            const ny = clamp(this.hero.y + pdy * invP * pullSpd, ARENA_BOX.minY, ARENA_BOX.maxY);
+            const safeP = this.resolveObstacleCollision(nx, ny, 20);
+            this.hero.x = safeP.x;
+            this.hero.y = safeP.y;
+          }
+        }
         if (hz.charge >= hz.duration) {
           const vfxScale = hz.vfxScale || 1.0;
-          this.spawnVfxSprite(hz.vfxKey || "barrel_explosion", hz.x, hz.y - 16, {
-            radius: hz.radius * (hz.isVolatileBlood ? 1.48 : 1.25),
-            scale: vfxScale,
-            life: hz.isVolatileBlood ? 0.78 : 0.52
-          });
+          const vfxKey = hz.vfxOnBoom || hz.vfxKey || "barrel_explosion";
+          const shape = hz.shape || "circle";
+          if (shape === "lane") {
+            const ang = hz.angle || 0;
+            const len = hz.length || 340;
+            for (const frac of [0.3, 0.65, 0.95]) {
+              this.spawnVfxSprite(vfxKey, hz.x + Math.cos(ang) * len * frac, hz.y + Math.sin(ang) * len * frac - 14, {
+                radius: Math.max(75, (hz.halfWidth || 38) * 2.1),
+                scale: vfxScale,
+                life: 0.56
+              });
+            }
+          } else if (shape === "cone") {
+            const ang = hz.angle || 0;
+            const rad = hz.radius || 220;
+            this.spawnVfxSprite(vfxKey, hz.x + Math.cos(ang) * rad * 0.45, hz.y + Math.sin(ang) * rad * 0.45 - 16, {
+              radius: rad * 0.95,
+              scale: vfxScale,
+              life: 0.58
+            });
+          } else {
+            this.spawnVfxSprite(vfxKey, hz.x, hz.y - 16, {
+              radius: (hz.radius || 100) * (hz.isVolatileBlood ? 1.48 : 1.25),
+              scale: vfxScale,
+              life: hz.isVolatileBlood ? 0.78 : 0.54
+            });
+          }
           if (hz.isAcidGeyser) {
             this.spawnVfxSprite("acid_geyser_sheet", hz.x, hz.y - 54, {
               radius: hz.radius * 1.15,
@@ -11434,19 +13965,45 @@
           if (hz.spawnAcidPool) {
             this.poisonClouds.push({ x: hz.x, y: hz.y, radius: hz.radius, dps: Math.max(8, Math.round(this.tier * 12)), life: 5.0, maxLife: 5.0, tick: 0 });
           }
-          // Magma Salamander mortar leaves enemy fire pool on floor!
-          if (hz.spawnFirePool) {
-            const fDur = hz.firePoolSec || 3.2;
+          // Magma Salamander mortar & MagmaColossus leap leave fiery burn pool on floor!
+          if (hz.spawnFirePool || hz.leaveMagmaPool) {
+            const fDur = hz.firePoolSec || 3.6;
             this.poisonClouds.push({
               x: hz.x, y: hz.y, element: "fire", from: "enemy",
-              radius: hz.radius, dmg: Math.max(3, Math.round((hz.dmg || 14) * 0.32)),
+              radius: hz.magmaPoolRadius || Math.min(130, hz.radius || 110),
+              dmg: Math.max(4, Math.round((hz.dmg || 14) * 0.34)),
               life: fDur, maxLife: fDur, tick: 0
             });
           }
-          // Walking out with WASD completely dodges the slam!
-          if (dist(this.hero.x, this.hero.y, hz.x, hz.y) <= hz.radius + 14) {
-            this.damageHero(hz.dmg, "fire", true, false);
+          // Walking out (or stepping inside a donut safe center!) with WASD completely dodges the slam!
+          if (this._isPointInHazard(this.hero.x, this.hero.y, hz)) {
+            const elem = hz.element || (hz.statusOnHit === "shock" ? "lightning" : hz.statusOnHit === "bleed" ? "physical" : hz.statusOnHit === "chill" ? "cold" : "fire");
+            const dealt = this.damageHero(hz.dmg, elem, true, false, hz.sourceEnemy || null);
             if (this.state !== "running" && this.state !== "altar") return;
+            if (dealt > 0) {
+              if (hz.lifestealBoss && hz.sourceEnemy && hz.sourceEnemy.hp > 0) {
+                const heal = Math.max(5, Math.round(dealt * 0.12));
+                hz.sourceEnemy.hp = Math.min(hz.sourceEnemy.maxHp, hz.sourceEnemy.hp + heal);
+                this.spawnBurst(hz.sourceEnemy.x, hz.sourceEnemy.y - 60, "#f43f5e", 8);
+                this.addFloatingText(hz.sourceEnemy.x, hz.sourceEnemy.y - 170, `+${heal} ❤️`, "#fb7185", 16, 0.9);
+              }
+              if (hz.statusOnHit === "bleed") {
+                this.hero.bleedTimer = Math.max(this.hero.bleedTimer || 0, 3.4);
+                this.hero.bleedDps = Math.max(this.hero.bleedDps || 0, Math.max(3, Math.round((hz.dmg || 14) * 0.20)));
+              } else if (hz.statusOnHit === "burn") {
+                this.hero.burnTimer = Math.max(this.hero.burnTimer || 0, 3.2);
+                this.hero.burnDps = Math.max(this.hero.burnDps || 0, Math.max(3, Math.round((hz.dmg || 14) * 0.18)));
+              } else if (hz.statusOnHit === "sunder") {
+                this.hero.sunderTimer = Math.max(this.hero.sunderTimer || 0, 3.8);
+              } else if (hz.statusOnHit === "shock") {
+                this.hero.shockTimer = Math.max(this.hero.shockTimer || 0, 3.0);
+              } else if (hz.statusOnHit === "chill") {
+                this.hero.chillTimer = Math.max(this.hero.chillTimer || 0, 2.5);
+              } else if (hz.statusOnHit === "poison") {
+                this.hero.poisonTimer = Math.max(this.hero.poisonTimer || 0, 3.2);
+                this.hero.poisonDps = Math.max(this.hero.poisonDps || 0, Math.max(3, Math.round((hz.dmg || 14) * 0.18)));
+              }
+            }
           } else {
             this.addFloatingText(this.hero.x, this.hero.y - 105, "💨 UNIK!", "#67e8f9", 18, 0.9);
             if (this.equipment.weapon?.weaponClass === "daggers") {
@@ -11550,9 +14107,15 @@
           d.vy += 520 * dt;
           if (d.z === 0 && d.vy > 0) d.vy = 0;
         }
-        // Walking near loot with WASD picks it up immediately! (or auto-scoop after 5s)
-        const nearHero = dist(this.hero.x, this.hero.y, d.x, d.y) <= 78;
-        if (nearHero || d.age >= 5.0) {
+        // Normal magnet radius for gold & Forge currencies; manual walk-over / click for items & gems!
+        const isCurrency = d.kind === "gold" || d.kind === "ember" || d.kind === "essence";
+        const dHero = dist(this.hero.x, this.hero.y, d.x, d.y);
+        if (isCurrency && dHero > 78 && dHero <= 185) {
+          const pull = Math.min(dHero, 420 * dt);
+          d.x += ((this.hero.x - d.x) / dHero) * pull;
+          d.y += ((this.hero.y - d.y) / dHero) * pull;
+        }
+        if (dist(this.hero.x, this.hero.y, d.x, d.y) <= 78) {
           this.collectLoot(d);
           this.lootDrops.splice(i, 1);
         }
@@ -11568,6 +14131,16 @@
         const p = this.particles[i];
         p.life -= dt;
         if (p.kind === "dot") { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; }
+        else if (p.kind === "weapon_enchant_spark") {
+          p.x += (p.vx || 0) * dt;
+          p.y += (p.vy || 0) * dt;
+          p.vy = (p.vy || 0) - 18 * dt;
+        }
+        else if (p.kind === "levelup_rune") {
+          p.x += (p.vx + Math.cos(this.time * 6 + (p.swirlPhase || 0)) * (p.swirlAmp || 10)) * dt;
+          p.y += p.vy * dt;
+          p.vy *= Math.max(0.2, 1 - 0.55 * dt);
+        }
         if (p.life <= 0) this.particles.splice(i, 1);
       }
       for (let i = this.lightningBolts.length - 1; i >= 0; i--) {
@@ -11582,7 +14155,13 @@
     }
 
     spawnBurst(x, y, color, count = 8) {
-      if (this.particles.length > 220) return;
+      let burstPoolCount = 0;
+      for (let i = 0; i < this.particles.length; i++) {
+        if (this.particles[i].kind !== "weapon_enchant_spark") {
+          burstPoolCount++;
+          if (burstPoolCount > 220) return;
+        }
+      }
       for (let i = 0; i < count; i++) {
         const ang = this.rng() * Math.PI * 2;
         const spd = 55 + this.rng() * 140;
@@ -11605,12 +14184,47 @@
           }
         }
       }
+      const baseText = String(text || "");
+      const stripped = stripEmojiPrefix(baseText).trim();
+      const isDamageNumber = /^[-+]?\d+!?(\s*(HP|MANA))?$/i.test(stripped);
+      const nowT = this.time || 0;
+      if (tag !== "gold" && !isDamageNumber && size < 24) {
+        const existing = this.floatingTexts.find((f) => {
+          if (!f || f.baseText !== baseText) return false;
+          const age = Math.abs(nowT - (f.lastCoalesceAt !== undefined ? f.lastCoalesceAt : (f.spawnAt || 0)));
+          return age <= 0.45 && dist(f.x, f.y, x, y) <= 75;
+        });
+        if (existing) {
+          existing.count = (existing.count || 1) + 1;
+          existing.text = `${existing.baseText} ×${existing.count}`;
+          existing.lastCoalesceAt = nowT;
+          existing.life = Math.max(existing.life, Math.min(duration * 1.15, existing.life + duration * 0.45));
+          existing.maxLife = Math.max(existing.maxLife, existing.life);
+          existing.bumpScale = Math.min(1.42, (existing.bumpScale || 1.0) + 0.08);
+          return existing;
+        }
+      }
+      let spawnY = y;
+      if (size >= 24) {
+        // Stagger simultaneous top/center combat announcements vertically so banners never overlap
+        let guard = 0;
+        while (guard < 5 && this.floatingTexts.some((f) => f && f.size >= 24 && Math.abs(f.x - x) < 280 && Math.abs(f.y - spawnY) < 42)) {
+          spawnY -= 44;
+          guard++;
+        }
+      }
       if (this.floatingTexts.length >= 28) {
         // Evict oldest small number first so big wave/boss banners stay readable!
         const smallIdx = this.floatingTexts.findIndex((f) => f.size <= 22);
         this.floatingTexts.splice(smallIdx >= 0 ? smallIdx : 0, 1);
       }
-      this.floatingTexts.push({ x, y, text, color, size, life: duration, maxLife: duration, tag });
+      const entry = {
+        x, y: spawnY, text: baseText, baseText, count: 1,
+        color, size, life: duration, maxLife: duration, tag,
+        spawnAt: nowT, lastCoalesceAt: nowT, bumpScale: 1.0
+      };
+      this.floatingTexts.push(entry);
+      return entry;
     }
 
     triggerShake(dur, mag) {
@@ -11878,6 +14492,7 @@
         "img/player/prototype/hero-run-ne-sheet.png",
         "img/vfx/spell_vfx_1.png",
         "img/vfx/spell_vfx_2.png",
+        "img/vfx/v3/portal_vortex_sheet.png",
         "img/projectiles/arrow01.png",
         "img/backgrounds/v2/arena_5_orbit.png",
         "img/backgrounds/v2/hideout_main.png",
@@ -11892,7 +14507,16 @@
         "img/props/haste_crystal.png",
         "img/props/treasure_goblin.png",
         "img/props/storm_obelisk.png",
-        "img/props/twin_shrine.png"
+        "img/props/twin_shrine.png",
+        "img/enemies/sheets/boss_skeleton_king_idle_sheet.png",
+        "img/enemies/sheets/boss_skeleton_king_attack_sheet.png",
+        "img/enemies/sheets/boss_magma_colossus_idle_sheet.png",
+        "img/enemies/sheets/boss_magma_colossus_attack_sheet.png",
+        "img/enemies/sheets/boss_shadow_gargoyle_idle_sheet.png",
+        "img/enemies/sheets/boss_shadow_gargoyle_attack_sheet.png",
+        "img/enemies/sheets/boss_ignis_idle_sheet.png",
+        "img/enemies/sheets/boss_ignis_attack_sheet.png",
+        "img/enemies/sheets/boss_ignis_special_sheet.png"
       ].forEach((s) => this.getImg(s));
       const warmDecode = (src) => {
         const im = this.getImg(src);
@@ -11904,6 +14528,9 @@
         warmDecode(b.boss.idle);
         warmDecode(b.boss.attack);
         warmDecode(b.boss.hurt);
+        if (b.boss.idleSheet) warmDecode(b.boss.idleSheet);
+        if (b.boss.attackSheet) warmDecode(b.boss.attackSheet);
+        if (b.boss.specialSheet) warmDecode(b.boss.specialSheet);
       });
       Object.keys(ENEMIES).forEach((k) => {
         ["idle", "attack", "hurt", "death", "special"].forEach((st) => this.getImg(`img/enemies/animated/${k}_${st}.png`));
@@ -12081,12 +14708,18 @@
       if (eng.breach) this.drawBreachFloor(ctx, eng.breach, eng.time);
       if (eng.activeMapEvent) this.drawPhysicalMapEventFloor(ctx, eng.activeMapEvent, eng.time);
 
+      // Cursed Ground Runic Seals & Gravitational Singularity Vortexes (frustum-culled!)
+      const visibleCursed = (eng.cursedZones || []).filter((z) => inView(z.x, z.y, (z.radius || 145) * 1.4 + 80));
+      this.drawCursedZones(ctx, visibleCursed, eng.time);
+      const visibleVortexes = (eng.gravityVortexes || []).filter((v) => inView(v.x, v.y, (v.radius || 170) * 1.4 + 80));
+      this.drawGravityVortexes(ctx, visibleVortexes, eng.time);
+
       // Bubbling toxic poison clouds (frustum-culled!)
       const visibleClouds = (eng.poisonClouds || []).filter((c) => inView(c.x, c.y, (c.radius || 120) * 1.4 + 100));
       this.drawPoisonClouds(ctx, visibleClouds, eng.time);
 
       for (const hz of eng.hazardZones) {
-        if (inView(hz.x, hz.y, (hz.radius || 140) * 1.5 + 140)) this.drawHazard(ctx, hz, eng.time);
+        if (inView(hz.x, hz.y, Math.max(hz.radius || 140, hz.length || 0) * 1.5 + 140)) this.drawHazard(ctx, hz, eng.time);
       }
       this.drawCommanderAuras(ctx, eng, eng.time);
       this.drawJarvanCagesFloor(ctx, eng, eng.time);
@@ -12104,6 +14737,9 @@
       }
       for (const e of eng.enemies) if (inView(e.x, e.y, Math.max(180, (e.size || 110) * 1.15))) list.push({ kind: "enemy", y: e.y, d: e });
       for (const l of eng.lootDrops) if (inView(l.x, l.y, 150)) list.push({ kind: "loot", y: l.y, d: l });
+      if (eng.exitPortal && inView(eng.exitPortal.x, eng.exitPortal.y, 280)) {
+        list.push({ kind: "exit_portal", y: eng.exitPortal.y, d: eng.exitPortal });
+      }
       list.push({ kind: "hero", y: eng.hero.y, d: eng.hero });
       list.sort((a, b) => a.y - b.y);
 
@@ -12114,6 +14750,7 @@
         else if (r.kind === "hero") this.drawHero(ctx, r.d, eng.time);
         else if (r.kind === "enemy") this.drawEnemy(ctx, r.d, eng.time, eng.hero.focusEnemyId, vdt, eng.hero);
         else if (r.kind === "loot") this.drawLoot(ctx, r.d, eng.time);
+        else if (r.kind === "exit_portal") this.drawExitPortal(ctx, r.d, eng.time, eng);
       }
 
       this.drawTotems(ctx, eng, eng.time);
@@ -12127,12 +14764,27 @@
       for (const pt of eng.particles) {
         if (inView(pt.x, pt.y, Math.max(160, (pt.maxRadius || pt.radius || 120) * 1.5))) this.drawParticle(ctx, pt, eng.time);
       }
+      if (eng.levelUpFx && eng.levelUpFx.timer > 0) {
+        this.drawLevelUpFx(ctx, eng.levelUpFx, eng.time);
+      }
 
       this.drawFloatingTexts(ctx, eng.floatingTexts);
       ctx.restore();
 
       // 2. Crisp Screen-Space Atmosphere & Overlays (Ambient Embers, Event/Breach Banner, Edge Indicators, Minimap, Boss HP Bar, Vignettes)
       this.drawAmbientMotes(ctx, biome, vdt, eng.time);
+      if (eng.levelUpFlashTimer > 0) {
+        const flashA = clamp(eng.levelUpFlashTimer / 0.06, 0, 1) * 0.22;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const lg = ctx.createRadialGradient(CANVAS_W / 2, CANVAS_H / 2, 40, CANVAS_W / 2, CANVAS_H / 2, CANVAS_W * 0.65);
+        lg.addColorStop(0, `rgba(254, 240, 138, ${flashA.toFixed(3)})`);
+        lg.addColorStop(0.55, `rgba(250, 204, 21, ${(flashA * 0.65).toFixed(3)})`);
+        lg.addColorStop(1, "rgba(245, 158, 11, 0)");
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        ctx.restore();
+      }
       if (eng.hasMapMod("frost_gale") && eng.mapModState?.galeActive > 0) {
         const galeVig = ctx.createRadialGradient(CANVAS_W / 2, CANVAS_H / 2, CANVAS_H * 0.32, CANVAS_W / 2, CANVAS_H / 2, CANVAS_W * 0.65);
         galeVig.addColorStop(0, "rgba(186, 230, 253, 0)");
@@ -12302,6 +14954,8 @@
       }
 
       // Projectiles, orbitals, beams, lightning, particles & floating DPS numbers in Hideout (for Training Dummy!)
+      this.drawCursedZones(ctx, eng.cursedZones || [], time);
+      this.drawGravityVortexes(ctx, eng.gravityVortexes || [], time);
       this.drawOrbitals(ctx, eng, time);
       this.drawBeams(ctx, eng.beams, time);
       for (const b of eng.lightningBolts) this.drawBolt(ctx, b);
@@ -13231,23 +15885,201 @@
     }
 
     drawHazard(ctx, hz, time) {
-      const pct = clamp(hz.charge / hz.duration, 0, 1);
-      ctx.save();
-
-      // v0.5.5: Animated 6-frame PNG Telegraph Runic Sigil stretched in 2.5D perspective (Zero Geometry!)
-      // TODO(NANO_BANANA_SWAP): telegraph_sigil_sheet.png (6x1) in ContentCatalog.V055_ASSETS.vfx
+      const pct = clamp(hz.charge / Math.max(0.05, hz.duration), 0, 1);
+      const shape = hz.shape || "circle";
+      const col = hz.color || "#ef4444";
       const sigMeta = ContentCatalog?.V055_ASSETS?.vfx?.telegraph_sigil;
       const sigFrame = Math.min(5, Math.floor(pct * 6));
-      const drawnSig = this.drawV055Sheet(ctx, sigMeta, sigFrame, hz.x, hz.y, hz.radius * 2.15, hz.radius * 1.05, {
-        anchorY: 0.5,
-        additive: true,
-        alpha: 0.55 + pct * 0.42
-      });
-      if (!drawnSig) {
-        ctx.fillStyle = "rgba(185, 28, 28, 0.2)";
+      ctx.save();
+
+      let labelX = hz.x;
+      let labelY = hz.y - (hz.radius || 100) * 0.48 - 28;
+
+      if (shape === "cone") {
+        const ang = hz.angle || 0;
+        const halfArc = hz.halfArc || 1.0;
+        const rad = hz.radius || 240;
+        const pulse = 0.78 + Math.sin(time * 20) * 0.22;
+
+        ctx.fillStyle = "rgba(185, 28, 28, 0.22)";
         ctx.beginPath();
-        ctx.ellipse(hz.x, hz.y, hz.radius, hz.radius * 0.44, 0, 0, Math.PI * 2);
+        ctx.moveTo(hz.x, hz.y);
+        ctx.arc(hz.x, hz.y, rad, ang - halfArc, ang + halfArc);
+        ctx.closePath();
         ctx.fill();
+
+        const cg = ctx.createRadialGradient(hz.x, hz.y, 12, hz.x, hz.y, Math.max(20, rad * pct));
+        cg.addColorStop(0, "rgba(250, 204, 21, 0.28)");
+        cg.addColorStop(0.75, "rgba(220, 38, 38, 0.42)");
+        cg.addColorStop(1, "rgba(248, 113, 113, 0.56)");
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.moveTo(hz.x, hz.y);
+        ctx.arc(hz.x, hz.y, Math.max(12, rad * pct), ang - halfArc, ang + halfArc);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = pct > 0.78 ? "#fef08a" : col;
+        ctx.lineWidth = pct > 0.78 ? 3.2 : 2.2;
+        ctx.globalAlpha = 0.85 * pulse;
+        ctx.beginPath();
+        ctx.moveTo(hz.x, hz.y);
+        ctx.arc(hz.x, hz.y, rad, ang - halfArc, ang + halfArc);
+        ctx.closePath();
+        ctx.stroke();
+
+        if (sigMeta) {
+          this.drawV055Sheet(ctx, sigMeta, sigFrame, hz.x + Math.cos(ang) * rad * 0.52, hz.y + Math.sin(ang) * rad * 0.52, rad * 0.95, rad * 0.5, {
+            anchorY: 0.5, additive: true, alpha: 0.45 + pct * 0.42
+          });
+        }
+        labelX = hz.x + Math.cos(ang) * rad * 0.45;
+        labelY = hz.y + Math.sin(ang) * rad * 0.45 - 32;
+      } else if (shape === "donut") {
+        const innerR = hz.innerRadius || 105;
+        const outerR = hz.radius || 260;
+        const pulse = 0.82 + Math.sin(time * 20) * 0.18;
+
+        ctx.save();
+        ctx.translate(hz.x, hz.y);
+        ctx.scale(1, 0.54);
+
+        // Outer danger ring with safe inner hole
+        ctx.fillStyle = "rgba(220, 38, 38, 0.24)";
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR, 0, Math.PI * 2, false);
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2, true);
+        ctx.fill("evenodd");
+
+        // Advancing shock ring from innerR -> outerR
+        const waveR = innerR + (outerR - innerR) * pct;
+        ctx.fillStyle = "rgba(251, 146, 60, 0.34)";
+        ctx.beginPath();
+        ctx.arc(0, 0, waveR, 0, Math.PI * 2, false);
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2, true);
+        ctx.fill("evenodd");
+
+        // Safe melee center indicator
+        ctx.fillStyle = "rgba(34, 197, 94, 0.16)";
+        ctx.beginPath();
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#4ade80";
+        ctx.lineWidth = 3.2;
+        ctx.setLineDash([10, 6]);
+        ctx.lineDashOffset = -time * 48;
+        ctx.stroke();
+
+        // Danger outer boundary
+        ctx.strokeStyle = pct > 0.78 ? "#fef08a" : col;
+        ctx.lineWidth = 4;
+        ctx.globalAlpha = pulse;
+        ctx.setLineDash([14, 8]);
+        ctx.lineDashOffset = time * 55;
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        if (sigMeta) {
+          const midR = (innerR + outerR) * 0.5;
+          for (let k = 0; k < 4; k++) {
+            const a = (k * Math.PI) / 2 + time * 0.7;
+            this.drawV055Sheet(ctx, sigMeta, sigFrame, hz.x + Math.cos(a) * midR, hz.y + Math.sin(a) * midR * 0.54, 120, 64, {
+              anchorY: 0.5, additive: true, alpha: 0.45 + pct * 0.4
+            });
+          }
+        }
+        labelY = hz.y - outerR * 0.54 - 28;
+      } else if (shape === "lane") {
+        const ang = hz.angle || 0;
+        const len = hz.length || hz.radius || 340;
+        const hw = hz.halfWidth || 38;
+        const pulse = 0.78 + Math.sin(time * 22) * 0.22;
+
+        ctx.save();
+        ctx.translate(hz.x, hz.y);
+        ctx.rotate(ang);
+        drawRoundedRect(ctx, 0, -hw, len, hw * 2, hw * 0.45);
+        ctx.fillStyle = col;
+        ctx.globalAlpha = (0.18 + pct * 0.20) * pulse;
+        ctx.fill();
+
+        drawRoundedRect(ctx, 4, -hw + 4, Math.max(16, (len - 8) * pct), hw * 2 - 8, hw * 0.35);
+        ctx.globalAlpha = 0.28 + pct * 0.24;
+        ctx.fill();
+
+        drawRoundedRect(ctx, 0, -hw, len, hw * 2, hw * 0.45);
+        ctx.globalAlpha = 0.88 * pulse;
+        ctx.strokeStyle = pct > 0.78 ? "#fef08a" : col;
+        ctx.lineWidth = pct > 0.78 ? 3.2 : 2.2;
+        ctx.setLineDash([12, 6]);
+        ctx.lineDashOffset = -time * 80;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = "round";
+        const step = 48;
+        const shift = (time * 130) % step;
+        for (let cx = shift + 24; cx < len - 18; cx += step) {
+          ctx.globalAlpha = 0.5 + 0.45 * (cx / len);
+          ctx.beginPath();
+          ctx.moveTo(cx - 8, -10);
+          ctx.lineTo(cx + 4, 0);
+          ctx.lineTo(cx - 8, 10);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        if (sigMeta) {
+          for (const frac of [0.35, 0.75]) {
+            this.drawV055Sheet(ctx, sigMeta, sigFrame, hz.x + Math.cos(ang) * len * frac, hz.y + Math.sin(ang) * len * frac, hw * 2.2, hw * 1.4, {
+              anchorY: 0.5, additive: true, alpha: 0.4 + pct * 0.42
+            });
+          }
+        }
+        labelX = hz.x + Math.cos(ang) * len * 0.42;
+        labelY = hz.y + Math.sin(ang) * len * 0.42 - 34;
+      } else {
+        // Default circle telegraph (v0.5.5 Runic Sigil PNG)
+        const drawnSig = this.drawV055Sheet(ctx, sigMeta, sigFrame, hz.x, hz.y, hz.radius * 2.15, hz.radius * 1.05, {
+          anchorY: 0.5,
+          additive: true,
+          alpha: 0.55 + pct * 0.42
+        });
+        if (!drawnSig) {
+          ctx.fillStyle = "rgba(185, 28, 28, 0.2)";
+          ctx.beginPath();
+          ctx.ellipse(hz.x, hz.y, hz.radius, hz.radius * 0.44, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Gravity Well inward vortex motes when pullHero is active
+        if (hz.pullHero) {
+          ctx.save();
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([12, 8]);
+          ctx.lineDashOffset = time * 95;
+          ctx.beginPath();
+          ctx.ellipse(hz.x, hz.y, hz.radius * (1.15 - pct * 0.35), hz.radius * 0.54 * (1.15 - pct * 0.35), 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          for (let m = 0; m < 8; m++) {
+            const ph = (time * 1.6 + m * 0.125) % 1;
+            const ang = m * (Math.PI / 4) + time * 3.5;
+            const rr = hz.radius * 1.2 * (1 - ph);
+            ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
+            ctx.fillStyle = m % 2 === 0 ? "#38bdf8" : "#c084fc";
+            ctx.beginPath();
+            ctx.arc(hz.x + Math.cos(ang) * rr, hz.y + Math.sin(ang) * rr * 0.52, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
       }
 
       // Meteor Shower: animated falling comet descending toward impact point!
@@ -13283,24 +16115,25 @@
         });
       }
 
-      // Readable warning badge
-      const cleanLabel = stripEmojiPrefix(hz.label);
-      ctx.font = '700 14px "Inter", system-ui, sans-serif';
-      const tw = ctx.measureText(cleanLabel).width + 32;
-      const ly = hz.y - hz.radius * 0.48 - 28;
-      drawRoundedRect(ctx, hz.x - tw / 2, ly, tw, 24, 6);
-      ctx.fillStyle = "rgba(24, 8, 16, 0.88)";
-      ctx.fill();
-      ctx.strokeStyle = pct > 0.78 ? "#facc15" : "#ef4444";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      // Readable warning badge (skip duplicate badges when hideLabel is set on multi-hit patterns)
+      if (!hz.hideLabel && hz.label) {
+        const cleanLabel = stripEmojiPrefix(hz.label);
+        ctx.font = '700 14px "Inter", system-ui, sans-serif';
+        const tw = ctx.measureText(cleanLabel).width + 32;
+        drawRoundedRect(ctx, labelX - tw / 2, labelY, tw, 24, 6);
+        ctx.fillStyle = "rgba(24, 8, 16, 0.88)";
+        ctx.fill();
+        ctx.strokeStyle = pct > 0.78 ? "#facc15" : "#ef4444";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
 
-      const lib = getIconLib();
-      if (lib) lib.drawOnCanvas(ctx, "warning", hz.x - tw / 2 + 14, ly + 12, 14, "#fef08a");
+        const lib = getIconLib();
+        if (lib) lib.drawOnCanvas(ctx, "warning", labelX - tw / 2 + 14, labelY + 12, 14, "#fef08a");
 
-      ctx.fillStyle = "#fef08a";
-      ctx.textAlign = "center";
-      ctx.fillText(cleanLabel, hz.x + 7, ly + 17);
+        ctx.fillStyle = "#fef08a";
+        ctx.textAlign = "center";
+        ctx.fillText(cleanLabel, labelX + 7, labelY + 17);
+      }
       ctx.restore();
     }
 
@@ -13440,24 +16273,29 @@
           }
         }
         // Crisp luminous laser core (0 shadowBlur / 0 filter)
+        const isFireLaser = ls.element === "fire";
+        const edgeCol = isFireLaser ? "rgba(251, 146, 60, 0)" : "rgba(56, 189, 248, 0)";
         const lg = ctx.createLinearGradient(0, -10, 0, 10);
-        lg.addColorStop(0, "rgba(56, 189, 248, 0)");
-        lg.addColorStop(0.5, ls.color || "#38bdf8");
-        lg.addColorStop(1, "rgba(56, 189, 248, 0)");
+        lg.addColorStop(0, edgeCol);
+        lg.addColorStop(0.5, ls.color || (isFireLaser ? "#fb923c" : "#38bdf8"));
+        lg.addColorStop(1, edgeCol);
         ctx.fillStyle = lg;
         ctx.globalAlpha = 0.78;
         ctx.fillRect(0, -(ls.width || 20) * 0.55, len, (ls.width || 20) * 1.1);
-        ctx.fillStyle = "#e0f2fe";
+        ctx.fillStyle = isFireLaser ? "#fef08a" : "#e0f2fe";
         ctx.globalAlpha = 0.92;
         ctx.fillRect(0, -3.5, len, 7);
         ctx.restore();
 
-        if (hitObs && sparkMeta) {
-          this.drawV055Sheet(ctx, sparkMeta, Math.floor(time * 14) % Math.max(1, sparkMeta.cols || 6), endX, endY, 44, 44, {
-            anchorY: 0.5,
-            additive: true,
-            alpha: 0.82
-          });
+        if (hitObs) {
+          const hitMeta = isFireLaser ? ContentCatalog?.V055_ASSETS?.vfx?.fire_wave : sparkMeta;
+          if (hitMeta) {
+            this.drawV055Sheet(ctx, hitMeta, Math.floor(time * 14) % Math.max(1, hitMeta.cols || 6), endX, endY, 44, 44, {
+              anchorY: 0.5,
+              additive: true,
+              alpha: 0.82
+            });
+          }
         }
       }
     }
@@ -13629,6 +16467,33 @@
             ctx.restore();
           }
         }
+
+        // 5. Anti-Kite Pounce Telegraph: subtle crouch sigil & dashed leap arc (zero shadowBlur)
+        if ((e.pounceWindup || 0) > 0) {
+          const pct = clamp(1 - e.pounceWindup / 0.45, 0, 1);
+          const vfxMap = ContentCatalog?.V055_ASSETS?.vfx || {};
+          const sigMeta = vfxMap.telegraph_sigil;
+          if (sigMeta) {
+            const sigFrame = Math.floor(time * 14) % Math.max(1, sigMeta.cols || 6);
+            this.drawV055Sheet(ctx, sigMeta, sigFrame, e.pounceTargetX, e.pounceTargetY, 68, 34, {
+              anchorY: 0.5,
+              additive: true,
+              alpha: 0.35 + pct * 0.45
+            });
+          }
+          ctx.save();
+          ctx.strokeStyle = pct > 0.65 ? "#facc15" : "#fb7185";
+          ctx.lineWidth = 2.0;
+          ctx.globalAlpha = 0.45 + pct * 0.35;
+          ctx.setLineDash([7, 6]);
+          ctx.lineDashOffset = -time * 90;
+          ctx.beginPath();
+          ctx.moveTo(e.x, e.y - 12);
+          ctx.lineTo(e.pounceTargetX, e.pounceTargetY - 8);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
       }
     }
 
@@ -13768,6 +16633,108 @@
           ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2);
           ctx.fill();
         }
+      }
+      ctx.restore();
+    }
+
+    drawCursedZones(ctx, zones, time) {
+      if (!zones || zones.length === 0) return;
+      const sigMeta = ContentCatalog?.V055_ASSETS?.vfx?.telegraph_sigil;
+      const novaMeta = ContentCatalog?.V055_ASSETS?.vfx?.arcane_nova;
+      ctx.save();
+      for (const z of zones) {
+        const lifeRatio = clamp(z.life / Math.max(0.1, z.maxLife || 3.2), 0, 1);
+        const a = Math.min(0.88, lifeRatio * 1.25);
+        const rx = z.radius || 145;
+        const ry = rx * 0.48;
+        const pulse = 1 + Math.sin(time * 5.2 + z.x * 0.02) * 0.04;
+        const fIdx = Math.floor(time * 9 + z.x * 0.02) % (sigMeta?.cols || 6);
+        const drawnSig = sigMeta && this.drawV055Sheet(ctx, sigMeta, fIdx, z.x, z.y, rx * 2.15 * pulse, ry * 2.15 * pulse, {
+          anchorY: 0.5,
+          additive: true,
+          alpha: a * 0.72
+        });
+        if (novaMeta) {
+          const nIdx = Math.floor(time * 10 + z.x * 0.03) % (novaMeta.cols || 6);
+          this.drawV055Sheet(ctx, novaMeta, nIdx, z.x, z.y, rx * 1.9 * pulse, ry * 1.9 * pulse, {
+            anchorY: 0.5,
+            additive: true,
+            alpha: a * 0.48
+          });
+        }
+        if (!drawnSig) {
+          const grad = ctx.createRadialGradient(z.x, z.y, 8, z.x, z.y, rx);
+          grad.addColorStop(0, `rgba(192, 132, 252, ${(a * 0.28).toFixed(3)})`);
+          grad.addColorStop(0.55, `rgba(168, 85, 247, ${(a * 0.20).toFixed(3)})`);
+          grad.addColorStop(0.88, `rgba(225, 29, 72, ${(a * 0.16).toFixed(3)})`);
+          grad.addColorStop(1, "rgba(88, 28, 135, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(z.x, z.y, rx * pulse, ry * pulse, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    drawGravityVortexes(ctx, vortexes, time) {
+      if (!vortexes || vortexes.length === 0) return;
+      const portalMeta = ContentCatalog?.V055_ASSETS?.vfx?.portal_vortex;
+      const novaMeta = ContentCatalog?.V055_ASSETS?.vfx?.arcane_nova;
+      ctx.save();
+      for (const v of vortexes) {
+        const lifeRatio = clamp(v.life / Math.max(0.1, v.maxLife || 1.8), 0, 1);
+        const a = Math.min(0.95, lifeRatio * 1.4);
+        const rx = v.radius || 160;
+        const ry = rx * 0.48;
+        const pulse = 1 + Math.sin(time * 9 + v.x * 0.03) * 0.05;
+
+        const og = ctx.createRadialGradient(v.x, v.y, 4, v.x, v.y, rx);
+        og.addColorStop(0, `rgba(15, 10, 45, ${(a * 0.85).toFixed(3)})`);
+        og.addColorStop(0.30, `rgba(79, 70, 229, ${(a * 0.45).toFixed(3)})`);
+        og.addColorStop(0.68, `rgba(139, 92, 246, ${(a * 0.22).toFixed(3)})`);
+        og.addColorStop(1, "rgba(99, 102, 241, 0)");
+        ctx.fillStyle = og;
+        ctx.beginPath();
+        ctx.ellipse(v.x, v.y, rx * pulse, ry * pulse, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const pIdx = Math.floor(time * 14 + v.x * 0.02) % (portalMeta?.cols || 8);
+        const drawnPortal = portalMeta && this.drawV055Sheet(ctx, portalMeta, pIdx, v.x, v.y, rx * 1.75 * pulse, ry * 2.2 * pulse, {
+          anchorY: 0.5,
+          additive: true,
+          alpha: a * 0.88
+        });
+        if (novaMeta) {
+          const nIdx = Math.floor(time * 12 + v.x * 0.04) % (novaMeta.cols || 6);
+          this.drawV055Sheet(ctx, novaMeta, nIdx, v.x, v.y, rx * 2.0 * pulse, ry * 2.0 * pulse, {
+            anchorY: 0.5,
+            additive: true,
+            alpha: a * 0.52
+          });
+        }
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        if (!drawnPortal) {
+          ctx.strokeStyle = `rgba(196, 181, 253, ${(a * 0.85).toFixed(3)})`;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.ellipse(v.x, v.y, rx * 0.72 * pulse, ry * 0.72 * pulse, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        for (let k = 0; k < 8; k++) {
+          const ph = ((time * 1.65 + k * 0.125) % 1);
+          const distFrac = 1 - ph;
+          const ang = time * 5.2 + k * 0.785 + ph * 2.4;
+          const px = v.x + Math.cos(ang) * rx * 0.92 * distFrac;
+          const py = v.y + Math.sin(ang) * ry * 0.92 * distFrac;
+          ctx.globalAlpha = Math.sin(ph * Math.PI) * a;
+          ctx.fillStyle = k % 2 === 0 ? "#c4b5fd" : "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(px, py, 3.2 * (0.5 + distFrac * 0.6), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -14008,10 +16975,68 @@
       }
     }
 
+    _drawWeaponGlowLayer(ctx, wx, wy, radius, mainColor, accentColor, intensity, time, phaseOffset = 0, subColor = null) {
+      const pulse = 1 + Math.sin(time * 5.2 + phaseOffset) * 0.12;
+      const outerR = Math.max(14, radius * pulse);
+      const innerR = Math.max(7, radius * 0.42 * pulse);
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+
+      if (subColor) {
+        const subR = outerR * 1.15;
+        const sg = ctx.createRadialGradient(wx, wy, 2, wx, wy, subR);
+        sg.addColorStop(0, hexToRgba(subColor, 0.24 * intensity));
+        sg.addColorStop(0.65, hexToRgba(subColor, 0.10 * intensity));
+        sg.addColorStop(1, hexToRgba(subColor, 0));
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(wx, wy, subR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const og = ctx.createRadialGradient(wx, wy, 2, wx, wy, outerR);
+      og.addColorStop(0, hexToRgba(mainColor, 0.44 * intensity));
+      og.addColorStop(0.55, hexToRgba(accentColor || mainColor, 0.18 * intensity));
+      og.addColorStop(1, hexToRgba(mainColor, 0));
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      ctx.arc(wx, wy, outerR, 0, Math.PI * 2);
+      ctx.fill();
+
+      const ig = ctx.createRadialGradient(wx, wy, 1, wx, wy, innerR);
+      ig.addColorStop(0, hexToRgba(accentColor || "#ffffff", 0.58 * intensity));
+      ig.addColorStop(0.65, hexToRgba(mainColor, 0.22 * intensity));
+      ig.addColorStop(1, hexToRgba(mainColor, 0));
+      ctx.fillStyle = ig;
+      ctx.beginPath();
+      ctx.arc(wx, wy, innerR, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (intensity >= 0.5) {
+        const moteCount = intensity >= 0.85 ? 3 : 2;
+        for (let i = 0; i < moteCount; i++) {
+          const ang = time * 4.4 + phaseOffset + (i * Math.PI * 2) / moteCount;
+          const distR = radius * (0.48 + Math.sin(time * 5.2 + i * 1.7) * 0.12);
+          const mx = wx + Math.cos(ang) * distR;
+          const my = wy + Math.sin(ang) * distR * 0.78;
+          ctx.fillStyle = hexToRgba(i % 2 === 0 ? (accentColor || mainColor) : mainColor, 0.75 * intensity);
+          ctx.beginPath();
+          ctx.arc(mx, my, 1.8 + intensity * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     drawHero(ctx, h, time) {
-      const weaponClass = this.engine.equipment?.weapon?.weaponClass || null;
+      const weaponClass = this.engine?.equipment?.weapon?.weaponClass || (this.engine?.equipment?.weapon?.isStaff ? "staff" : null);
       const frenzyStacks = Math.min(5, h.frenzyStacks || 0);
       const hasShadowStep = (h.shadowStepBuff || 0) > 0;
+      const glowProfile = typeof this.engine?.getHeroWeaponGlowProfile === "function"
+        ? this.engine.getHeroWeaponGlowProfile()
+        : null;
+      const spellEnchant = (h.spellEnchant && h.spellEnchant.timer > 0) ? h.spellEnchant : null;
 
       // Soft ambient ground shadow
       ctx.fillStyle = "rgba(0, 0, 0, 0.54)";
@@ -14117,13 +17142,14 @@
         ctx.restore();
       }
 
-      // Golden hexagonal ward shield while Guard [SPACJA] is active
+      // Golden hexagonal ward shield while Guard / Parry [SPACJA] is active
       if (h.guardActive > 0) {
         ctx.save();
-        const r = 62 + Math.sin(time * 18) * 3;
-        ctx.strokeStyle = "rgba(250, 204, 21, 0.9)";
-        ctx.fillStyle = "rgba(250, 204, 21, 0.1)";
-        ctx.lineWidth = 3;
+        const isParryWindow = (h.guardElapsed !== undefined ? h.guardElapsed : ((h.guardWindowDuration || 0.70) - h.guardActive)) <= (h.guardParryWindow || 0.35);
+        const r = (isParryWindow ? 64 : 58) + Math.sin(time * 18) * 3;
+        ctx.strokeStyle = isParryWindow ? "rgba(250, 204, 21, 0.96)" : "rgba(56, 189, 248, 0.85)";
+        ctx.fillStyle = isParryWindow ? "rgba(250, 204, 21, 0.14)" : "rgba(56, 189, 248, 0.08)";
+        ctx.lineWidth = isParryWindow ? 3.6 : 2.6;
         ctx.beginPath();
         for (let i = 0; i < 6; i++) {
           const ang = (i * Math.PI) / 3 + time * 1.4;
@@ -14167,6 +17193,37 @@
       const drawFacing = h.isMoving ? (h.bodyFacing || h.facing || 1) : (h.facing || 1);
       const walkBob = h.isMoving ? (-Math.abs(Math.sin((h.walkPhase || 0) * Math.PI * 0.5)) * 7.5) : 0;
       const runLean = h.isMoving ? clamp((h.vx || 0) / 340, -1, 1) * 0.085 : 0;
+      const isAttackAnim = ["attack_bow", "attack_daggers", "attack_warhammer", "slash", "thrust"].includes(h.anim);
+      const weaponGlowAnchor = (glowProfile || spellEnchant)
+        ? getHeroWeaponAnchorOffset(weaponClass, drawFacing, isAttackAnim)
+        : null;
+      const enchantAlpha = spellEnchant
+        ? clamp(spellEnchant.timer / Math.max(0.1, spellEnchant.maxTimer || 1.85), 0.30, 1.0)
+        : 0;
+      const glowMainColor = spellEnchant ? spellEnchant.color : glowProfile?.color;
+      const glowAccentColor = spellEnchant ? spellEnchant.accent : glowProfile?.accent;
+      const glowIntensity = Math.max(
+        glowProfile ? glowProfile.intensity : 0,
+        spellEnchant ? (0.68 + 0.32 * enchantAlpha) : 0
+      );
+
+      if (weaponGlowAnchor && glowIntensity > 0) {
+        const pulse = 1 + Math.sin(time * 5.2) * 0.11;
+        const haloX = h.x + weaponGlowAnchor.x * 0.65;
+        const haloY = h.y + walkBob + weaponGlowAnchor.y;
+        const haloR = weaponGlowAnchor.radius * 1.48 * pulse;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const hg = ctx.createRadialGradient(haloX, haloY, 4, haloX, haloY, haloR);
+        hg.addColorStop(0, hexToRgba(glowMainColor, 0.25 * glowIntensity));
+        hg.addColorStop(0.55, hexToRgba(glowAccentColor || glowMainColor, 0.11 * glowIntensity));
+        hg.addColorStop(1, hexToRgba(glowMainColor, 0));
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(haloX, haloY, haloR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       if (sheet && sheet.complete && sheet.naturalWidth > 0) {
         const fw = sheet.naturalWidth / cols;
@@ -14198,6 +17255,36 @@
           ctx.globalAlpha = 1;
         }
         ctx.restore();
+      }
+
+      if (weaponGlowAnchor && glowIntensity > 0) {
+        const subCol = (spellEnchant && glowProfile && glowProfile.color !== glowMainColor) ? glowProfile.color : null;
+        this._drawWeaponGlowLayer(
+          ctx,
+          h.x + weaponGlowAnchor.x,
+          h.y + walkBob + weaponGlowAnchor.y,
+          weaponGlowAnchor.radius,
+          glowMainColor,
+          glowAccentColor,
+          glowIntensity,
+          time,
+          0,
+          subCol
+        );
+        if (weaponGlowAnchor.secondaryX !== undefined) {
+          this._drawWeaponGlowLayer(
+            ctx,
+            h.x + weaponGlowAnchor.secondaryX,
+            h.y + walkBob + weaponGlowAnchor.secondaryY,
+            weaponGlowAnchor.radius * 0.82,
+            glowMainColor,
+            glowAccentColor,
+            glowIntensity * 0.85,
+            time,
+            1.9,
+            subCol
+          );
+        }
       }
 
       // Clean overhead HP + Animated Damage Trail + Barrier bar
@@ -14325,24 +17412,36 @@
 
       // Distinct ground auras so Boss & Champions pop immediately inside 60–75 mob hordes
       if (isBoss) {
-        const bCol = e.bossData?.color || "#f87171";
-        const pulse = 1 + Math.sin(time * 5.2) * 0.06;
+        const bCol = e.phase2 ? "#ef4444" : (e.bossData?.color || "#f87171");
+        const pulse = 1 + Math.sin(time * (e.phase2 ? 9.5 : 5.2)) * (e.phase2 ? 0.09 : 0.06);
         ctx.save();
-        ctx.fillStyle = "rgba(220, 38, 38, 0.16)";
+        ctx.fillStyle = e.phase2 ? "rgba(220, 38, 38, 0.28)" : "rgba(220, 38, 38, 0.16)";
         ctx.beginPath();
         ctx.ellipse(e.x, e.y + 4, e.size * 0.46 * pulse, e.size * 0.17 * pulse, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = bCol;
-        ctx.lineWidth = 3.2;
+        ctx.lineWidth = e.phase2 ? 4.2 : 3.2;
         ctx.stroke();
 
-        ctx.strokeStyle = "rgba(254, 240, 138, 0.78)";
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = e.phase2 ? "rgba(250, 204, 21, 0.96)" : "rgba(254, 240, 138, 0.78)";
+        ctx.lineWidth = e.phase2 ? 2.6 : 1.8;
         ctx.setLineDash([12, 8]);
-        ctx.lineDashOffset = -time * 36;
+        ctx.lineDashOffset = -time * (e.phase2 ? 64 : 36);
         ctx.beginPath();
-        ctx.ellipse(e.x, e.y + 4, e.size * 0.54, e.size * 0.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(e.x, e.y + 4, e.size * (e.phase2 ? 0.58 : 0.54), e.size * (e.phase2 ? 0.22 : 0.2), 0, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.setLineDash([]);
+        if (e.phase2) {
+          ctx.globalCompositeOperation = "lighter";
+          const p2g = ctx.createRadialGradient(e.x, e.y - e.size * 0.42, 12, e.x, e.y - e.size * 0.42, e.size * 0.56 * pulse);
+          p2g.addColorStop(0, "rgba(250, 204, 21, 0.28)");
+          p2g.addColorStop(0.55, "rgba(239, 68, 68, 0.20)");
+          p2g.addColorStop(1, "rgba(220, 38, 38, 0)");
+          ctx.fillStyle = p2g;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y - e.size * 0.42, e.size * 0.56 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       } else if (isChamp) {
         const isBerserk = Boolean(e._isBerserk);
@@ -14448,6 +17547,8 @@
       if (isBoss && e.bossData) {
         const isUfo = e.bossData.id === "UfoLichwaly";
         const hoverY = isUfo ? Math.sin(time * 3.2) * 7 - 12 : 0;
+        const walkBob = !isUfo ? (-Math.abs(Math.sin(e.walkPhase || 0)) * 7) : 0;
+        const lungeMag = (!isUfo && e.anim === "attack") ? Math.sin(clamp((e.animTimer || 0) / 0.56, 0, 1) * Math.PI) * 18 : 0;
 
         // Boss 5: Orbitalne UFO Lichwały — Pulsing Tractor Beam & Back Orbital Rings
         if (isUfo) {
@@ -14500,19 +17601,63 @@
           ctx.restore();
         }
 
-        const src = e.anim === "attack" ? e.bossData.attack : e.anim === "hurt" ? e.bossData.hurt : e.bossData.idle;
-        const img = this.getImg(src);
+        ctx.save();
+        if (lungeMag) ctx.translate((e.facing < 0 ? -1 : 1) * lungeMag, 0);
+        const shouldFlip = e.bossData.facesLeft ? (e.facing > 0) : (e.facing < 0);
+        if (!isUfo && shouldFlip) ctx.scale(-1, 1);
+        if (!isUfo && e.anim === "special") {
+          const crouch = Math.sin(clamp((e.animTimer || 0) / 0.85, 0, 1) * Math.PI);
+          ctx.scale(1 + crouch * 0.08, 1 - crouch * 0.07);
+        }
+
+        let sheetSrc = e.bossData.idleSheet || e.bossData.idle;
+        let frames = e.bossData.idleFrames || 1;
+        if (e.anim === "special") {
+          if (e.bossData.specialSheet) {
+            sheetSrc = e.bossData.specialSheet;
+            frames = e.bossData.specialFrames || 2;
+          } else if (e.bossData.attackSheet) {
+            sheetSrc = e.bossData.attackSheet;
+            frames = e.bossData.attackFrames || 3;
+          }
+        } else if (e.anim === "attack" && e.bossData.attackSheet) {
+          sheetSrc = e.bossData.attackSheet;
+          frames = e.bossData.attackFrames || 3;
+        }
+        let img = this.getImg(sheetSrc);
+        if ((!img || !img.complete || img.naturalWidth <= 0) && e.bossData.idle && sheetSrc !== e.bossData.idle) {
+          sheetSrc = e.bossData.idle;
+          frames = 1;
+          img = this.getImg(sheetSrc);
+        }
         if (img && img.complete && img.naturalWidth > 0) {
-          const dw = e.size * (img.naturalWidth / img.naturalHeight);
-          ctx.drawImage(img, -dw / 2, -e.size + 16 + hoverY, dw, e.size);
+          frames = Math.max(1, frames);
+          const fw = img.naturalWidth / frames;
+          const fh = img.naturalHeight;
+          let frame = 0;
+          if (frames > 1) {
+            if (e.anim === "attack" || e.anim === "special") {
+              const dur = e.anim === "special" ? 0.85 : 0.56;
+              const prog = clamp((e.animTimer || 0) / dur, 0, 0.999);
+              frame = Math.min(frames - 1, Math.floor(prog * frames));
+            } else {
+              frame = Math.floor(time * 6) % frames;
+            }
+          }
+          const dw = e.size * (fw / Math.max(1, fh));
+          const bobY = isUfo ? hoverY : walkBob;
+          const drawX = -dw / 2;
+          const drawY = -e.size + 16 + bobY;
+          ctx.drawImage(img, frame * fw, 0, fw, fh, drawX, drawY, dw, e.size);
           if (e.hitFlash > 0) {
             ctx.globalCompositeOperation = "lighter";
             ctx.globalAlpha = clamp(e.hitFlash * 5, 0.28, 0.72);
-            ctx.drawImage(img, -dw / 2, -e.size + 16 + hoverY, dw, e.size);
+            ctx.drawImage(img, frame * fw, 0, fw, fh, drawX, drawY, dw, e.size);
             ctx.globalCompositeOperation = "source-over";
             ctx.globalAlpha = 1;
           }
         }
+        ctx.restore();
 
         // Boss 5: Front Orbital Rings & Orbiting Cosmic Energy Stars!
         if (isUfo) {
@@ -14702,6 +17847,24 @@
           ctx.lineTo(sx - 4.2, sy);
           ctx.lineTo(sx - 1.4, sy - 1.2);
           ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      if ((e.cursedGroundTimer || 0) > 0) {
+        ctx.save();
+        const pulse = 1 + Math.sin(time * 7 + e.id) * 0.08;
+        ctx.strokeStyle = "rgba(192, 132, 252, 0.72)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(e.x, e.y + 2, e.size * 0.28 * pulse, e.size * 0.12 * pulse, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 2; k++) {
+          const ph = (time * 1.4 + e.id * 0.2 + k * 0.5) % 1;
+          ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.8;
+          ctx.fillStyle = "#e879f9";
+          ctx.beginPath();
+          ctx.arc(e.x + (k === 0 ? -12 : 12), bodyMidY + 14 - ph * 34, 2.6, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -15065,7 +18228,34 @@
         }
       }
 
-      if (visibleEnemies === 0 && offscreenEnemies.length > 0 && !candidates.some((c) => c.prio >= 72)) {
+      if (eng.exitPortal && isOffscreen(eng.exitPortal.x, eng.exitPortal.y)) {
+        candidates.push({
+          prio: 98,
+          wx: eng.exitPortal.x,
+          wy: eng.exitPortal.y,
+          label: "PORTAL WYJŚCIA",
+          color: "#38bdf8",
+          icon: "portal"
+        });
+      }
+
+      if (eng.arenaClearPhase === "cleanup") {
+        let addedCleanup = 0;
+        for (const e of offscreenEnemies) {
+          if (!e || e.hp <= 0) continue;
+          if (e.rarity === "boss" || e.rarity === "rare" || e.role === "commander") continue;
+          candidates.push({
+            prio: 86,
+            wx: e.x,
+            wy: e.y,
+            label: "WRÓG",
+            color: addedCleanup % 2 === 0 ? "#fb7185" : "#f59e0b",
+            icon: "sword",
+            isCleanupArrow: true
+          });
+          addedCleanup++;
+        }
+      } else if (visibleEnemies === 0 && offscreenEnemies.length > 0 && !candidates.some((c) => c.prio >= 72)) {
         let nearest = offscreenEnemies[0];
         let bestD = Infinity;
         for (const e of offscreenEnemies) {
@@ -15180,7 +18370,7 @@
         by = clamp(by, 66, CANVAS_H - 132);
         if (bx + tw > 1064 && by < 184) by = 184;
 
-        // Directional arrow pointer
+        // Directional chevron arrow pointer (zero shadowBlur!)
         const dirAng = Math.atan2(
           (info.wy - this.camY) * CAMERA_ZOOM - (by + 13),
           (info.wx - this.camX) * CAMERA_ZOOM - (bx + tw / 2)
@@ -15192,11 +18382,15 @@
         ctx.rotate(dirAng);
         ctx.fillStyle = info.color;
         ctx.beginPath();
-        ctx.moveTo(11, 0);
-        ctx.lineTo(-5, -8);
-        ctx.lineTo(-5, 8);
+        ctx.moveTo(12, 0);
+        ctx.lineTo(-4, -8);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(-4, 8);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
         ctx.restore();
 
         drawRoundedRect(ctx, bx, by, tw, 26, 7);
@@ -15305,6 +18499,33 @@
         }
       }
 
+      // Exit Portal glowing marker on Minimap
+      if (eng.exitPortal) {
+        const px = toMiniX(eng.exitPortal.x);
+        const py = toMiniY(eng.exitPortal.y);
+        const pPulse = 6.5 + Math.sin(time * 7) * 2;
+        const pGlow = ctx.createRadialGradient(px, py, 1, px, py, pPulse * 1.4);
+        pGlow.addColorStop(0, "rgba(103, 232, 249, 0.95)");
+        pGlow.addColorStop(0.55, "rgba(250, 204, 21, 0.55)");
+        pGlow.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = pGlow;
+        ctx.beginPath();
+        ctx.arc(px, py, pPulse * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#67e8f9";
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(px, py - 5);
+        ctx.lineTo(px + 5, py);
+        ctx.lineTo(px, py + 5);
+        ctx.lineTo(px - 5, py);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
       // Hero dot
       const hx = toMiniX(eng.hero.x);
       const hy = toMiniY(eng.hero.y);
@@ -15399,6 +18620,23 @@
           ctx.fillStyle = "rgba(248, 113, 113, 0.78)";
           ctx.fillRect(ex - 2, ey - 2, 4, 4);
         }
+      }
+
+      // Exit Portal on Tactical Map
+      if (eng.exitPortal) {
+        const px = toX(eng.exitPortal.x);
+        const py = toY(eng.exitPortal.y);
+        ctx.fillStyle = "#67e8f9";
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px, py - 8);
+        ctx.lineTo(px + 8, py);
+        ctx.lineTo(px, py + 8);
+        ctx.lineTo(px - 8, py);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
 
       // Hero
@@ -15706,6 +18944,21 @@
         drawn = this.drawVfxSprite(ctx, sheetIdx, row, frame, p.x, p.y, sz, rot, 1, false);
       }
 
+      if (p.isForkSplinter) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.78;
+        const sg = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, (p.radius || 10) * 2.1);
+        sg.addColorStop(0, "#ffffff");
+        sg.addColorStop(0.42, p.color || "#38bdf8");
+        sg.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, (p.radius || 10) * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       if (!drawn) {
         ctx.globalAlpha = 1;
         ctx.fillStyle = p.color;
@@ -15888,6 +19141,19 @@
           const cx = (pt.facing || 1) * r * 0.22;
           const cy = -r * 0.12;
 
+          if (pt.enchantColor) {
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            ctx.globalAlpha = a * 0.45;
+            ctx.strokeStyle = pt.enchantColor;
+            ctx.lineWidth = 16 * a + 3;
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.quadraticCurveTo(cx, cy, x1, y1);
+            ctx.stroke();
+            ctx.restore();
+          }
+
           ctx.strokeStyle = col;
           ctx.lineWidth = 10 * a + 2;
           ctx.beginPath();
@@ -15922,6 +19188,19 @@
           const fIdx = Math.min((slamMeta.cols || 6) - 1, Math.floor((1 - a) * (slamMeta.cols || 6)));
           const sz = Math.max(120, (pt.maxRadius || r) * 2.15);
           if (this.drawV055Sheet(ctx, slamMeta, fIdx, pt.x, pt.y, sz, sz * 0.78, { anchorY: 0.5, additive: true, alpha: a * 0.88 })) {
+            if (pt.enchantColor) {
+              ctx.save();
+              ctx.globalCompositeOperation = "lighter";
+              const eg = ctx.createRadialGradient(pt.x, pt.y, 4, pt.x, pt.y, Math.max(20, r));
+              eg.addColorStop(0, hexToRgba(pt.enchantColor, 0.36 * a));
+              eg.addColorStop(0.6, hexToRgba(pt.enchantAccent || pt.enchantColor, 0.16 * a));
+              eg.addColorStop(1, hexToRgba(pt.enchantColor, 0));
+              ctx.fillStyle = eg;
+              ctx.beginPath();
+              ctx.ellipse(pt.x, pt.y, r, r * 0.46, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
             ctx.restore();
             return;
           }
@@ -15982,6 +19261,17 @@
         const sa = pt.facing > 0 ? -1.18 : Math.PI - 1.18;
         const ea = pt.facing > 0 ? 1.18 : Math.PI + 1.18;
         ctx.lineCap = "round";
+        if (pt.enchantColor) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = a * 0.50;
+          ctx.strokeStyle = pt.enchantColor;
+          ctx.lineWidth = 17 * a + 2;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.radius, sa, ea);
+          ctx.stroke();
+          ctx.restore();
+        }
         ctx.strokeStyle = pt.color;
         ctx.lineWidth = 11 * a;
         ctx.beginPath();
@@ -15993,11 +19283,117 @@
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, pt.radius - 2, sa + 0.15, ea - 0.15);
         ctx.stroke();
+      } else if (pt.kind === "echo_ripple") {
+        const ease = 1 - Math.pow(a, 2);
+        const r = (pt.radius || 18) + ((pt.maxRadius || 112) - (pt.radius || 18)) * ease;
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = pt.color || "#a78bfa";
+        ctx.lineWidth = 4.5 * a + 1;
+        ctx.beginPath();
+        ctx.ellipse(pt.x, pt.y, r, r * 0.56, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = pt.accent || "#22d3ee";
+        ctx.lineWidth = 2.4 * a + 0.6;
+        ctx.beginPath();
+        ctx.ellipse(pt.x, pt.y, r * 0.72, r * 0.40, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 6; k++) {
+          const ang = time * 6 + (k * Math.PI * 2) / 6;
+          const sx = pt.x + Math.cos(ang) * r * 0.85;
+          const sy = pt.y + Math.sin(ang) * r * 0.48;
+          ctx.fillStyle = k % 2 === 0 ? "#22d3ee" : "#e9d5ff";
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.2 * a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (pt.kind === "blood_sigil") {
+        const ease = 1 - Math.pow(a, 2);
+        const r = (pt.radius || 22) + ((pt.maxRadius || 86) - (pt.radius || 22)) * ease;
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = pt.color || "#e11d48";
+        ctx.lineWidth = 5 * a + 1.2;
+        ctx.beginPath();
+        ctx.ellipse(pt.x, pt.y, r, r * 0.50, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 4; k++) {
+          const ang = time * 3.5 + (k * Math.PI) / 2;
+          ctx.strokeStyle = "#fda4af";
+          ctx.lineWidth = 2.2 * a;
+          ctx.beginPath();
+          ctx.moveTo(pt.x + Math.cos(ang) * r * 0.35, pt.y + Math.sin(ang) * r * 0.18);
+          ctx.lineTo(pt.x + Math.cos(ang) * r * 0.96, pt.y + Math.sin(ang) * r * 0.48);
+          ctx.stroke();
+        }
+      } else if (pt.kind === "fork_starburst") {
+        const ease = 1 - a;
+        const r = (pt.radius || 14) + ((pt.maxRadius || 46) - (pt.radius || 14)) * ease;
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = pt.color || "#38bdf8";
+        ctx.lineWidth = 3.2 * a + 0.8;
+        for (let k = 0; k < 6; k++) {
+          const ang = (k * Math.PI) / 3 + ease * 0.6;
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y);
+          ctx.lineTo(pt.x + Math.cos(ang) * r, pt.y + Math.sin(ang) * r);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 5.5 * a, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pt.kind === "execution_slash") {
+        const ease = 1 - a;
+        const r = (pt.radius || 64) * (0.85 + ease * 0.32);
+        ctx.translate(pt.x, pt.y);
+        ctx.lineCap = "round";
+        ctx.globalCompositeOperation = "lighter";
+        for (const sign of [-1, 1]) {
+          ctx.strokeStyle = "#f43f5e";
+          ctx.lineWidth = 11 * a + 2;
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.85, sign * -r * 0.65);
+          ctx.lineTo(r * 0.85, sign * r * 0.65);
+          ctx.stroke();
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 4.2 * a + 1;
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.72, sign * -r * 0.55);
+          ctx.lineTo(r * 0.72, sign * r * 0.55);
+          ctx.stroke();
+        }
       } else if (pt.kind === "dust") {
         ctx.fillStyle = pt.color || "rgba(214, 198, 175, 0.55)";
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, Math.max(1.5, (pt.size || 6) * (1.25 - a * 0.45)), 0, Math.PI * 2);
         ctx.fill();
+      } else if (pt.kind === "levelup_rune") {
+        const sz = Math.max(2, (pt.size || 4) * (0.45 + 0.55 * a));
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = pt.color || "#fef08a";
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y - sz * 1.6);
+        ctx.lineTo(pt.x + sz, pt.y);
+        ctx.lineTo(pt.x, pt.y + sz * 1.6);
+        ctx.lineTo(pt.x - sz, pt.y);
+        ctx.closePath();
+        ctx.fill();
+      } else if (pt.kind === "weapon_enchant_spark") {
+        const sz = Math.max(1.5, (pt.size || 3.2) * (0.4 + 0.6 * a));
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = pt.color || "#fde047";
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y - sz * 1.45);
+        ctx.lineTo(pt.x + sz * 0.9, pt.y);
+        ctx.lineTo(pt.x, pt.y + sz * 1.45);
+        ctx.lineTo(pt.x - sz * 0.9, pt.y);
+        ctx.closePath();
+        ctx.fill();
+        if (pt.accent) {
+          ctx.fillStyle = pt.accent;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, sz * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (pt.kind === "dot" || pt.kind === "spark") {
         ctx.fillStyle = pt.color;
         ctx.beginPath();
@@ -16007,13 +19403,189 @@
       ctx.restore();
     }
 
+    drawExitPortal(ctx, p, time) {
+      if (!p) return;
+      const openScale = clamp(p.openAnim !== undefined ? p.openAnim : 1, 0.15, 1);
+      const pulse = 1 + Math.sin(time * 4.5) * 0.06;
+
+      ctx.save();
+      // 1. Soft floor cyan-gold rune glow
+      const fg = ctx.createRadialGradient(p.x, p.y + 4, 12, p.x, p.y + 4, 125 * pulse * openScale);
+      fg.addColorStop(0, "rgba(103, 232, 249, 0.48)");
+      fg.addColorStop(0.5, "rgba(250, 204, 21, 0.22)");
+      fg.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 4, 125 * pulse * openScale, 48 * pulse * openScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Additive golden-cyan vertical light beacon rising from portal
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const beaconH = 340 * openScale;
+      const outerBeacon = ctx.createLinearGradient(p.x, p.y + 8, p.x, p.y - beaconH);
+      outerBeacon.addColorStop(0, "rgba(103, 232, 249, 0.36)");
+      outerBeacon.addColorStop(0.45, "rgba(250, 204, 21, 0.18)");
+      outerBeacon.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = outerBeacon;
+      ctx.fillRect(p.x - 44 * pulse, p.y - beaconH, 88 * pulse, beaconH);
+
+      const coreBeacon = ctx.createLinearGradient(p.x, p.y + 8, p.x, p.y - beaconH * 0.92);
+      coreBeacon.addColorStop(0, "rgba(255, 255, 255, 0.72)");
+      coreBeacon.addColorStop(0.35, "rgba(103, 232, 249, 0.42)");
+      coreBeacon.addColorStop(1, "rgba(250, 204, 21, 0)");
+      ctx.fillStyle = coreBeacon;
+      ctx.fillRect(p.x - 11, p.y - beaconH * 0.92, 22, beaconH * 0.92);
+      ctx.restore();
+
+      // 3. Multi-frame sprite img/vfx/v3/portal_vortex_sheet.png (8x1)
+      const vMeta = ContentCatalog?.V055_ASSETS?.vfx?.portal_vortex || {
+        src: "img/vfx/v3/portal_vortex_sheet.png",
+        cols: 8,
+        rows: 1,
+        fps: 12
+      };
+      const frameIdx = Math.floor(time * (vMeta.fps || 12)) % (vMeta.cols || 8);
+      const drawSz = 212 * openScale * pulse;
+      const drawn = this.drawV055Sheet(ctx, vMeta, frameIdx, p.x, p.y - 54, drawSz, drawSz, { anchorY: 0.5, additive: true, alpha: 0.96 });
+      if (!drawn) {
+        const fb = ctx.createRadialGradient(p.x, p.y - 52, 8, p.x, p.y - 52, 74 * openScale);
+        fb.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+        fb.addColorStop(0.5, "rgba(56, 189, 248, 0.65)");
+        fb.addColorStop(1, "rgba(250, 204, 21, 0)");
+        ctx.fillStyle = fb;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y - 52, 70 * openScale, 84 * openScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4. Rotating additive shimmer motes around the vortex
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 8; i++) {
+        const ang = time * 2.4 + (i * Math.PI * 2) / 8;
+        const mx = p.x + Math.cos(ang) * 74 * openScale;
+        const my = (p.y - 52) + Math.sin(ang) * 58 * openScale;
+        ctx.globalAlpha = 0.62 + Math.sin(time * 7 + i) * 0.25;
+        ctx.fillStyle = i % 2 === 0 ? "#67e8f9" : "#fef08a";
+        ctx.beginPath();
+        ctx.arc(mx, my, i % 2 === 0 ? 3.5 : 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 5. Floating gilded label "[E / KLIK] PORTAL WYJŚCIA"
+      const lbl = "[E / KLIK] PORTAL WYJŚCIA";
+      const bobY = p.y - 168 + Math.sin(time * 4) * 3.5;
+      ctx.font = '800 13px "Cinzel", Georgia, serif';
+      ctx.textAlign = "center";
+      const tw = ctx.measureText(lbl).width + 26;
+      drawRoundedRect(ctx, p.x - tw / 2, bobY, tw, 25, 6);
+      ctx.fillStyle = "rgba(8, 10, 22, 0.92)";
+      ctx.fill();
+      ctx.strokeStyle = "#67e8f9";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = "#fef08a";
+      ctx.fillText(lbl, p.x, bobY + 17);
+      ctx.restore();
+    }
+
+    drawLevelUpFx(ctx, fx, time) {
+      if (!fx || fx.timer <= 0) return;
+      const p = clamp(1 - fx.timer / Math.max(0.01, fx.maxTimer), 0, 1);
+      const fadeIn = p < 0.12 ? (p / 0.12) : 1;
+      const fadeOut = 1 - Math.pow(p, 1.35);
+      const intensity = fadeIn * fadeOut;
+      if (intensity <= 0.01) return;
+
+      const x = fx.x;
+      const y = fx.y;
+      const topY = Math.min(y - 980, (this.camY || 0) - 60);
+      const pillarH = Math.max(600, (y + 12) - topY);
+      const widthScale = p < 0.22 ? (0.45 + (p / 0.22) * 0.75) : (1.2 - ((p - 0.22) / 0.78) * 0.85);
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+
+      // 1. Vertical golden sky light pillar descending onto the hero (layered additive gradients)
+      const outerW = 195 * widthScale;
+      const outerG = ctx.createLinearGradient(x, y + 10, x, topY);
+      outerG.addColorStop(0, `rgba(250, 204, 21, ${(0.50 * intensity).toFixed(3)})`);
+      outerG.addColorStop(0.45, `rgba(245, 158, 11, ${(0.24 * intensity).toFixed(3)})`);
+      outerG.addColorStop(1, "rgba(245, 158, 11, 0)");
+      ctx.fillStyle = outerG;
+      ctx.fillRect(x - outerW / 2, topY, outerW, pillarH);
+
+      const midW = 92 * widthScale;
+      const midG = ctx.createLinearGradient(x, y + 10, x, topY);
+      midG.addColorStop(0, `rgba(254, 240, 138, ${(0.75 * intensity).toFixed(3)})`);
+      midG.addColorStop(0.55, `rgba(250, 204, 21, ${(0.32 * intensity).toFixed(3)})`);
+      midG.addColorStop(1, "rgba(250, 204, 21, 0)");
+      ctx.fillStyle = midG;
+      ctx.fillRect(x - midW / 2, topY, midW, pillarH);
+
+      const coreW = 28 * Math.max(0.25, widthScale);
+      const coreG = ctx.createLinearGradient(x, y + 10, x, topY);
+      coreG.addColorStop(0, `rgba(255, 255, 255, ${(0.95 * intensity).toFixed(3)})`);
+      coreG.addColorStop(0.35, `rgba(254, 249, 195, ${(0.62 * intensity).toFixed(3)})`);
+      coreG.addColorStop(1, "rgba(254, 240, 138, 0)");
+      ctx.fillStyle = coreG;
+      ctx.fillRect(x - coreW / 2, topY, coreW, pillarH);
+
+      // Ground golden impact pool
+      const poolR = 140 * (0.7 + p * 0.55);
+      const poolG = ctx.createRadialGradient(x, y + 4, 8, x, y + 4, poolR);
+      poolG.addColorStop(0, `rgba(255, 255, 255, ${(0.75 * intensity).toFixed(3)})`);
+      poolG.addColorStop(0.42, `rgba(250, 204, 21, ${(0.45 * intensity).toFixed(3)})`);
+      poolG.addColorStop(1, "rgba(245, 158, 11, 0)");
+      ctx.fillStyle = poolG;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 4, poolR, poolR * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Dual 360-degree expanding shockwave rings
+      const waveEase = 1 - Math.pow(1 - p, 2.2);
+      const outerR = 28 + waveEase * 245;
+      const innerR = 18 + waveEase * 170;
+      ctx.globalAlpha = clamp(intensity * 0.9, 0, 1);
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = Math.max(1.5, 6 * (1 - p));
+      ctx.beginPath();
+      ctx.ellipse(x, y + 2, outerR, outerR * 0.44, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#fef9c3";
+      ctx.lineWidth = Math.max(1, 3.6 * (1 - p));
+      ctx.beginPath();
+      ctx.ellipse(x, y + 2, innerR, innerR * 0.44, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 3. Swirling golden rune glyphs rising around hero
+      const glyphs = ["✦", "◈", "✧", "❖"];
+      ctx.font = '800 14px "Cinzel", Georgia, serif';
+      ctx.textAlign = "center";
+      for (let i = 0; i < 8; i++) {
+        const gPhase = (p * 1.4 + i * 0.125) % 1;
+        const gAng = time * 3.8 + (i * Math.PI * 2) / 8;
+        const gx = x + Math.cos(gAng) * (42 + gPhase * 28);
+        const gy = (y + 4) - gPhase * 165 + Math.sin(gAng) * 14;
+        ctx.globalAlpha = Math.sin(gPhase * Math.PI) * intensity;
+        ctx.fillStyle = i % 2 === 0 ? "#fef08a" : "#ffffff";
+        ctx.fillText(glyphs[i % glyphs.length], gx, gy);
+      }
+
+      ctx.restore();
+    }
+
     drawFloatingTexts(ctx, list) {
       for (const f of list) {
         const age = Math.max(0, f.maxLife - f.life);
         const a = clamp(f.life / Math.min(0.35, f.maxLife), 0, 1);
         const isBanner = f.size >= 24;
         const isCrit = f.size >= 20 && !isBanner;
-        const popScale = age < 0.14 ? 1 + (1 - age / 0.14) * (isCrit || isBanner ? 0.36 : 0.18) : 1;
+        const basePop = age < 0.14 ? 1 + (1 - age / 0.14) * (isCrit || isBanner ? 0.36 : 0.18) : 1;
+        const popScale = basePop * (f.bumpScale || 1.0);
         const cleanText = stripEmojiPrefix(f.text);
 
         ctx.save();
@@ -16765,25 +20337,30 @@
       window.setTimeout(() => banner.remove(), 5200);
     }
 
+    showLevelUpBanner(ev) {
+      const layer = document.querySelector("#hud-toast-layer");
+      if (!layer || !ev) return;
+      const lvl = ev.level || this.engine.level || 1;
+      const isMax = Boolean(ev.isMaxLevel || lvl >= MAX_PLAYER_LEVEL);
+      const subTxt = isMax ? "MAKSYMALNY POZIOM!" : "+1 Punkt Drzewka";
+      layer.querySelectorAll(".levelup-hud-banner").forEach((el) => el.remove());
+
+      const banner = document.createElement("div");
+      banner.className = "levelup-hud-banner";
+      banner.innerHTML = `
+        <div class="levelup-banner-sheen" aria-hidden="true"></div>
+        <span class="levelup-banner-ico">${this.ico("xp", { size: 17, color: "#fef08a" })}</span>
+        <strong class="levelup-banner-title">POZIOM ${lvl}!</strong>
+        <span class="levelup-banner-sep" aria-hidden="true">•</span>
+        <span class="levelup-banner-sub">${subTxt}</span>
+      `;
+      layer.appendChild(banner);
+      window.setTimeout(() => banner.remove(), 2650);
+    }
+
     // Effective item stats helper (mirrors HordeEngine.getHeroStats scaling for accurate visual comparison!)
     getEffectiveStats(it) {
-      if (!it) return { atk: 0, spell: 0, hp: 0, armor: 0, crit: 0, leech: 0, movePct: 0, cdrPct: 0, power: 0 };
-      const upMul = 1 + (it.upgrade || 0) * 0.14;
-      const forgeMul = 1 + (it.forgeTier || 0) * 0.07; // v0.8.0 Kuźnia Ignisa: +7% per Poziom Kuźni!
-      const statMul = upMul * forgeMul;
-      const atk = Math.round((it.atk || 0) * statMul);
-      const spell = Math.round((it.spell || 0) * statMul);
-      const hp = Math.round((it.hp || 0) * statMul);
-      const armor = Math.round((it.armor || 0) * (1 + (it.upgrade || 0) * 0.06 + (it.forgeTier || 0) * 0.07));
-      const crit = it.crit || 0;
-      const leech = it.leech || 0;
-      const movePct = it.movePct || 0;
-      const cdrPct = it.cdrPct || 0;
-      const power = atk * 2.2 + spell * 2.1 + hp * 0.55 + armor * 3.0 + crit * 2.4 + leech * 4.0 + movePct * 2.2 + cdrPct * 2.6;
-      const offense = Math.round(atk * 2.4 + spell * 2.3 + crit * 3.0);
-      const defense = Math.round(hp * 0.7 + armor * 3.6 + leech * 4.2);
-      const tempo = Math.round(movePct * 3.0 + cdrPct * 3.4);
-      return { atk, spell, hp, armor, crit, leech, movePct, cdrPct, power, offense, defense, tempo };
+      return getEffectiveItemStats(it);
     }
 
     compareToEquipped(it, targetSlotOverride = null) {
@@ -16876,6 +20453,9 @@
           if (this.engine.state === "hideout" && !this.openModal && this.engine.hideout?.nearStation) {
             e.preventDefault();
             this.engine.interactHideoutStation();
+          } else if (this.engine.state === "running" && !this.openModal && this.engine.isNearExitPortal(130)) {
+            e.preventDefault();
+            this.engine.triggerExitPortalPrompt();
           } else {
             this.toggleModal("gear");
           }
@@ -16887,7 +20467,11 @@
           this.togglePause();
         } else if (e.code === "Escape") {
           this.hideTooltip();
-          if (this._openPickerKey) {
+          if (this._exitPortalConfirmOpen) {
+            this._exitPortalConfirmOpen = false;
+            this.hideOverlay();
+            this.engine.cancelExitPortal();
+          } else if (this._openPickerKey) {
             this._openPickerKey = null;
             this.renderActiveModal();
           } else if (this._selectedGem) {
@@ -17028,7 +20612,17 @@
         }
       });
 
-      // Engine Events
+      // Engine Events & Exit Portal Prompt Callback
+      this.engine.onExitPortalPrompt = (summary) => this.showExitPortalConfirm(summary);
+      this.engine.on("arena_cleanup_started", ({ remaining }) => {
+        this.showToast(`⚔️ Boss pokonany! Wybij pozostałych wrogów (${remaining}), aby otworzyć Portal Wyjścia!`, "sword", "#fef08a");
+        this.updateHud();
+      });
+      this.engine.on("exit_portal_opened", () => {
+        this.showToast("✦ Portal Wyjścia otwarty u góry areny! Zbierz łupy i wejdź w Portal.", "portal", "#67e8f9");
+        this.updateHud();
+      });
+      this.engine.on("level_up", (ev) => this.showLevelUpBanner(ev));
       this.engine.on("levelup_opened", (info) => this.showLevelUp(info));
       this.engine.on("levelup_closed", () => {
         this.hideOverlay();
@@ -17210,8 +20804,46 @@
     }
 
     hideOverlay() {
+      this._exitPortalConfirmOpen = false;
       const ov = document.querySelector("#center-overlay");
       if (ov) { ov.classList.add("hidden"); ov.innerHTML = ""; }
+    }
+
+    showExitPortalConfirm(summaryArg = null) {
+      const ov = document.querySelector("#center-overlay");
+      if (!ov) return;
+      const summary = summaryArg || this.engine.getUncollectedValuableLootSummary();
+      const hasValuable = summary.rarePlusGear > 0 || summary.gems > 0 || summary.forgeCurrency > 0;
+      const parts = [];
+      if (summary.rarePlusGear > 0) parts.push(`${summary.rarePlusGear} cennych przedmiotów`);
+      if (summary.gems > 0) parts.push(`${summary.gems} klejnotów`);
+      if (summary.forgeCurrency > 0) parts.push(`${summary.forgeCurrency} walut Kuźni`);
+      const lootBannerHtml = hasValuable
+        ? `<div class="portal-loot-banner is-warn">${this.ico("warning", { size: 16, color: "#fbbf24" })}<span>⚠️ Na ziemi wciąż leży: <strong>${parts.join(" • ")}</strong>!</span></div>`
+        : `<div class="portal-loot-banner is-clear">${this.ico("check", { size: 16, color: "#4ade80" })}<span>✓ Cały cenny łup został zebrany!</span></div>`;
+
+      this._exitPortalConfirmOpen = true;
+      ov.classList.remove("hidden");
+      ov.innerHTML = `
+        <div class="overlay-card narrow exit-portal-card">
+          <div class="overlay-kicker">${this.ico("portal", { size: 15, color: "#67e8f9" })} Arena Oczyszczona • Mapa Poziom ${this.engine.tier}</div>
+          <h2>✦ Portal Powrotu do Kryjówki</h2>
+          ${lootBannerHtml}
+          <p class="overlay-text">Po przejściu przez Portal Mapa zostanie zakończona i wrócisz do podsumowania wyprawy. Niewykorzystane łupy pozostaną na arenie.</p>
+          <div class="overlay-actions exit-portal-actions">
+            <button type="button" class="btn-primary" id="ov-exit-confirm">${this.ico("portal", { size: 16, color: "#fff" })} ✦ Wróć do Kryjówki (Podsumowanie Mapy)</button>
+            <button type="button" class="btn-secondary" id="ov-exit-stay">${this.ico("sword", { size: 16, color: "#fef08a" })} ⚔️ Zostań na Arenie (Zbierz łupy)</button>
+          </div>
+        </div>
+      `;
+      ov.querySelector("#ov-exit-confirm")?.addEventListener("click", () => {
+        this._exitPortalConfirmOpen = false;
+        this.engine.confirmExitPortal();
+      });
+      ov.querySelector("#ov-exit-stay")?.addEventListener("click", () => {
+        this.hideOverlay();
+        this.engine.cancelExitPortal();
+      });
     }
 
     showStarterWeaponOverlay() {
@@ -17224,7 +20856,7 @@
           archetype: "Bastion",
           icon: "img/icons/v2/swords/sword_1.png",
           color: "#fb923c",
-          pills: ["Odrzut co 4.2s", "Bariera 12% HP", "Tarcza"]
+          pills: ["Parada co 6.5s", "Bariera 12% HP", "Tarcza"]
         },
         {
           id: "bow",
@@ -17232,7 +20864,7 @@
           archetype: "Biegacz Wiatru",
           icon: "img/icons/v2/bows/bow_1.png",
           color: "#a3e635",
-          pills: ["+15% Biegu", "Co 4. strzał: 5 strzał", "Kołczan"]
+          pills: ["+10% Biegu", "Co 4. strzał: 5 strzał", "Kołczan"]
         },
         {
           id: "daggers",
@@ -17663,7 +21295,7 @@
             <div class="dpsr-prop-card">
               <div class="dpsr-prop-head">
                 <strong>Podział Obrażeń Buildu (w Bossa / 1 cel)</strong>
-                ${rep.amp.ampMul > 1 ? `<span class="dpsr-amp-pill">⚡ Mnożniki aktywne: ×${rep.amp.ampMul.toFixed(2)} (${[rep.amp.hasShock ? "Porażenie +25%" : "", rep.amp.hasSunder ? "Rozbicie Pancerza" : ""].filter(Boolean).join(" + ")})</span>` : ""}
+                ${rep.amp.ampMul > 1 ? `<span class="dpsr-amp-pill">⚡ Mnożniki aktywne: ×${rep.amp.ampMul.toFixed(2)} (${[rep.amp.hasShock ? "Porażenie +25%" : "", rep.amp.hasSunder ? "Rozbicie Pancerza" : "", rep.amp.hasCursedGround ? `Przeklęta Ziemia +${rep.amp.cursedGroundPct}%` : ""].filter(Boolean).join(" + ")})</span>` : ""}
               </div>
               <div class="dpsr-stacked-bar">
                 ${rep.categories.filter((c) => c.pctSingle > 0).map((c) => `
@@ -18825,7 +22457,7 @@
                     <span class="poe-chain-num">#${chainIdx + 1}</span>
                     ${sp ? `
                       <span class="poe-chain-cd" title="Realny czas odnowienia z rytmem i skróceniem (min. 0.35s)">${this.ico("clock", { size: 12, color: "#fef08a" })} <strong>${effCd}s</strong></span>
-                      <span class="poe-chain-mana" title="Koszt Many">${this.ico("mana", { size: 12, color: "#38bdf8" })} ${sp.manaCost}</span>
+                      <span class="poe-chain-mana" title="Koszt Many">${this.ico("mana", { size: 12, color: "#38bdf8" })} ${chRep && !chRep.empty && chRep.manaPerSec === 0 ? 0 : sp.manaCost}</span>
                     ` : `<span class="poe-chain-empty-tag">Brak Zaklęcia</span>`}
                   </div>
 
@@ -19695,20 +23327,58 @@
               `;
             }).join("");
 
+        const bulkCommonRare = eng.getForgeBulkSalvagePreview("common_rare");
+        const bulkAll = eng.getForgeBulkSalvagePreview("all");
+        const bulkBarHtml = `
+          <div class="forge-bulk-bar">
+            <div class="forge-bulk-head">
+              <span class="forge-bulk-title">🔥 Masowy Odzysk (Plecak)</span>
+              <span class="forge-bulk-note">Chroni założony sprzęt, Skrytkę oraz Poświatę/Epiki/Unikaty przy szybkim odzysku</span>
+            </div>
+            <div class="forge-bulk-actions">
+              <button type="button" class="forge-bulk-btn" data-forge-action="salvage_bulk_common_rare" ${bulkCommonRare.count === 0 ? "disabled" : ""} title="Przetapia wyłącznie niezałożone Zwykłe i Rzadkie przedmioty bez Poświaty i Unikatów z plecaka">
+                🔥 Odzyskaj Zwykłe i Rzadkie (${bulkCommonRare.count}) · +${bulkCommonRare.embersTotal} 🔥
+              </button>
+              <button type="button" class="forge-bulk-btn danger" data-forge-action="salvage_bulk_all" ${bulkAll.count === 0 ? "disabled" : ""} title="Przetapia wszystkie niezałożone przedmioty z plecaka (nie rusza założonych ani Skrytki)">
+                🔥 Odzyskaj Wszystkie Niezałożone (${bulkAll.count}) · +${bulkAll.embersTotal} 🔥
+              </button>
+            </div>
+          </div>
+        `;
+
         let workbenchHtml = `<div class="forge-empty-bench">Wybierz przedmiot z listy po lewej, aby położyć go na Kowadle Ignisa.</div>`;
         if (selIt) {
           const eff = this.getEffectiveStats(selIt);
+          const ranges = !selIt.uniqueId ? eng.getForgeReforgeRanges(selIt) : null;
           const curFT = selIt.forgeTier || 0;
           const maxFT = selIt.maxForgeTier || ((selIt.isEmpowered || selIt.uniqueId) ? 5 : 3);
+          const fmtStatPill = (key, icon, label, val, suffix = "", prefixSign = "+") => {
+            const r = ranges && ranges[key];
+            let rangeHtml = "";
+            if (r && r.max > 0) {
+              const span = r.max - r.min;
+              const isMax = span > 0 && val >= r.max;
+              const isNearMax = !isMax && span > 0 && val >= r.min + Math.ceil(span * 0.8);
+              const cls = isMax ? "is-max" : isNearMax ? "is-near-max" : "";
+              const rangeTxt = r.min === r.max ? `${r.min}${suffix}` : `${r.min}–${r.max}${suffix}`;
+              const titleTxt = isMax
+                ? "Maksymalny rzut dla tego poziomu przedmiotu!"
+                : isNearMax
+                  ? "Blisko maksymalnego rzutu dla tego poziomu przedmiotu"
+                  : `Zakres przekucia dla iLvl ${selIt.itemLevel || 1}: ${rangeTxt}`;
+              rangeHtml = ` <em class="forge-roll-range ${cls}" title="${titleTxt}">(${rangeTxt}${isMax ? " ★" : ""})</em>`;
+            }
+            return `<span>${icon} ${label} ${prefixSign}${val}${suffix}${rangeHtml}</span>`;
+          };
           const statPills = [];
-          if (eff.atk) statPills.push(`⚔️ Atak +${eff.atk}`);
-          if (eff.spell) statPills.push(`✨ Moc +${eff.spell}`);
-          if (eff.hp) statPills.push(`❤️ Życie +${eff.hp}`);
-          if (eff.armor) statPills.push(`🛡️ Pancerz +${eff.armor}%`);
-          if (eff.crit) statPills.push(`🎯 Krytyk +${eff.crit}%`);
-          if (eff.leech) statPills.push(`🩸 Kradzież +${eff.leech}%`);
-          if (eff.movePct) statPills.push(`💨 Ruch +${eff.movePct}%`);
-          if (eff.cdrPct) statPills.push(`⏱️ Odnow. -${eff.cdrPct}%`);
+          if (eff.atk) statPills.push(fmtStatPill("atk", "⚔️", "Atak", eff.atk));
+          if (eff.spell) statPills.push(fmtStatPill("spell", "✨", "Moc", eff.spell));
+          if (eff.hp) statPills.push(fmtStatPill("hp", "❤️", "Życie", eff.hp));
+          if (eff.armor) statPills.push(fmtStatPill("armor", "🛡️", "Pancerz", eff.armor, "%"));
+          if (eff.crit) statPills.push(fmtStatPill("crit", "🎯", "Krytyk", eff.crit, "%"));
+          if (eff.leech) statPills.push(fmtStatPill("leech", "🩸", "Kradzież", eff.leech, "%"));
+          if (eff.movePct) statPills.push(fmtStatPill("movePct", "💨", "Ruch", eff.movePct, "%"));
+          if (eff.cdrPct) statPills.push(fmtStatPill("cdrPct", "⏱️", "Odnow.", eff.cdrPct, "%", "-"));
 
           const temperCost = eng.getForgeTemperCost(selIt);
           const reforgeCost = eng.getForgeReforgeCost();
@@ -19742,7 +23412,38 @@
                 canRun = false;
                 statusNote = "Unikaty Bossów mają stałe statystyki.";
               } else {
-                preview = `Przelosuje wartości statystyk (90%–116%) dla iLvl ${selIt.itemLevel || 1}, zachowując Kuźnię +${curFT} i Poświatę.`;
+                const rangeDefs = [
+                  { key: "atk", label: "Atak", suf: "" },
+                  { key: "spell", label: "Moc", suf: "" },
+                  { key: "hp", label: "Życie", suf: "" },
+                  { key: "armor", label: "Pancerz", suf: "%" },
+                  { key: "crit", label: "Krytyk", suf: "%" },
+                  { key: "leech", label: "Kradzież", suf: "%" },
+                  { key: "movePct", label: "Bieg", suf: "%" },
+                  { key: "cdrPct", label: "Odnow.", suf: "%" }
+                ];
+                const rangeChips = ranges
+                  ? rangeDefs
+                      .filter((m) => ranges[m.key] && ranges[m.key].max > 0)
+                      .map((m) => {
+                        const r = ranges[m.key];
+                        const canUp = r.max > r.min && r.current < r.max;
+                        const isMax = r.max > r.min && r.current >= r.max;
+                        const col = isMax ? "#facc15" : canUp ? "#86efac" : "#cbd5e1";
+                        const txt = r.min === r.max ? `${r.max}${m.suf}` : `${r.min}–${r.max}${m.suf}`;
+                        return `<span class="forge-reforge-chip ${isMax ? "is-max" : canUp ? "can-up" : ""}">${m.label}: <strong style="color:${col}">${txt}</strong></span>`;
+                      })
+                  : [];
+                const upgradableCount = ranges
+                  ? Object.values(ranges).filter((r) => r && r.max > r.min && r.current < r.max).length
+                  : 0;
+                const upHint = upgradableCount > 0
+                  ? `<span class="forge-reforge-hint up">↑ ${upgradableCount} ${upgradableCount === 1 ? "statystyka może" : upgradableCount < 5 ? "statystyki mogą" : "statystyk może"} wzrosnąć</span>`
+                  : `<span class="forge-reforge-hint maxed">★ Wszystkie rzuty na maksimum</span>`;
+                preview = `Przelosuje wartości statystyk (zachowując Kuźnię +${curFT}${selIt.isEmpowered ? " i Poświatę" : ""}).`
+                  + (rangeChips.length > 0
+                    ? `<div class="forge-reforge-summary"><div class="forge-reforge-hdr">Zakres przekucia dla iLvl ${selIt.itemLevel || 1} ${upHint}</div><div class="forge-reforge-chips">${rangeChips.join("")}</div></div>`
+                    : "");
                 costsHtml = costChip("fire", reforgeCost.embers, embers, "#fb923c", "Żaru") + costChip("gold", reforgeCost.gold, gold, "#facc15", "Złota");
                 if (embers < reforgeCost.embers || gold < reforgeCost.gold) canRun = false;
               }
@@ -19825,7 +23526,7 @@
                     ${selIt.isEmpowered && !selIt.uniqueId ? `<span class="forge-emp-pill">✦ POŚWIATA (${selIt.powerRerolls || 0}/2 przekuć)</span>` : ""}
                   </div>
                   <h3 style="color:${selIt.color || "#f8fafc"}">${selIt.isEmpowered && !selIt.uniqueId ? "✦ " : ""}${selIt.name}</h3>
-                  <div class="forge-stat-strip">${statPills.map((p) => `<span>${p}</span>`).join("")}</div>
+                  <div class="forge-stat-strip">${statPills.join("")}</div>
                   ${selIt.power ? `<div class="forge-power-line">✦ <strong>${selIt.power.name}:</strong> ${selIt.power.shortDesc || selIt.power.desc || ""}</div>` : ""}
                   ${selIt.trait ? `<div class="forge-trait-line">⚡ <strong>${selIt.trait.name}:</strong> ${selIt.trait.shortDesc || ""}</div>` : ""}
                 </div>
@@ -19841,7 +23542,7 @@
               <div class="forge-side-hdr">Wybierz Przedmiot (${eqItems.length})</div>
               <div class="forge-pick-list">${listHtml}</div>
             </aside>
-            <section class="forge-workbench">${workbenchHtml}</section>
+            <section class="forge-workbench">${bulkBarHtml}${workbenchHtml}</section>
           </div>
         `;
       };
@@ -20117,6 +23818,28 @@
             this.showToast(res.msg, "anvil", "#fb923c");
           } else {
             this.showToast(res.msg || "Nie można wykonać operacji.", "warning", "#fb7185");
+          }
+          this.updateHud();
+          this.renderIgnisForgeModal(box);
+        });
+      });
+
+      // Bulk Salvage (Equipment Tab — Backpack)
+      box.querySelectorAll("[data-forge-action]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const act = btn.dataset.forgeAction;
+          let res = null;
+          if (act === "salvage_bulk_common_rare") res = eng.forgeSalvageBulk("common_rare");
+          else if (act === "salvage_bulk_all") res = eng.forgeSalvageBulk("all");
+          if (!res) return;
+          if (res.ok) {
+            this._forgeCraftFlash = true;
+            if (this._forgeSelectedItemId && !eng.findItemRef(this._forgeSelectedItemId)) {
+              this._forgeSelectedItemId = null;
+            }
+            this.showToast(res.msg, "anvil", "#fb923c");
+          } else {
+            this.showToast(res.msg || "Brak pasujących przedmiotów w plecaku.", "warning", "#fb7185");
           }
           this.updateHud();
           this.renderIgnisForgeModal(box);
@@ -20677,6 +24400,11 @@
         setTxt("#hud-wave-label", pCfg.portalOpen
           ? `Portal Aktywny: P${pCfg.tier} ${pBiome.name} — wejdź w środek!`
           : `Kryjówka • Podejdź do stanowiska lub otwórz Portal [M]`);
+      } else if (eng.arenaClearPhase === "cleanup") {
+        const rem = (eng.enemies || []).filter((e) => e && e.hp > 0).length;
+        setTxt("#hud-wave-label", `⚔️ Wybij pozostałych wrogów: ${rem}`);
+      } else if (eng.arenaClearPhase === "portal_ready") {
+        setTxt("#hud-wave-label", "✦ Portal Wyjścia otwarty u góry areny! Zbierz łupy i wejdź w Portal.");
       } else {
         setTxt("#hud-wave-label", `${plan.title} (${pct}%) • Wrogów: ${eng.enemies.length}`);
       }
@@ -20758,22 +24486,26 @@
         if (gReady && !this._prevGuardReady) this.pulseEl(gBtn, "just-ready", 680);
       }
       this._prevGuardReady = gReady;
-      setTxt("#cd-guard", eng.hero.guardActive > 0 ? "BLOK!" : eng.hero.counterBuff > 0 ? `+35% (${eng.hero.counterBuff.toFixed(1)}s)` : gReady ? "GOTOWE" : `${eng.hero.guardCd.toFixed(1)}s`);
+      const parryActive = eng.hero.guardActive > 0 && (eng.hero.guardElapsed || 0) <= (eng.hero.guardParryWindow || 0.35);
+      const counterPctTxt = Math.round((eng.hero.counterDmgBonus || 0.35) * 100);
+      setTxt("#cd-guard", eng.hero.guardActive > 0 ? (parryActive ? "PARADA!" : "BLOK!") : eng.hero.counterBuff > 0 ? `+${counterPctTxt}% (${eng.hero.counterBuff.toFixed(1)}s)` : gReady ? "GOTOWE" : `${eng.hero.guardCd.toFixed(1)}s`);
 
-      const lReady = eng.hero.lifeFlask >= 50;
+      const lCd = eng.hero.lifeFlaskCd || 0;
+      const lReady = eng.hero.lifeFlask >= 50 && lCd <= 0;
       const lBtn = document.querySelector("#btn-life");
       setW("#fill-life", eng.hero.lifeFlask);
-      setTxt("#cd-life", lReady ? `GOTOWE (${Math.round(eng.hero.lifeFlask)}%)` : `${Math.round(eng.hero.lifeFlask)}%`);
+      setTxt("#cd-life", lCd > 0 ? `CD ${lCd.toFixed(1)}s` : lReady ? `GOTOWE (${Math.round(eng.hero.lifeFlask)}%)` : `${Math.round(eng.hero.lifeFlask)}%`);
       if (lBtn) {
         lBtn.classList.toggle("ready", lReady);
         if (lReady && !this._prevLifeReady) this.pulseEl(lBtn, "just-ready", 680);
       }
       this._prevLifeReady = lReady;
 
-      const sReady = eng.hero.speedFlask >= 50;
+      const sCd = eng.hero.speedFlaskCd || 0;
+      const sReady = eng.hero.speedFlask >= 50 && sCd <= 0;
       const sBtn = document.querySelector("#btn-speed");
       setW("#fill-speed", eng.hero.speedFlask);
-      setTxt("#cd-speed", eng.hero.speedBuff > 0 ? `AKTYWNE ${eng.hero.speedBuff.toFixed(1)}s` : sReady ? `GOTOWE (${Math.round(eng.hero.speedFlask)}%)` : `${Math.round(eng.hero.speedFlask)}%`);
+      setTxt("#cd-speed", eng.hero.speedBuff > 0 ? `AKTYWNE ${eng.hero.speedBuff.toFixed(1)}s` : sCd > 0 ? `CD ${sCd.toFixed(1)}s` : sReady ? `GOTOWE (${Math.round(eng.hero.speedFlask)}%)` : `${Math.round(eng.hero.speedFlask)}%`);
       if (sBtn) {
         sBtn.classList.toggle("ready", sReady);
         sBtn.classList.toggle("is-active", eng.hero.speedBuff > 0);

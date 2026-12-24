@@ -68,7 +68,7 @@
             <button type="button" class="hud-btn icon-only" id="btn-pause" title="Pauza (Klawisz P)">II</button>
             <button type="button" class="hud-btn icon-only" id="btn-mute" title="Mikser dźwięku i muzyki">SFX</button>
           </div>
-          <span class="hud-pill version" id="hud-version" title="Aktualna wersja gry">v0.8.0</span>
+          <span class="hud-pill version" id="hud-version" title="Aktualna wersja gry">v0.9.0</span>
         </div>
       </header>
 
@@ -153,13 +153,13 @@
                   type="button"
                   class="skill-btn skill-guard"
                   id="btn-guard"
-                  title="Blokuje 85% obrażeń, odrzuca i ogłusza wrogów, daje +35% obrażeń na 3.5s (SPACJA)"
+                  title="Parada / Tarcza (0.70s, CD 8.0s / 6.5s Miecz): Idealna Parada (0–0.35s) blokuje 95% obr., zwraca 40% CD, daje +35% DMG, +12% Kryta, 12% Bariery i ogłusza na 1.1s! Zwykły Blok (0.35–0.70s): -70% obr. i +15% DMG. (SPACJA)"
                 >
                   <div class="skill-icon-frame">
-                    <img src="img/icons/ui/attack_block.png" alt="Tarcza" />
+                    <img src="img/icons/ui/attack_block.png" alt="Parada / Tarcza" />
                   </div>
                   <div class="skill-meta">
-                    <strong>Tarcza</strong>
+                    <strong>Parada</strong>
                     <span id="cd-guard">GOTOWE</span>
                   </div>
                   <kbd>SPACJA</kbd>
@@ -169,7 +169,7 @@
                   type="button"
                   class="skill-btn skill-life"
                   id="btn-life"
-                  title="Odnawia 60% Życia — ładuje się automatycznie zabijaniem wrogów! (H)"
+                  title="Odnawia natychmiast 30% Życia + 20% przez 2s (CD 1.5s) — ładuje się zabijaniem wrogów i podczas walki z Bossem! (H)"
                 >
                   <div class="skill-icon-frame">
                     <img src="img/icons/potions/healpot.png" alt="Leczenie" />
@@ -186,7 +186,7 @@
                   type="button"
                   class="skill-btn skill-speed"
                   id="btn-speed"
-                  title="+45% Szybkości ruchu i ataku na 6s — ładuje się zabijaniem! (Q)"
+                  title="+38% Szybkości ruchu (+burst na start) i +35% ataku na 3.5s (CD 6.5s) — ładuje się zabijaniem! (Q)"
                 >
                   <div class="skill-icon-frame">
                     <img src="img/icons/potions/manapot.png" alt="Szybkość" />
@@ -206,7 +206,7 @@
             <div class="hud-hint">
               <span><kbd>WASD</kbd> Ruch</span>
               <span class="hint-dot">•</span>
-              <span><kbd>SPACJA</kbd> Tarcza</span>
+              <span><kbd>SPACJA</kbd> Parada / Tarcza</span>
               <span class="hint-dot">•</span>
               <span><kbd>H</kbd>/<kbd>Q</kbd> Mikstury</span>
               <span class="hint-dot">•</span>

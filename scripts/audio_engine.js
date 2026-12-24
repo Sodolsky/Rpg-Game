@@ -105,8 +105,10 @@
     ui_equip: "equip",
     // Aliasy Kryjówki, Portali i Zdarzeń Map (v0.5.0)
     map_portal_open: "portal_open",
+    portal: "portal_open",
     portal_spawn: "portal_open",
     portal_warp: "portal_enter",
+    shrine: "ritual_complete",
     map_enter: "portal_enter",
     forge_anvil: "anvil_ping",
     forge_craft: "anvil_ping",
@@ -1158,25 +1160,32 @@
 
     levelup: {
       name: "levelup",
-      description: "EPICKI DŹWIĘK LEVEL-UP W STYLU PATH OF EXILE — głęboki dzwon katedralny + wznoszący chóralny akord durowo-epicki + złoty połysk",
+      description: "EPICKI DŹWIĘK LEVEL-UP W STYLU PATH OF EXILE — głęboki sub-gong + wznoszący chóralno-dzwonowy akord Cmaj9 (C4→E4→G4→B4→D5→G5) + katedralny połysk",
       samples: ["img/audio/custom/poe_levelup.wav"],
       fallbackDomId: null,
-      sampleGain: 0.84,
+      sampleGain: 0.86,
       sampleRate: 1.0,
       throttleMs: 250,
       maxConcurrent: 1,
       priority: 10,
       pitchJitter: 0.015,
-      durationMs: 1850,
-      reverb: 0.72,
+      durationMs: 2150,
+      reverb: 0.78,
       hasSubBass: true,
       notes: [
-        { freq: 73.42, freqEnd: 36.71, type: "sine", delay: 0.0, duration: 0.8, attack: 0.005, gain: 0.24, reverb: 0.35 },
-        { freq: 293.66, type: "triangle", delay: 0.0, duration: 0.72, attack: 0.008, gain: 0.14, reverb: 0.56 },
-        { freq: 369.99, type: "triangle", delay: 0.08, duration: 0.75, attack: 0.01, gain: 0.13, reverb: 0.6 },
-        { freq: 440.0, type: "sine", delay: 0.16, duration: 0.82, attack: 0.01, gain: 0.15, reverb: 0.65 },
-        { freq: 587.33, type: "sine", delay: 0.24, duration: 1.05, attack: 0.008, gain: 0.18, reverb: 0.72 },
-        { freq: 1174.66, type: "sine", delay: 0.26, duration: 1.15, attack: 0.004, detune: 4, gain: 0.14, reverb: 0.8 }
+        // Deep warm sub-gong impact
+        { freq: 65.41, freqEnd: 32.70, type: "sine", delay: 0.0, duration: 0.95, attack: 0.005, gain: 0.25, reverb: 0.42 },
+        { freq: 130.81, type: "triangle", delay: 0.0, duration: 0.85, attack: 0.008, gain: 0.14, reverb: 0.55 },
+        // Ascending crystalline bell / choral major-9th arpeggio (C4 -> E4 -> G4 -> B4 -> D5 -> G5)
+        { freq: 261.63, type: "triangle", delay: 0.01, duration: 0.80, attack: 0.012, gain: 0.12, reverb: 0.62 },
+        { freq: 329.63, type: "triangle", delay: 0.075, duration: 0.82, attack: 0.012, gain: 0.12, reverb: 0.66 },
+        { freq: 392.00, type: "sine", delay: 0.14, duration: 0.88, attack: 0.010, gain: 0.14, reverb: 0.70 },
+        { freq: 493.88, type: "sine", delay: 0.205, duration: 0.95, attack: 0.010, gain: 0.13, reverb: 0.74 },
+        { freq: 587.33, type: "sine", delay: 0.27, duration: 1.05, attack: 0.008, gain: 0.15, reverb: 0.78 },
+        { freq: 783.99, type: "sine", delay: 0.34, duration: 1.25, attack: 0.006, gain: 0.17, reverb: 0.82 },
+        // Gentle detuned choral/bell shimmer tail
+        { freq: 1046.50, type: "sine", delay: 0.36, duration: 1.35, attack: 0.015, detune: 5, gain: 0.10, reverb: 0.86 },
+        { freq: 1567.98, type: "sine", delay: 0.42, duration: 1.30, attack: 0.018, detune: -6, gain: 0.08, reverb: 0.88 }
       ]
     },
 

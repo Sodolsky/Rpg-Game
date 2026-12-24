@@ -471,6 +471,9 @@ function runMapSimulation(eng, { profile, tier, difficulty, lockWeaponClass = nu
     }
   };
 
+  const prevExitPrompt = eng.onExitPortalPrompt;
+  eng.onExitPortalPrompt = () => eng.confirmExitPortal();
+
   const maxTicks = Math.round(MAX_SIM_SEC / DT);
   for (let tick = 0; tick < maxTicks; tick++) {
     if (eng.state === "levelup") {
@@ -497,7 +500,22 @@ function runMapSimulation(eng, { profile, tier, difficulty, lockWeaponClass = nu
       break;
     }
 
-    driveBot(eng, profile, lockWeaponClass);
+    if (eng.arenaClearPhase === "portal_ready" && eng.exitPortal && eng.enemies.length === 0) {
+      if (canManage && eng.lootDrops.length > 0) {
+        for (const d of [...eng.lootDrops]) {
+          if (d.kind === "rune" || (d.kind === "item" && d.rarityKey !== "common") || d.kind === "ember" || d.kind === "essence") {
+            eng.handleArenaClick(d.x, d.y);
+          }
+        }
+      }
+      eng.keys = {};
+      const dxp = eng.exitPortal.x - eng.hero.x;
+      const dyp = eng.exitPortal.y - eng.hero.y;
+      if (dxp > 12) eng.keys.KeyD = true; else if (dxp < -12) eng.keys.KeyA = true;
+      if (dyp > 12) eng.keys.KeyS = true; else if (dyp < -12) eng.keys.KeyW = true;
+    } else {
+      driveBot(eng, profile, lockWeaponClass);
+    }
     eng.step(DT);
     scanDrops();
 
@@ -532,6 +550,7 @@ function runMapSimulation(eng, { profile, tier, difficulty, lockWeaponClass = nu
   }
 
   // Clean up listeners so engine can be reused across tiers
+  eng.onExitPortalPrompt = prevExitPrompt;
   eng.listeners.portal_lost = (eng.listeners.portal_lost || []).filter((f) => f !== onPortalLost);
   eng.listeners.map_failed = (eng.listeners.map_failed || []).filter((f) => f !== onMapFailed);
   eng.listeners.gem_discovered = (eng.listeners.gem_discovered || []).filter((f) => f !== onGemDiscovered);
