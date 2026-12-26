@@ -719,9 +719,10 @@ test("v0.4.1 Breach completion triggers a staggered PoE-style loot fountain insi
 });
 
 test("v0.4.1 renderer maintains zero ctx.shadowBlur and zero ctx.filter for steady 60 FPS", () => {
-  const src = fs.readFileSync(path.resolve(__dirname, "../scripts/horde_game.js"), "utf8");
-  assert.equal(/ctx\.shadowBlur\s*=/.test(src), false, "Must NOT set ctx.shadowBlur in horde_game.js");
-  assert.equal(/ctx\.filter\s*=/.test(src), false, "Must NOT set ctx.filter in horde_game.js");
+  const src = fs.readFileSync(path.resolve(__dirname, "../scripts/horde_game.js"), "utf8")
+    + "\n" + fs.readFileSync(path.resolve(__dirname, "../scripts/modules/horde_renderer.js"), "utf8");
+  assert.equal(/ctx\.shadowBlur\s*=/.test(src), false, "Must NOT set ctx.shadowBlur in horde_game.js / horde_renderer.js");
+  assert.equal(/ctx\.filter\s*=/.test(src), false, "Must NOT set ctx.filter in horde_game.js / horde_renderer.js");
 });
 
 test("v0.6.0 economy rebalance: Boss drops 1-2 curated items (never 3+), Breach drops 1 curated item avoiding Legendary inflation, and Gems favor Support ~3:1", () => {
@@ -2181,7 +2182,8 @@ test("v0.7.0 UI Contracts: #hud-active-affixes, .mkw-* keywords, #hideout-dock c
   const root = path.resolve(__dirname, "..");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(root, "horde.css"), "utf8");
-  const js = fs.readFileSync(path.join(root, "scripts", "horde_game.js"), "utf8");
+  const js = fs.readFileSync(path.join(root, "scripts", "horde_game.js"), "utf8")
+    + "\n" + fs.readFileSync(path.join(root, "scripts", "modules", "horde_renderer.js"), "utf8");
 
   assert.ok(html.includes('id="hud-active-affixes"'), "index.html must include #hud-active-affixes shield container");
   assert.ok(!/ctx\.(shadowBlur|filter)\s*=/.test(js), "scripts/horde_game.js must stay 100% free of ctx.shadowBlur / ctx.filter");
@@ -2345,7 +2347,8 @@ test("v0.8.0 M2 Configurable tactical aliveCap (20 + up to 4 bonus) and 85% obst
 
 test("v0.7.0 M2 Forged Minimap [TAB] toggle, 360-degree Edge Indicators (incl. valuable loot & y>=184), and zero geometry/shadowBlur", () => {
   const root = path.resolve(__dirname, "..");
-  const js = fs.readFileSync(path.join(root, "scripts", "horde_game.js"), "utf8");
+  const js = fs.readFileSync(path.join(root, "scripts", "horde_game.js"), "utf8")
+    + "\n" + fs.readFileSync(path.join(root, "scripts", "modules", "horde_renderer.js"), "utf8");
 
   // 1. [TAB] tactical map toggle state rules
   const eng = new H.HordeEngine({ rng: makeRng(7240), startInHideout: true });
@@ -3197,7 +3200,8 @@ test("v0.8.0 Kuźnia Ignisa: Progressive Map Unlocks (1..14), All 12 Equipment/G
 
 test("v0.9.0 Partia 1 Boss Overhaul: clean boss archetype (no suicide/backward kite), unpacked multi-frame sheets, animLockTimer, and 5 bosses x 3 attacks + Phase 2", () => {
   const root = path.resolve(__dirname, "..");
-  const js = fs.readFileSync(path.join(root, "scripts", "horde_game.js"), "utf8");
+  const js = fs.readFileSync(path.join(root, "scripts", "horde_game.js"), "utf8")
+    + "\n" + fs.readFileSync(path.join(root, "scripts", "modules", "horde_renderer.js"), "utf8");
   assert.ok(!/ctx\.(shadowBlur|filter)\s*=/.test(js), "scripts/horde_game.js must stay 100% free of ctx.shadowBlur / ctx.filter");
 
   // 1. Metadata & 9 unpacked multi-frame boss sheets on disk + preloaded
@@ -4039,7 +4043,8 @@ test("v0.9.0 Partia 3: Two-Stage Arena Clear, Physical Exit Portal, Manual Loot 
   assert.equal(lvlEng.floatingTexts.some((ft) => ft.text.includes("POZIOM 2")), false, "Level-up must NOT spawn overlapping center-hero POZIOM floating text");
 
   // 6. Zero ctx.shadowBlur / ctx.filter in scripts/horde_game.js
-  const jsSrc = fs.readFileSync(path.resolve(__dirname, "../scripts/horde_game.js"), "utf8");
+  const jsSrc = fs.readFileSync(path.resolve(__dirname, "../scripts/horde_game.js"), "utf8")
+    + "\n" + fs.readFileSync(path.resolve(__dirname, "../scripts/modules/horde_renderer.js"), "utf8");
   assert.equal(/ctx\.shadowBlur\s*=/.test(jsSrc), false, "Must NOT set ctx.shadowBlur in horde_game.js");
   assert.equal(/ctx\.filter\s*=/.test(jsSrc), false, "Must NOT set ctx.filter in horde_game.js");
 });
@@ -4455,7 +4460,8 @@ test("v0.9.0 Partia 5: Dynamic Weapon Glow Profiles (Unique/Legendary/Empowered/
   }
   assert.ok(gradStops.length >= 10, "drawHero must render radial weapon glow layers across all 5 weapon classes");
 
-  const srcText = fs.readFileSync(path.join(__dirname, "../scripts/horde_game.js"), "utf8");
+  const srcText = fs.readFileSync(path.join(__dirname, "../scripts/horde_game.js"), "utf8")
+    + "\n" + fs.readFileSync(path.join(__dirname, "../scripts/modules/horde_renderer.js"), "utf8");
   assert.equal(/\bctx\.(shadowBlur|filter)\s*=/.test(srcText), false, "horde_game.js must contain ZERO ctx.shadowBlur or ctx.filter assignments");
 });
 
@@ -5014,7 +5020,8 @@ test("v0.9.1 PoE Unique vs Legendary Rebalance, Legacy Save Migration, All 6 Wor
   assert.equal(dropEng.breach, null, "updateBreach must complete cleanly without ev ReferenceError");
 
   // 7. Zero ctx.shadowBlur or ctx.filter in scripts/horde_game.js
-  const srcText = fs.readFileSync(path.join(__dirname, "../scripts/horde_game.js"), "utf8");
+  const srcText = fs.readFileSync(path.join(__dirname, "../scripts/horde_game.js"), "utf8")
+    + "\n" + fs.readFileSync(path.join(__dirname, "../scripts/modules/horde_renderer.js"), "utf8");
   assert.equal(/\bctx\.(shadowBlur|filter)\s*=/.test(srcText), false, "horde_game.js must contain ZERO ctx.shadowBlur or ctx.filter assignments");
 });
 

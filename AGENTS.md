@@ -102,7 +102,8 @@ Każdy agent ma jasno wydzielone pliki i domenę, dzięki czemu wiele czatów mo
 | `scripts/modules/horde_data.js` | Statyczne tabele danych i balansu: `DIFFICULTIES`, `BIOMES`, `ENEMIES`, `WAVE_PLAN`, `SPELLS`, `RUNES`, `RARITIES`, `ITEM_NAMES` (`window.Game.Data`) | Rola C / Rola A |
 | `scripts/modules/horde_math.js` | Czyste funkcje matematyczne, kolory (`hexToRgba`), kotwice broni, raycast/kolizje przeszkód i `formatTime` (`window.Game.Math`) | Rola A (Architekt) |
 | `scripts/modules/horde_items.js` | Bezstanowa fabryka sprzętu i Unikatów (`generateItem`, `generateUniqueItemById`), migracja zapisów i `getEffectiveItemStats` (`window.Game.Items`) | Rola A / Rola C |
-| `scripts/horde_game.js` | Główny rdzeń: `HordeEngine` (pętla gry, stan, walka, zapis), `HordeRenderer` (Canvas) i `HordeApp` (DOM/Modale) (`window.HordeGame`) | Rola A / Rola B |
+| `scripts/modules/horde_renderer.js` | Renderer Canvas 2.5D 60 FPS (`HordeRenderer` + pomocniki rysowania bez `ctx.shadowBlur`/`ctx.filter`, `window.Game.Renderer`) | Rola B (UX / Wizualia) |
+| `scripts/horde_game.js` | Główny rdzeń: `HordeEngine` (pętla gry, stan, walka, zapis) i `HordeApp` (DOM/Modale) (`window.HordeGame`) | Rola A / Rola B |
 | `tests/*.test.cjs` | Testy jednostkowe silnika, treści, audio, balansu (`tests/balance_sim.cjs`) i archiwum | Odpowiednie Role |
 | `AGENTS.md`, `ROADMAP.md` | Kontrakt ról, architektura modułów, roadmapa i Handoff Log | Wspólny (Architekt: Rola A) |
 | `classic.html`, `scripts/app.js`, `style.css` | Archiwum klasycznej gry turowej (zamrożone — nie psuć!) | Zamrożone |
