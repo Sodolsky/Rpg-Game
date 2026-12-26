@@ -115,11 +115,50 @@
     if (ContentCatalog && typeof ContentCatalog.getGemDropMLvlMul === "function") {
       return ContentCatalog.getGemDropMLvlMul(mLvl);
     }
-    const m = Math.max(1, Math.min(100, Number(mLvl) || 1));
+    const m = Math.max(1, Number(mLvl) || 1);
     if (m <= 25) return 0.34 + ((m - 1) / 24) * (0.42 - 0.34);
     if (m <= 50) return 0.42 + ((m - 25) / 25) * (1.00 - 0.42);
     if (m <= 75) return 1.00 + ((m - 50) / 25) * (1.18 - 1.00);
-    return 1.18 + ((m - 75) / 25) * (1.35 - 1.18);
+    if (m <= 100) return 1.18 + ((m - 75) / 25) * (1.35 - 1.18);
+    return 1.35 + Math.min(0.65, (m - 100) * 0.008);
+  }
+
+  function getCurrencyMLvlScale(mLvl) {
+    if (ContentCatalog && typeof ContentCatalog.getCurrencyMLvlScale === "function") {
+      return ContentCatalog.getCurrencyMLvlScale(mLvl);
+    }
+    const m = Math.max(1, Number(mLvl) || 1);
+    return 1 + (m - 1) * 0.032 + Math.pow(Math.max(0, m - 50), 1.12) * 0.014;
+  }
+
+  function rollStochasticInt(val, rng = Math.random) {
+    const v = Math.max(0, Number(val) || 0);
+    const floor = Math.floor(v);
+    const rand = typeof rng === "function" ? rng : Math.random;
+    return Math.max(1, floor + (rand() < (v - floor) ? 1 : 0));
+  }
+
+  function rollGemTierForMLvl(mLvl, rng = Math.random) {
+    if (ContentCatalog && typeof ContentCatalog.rollGemTierForMLvl === "function") {
+      return ContentCatalog.rollGemTierForMLvl(mLvl, rng);
+    }
+    const m = Math.max(1, Number(mLvl) || 1);
+    const rand = typeof rng === "function" ? rng : Math.random;
+    if (m < 60) return 1;
+    if (m < 100) return 2;
+    const t3Chance = 0.25 + Math.min(0.20, (m - 100) * 0.004);
+    return rand() < t3Chance ? 3 : 2;
+  }
+
+  function computeScaledArmorRating(slot, offhandSubtype, itemLevel, rarMult = 1.0) {
+    const baseMap = { armor: 24, helmet: 14, boots: 10 };
+    let baseArm = baseMap[slot] || 0;
+    if (slot === "shield" && offhandSubtype !== "quiver" && offhandSubtype !== "focus") {
+      baseArm = 20;
+    }
+    if (baseArm <= 0) return 0;
+    const lvl = Math.max(1, Math.round(itemLevel || 1));
+    return Math.round(baseArm * (1 + (lvl - 1) * 0.055) * (rarMult || 1));
   }
 
   function getXpToNextLevel(level) {
@@ -152,9 +191,9 @@
       name: "Trudny",
       badge: "WYMAGAJĄCY",
       color: "#f59e0b",
-      desc: "Ten sam poziom mapy, silniejsze potwory (+50% HP, +42% DMG). +35% XP, +12% Złota i lepsza rzadkość!",
+      desc: "Ten sam poziom mapy, silniejsze potwory (+50% HP, +18% DMG). +35% XP, +12% Złota i lepsza rzadkość!",
       hpMul: 1.50,
-      dmgMul: 1.42,
+      dmgMul: 1.18,
       speedMul: 1.12,
       xpMul: 1.35,
       lootBonus: 12,
@@ -166,9 +205,9 @@
       name: "Koszmar",
       badge: "EKSTREMALNY",
       color: "#ef4444",
-      desc: "Ten sam poziom mapy, ekstremalna siła hordy (+135% HP, +105% DMG). +80% XP, +22% Złota i najwyższa szansa na Legendy!",
+      desc: "Ten sam poziom mapy, ekstremalna siła hordy (+135% HP, +36% DMG). +80% XP, +22% Złota i najwyższa szansa na Legendy!",
       hpMul: 2.35,
-      dmgMul: 2.05,
+      dmgMul: 1.36,
       speedMul: 1.20,
       xpMul: 1.80,
       lootBonus: 22,
@@ -990,6 +1029,7 @@
     // Flattened iLvl-based stat scaling (iLvl 1 -> 1.0x, iLvl 25 -> 1.91x, iLvl 50 -> 3.17x, iLvl 100 -> 6.99x)
     const dLvl = Math.max(0, baseMLvl - 1);
     const scale = (1 + dLvl * 0.026) * Math.pow(1.0068, dLvl) * rar.mult;
+    const endgameVit = 1 + Math.max(0, baseMLvl - 50) * 0.0045;
 
     // v0.6.1 ULTRA-RARE GLOWING EMPOWERED ITEMS ("Przedmioty z Poświatą" — ~1 per 2-3 runs; 5× rarer at Vendor!):
     // Normal Rare/Epic items are clean stat bases; ONLY Empowered (glowing) items roll special Item Powers & Traits!
@@ -1074,6 +1114,7 @@
       trait,
       secondTrait,
       power,
+      _v095ArmorRating: true,
       price
     };
 
@@ -1094,22 +1135,22 @@
       } else if (offhandSubtype === "focus") {
         item.spell = Math.round(10 * scale);
         item.cdrPct = Math.min(16, Math.round(3 + 2.8 * rar.mult));
-        item.hp = Math.round(12 * scale);
+        item.hp = Math.round(12 * scale * endgameVit);
       } else {
-        item.hp = Math.round(24 * scale);
-        item.armor = Math.min(22, Math.round(4 + 2.8 * rar.mult));
+        item.hp = Math.round(24 * scale * endgameVit);
+        item.armor = computeScaledArmorRating("shield", offhandSubtype, baseMLvl, rar.mult);
       }
     } else if (slot === "helmet") {
-      item.hp = Math.round(26 * scale);
-      item.armor = Math.min(18, Math.round(3 + 2.2 * rar.mult));
+      item.hp = Math.round(26 * scale * endgameVit);
+      item.armor = computeScaledArmorRating("helmet", null, baseMLvl, rar.mult);
       item.spell = Math.round(4 * scale);
       if (rar.key === "epic" || rar.key === "legendary") item.crit = Math.min(4, Math.round(1 + critRarBonus + rng() * 1.2));
     } else if (slot === "armor") {
-      item.hp = Math.round(44 * scale);
-      item.armor = Math.min(24, Math.round(4 + 3.2 * rar.mult));
+      item.hp = Math.round(44 * scale * endgameVit);
+      item.armor = computeScaledArmorRating("armor", null, baseMLvl, rar.mult);
     } else if (slot === "boots") {
-      item.hp = Math.round(18 * scale);
-      item.armor = Math.min(14, Math.round(2 + 1.8 * rar.mult));
+      item.hp = Math.round(18 * scale * endgameVit);
+      item.armor = computeScaledArmorRating("boots", null, baseMLvl, rar.mult);
       item.movePct = Math.min(26, Math.round(5 + 4.2 * rar.mult));
     } else if (slot === "amulet") {
       item.spell = Math.round(7 * scale);
@@ -1127,8 +1168,10 @@
 
   function computeUniqueBaseStats(u, baseMLvl) {
     const slot = u?.slot || "weapon";
-    const dLvl = Math.max(0, Math.max(1, Math.round(baseMLvl || 1)) - 1);
+    const lvl = Math.max(1, Math.round(baseMLvl || 1));
+    const dLvl = Math.max(0, lvl - 1);
     const uniqueScale = (1 + dLvl * 0.026) * Math.pow(1.0068, dLvl) * 1.52;
+    const endgameVit = 1 + Math.max(0, lvl - 50) * 0.0045;
     const rarMult = 1.52;
     const out = { atk: 0, spell: 0, hp: 0, armor: 0, crit: 0, leech: 0, movePct: 0, cdrPct: 0 };
 
@@ -1150,22 +1193,22 @@
       } else if (sub === "focus") {
         out.spell = Math.round(10 * uniqueScale);
         out.cdrPct = Math.min(16, Math.round(3 + 2.8 * rarMult));
-        out.hp = Math.round(12 * uniqueScale);
+        out.hp = Math.round(12 * uniqueScale * endgameVit);
       } else {
-        out.hp = Math.round(24 * uniqueScale);
-        out.armor = Math.min(22, Math.round(4 + 2.8 * rarMult));
+        out.hp = Math.round(24 * uniqueScale * endgameVit);
+        out.armor = computeScaledArmorRating("shield", sub, lvl, rarMult);
       }
     } else if (slot === "helmet") {
-      out.hp = Math.round(26 * uniqueScale);
-      out.armor = Math.min(18, Math.round(3 + 2.2 * rarMult));
+      out.hp = Math.round(26 * uniqueScale * endgameVit);
+      out.armor = computeScaledArmorRating("helmet", null, lvl, rarMult);
       out.spell = Math.round(4 * uniqueScale);
       out.crit = 3;
     } else if (slot === "armor") {
-      out.hp = Math.round(44 * uniqueScale);
-      out.armor = Math.min(24, Math.round(4 + 3.2 * rarMult));
+      out.hp = Math.round(44 * uniqueScale * endgameVit);
+      out.armor = computeScaledArmorRating("armor", null, lvl, rarMult);
     } else if (slot === "boots") {
-      out.hp = Math.round(18 * uniqueScale);
-      out.armor = Math.min(14, Math.round(2 + 1.8 * rarMult));
+      out.hp = Math.round(18 * uniqueScale * endgameVit);
+      out.armor = computeScaledArmorRating("boots", null, lvl, rarMult);
       out.movePct = Math.min(26, Math.round(5 + 4.2 * rarMult));
     } else if (slot === "amulet") {
       out.spell = Math.round(7 * uniqueScale);
@@ -1256,6 +1299,7 @@
       uniquePassive: u.uniquePassive || null,
       power: null,
       _v091PoENorm: true,
+      _v095ArmorRating: true,
       price: Math.round(baseMapGold * 3.8)
     };
   }
@@ -1311,7 +1355,20 @@
     it.rarityKey = "legendary";
     it.color = "#f97316";
     it._v091PoENorm = true;
+    it._v095ArmorRating = true;
     if (u && u.uniquePassive) it.uniquePassive = u.uniquePassive;
+    return it;
+  }
+
+  function normalizeLegacyArmorItem(it) {
+    if (!it || typeof it !== "object" || it._v095ArmorRating) return it;
+    if (it.armor > 0) {
+      const rarObj = RARITIES.find((r) => r.key === it.rarityKey) || RARITIES[0];
+      const rarMult = it.isUnique ? 1.52 : (rarObj?.mult || 1.0);
+      const scaled = computeScaledArmorRating(it.slot, it.offhandSubtype, it.itemLevel || 1, rarMult);
+      if (scaled > 0) it.armor = scaled;
+    }
+    it._v095ArmorRating = true;
     return it;
   }
 
@@ -1359,6 +1416,7 @@
       this.ignisEmbers = 0;
       this.runeEssence = 0;
       this.vendorSessionRerolls = 0;
+      this.vendorTargetILvl = null;
       this.totalKills = 0;
       this.bestDps = 0;
       this.autoSellCommon = true;
@@ -1535,12 +1593,15 @@
         animTimer: 0,
         animDuration: 0.4,
         guardCd: 0,
-        guardMaxCd: 8.0,
+        guardMaxCd: 8.5,
         guardActive: 0,
-        guardWindowDuration: 0.70,
-        guardParryWindow: 0.35,
+        guardWindowDuration: 0.55,
+        guardParryWindow: 0.26,
         guardElapsed: 0,
         guardBlockedHit: false,
+        guardHitsTaken: 0,
+        guardGraceTimer: 0,
+        stillTimer: 0,
         counterBuff: 0,
         counterDmgBonus: 0,
         counterCritBonus: 0,
@@ -1667,7 +1728,7 @@
         atk: Math.max(7, Math.round(14 * ds.atkMul * twoHandMul)),
         spell: Math.max(5, Math.round(12 * ds.spellMul)),
         hp: cls === "warhammer" ? 24 : 0, armor: 0, crit: cls === "daggers" ? 4 : 1, leech: 0, movePct: 0, cdrPct: 0,
-        trait: null, secondTrait: null, power: null, price: 25
+        trait: null, secondTrait: null, power: null, _v095ArmorRating: true, price: 25
       };
     }
 
@@ -1680,7 +1741,7 @@
           icon: "img/icons/v2/quivers/quiver_1.png",
           upgrade: 0, itemLevel: 1, reqLevel: 1, isEmpowered: false, forgeTier: 0, maxForgeTier: 3,
           atk: 5, spell: 0, hp: 10, armor: 2, crit: 2, leech: 0, movePct: 4, cdrPct: 0,
-          trait: null, secondTrait: null, power: null, price: 20
+          trait: null, secondTrait: null, power: null, _v095ArmorRating: true, price: 20
         };
       }
       if (weaponClassId === "staff") {
@@ -1691,7 +1752,7 @@
           icon: "img/icons/v2/focuses/focus_1.png",
           upgrade: 0, itemLevel: 1, reqLevel: 1, isEmpowered: false, forgeTier: 0, maxForgeTier: 3,
           atk: 0, spell: 10, hp: 22, armor: 4, crit: 1, leech: 0, movePct: 4, cdrPct: 5,
-          trait: null, secondTrait: null, power: null, price: 20
+          trait: null, secondTrait: null, power: null, _v095ArmorRating: true, price: 20
         };
       }
       if (weaponClassId === "daggers" || weaponClassId === "warhammer") {
@@ -1704,7 +1765,7 @@
         icon: "img/icons/v2/shields/shield_1.png",
         upgrade: 0, itemLevel: 1, reqLevel: 1, isEmpowered: false, forgeTier: 0, maxForgeTier: 3,
         atk: 0, spell: 0, hp: 25, armor: 7, crit: 0, leech: 0, movePct: 0, cdrPct: 0,
-        trait: null, secondTrait: null, power: null, price: 20
+        trait: null, secondTrait: null, power: null, _v095ArmorRating: true, price: 20
       };
     }
 
@@ -1731,6 +1792,7 @@
       this.ignisEmbers = 0;
       this.runeEssence = 0;
       this.vendorSessionRerolls = 0;
+      this.vendorTargetILvl = null;
       this.nextGemUid = 1;
       this.bonuses = { atkPct: 0, spellPct: 0, maxHpFlat: 0, apsPct: 0, critFlat: 0, critDmgPct: 0, leechPct: 0, movePct: 0, aoePct: 0, cdrPct: 0 };
       this.equipment = {
@@ -2070,10 +2132,17 @@
       this.hero.maxMana = st.maxMana;
       this.hero.mana = clamp(this.hero.mana + st.manaRegen * 2 * dt, 0, st.maxMana);
       this.hero.guardCd = Math.max(0, this.hero.guardCd - dt);
+      if (this.hero.guardGraceTimer > 0) {
+        this.hero.guardGraceTimer = Math.max(0, this.hero.guardGraceTimer - dt);
+      }
       if (this.hero.guardActive > 0) {
         this.hero.guardActive = Math.max(0, this.hero.guardActive - dt);
-        this.hero.guardElapsed = Math.min(this.hero.guardWindowDuration || 0.70, (this.hero.guardElapsed || 0) + dt);
-        if (this.hero.guardActive <= 0) this.hero.guardElapsed = 0;
+        this.hero.guardElapsed = Math.min(this.hero.guardWindowDuration || 0.55, (this.hero.guardElapsed || 0) + dt);
+        if (this.hero.guardActive <= 0) {
+          this.hero.guardElapsed = 0;
+          this.hero.guardGraceTimer = 0;
+          this.hero.guardHitsTaken = 0;
+        }
       }
       if (this.hero.counterBuff > 0) {
         this.hero.counterBuff = Math.max(0, this.hero.counterBuff - dt);
@@ -2569,8 +2638,30 @@
       return getMapMonsterLevel(tier, diffId);
     }
 
+    getHighestClearedMLvl() {
+      const maxTier = this.getMaxClearedTier();
+      return maxTier > 0 ? this.getMapMonsterLevel(maxTier, this.difficulty || "normal") : 1;
+    }
+
+    getVendorMaxILvl() {
+      return Math.max(clamp(Math.round(this.level || 1), 1, MAX_PLAYER_LEVEL), this.getHighestClearedMLvl());
+    }
+
+    setVendorTargetILvl(val) {
+      if (val === null || val === undefined || val === "max") {
+        this.vendorTargetILvl = null;
+      } else {
+        const maxILvl = this.getVendorMaxILvl();
+        this.vendorTargetILvl = clamp(Math.round(Number(val) || 1), 1, maxILvl);
+      }
+      this.save();
+      this.emit("state_changed");
+      return this.getVendorReferenceLevel();
+    }
+
     getVendorReferenceLevel() {
-      return clamp(Math.round(this.level || 1), 1, MAX_PLAYER_LEVEL);
+      const maxILvl = this.getVendorMaxILvl();
+      return this.vendorTargetILvl ? clamp(this.vendorTargetILvl, 1, maxILvl) : maxILvl;
     }
 
     getBaseMapGold(refLvl = this.getVendorReferenceLevel()) {
@@ -2601,43 +2692,45 @@
       }
       const stock = [];
       const tier = Math.max(1, this.highestTier);
-      const playerLvl = this.getVendorReferenceLevel();
+      const refLvl = this.getVendorReferenceLevel();
+      const playerLvl = clamp(Math.round(this.level || 1), 1, MAX_PLAYER_LEVEL);
+      const reqLevel = Math.min(clamp(refLvl <= 2 ? 1 : Math.floor(refLvl * 0.86), 1, MAX_PLAYER_LEVEL), playerLvl);
       const eco = ContentCatalog?.ECONOMY_V06 || {};
       const itemSlots = eco.VENDOR_ITEM_SLOTS || 10;
       const epicMul = typeof eco.VENDOR_EPIC_CHANCE_MUL === "number" ? eco.VENDOR_EPIC_CHANCE_MUL : 0.18;
       const empMul = typeof eco.VENDOR_EMPOWERED_CHANCE_MUL === "number" ? eco.VENDOR_EMPOWERED_CHANCE_MUL : 0.18;
       const slotCycle = ["weapon", "weapon", "shield", "helmet", "armor", "boots", "amulet", "ring", "ring", null];
-      const baseMapGold = this.getBaseMapGold(playerLvl);
+      const baseMapGold = this.getBaseMapGold(refLvl);
 
-      // 10 pełnych przedmiotów dokładnie na poziom gracza (ZERO Legend, min. 5× rzadsze Epiki i Poświaty!)
+      // 10 pełnych przedmiotów dokładnie na iLvl Kupca (ZERO Legend, min. 5× rzadsze Epiki i Poświaty!)
       for (let i = 0; i < itemSlots; i++) {
         const it = generateItem(tier, slotCycle[i] || null, i >= 5, false, this.rng, {
           difficulty: "normal",
-          itemLevel: playerLvl,
+          itemLevel: refLvl,
           minRare: i >= 6,
           rarityBonus: i >= 8 ? 2 : 0,
           noLegendary: true,
           epicChanceMul: epicMul,
           empoweredChanceMul: empMul
         });
-        it.itemLevel = playerLvl;
-        it.reqLevel = clamp(playerLvl, 1, MAX_PLAYER_LEVEL);
+        it.itemLevel = refLvl;
+        it.reqLevel = reqLevel;
         const rarPriceMul = it.rarityKey === "epic" ? 2.15 : it.isEmpowered ? 1.85 : 1.15;
         const price = Math.max(115, Math.round(it.price * rarPriceMul));
         stock.push({ id: `v_item_${this.nextId++}`, kind: "item", item: it, price, sold: false });
       }
 
-      // Klejnoty u Zdzisława: poniżej Poz. 25 maks. 1 slot klejnotu; od Poz. 25 — 2 sloty!
-      // Wysokie ceny (~2.5× baseMapGold Support, ~3.25× baseMapGold Skill) = ~1 Koszmarna lub 2–3 Normalne mapy!
-      const maxGemSlots = playerLvl < 25 ? 1 : (eco.VENDOR_GEM_SLOTS || 2);
+      // Klejnoty u Zdzisława: poniżej iLvl 25 maks. 1 slot klejnotu; od iLvl 25 — 2 sloty!
+      // Tier klejnotu skaluje się przez rollGemTierForMLvl(refLvl) (zero śmieci T1 od mLvl 60+!)
+      const maxGemSlots = refLvl < 25 ? 1 : (eco.VENDOR_GEM_SLOTS || 2);
       for (let g = 0; g < maxGemSlots; g++) {
         const isSkillOffer = maxGemSlots === 1 ? ((this.vendorRerolls || 0) % 2 === 0) : (g === 0);
         const gemId = isSkillOffer ? this.pickDiscoverableSkill() : this.pickDiscoverableRune();
         const def = isSkillOffer ? SPELLS[gemId] : RUNES[gemId];
         if (!def) continue;
-        const gTier = playerLvl >= 18 && this.rng() < 0.22 ? 2 : 1;
-        const skillPrice = Math.round(baseMapGold * (gTier === 2 ? 3.50 : 3.25));
-        const supPrice = Math.round(baseMapGold * (gTier === 2 ? 2.80 : 2.50));
+        const gTier = rollGemTierForMLvl(refLvl, this.rng);
+        const skillPrice = Math.round(baseMapGold * (gTier >= 3 ? 3.85 : gTier === 2 ? 3.50 : 3.25));
+        const supPrice = Math.round(baseMapGold * (gTier >= 3 ? 3.15 : gTier === 2 ? 2.80 : 2.50));
         stock.push({
           id: `v_gem_${this.nextId++}`,
           kind: "gem",
@@ -2684,6 +2777,8 @@
       if (this.gold < cost) return { ok: false, msg: `Potrzeba ${cost} Złota na Tajemniczą Paczkę!` };
       this.gold -= cost;
       const refLvl = this.getVendorReferenceLevel();
+      const playerLvl = clamp(Math.round(this.level || 1), 1, MAX_PLAYER_LEVEL);
+      const reqLevel = Math.min(clamp(refLvl <= 2 ? 1 : Math.floor(refLvl * 0.86), 1, MAX_PLAYER_LEVEL), playerLvl);
       this.gamblePityCount = (this.gamblePityCount || 0) + 1;
       const pityBonus = this.gamblePityCount >= 160 ? (this.gamblePityCount - 159) * 0.0025 : 0;
       const legChance = Math.min(1.0, 0.006 + pityBonus);
@@ -2711,7 +2806,7 @@
         forceEmpowered
       });
       it.itemLevel = refLvl;
-      it.reqLevel = refLvl;
+      it.reqLevel = reqLevel;
       this.backpack.push(it);
       this.markUniqueDiscovered(it);
       this.playSound("vendor_buy");
@@ -2724,27 +2819,100 @@
     }
 
     // --- Tablica Kontraktów (Bounty Contracts) ---
-    _ensureContracts() {
+    _buildScaledContract(def, refMLvlOverride = null) {
+      const refMLvl = Math.max(1, Number(refMLvlOverride) || this.getVendorMaxILvl());
+      const tierKind = (def.category === "mastery" || def.id === "bounty_boss_hunter")
+        ? "master"
+        : (def.reward && def.reward.empowered)
+          ? "elite"
+          : "standard";
+      const weight = tierKind === "master" ? 1.75 : tierKind === "elite" ? 1.35 : 1.0;
+      const curScale = getCurrencyMLvlScale(refMLvl);
+      let scaledTarget = def.target;
+      if (def.goalType === "gold_collected") {
+        scaledTarget = Math.round(def.target * (1 + (refMLvl - 1) * 0.065));
+      } else if (def.target > 1) {
+        scaledTarget = Math.max(def.target, Math.round(def.target * (1 + Math.min(0.60, Math.max(0, refMLvl - 1) * 0.004))));
+      }
+      const minMLvl = (tierKind === "master" && refMLvl >= 50) ? Math.max(1, refMLvl - 10) : 0;
+      const baseRw = def.reward || {};
+      const gold = Math.round(this.getBaseMapGold(refMLvl) * 0.65 * weight);
+      const embers = Math.round(10 * curScale * weight);
+      const essence = Math.round(8 * curScale * weight);
+      const gemCount = baseRw.gemCount || 0;
+      const gemTier = gemCount > 0 ? (refMLvl >= 100 ? 3 : refMLvl >= 60 ? 2 : 1) : 0;
+      const itemMinRarity = baseRw.itemMinRarity || null;
+      const itemLevel = itemMinRarity ? refMLvl : 0;
+      return {
+        id: def.id,
+        tierKind,
+        weight,
+        refMLvl,
+        minMLvl,
+        target: scaledTarget,
+        progress: 0,
+        completed: false,
+        claimed: false,
+        reward: {
+          gold,
+          embers,
+          essence,
+          gemCount,
+          gemTier,
+          itemMinRarity,
+          empowered: Boolean(baseRw.empowered),
+          itemLevel
+        }
+      };
+    }
+
+    rollBountyContracts(forceReset = false) {
       const catalog = (ContentCatalog && Array.isArray(ContentCatalog.BOUNTY_CONTRACTS)) ? ContentCatalog.BOUNTY_CONTRACTS : [];
-      if (catalog.length === 0) return;
-      if (!Array.isArray(this.activeContracts)) this.activeContracts = [];
-      // Remove unknown IDs
-      this.activeContracts = this.activeContracts.filter((c) => catalog.some((def) => def.id === c.id));
+      if (catalog.length === 0) return [];
+      if (forceReset || !Array.isArray(this.activeContracts)) {
+        this.activeContracts = [];
+      } else {
+        this.activeContracts = this.activeContracts
+          .filter((c) => c && catalog.some((def) => def.id === c.id))
+          .map((c) => {
+            if (c.reward && Number.isFinite(c.target)) return c;
+            const def = catalog.find((d) => d.id === c.id);
+            const scaled = this._buildScaledContract(def);
+            return {
+              ...scaled,
+              progress: Math.min(scaled.target, c.progress || 0),
+              completed: Boolean(c.completed || (c.progress || 0) >= scaled.target),
+              claimed: Boolean(c.claimed)
+            };
+          });
+      }
       while (this.activeContracts.length < 3) {
         const pool = catalog.filter((def) => !this.activeContracts.some((c) => c.id === def.id));
         if (pool.length === 0) break;
         const pickDef = pool[Math.floor(this.rng() * pool.length)];
-        this.activeContracts.push({ id: pickDef.id, progress: 0, completed: false, claimed: false });
+        this.activeContracts.push(this._buildScaledContract(pickDef));
       }
+      return this.activeContracts;
+    }
+
+    _ensureContracts() {
+      return this.rollBountyContracts(false);
     }
 
     trackContractProgress(goalType, amount = 1, meta = {}) {
+      if (this.state === "hideout" || meta?.isDummy === true || meta?.enemy?.isDummy === true) return;
       if (!Array.isArray(this.activeContracts) || this.activeContracts.length === 0) return;
       const catalog = (ContentCatalog && Array.isArray(ContentCatalog.BOUNTY_CONTRACTS)) ? ContentCatalog.BOUNTY_CONTRACTS : [];
       for (const c of this.activeContracts) {
         if (c.completed || c.claimed) continue;
         const def = catalog.find((d) => d.id === c.id);
         if (!def || def.goalType !== goalType) continue;
+        if ((c.minMLvl || 0) > 0) {
+          const activeMLvl = Number.isFinite(meta.mLvl)
+            ? meta.mLvl
+            : (this.currentMonsterLevel || this.getMapMonsterLevel(this.tier || 1, this.difficulty || "normal"));
+          if (activeMLvl < c.minMLvl) continue;
+        }
         const f = def.filter || null;
         if (f) {
           if (f.statusId && meta.statusId !== f.statusId) continue;
@@ -2753,8 +2921,9 @@
           if (typeof f.minMods === "number" && (meta.modCount || 0) < f.minMods) continue;
           if (typeof f.maxPortalsLost === "number" && (meta.portalsLost || 0) > f.maxPortalsLost) continue;
         }
-        c.progress = Math.min(def.target, (c.progress || 0) + amount);
-        if (c.progress >= def.target) {
+        const target = Math.max(1, c.target || def.target || 1);
+        c.progress = Math.min(target, (c.progress || 0) + amount);
+        if (c.progress >= target) {
           c.completed = true;
           this.playSound("contract_complete");
           this.addFloatingText(this.hero.x, this.hero.y - 145, `📜 KONTRAKT UKOŃCZONY: ${def.name.toUpperCase()}!`, "#a3e635", 22, 2.4);
@@ -2770,35 +2939,40 @@
       const c = this.activeContracts[idx];
       const def = catalog.find((d) => d.id === c.id);
       if (!def) return { ok: false };
-      const rw = def.reward || {};
+      const rw = c.reward || def.reward || {};
       if (rw.gold) this.gold += rw.gold;
+      if (rw.embers) this.ignisEmbers = (this.ignisEmbers || 0) + rw.embers;
+      if (rw.essence) this.runeEssence = (this.runeEssence || 0) + rw.essence;
       for (let i = 0; i < (rw.gemCount || 0); i++) {
         const isSkill = this.pickRandomGemCategory() === "skill";
         const gid = isSkill ? this.pickDiscoverableSkill() : this.pickDiscoverableRune();
-        this.grantGem(isSkill ? "skill" : (RUNES[gid]?.slot || "effect"), gid, true, 1);
+        this.grantGem(isSkill ? "skill" : (RUNES[gid]?.slot || "effect"), gid, true, rw.gemTier || 1);
       }
       let grantedItem = null;
       if (rw.itemMinRarity) {
         const wantEpic = rw.itemMinRarity === "epic";
+        const rwILvl = rw.itemLevel || this.getVendorReferenceLevel();
+        const playerLvl = clamp(Math.round(this.level || 1), 1, MAX_PLAYER_LEVEL);
         grantedItem = generateItem(this.highestTier, null, true, wantEpic, this.rng, {
           difficulty: this.difficulty,
-          itemLevel: this.getVendorReferenceLevel(),
+          itemLevel: rwILvl,
           minRare: true,
           forcedRarityKey: wantEpic ? "epic" : null,
           forceEmpowered: Boolean(rw.empowered)
         });
-        grantedItem.reqLevel = Math.min(grantedItem.reqLevel || 1, this.level || 1);
+        grantedItem.itemLevel = rwILvl;
+        grantedItem.reqLevel = Math.min(clamp(rwILvl <= 2 ? 1 : Math.floor(rwILvl * 0.86), 1, MAX_PLAYER_LEVEL), playerLvl);
         this.backpack.push(grantedItem);
         this.markUniqueDiscovered(grantedItem);
         if (grantedItem.isEmpowered) this.playSound("empowered_drop");
       }
-      // Replace claimed contract with a fresh one!
+      // Replace claimed contract with a fresh scaled one!
       this.activeContracts.splice(idx, 1);
       this._ensureContracts();
       this.playSound("contract_complete");
       this.save();
       this.emit("state_changed");
-      return { ok: true, def, item: grantedItem };
+      return { ok: true, def, reward: rw, item: grantedItem };
     }
 
     getClaimableContractsCount() {
@@ -3172,8 +3346,8 @@
       const pactLeech = this.hasBreakthrough("blood_pact") ? 6 : 0;
       const pactCdr = (this.hasBreakthrough("arcane_frenzy") ? 28 : 0) + (this.hasBreakthrough("staff_overload_surge") ? 18 : 0);
       const cdrPct = clamp(gearCdr + (this.bonuses.cdrPct || 0) + pactCdr + (totals.playerCdrBonus || 0) + ((this.hero.hasteCrystalBuff || 0) > 0 ? 20 : 0), 0, 62);
-      const baseGuardCd = (weaponClass === "sword" ? 6.5 : 8.0) - (this.hasBreakthrough("sword_whirlwind_guard") ? 0.8 : 0);
-      const guardMaxCd = Math.max(3.2, baseGuardCd * (1 - cdrPct / 100));
+      const baseGuardCd = (weaponClass === "sword" ? 7.0 : 8.5) - (this.hasBreakthrough("sword_whirlwind_guard") ? 0.8 : 0);
+      const guardMaxCd = Math.max(4.5, baseGuardCd * (1 - cdrPct / 100));
 
       // v0.6.0 Clean, modest per-level growth (no free OP crit inflation — PoE Skill Tree will spend skillPoints!)
       const maxHp = Math.round((130 + (this.level - 1) * 14 + gearHp + this.bonuses.maxHpFlat) * hpClassMul * pactHpMul);
@@ -3216,7 +3390,10 @@
       const critMult = 1.65 + (this.bonuses.critDmgPct + wcCritDmg + pactCritDmg) / 100;
       const sunderPenalty = this.hero.sunderTimer > 0 ? 0.14 : 0;
       const pactArmorMod = (this.hasBreakthrough("juggernaut_oath") ? 0.20 : 0) - (this.hasBreakthrough("arcane_frenzy") ? 0.25 : 0) + ((this.hero.shrineBastionTimer || 0) > 0 ? 0.22 : 0);
-      const dmgReduction = clamp((gearArmor / 100) + pactArmorMod - sunderPenalty, -0.25, 0.72);
+      const gearArmorRating = Math.round(gearArmor);
+      const mapMLvl = Math.max(1, this.currentMonsterLevel || this.getMapMonsterLevel(this.tier || 1, this.difficulty || "normal"));
+      const armorDR = clamp(gearArmorRating / (gearArmorRating + 140 + 7.5 * mapMLvl), 0, 0.65);
+      const dmgReduction = clamp(armorDR + pactArmorMod - sunderPenalty, -0.25, 0.74);
       const leech = clamp((gearLeech + this.bonuses.leechPct + pactLeech) / 100, 0, 0.28);
 
       const reach = weaponClass === "bow" ? 600
@@ -3240,6 +3417,8 @@
         moveSpeed,
         critChance,
         critMult,
+        armorRating: gearArmorRating,
+        armorDR,
         dmgReduction,
         evasionPct,
         leech,
@@ -3416,10 +3595,13 @@
       this.hero.guardCd = 0;
       this.hero.guardMaxCd = st.guardMaxCd;
       this.hero.guardActive = 0;
-      this.hero.guardWindowDuration = 0.70;
-      this.hero.guardParryWindow = 0.35;
+      this.hero.guardWindowDuration = 0.55;
+      this.hero.guardParryWindow = 0.26;
       this.hero.guardElapsed = 0;
       this.hero.guardBlockedHit = false;
+      this.hero.guardHitsTaken = 0;
+      this.hero.guardGraceTimer = 0;
+      this.hero.stillTimer = 0;
       this.hero.counterBuff = 0;
       this.hero.counterDmgBonus = 0;
       this.hero.counterCritBonus = 0;
@@ -3743,10 +3925,17 @@
 
       // Cooldowns & timers
       this.hero.guardCd = Math.max(0, this.hero.guardCd - dt);
+      if (this.hero.guardGraceTimer > 0) {
+        this.hero.guardGraceTimer = Math.max(0, this.hero.guardGraceTimer - dt);
+      }
       if (this.hero.guardActive > 0) {
         this.hero.guardActive = Math.max(0, this.hero.guardActive - dt);
-        this.hero.guardElapsed = Math.min(this.hero.guardWindowDuration || 0.70, (this.hero.guardElapsed || 0) + dt);
-        if (this.hero.guardActive <= 0) this.hero.guardElapsed = 0;
+        this.hero.guardElapsed = Math.min(this.hero.guardWindowDuration || 0.55, (this.hero.guardElapsed || 0) + dt);
+        if (this.hero.guardActive <= 0) {
+          this.hero.guardElapsed = 0;
+          this.hero.guardGraceTimer = 0;
+          this.hero.guardHitsTaken = 0;
+        }
       }
       if (this.hero.counterBuff > 0) {
         this.hero.counterBuff = Math.max(0, this.hero.counterBuff - dt);
@@ -4077,11 +4266,14 @@
           this.hero.facing = mx > 0 ? 1 : -1;
           this.hero.bodyFacing = this.hero.facing;
         }
+        if (this.hero.isMoving) this.hero.stillTimer = 0;
+        else this.hero.stillTimer = (this.hero.stillTimer || 0) + dt;
         if (this.hero.anim === "idle") this.hero.anim = "walk";
       } else {
         this.hero.vx = 0;
         this.hero.vy = 0;
         this.hero.isMoving = false;
+        this.hero.stillTimer = (this.hero.stillTimer || 0) + dt;
         if (this.hero.anim === "walk") this.hero.anim = "idle";
       }
 
@@ -7139,11 +7331,14 @@
       const mLvl = Math.max(1, baseMLvl + (rarity === "boss" ? 2 : rarity === "rare" ? 1 : 0));
       const d = Math.max(0, mLvl - 1);
       const hpScale = (1 + d * 0.075) * Math.pow(1.038, d);
-      const dmgScale = (1 + d * 0.048) * Math.pow(1.022, d);
+      const dEarly = Math.min(d, 49);
+      const dLate = Math.max(0, d - 49);
+      const dmgScale = (1 + dEarly * 0.072 + dLate * 0.028) * Math.pow(1.0160, dEarly) * Math.pow(1.0082, dLate);
       const xpScale = (1 + d * 0.058) * (diff.xpMul || 1.0);
       const archXpRatio = (arch.xp || 8) / 8;
 
-      const baseNormalDmg = 9.9 + Math.min(5.0, d * 0.99);
+      const baseNormalDmg = 16 + Math.min(18, d * 0.55);
+      const baseBossDmg = 36 + Math.min(20, d * 0.62);
       // v0.8.0 Fewer, stronger tactical mobs (~35% fewer per wave, +38% HP, +10% DMG, +43% XP)
       let hp = 132 * hpScale * arch.hpMul * totals.mobHp * (1 + this.waveIdx * 0.13);
       let dmg = baseNormalDmg * dmgScale * arch.dmgMul * totals.mobDmg;
@@ -7180,7 +7375,7 @@
         const gemSealMul = this.hasMapMod("gem_seal") ? 1.35 : 1.0;
         const bossHpModMul = totals.bossHpModMul || 1.0;
         hp = 2700 * hpScale * totals.mobHp * gemSealMul * bossHpModMul;
-        dmg = 29 * dmgScale * totals.mobDmg;
+        dmg = baseBossDmg * dmgScale * totals.mobDmg;
         speed = 122 * (1 + Math.min(0.24, d * 0.005)) * totals.mobSpeed;
         armor = Math.min(0.45, 0.16 + (totals.mobArmorAdd || 0) * 0.5);
         size = 264;
@@ -7732,10 +7927,12 @@
             this.playSound("stash_open");
             this.spawnBurst(h.x, h.y - 16, "#d8b4fe", 14);
             const handMLvl = this.getMapMonsterLevel(this.tier, this.difficulty);
+            const { s: handS, diffCurMul: handDiffMul } = this._getForgeCurrencyMultipliers(handMLvl);
+            const handAmt = rollStochasticInt(0.65 * handS * handDiffMul, this.rng);
             this.spawnGoldDrop(h.x, h.y, Math.round(16 * (1 + (handMLvl - 1) * 0.12)));
             if (this.rng() < 0.72) {
-              if (this.rng() < 0.5) this.spawnEmberDrop(h.x - 16, h.y - 8, 1);
-              else this.spawnEssenceDrop(h.x + 16, h.y - 8, 1);
+              if (this.rng() < 0.5) this.spawnEmberDrop(h.x - 16, h.y - 8, handAmt);
+              else this.spawnEssenceDrop(h.x + 16, h.y - 8, handAmt);
             }
             if (this.rng() < 0.16) this.spawnItemDrop(h.x, h.y, true, false, 3, null, false, true);
             this.addFloatingText(h.x, h.y - 58, "🖐️ DŁOŃ WYŁOMU (+3s + KUŹNIA)!", "#d8b4fe", 20, 1.4);
@@ -7785,12 +7982,22 @@
       }
     }
 
+    _getForgeCurrencyMultipliers(mLvlOverride = null) {
+      const mLvl = Math.max(1, Number(mLvlOverride) || this.currentMonsterLevel || this.getMapMonsterLevel(this.tier || 1, this.difficulty || "normal"));
+      const s = getCurrencyMLvlScale(mLvl);
+      const diffCurMul = this.difficulty === "nightmare" ? 1.55 : this.difficulty === "hard" ? 1.25 : 1.0;
+      const rarityBonus = this.mapRarity === "cursed" ? 0.55 : this.mapRarity === "rare" ? 0.30 : this.mapRarity === "magic" ? 0.15 : 0;
+      const modsLen = Array.isArray(this.mapMods) ? this.mapMods.length : 0;
+      const juiceCurMul = 1 + modsLen * 0.14 + rarityBonus;
+      return { mLvl, s, diffCurMul, juiceCurMul, rarityBonus };
+    }
+
     // v0.8.0 Juiced Scaling Breach Reward Calculator (shared by Breach 2.0 & Altar Breach!)
     computeBreachRewards(kills = 0, handsCollected = 0) {
       const totals = this.getMapTotals();
       const breachMLvl = this.getMapMonsterLevel(this.tier, this.difficulty);
       const activeModsCount = (this.mapMods || []).length;
-      const rarityBonus = this.mapRarity === "cursed" ? 0.55 : this.mapRarity === "rare" ? 0.30 : this.mapRarity === "magic" ? 0.15 : 0;
+      const { s, diffCurMul, juiceCurMul, rarityBonus } = this._getForgeCurrencyMultipliers(breachMLvl);
       const diffBonus = this.difficulty === "nightmare" ? 0.40 : this.difficulty === "hard" ? 0.20 : 0;
       const juiceMul = 1 + activeModsCount * 0.18 + rarityBonus + diffBonus;
       const score = (Math.max(0, kills) + Math.max(0, handsCollected) * 6) * juiceMul;
@@ -7801,8 +8008,7 @@
       let itemCount = 1;
       let extraRarityBonus = 3;
       let gemChance = 0.12;
-      let baseEmbers = 1.5;
-      let baseEssence = 1.5;
+      let rankMul = 0.75;
 
       if (score >= 55) {
         rankId = "abyss";
@@ -7811,8 +8017,7 @@
         itemCount = 3;
         extraRarityBonus = 14;
         gemChance = 0.55;
-        baseEmbers = 5.5;
-        baseEssence = 5;
+        rankMul = 2.2;
       } else if (score >= 34) {
         rankId = "gold";
         rankLabel = "Złoty Wyłom";
@@ -7820,8 +8025,7 @@
         itemCount = 2;
         extraRarityBonus = 9;
         gemChance = 0.38;
-        baseEmbers = 3.5;
-        baseEssence = 3.5;
+        rankMul = 1.55;
       } else if (score >= 18) {
         rankId = "silver";
         rankLabel = "Srebrny Wyłom";
@@ -7829,16 +8033,15 @@
         itemCount = 2;
         extraRarityBonus = 5;
         gemChance = 0.24;
-        baseEmbers = 2.5;
-        baseEssence = 2;
+        rankMul = 1.15;
       }
 
       const goldMult = 1 + Math.min(0.85, ((totals.lootBonus || 0) + (totals.goldBonus || 0)) / 100 * 0.55);
       const totalGold = Math.round((42 + kills * 2.8 + handsCollected * 14) * juiceMul * (1 + (breachMLvl - 1) * 0.085) * goldMult);
       const emberBonusMul = totals.emberBonusMul || 1.0;
       const essenceBonusMul = totals.essenceBonusMul || 1.0;
-      const embers = Math.max(1, Math.round(baseEmbers * (1 + (this.tier - 1) * 0.06) * Math.min(2.2, juiceMul * 0.78) * emberBonusMul));
-      const essence = Math.max(1, Math.round(baseEssence * (1 + (this.tier - 1) * 0.06) * Math.min(2.2, juiceMul * 0.78) * essenceBonusMul));
+      const embers = Math.max(1, Math.round(2.2 * s * diffCurMul * juiceCurMul * rankMul * emberBonusMul));
+      const essence = Math.max(1, Math.round(2.0 * s * diffCurMul * juiceCurMul * rankMul * essenceBonusMul));
       const finalGemChance = Math.min(0.85, gemChance * (totals.gemBonus || 1) * getGemDropMLvlMul(breachMLvl));
 
       return {
@@ -7905,9 +8108,10 @@
         if (this.rng() < gemRoll * (totals.gemBonus || 1) * evGemMLvlMul) {
           drops.push({ kind: "rune", forceCategory: null });
         }
-        // v0.8.0 Forge Currencies on every Physical Event (rebalanced ~50% in Kuźnia QoL)!
-        const evEmbers = Math.max(1, Math.round((1.2 + this.tier * 0.17) * mult * (totals.emberBonusMul || 1)));
-        const evEssence = Math.max(1, Math.round((1.0 + this.tier * 0.15) * mult * (totals.essenceBonusMul || 1)));
+        // v0.9.5 Endgame-scaled Forge Currencies on every Physical Event
+        const { s: evS, diffCurMul: evDiffMul, juiceCurMul: evJuiceMul } = this._getForgeCurrencyMultipliers(evMLvl);
+        const evEmbers = Math.max(1, Math.round(1.4 * evS * evDiffMul * evJuiceMul * mult * (totals.emberBonusMul || 1)));
+        const evEssence = Math.max(1, Math.round(1.2 * evS * evDiffMul * evJuiceMul * mult * (totals.essenceBonusMul || 1)));
         drops.push({ kind: "ember", amount: evEmbers });
         drops.push({ kind: "essence", amount: evEssence });
       }
@@ -8036,20 +8240,21 @@
       }
     }
 
-    // Active Tactical Controls (v0.9.0 Partia 2: Tactical Parry + Rebalanced Flasks!)
+    // Active Tactical Controls (v0.9.5 Anti-Cheese Guard + Rebalanced Flasks!)
     triggerGuard() {
       if (this.state !== "running" && this.state !== "altar") return false;
       if (this.hero.guardCd > 0) return false;
       let st = this.getHeroStats();
-      this.hero.guardMaxCd = st.guardMaxCd || 8.0;
+      this.hero.guardMaxCd = st.guardMaxCd || 8.5;
       this.hero.guardCd = this.hero.guardMaxCd;
-      this.hero.guardWindowDuration = 0.70;
-      this.hero.guardParryWindow = 0.35;
-      this.hero.guardActive = 0.70;
+      this.hero.guardWindowDuration = 0.55;
+      this.hero.guardParryWindow = 0.26;
+      this.hero.guardActive = 0.55;
       this.hero.guardElapsed = 0;
       this.hero.guardBlockedHit = false;
-      // Whiffed guard grants only tiny 4% Max HP Barrier & light knockback (NO Counter Buff until blocking a hit!)
-      this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(this.hero.maxHp * 0.04));
+      this.hero.guardHitsTaken = 0;
+      this.hero.guardGraceTimer = 0;
+      // Whiffed guard grants 0 initial Barrier & 0 mob knockback!
       // Daggers Class Passive OR shadow_step trait: Shadow Step speed burst on Guard!
       if (st.weaponClass === "daggers" || this.hasTrait("shadow_step")) {
         this.hero.shadowStepBuff = 2.5;
@@ -8065,15 +8270,14 @@
 
       const isMagmaShield = this.equipment.shield?.uniqueId === "magma_colossus_aegis";
       const whirlwindGuard = this.hasBreakthrough("sword_whirlwind_guard");
-      const guardRad = whirlwindGuard ? 210 : 175;
-      this.particles.push({ kind: "ring", x: this.hero.x, y: this.hero.y - 25, radius: 22, maxRadius: guardRad, color: whirlwindGuard ? "#fb923c" : isMagmaShield ? "#fb923c" : "#facc15", life: 0.32, maxLife: 0.32 });
+      const guardRad = 120;
+      this.particles.push({ kind: "ring", x: this.hero.x, y: this.hero.y - 25, radius: 18, maxRadius: guardRad, color: whirlwindGuard ? "#fb923c" : isMagmaShield ? "#fb923c" : "#facc15", life: 0.30, maxLife: 0.30 });
       if (isMagmaShield) {
-        this.spawnVfxSprite("fire_wave", this.hero.x, this.hero.y - 24, { radius: guardRad * 1.08, life: 0.56 });
+        this.spawnVfxSprite("fire_wave", this.hero.x, this.hero.y - 24, { radius: guardRad * 1.15, life: 0.56 });
       }
-      const dmg = Math.round(st.attackDmg * (whirlwindGuard ? 1.45 : 0.75));
+      const dmg = Math.round(st.attackDmg * (whirlwindGuard ? 0.90 : 0.45));
       for (const e of [...this.enemies]) {
         if (dist(this.hero.x, this.hero.y, e.x, e.y) <= guardRad) {
-          e.vx += (e.x >= this.hero.x ? 1 : -1) * (isMagmaShield ? 195 : 120);
           this.damageEnemy(e, dmg, { element: isMagmaShield ? "fire" : "physical", source: "guard", applyBurn: isMagmaShield, applyBleed: whirlwindGuard }, st);
         }
       }
@@ -10069,7 +10273,7 @@
       }
       const ehp = Math.round(s.maxHp / Math.max(0.25, 1 - (s.dmgReduction || 0)));
       const tadekBarrier = this._hasEquippedUnique("miecz_tadka_z_firmy") ? Math.round(s.maxHp * 0.10) : 0;
-      const guardBarrier = Math.round(s.maxHp * (wClass === "sword" && this.equipment.shield ? 0.12 : 0.08)) + tadekBarrier;
+      const guardBarrier = Math.round(s.maxHp * 0.10) + tadekBarrier;
       const estLeechHps = Math.round(Math.min(s.maxHp * 0.22, totalDpsAoe * (s.leech || 0)));
       const manaRegen = Math.round(((s.manaRegen || 5) + korisManaPerSec) * 10) / 10;
       const manaNet = Math.round((manaRegen - totalManaPerSec) * 10) / 10;
@@ -10171,6 +10375,7 @@
         survival: {
           maxHp: s.maxHp,
           ehp,
+          armorRating: Math.round(s.armorRating || 0),
           armorPct: Math.round((s.dmgReduction || 0) * 100),
           guardBarrier,
           emergencyBarrier: tataBarrier,
@@ -10499,7 +10704,9 @@
         this.particles.push({ kind: "ring", x: enemy.x, y: enemy.y - 24, radius: 14, maxRadius: radius, color, life: 0.36, maxLife: 0.36 });
         this.spawnBurst(enemy.x, enemy.y - 28, color, 14);
         this.addFloatingText(enemy.x, enemy.y - enemy.size * 0.85, label, color, 20, 1.15);
-        this.trackContractProgress("elemental_reactions", 1, { reactionId: id });
+        if (!enemy.isDummy) {
+          this.trackContractProgress("elemental_reactions", 1, { reactionId: id, enemy });
+        }
         this.emit("elemental_reaction", { id, x: enemy.x, y: enemy.y, color });
       };
 
@@ -10592,6 +10799,7 @@
     }
 
     handleEnemyDeath(enemy, lastOpts = {}, st = null) {
+      if (!enemy || enemy.isDummy) return;
       st = st || this.getHeroStats();
       const idx = this.enemies.indexOf(enemy);
       if (idx !== -1) this.enemies.splice(idx, 1);
@@ -11286,20 +11494,36 @@
             enemy.rarity === "magic"
           );
         }
-        // Kuźnia Ignisa Currencies (🔥 Żar Ignisa + 💎 Esencja Runiczna, ~50% drop rate rebalance)
-        const diffMul = this.difficulty === "nightmare" ? 1.40 : this.difficulty === "hard" ? 1.20 : 1.0;
-        const emberMul = (totals.emberBonusMul || 1.0) * diffMul;
-        const essenceMul = (totals.essenceBonusMul || 1.0) * diffMul;
-        const emberChance = enemy.rarity === "rare" ? 0.52 : enemy.rarity === "magic" ? 0.085 : 0.021;
-        if (this.rng() < Math.min(0.65, emberChance * emberMul)) {
-          const baseAmt = enemy.rarity === "rare" ? (1 + (this.rng() < 0.55 ? 1 : 0)) : 1;
-          const amt = Math.max(1, Math.round(baseAmt * (1 + Math.floor(this.tier / 7) * 0.25) * (totals.emberBonusMul || 1.0)));
+        // Kuźnia Ignisa Currencies (v0.9.5 Endgame mLvl + Difficulty + Juice scaling!)
+        const { s: curS, diffCurMul, juiceCurMul } = this._getForgeCurrencyMultipliers(mLvl);
+        const emberBonusMul = totals.emberBonusMul || 1.0;
+        const essenceBonusMul = totals.essenceBonusMul || 1.0;
+        const emberChance = enemy.rarity === "rare"
+          ? Math.min(1, 0.58 * diffCurMul)
+          : enemy.rarity === "magic"
+            ? Math.min(0.65, 0.095 * diffCurMul * emberBonusMul)
+            : Math.min(0.35, 0.024 * diffCurMul * emberBonusMul);
+        if (this.rng() < emberChance) {
+          const emberRaw = enemy.rarity === "rare"
+            ? (1.50 * curS * diffCurMul * juiceCurMul * 0.65 * emberBonusMul)
+            : enemy.rarity === "magic"
+              ? (0.65 * curS * juiceCurMul * emberBonusMul)
+              : (0.55 * curS * juiceCurMul * emberBonusMul);
+          const amt = rollStochasticInt(emberRaw, this.rng);
           this.spawnEmberDrop(enemy.x - 14, enemy.y + 4, amt);
         }
-        const essenceChance = enemy.rarity === "rare" ? 0.42 : enemy.rarity === "magic" ? 0.065 : 0.015;
-        if (this.rng() < Math.min(0.60, essenceChance * essenceMul)) {
-          const baseAmt = enemy.rarity === "rare" ? (1 + (this.rng() < 0.45 ? 1 : 0)) : 1;
-          const amt = Math.max(1, Math.round(baseAmt * (1 + Math.floor(this.tier / 8) * 0.25) * (totals.essenceBonusMul || 1.0)));
+        const essenceChance = enemy.rarity === "rare"
+          ? Math.min(1, 0.48 * diffCurMul)
+          : enemy.rarity === "magic"
+            ? Math.min(0.60, 0.075 * diffCurMul * essenceBonusMul)
+            : Math.min(0.30, 0.018 * diffCurMul * essenceBonusMul);
+        if (this.rng() < essenceChance) {
+          const essenceRaw = enemy.rarity === "rare"
+            ? (1.30 * curS * diffCurMul * juiceCurMul * 0.65 * essenceBonusMul)
+            : enemy.rarity === "magic"
+              ? (0.65 * curS * juiceCurMul * essenceBonusMul)
+              : (0.55 * curS * juiceCurMul * essenceBonusMul);
+          const amt = rollStochasticInt(essenceRaw, this.rng);
           this.spawnEssenceDrop(enemy.x + 14, enemy.y + 4, amt);
         }
         // v0.9.1 World Unique drops: 15% from Treasure Goblin, 3.5% from Rare Elites!
@@ -11447,7 +11671,8 @@
         ? (forcedId && SPELLS[forcedId] ? forcedId : this.pickDiscoverableSkill())
         : (forcedId && RUNES[forcedId] ? forcedId : this.pickDiscoverableRune());
       const def = isSkill ? SPELLS[id] : RUNES[id];
-      const tier = this.tier >= 3 && this.rng() < 0.35 ? 2 : 1;
+      const dropMLvl = this.getMapMonsterLevel(this.tier, this.difficulty);
+      const tier = rollGemTierForMLvl(dropMLvl, this.rng);
       this.lootDrops.push({
         id: this.nextId++,
         kind: "rune",
@@ -11825,6 +12050,7 @@
       const rar = RARITIES.find((r) => r.key === (item.rarityKey || "rare")) || RARITIES[0];
       const dLvl = Math.max(0, itemLevel - 1);
       const scale = (1 + dLvl * 0.026) * Math.pow(1.0068, dLvl) * rar.mult;
+      const endgameVit = 1 + Math.max(0, itemLevel - 50) * 0.0045;
       const critRarBonus = rar.key === "legendary" ? 2 : rar.key === "epic" ? 1 : 0;
 
       const base = {
@@ -11864,24 +12090,24 @@
         } else if (sub === "focus") {
           base.spell = Math.round(10 * scale);
           base.cdrPct = Math.min(16, Math.round(3 + 2.8 * rar.mult));
-          base.hp = Math.round(12 * scale);
+          base.hp = Math.round(12 * scale * endgameVit);
         } else {
-          base.hp = Math.round(24 * scale);
-          base.armor = Math.min(22, Math.round(4 + 2.8 * rar.mult));
+          base.hp = Math.round(24 * scale * endgameVit);
+          base.armor = computeScaledArmorRating("shield", sub, itemLevel, rar.mult);
         }
       } else if (slot === "helmet") {
-        base.hp = Math.round(26 * scale);
-        base.armor = Math.min(18, Math.round(3 + 2.2 * rar.mult));
+        base.hp = Math.round(26 * scale * endgameVit);
+        base.armor = computeScaledArmorRating("helmet", null, itemLevel, rar.mult);
         base.spell = Math.round(4 * scale);
         if (rar.key === "epic" || rar.key === "legendary") {
           base.crit = [Math.min(4, Math.round(1 + critRarBonus)), Math.min(4, Math.round(1 + critRarBonus + rngMax * 1.2))];
         }
       } else if (slot === "armor") {
-        base.hp = Math.round(44 * scale);
-        base.armor = Math.min(24, Math.round(4 + 3.2 * rar.mult));
+        base.hp = Math.round(44 * scale * endgameVit);
+        base.armor = computeScaledArmorRating("armor", null, itemLevel, rar.mult);
       } else if (slot === "boots") {
-        base.hp = Math.round(18 * scale);
-        base.armor = Math.min(14, Math.round(2 + 1.8 * rar.mult));
+        base.hp = Math.round(18 * scale * endgameVit);
+        base.armor = computeScaledArmorRating("boots", null, itemLevel, rar.mult);
         base.movePct = Math.min(26, Math.round(5 + 4.2 * rar.mult));
       } else if (slot === "amulet") {
         base.spell = Math.round(7 * scale);
@@ -11975,6 +12201,7 @@
       it.leech = fresh.leech || 0;
       it.movePct = fresh.movePct ? Math.max(1, Math.round(fresh.movePct * (0.90 + this.rng() * 0.22))) : 0;
       it.cdrPct = fresh.cdrPct ? Math.max(1, Math.round(fresh.cdrPct * (0.90 + this.rng() * 0.22))) : 0;
+      it._v095ArmorRating = true;
 
       this.playSound("forge_reforge");
       this.save();
@@ -12033,6 +12260,7 @@
       it.movePct = Math.max(it.movePct || 0, fresh.movePct || 0);
       it.cdrPct = Math.max(it.cdrPct || 0, fresh.cdrPct || 0);
       it.price = Math.max(it.price || 45, Math.round(fresh.price * (it.isEmpowered ? 1.55 : 1.0)));
+      it._v095ArmorRating = true;
 
       this.playSound("forge_temper");
       this.save();
@@ -12180,7 +12408,8 @@
         base = Math.max(base, y.empowered || 14);
       }
       const forgeRefund = Math.floor((item.forgeTier || 0) * 2);
-      return base + forgeRefund;
+      const ilvlBonus = Math.floor(Math.max(0, (item.itemLevel || 1) - 25) / 25);
+      return base + forgeRefund + ilvlBonus;
     }
 
     _getForgeBulkSalvageTargets(mode) {
@@ -12548,10 +12777,12 @@
       }
       const bossGoldMult = 1 + Math.min(0.85, ((totals.lootBonus || 0) + (totals.goldBonus || 0)) / 100 * 0.55);
       this.spawnGoldDrop(bx, by + 26, Math.round(88 * (1 + (bossMLvl - 1) * 0.085) * bossGoldMult));
-      // Guaranteed Boss Forge Currencies (🔥 Żar Ignisa + 💎 Esencja Runiczna, ~50% rebalanced)
-      const diffForgeMul = this.difficulty === "nightmare" ? 1.45 : this.difficulty === "hard" ? 1.22 : 1.0;
-      const bossEmbers = Math.max(2, Math.round((3 + Math.min(4, Math.floor((this.tier - 1) * 0.28))) * diffForgeMul * (totals.emberBonusMul || 1.0)));
-      const bossEssence = Math.max(2, Math.round((2.5 + Math.min(3.5, Math.floor((this.tier - 1) * 0.25))) * diffForgeMul * (totals.essenceBonusMul || 1.0)));
+      // Guaranteed Boss Forge Currencies (v0.9.5 Uncapped Endgame mLvl + Difficulty + Juice scaling!)
+      const { s: bossCurScale, diffCurMul, juiceCurMul } = this._getForgeCurrencyMultipliers(bossMLvl);
+      const emberBonusMul = totals.emberBonusMul || 1.0;
+      const essenceBonusMul = totals.essenceBonusMul || 1.0;
+      const bossEmbers = Math.max(2, Math.round(4.5 * bossCurScale * diffCurMul * juiceCurMul * emberBonusMul));
+      const bossEssence = Math.max(2, Math.round(3.8 * bossCurScale * diffCurMul * juiceCurMul * essenceBonusMul));
       this.spawnEmberDrop(bx - 38, by + 28, bossEmbers);
       this.spawnEssenceDrop(bx + 38, by + 28, bossEssence);
       // Announce newly unlocked Kuźnia Ignisa recipes on first clear of milestone tiers!
@@ -12878,6 +13109,11 @@
         }
       }
 
+      const surroundedNearbyCount = (this.hero.stillTimer || 0) >= 1.2
+        ? this.enemies.filter((o) => o && o.hp > 0 && !o.isDummy && dist(this.hero.x, this.hero.y, o.x, o.y) <= 100).length
+        : 0;
+      const surroundedActive = surroundedNearbyCount >= 3;
+
       for (const e of [...this.enemies]) {
         if (e.hp <= 0) continue;
         if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
@@ -12939,6 +13175,7 @@
           if (e.sunderTimer <= 0) e.sunderStacks = 0;
         }
         if (e.chillTimer > 0) e.chillTimer = Math.max(0, e.chillTimer - dt);
+        if ((e.staggerTimer || 0) > 0) e.staggerTimer = Math.max(0, e.staggerTimer - dt);
         if ((e.vortexSlowTimer || 0) > 0) e.vortexSlowTimer = Math.max(0, e.vortexSlowTimer - dt);
         if ((e.obszczymurSlowTimer || 0) > 0) e.obszczymurSlowTimer = Math.max(0, e.obszczymurSlowTimer - dt);
         if ((e.cursedGroundTimer || 0) > 0) {
@@ -12981,10 +13218,11 @@
           haste = Math.max(haste, 1.35);
         }
         const chillMul = e.chillTimer > 0 ? 0.60 : 1.0;
+        const staggerMul = (e.staggerTimer || 0) > 0 ? 0.85 : 1.0;
         const vortexMul = (e.vortexSlowTimer || 0) > 0 ? 0.65 : 1.0;
         const obszczymurMul = (e.obszczymurSlowTimer || 0) > 0 ? 0.75 : 1.0;
         const curseMul = (e.cursedGroundTimer || 0) > 0 ? 0.75 : 1.0;
-        const effSpeed = e.speed * haste * chillMul * vortexMul * obszczymurMul * curseMul;
+        const effSpeed = e.speed * haste * chillMul * staggerMul * vortexMul * obszczymurMul * curseMul;
 
         if (Math.abs(e.vx) > 2) {
           e.x += e.vx * dt;
@@ -13451,7 +13689,7 @@
               radius: e.rarity === "boss" ? 150 : 105,
               charge: 0,
               duration: e.rarity === "boss" ? 1.75 : 1.55,
-              dmg: Math.round(e.dmg * (e.rarity === "boss" ? 2.15 : 1.75)),
+              dmg: Math.round(e.dmg * 1.75),
               label: e.bossData?.telegraphName || "⚠️ CIĘŻKI CIOS — UCIEKAJ [WASD]!",
               color: "#ef4444"
             });
@@ -13546,6 +13784,8 @@
         const slotX = e.slotX !== undefined ? e.slotX : this.hero.x;
         const slotY = e.slotY !== undefined ? e.slotY : this.hero.y;
         const distToSlot = Math.hypot(slotX - e.x, slotY - e.y);
+        const isMeleeRole = !["ranged", "caster", "heavy_ranged", "buffer", "totem_summoner", "cage_architect"].includes(e.role);
+        const surroundedHaste = (surroundedActive && isMeleeRole && d <= 100) ? 1.20 : 1.0;
 
         if (keepDist > 0 && d < keepDist) {
           // True Kiter (e.g. tomb_wraith): retreat away from hero when closer than keepDistance while still firing!
@@ -13555,7 +13795,7 @@
           const kSafe = this.resolveObstacleCollision(rawKx, rawKy, eRad);
           e.x = kSafe.x;
           e.y = kSafe.y;
-          e.atkTimer -= dt * 0.45 * haste * chillMul;
+          e.atkTimer -= dt * 0.45 * haste * surroundedHaste * chillMul;
           if (e.atkTimer <= 0) {
             e.atkTimer = e.atkCd;
             e.anim = "attack";
@@ -13570,7 +13810,7 @@
             if (distToSlot > 18) {
               moveTowardPoint(slotX, slotY, effSpeed * 0.68);
             }
-            e.atkTimer -= dt * haste * chillMul;
+            e.atkTimer -= dt * haste * surroundedHaste * chillMul;
             if (e.atkTimer <= 0) {
               if (e.rarity !== "boss" && e.role === "heavy_ranged" && e.behavior) {
                 e.aimMax = e.behavior.aimSec || 0.75;
@@ -13592,7 +13832,7 @@
           if (distToSlot > 14) {
             moveTowardPoint(slotX, slotY, pursuitEffSpeed);
           } else if (d <= e.range) {
-            e.atkTimer -= dt * haste * chillMul;
+            e.atkTimer -= dt * haste * surroundedHaste * chillMul;
             if (e.atkTimer <= 0) {
               e.atkTimer = e.atkCd;
               e.anim = "attack";
@@ -13611,7 +13851,7 @@
           } else if (d > e.range) {
             moveTowardPoint(this.hero.x, this.hero.y, pursuitEffSpeed);
           } else {
-            e.atkTimer -= dt * haste * chillMul;
+            e.atkTimer -= dt * haste * surroundedHaste * chillMul;
             if (e.atkTimer <= 0) {
               e.atkTimer = e.atkCd;
               e.anim = "attack";
@@ -13634,7 +13874,7 @@
           }
           moveTowardPoint(targetX, targetY, pursuitEffSpeed);
         } else {
-          e.atkTimer -= dt * haste * chillMul;
+          e.atkTimer -= dt * haste * surroundedHaste * chillMul;
           if (e.atkTimer <= 0) {
             if (e.rarity !== "boss" && e.role === "heavy_ranged" && e.behavior) {
               e.aimMax = e.behavior.aimSec || 0.75;
@@ -13839,7 +14079,7 @@
             x: safeJump.x, y: safeJump.y,
             shape: "circle",
             radius: 145, charge: 0, duration: 0.95,
-            dmg: Math.round(boss.dmg * 1.85),
+            dmg: Math.round(boss.dmg * 1.75),
             statusOnHit: "burn",
             leaveMagmaPool: true,
             vfxOnBoom: "meteor_drop",
@@ -13876,7 +14116,7 @@
             innerRadius: 112,
             radius: 265,
             charge: 0, duration: 1.0,
-            dmg: Math.round(boss.dmg * 1.80),
+            dmg: Math.round(boss.dmg * 1.75),
             statusOnHit: "burn",
             vfxOnBoom: "fire_wave",
             playBoom: true,
@@ -14009,7 +14249,7 @@
               length: 360,
               halfWidth: 38,
               charge: 0, duration: 0.95,
-              dmg: Math.round(boss.dmg * 1.80),
+              dmg: Math.round(boss.dmg * 1.75),
               statusOnHit: "sunder",
               vfxOnBoom: "fire_wave",
               playBoom: true,
@@ -14147,7 +14387,7 @@
             radius: 175, charge: 0, duration: 1.35,
             pullHero: true,
             pullStrength: p2 ? 195 : 155,
-            dmg: Math.round(boss.dmg * 1.85),
+            dmg: Math.round(boss.dmg * 1.75),
             statusOnHit: "shock",
             vfxOnBoom: "arcane_nova",
             playBoom: true,
@@ -14304,7 +14544,7 @@
           }
         }
       } else {
-        const hitDmg = e.rarity === "boss" ? Math.max(1, Math.round(dmg * 0.68)) : dmg;
+        const hitDmg = e.rarity === "boss" ? Math.max(1, Math.round(dmg * 0.72)) : dmg;
         const dealt = this.damageHero(hitDmg, "physical", true, false, e);
         if (dealt > 0 && (e.statusOnHit === "burn" || this.getMapTotals().burnHits)) {
           this.hero.burnTimer = 3.0; this.hero.burnDps = Math.max(2, Math.round(dmg * 0.18));
@@ -14345,34 +14585,37 @@
       }
       let dmg = rawDmg * (1 - st.dmgReduction) * (st.dmgTakenMul || 1.0);
       if ((this.hero.shockTimer || 0) > 0) dmg *= 1.22;
-      if (this.hero.guardActive > 0) {
-        const windowDur = this.hero.guardWindowDuration || 0.70;
-        const parryWin = this.hero.guardParryWindow || 0.35;
+      if (!isDot && this.hero.guardActive > 0) {
+        const windowDur = this.hero.guardWindowDuration || 0.55;
+        const parryWin = this.hero.guardParryWindow || 0.26;
         const elapsed = Number.isFinite(this.hero.guardElapsed)
           ? this.hero.guardElapsed
           : Math.max(0, windowDur - this.hero.guardActive);
-        const isPerfectParry = elapsed <= parryWin;
-        if (isPerfectParry) {
-          dmg *= 0.05; // 95% damage reduction
+        const canPerfectParry = elapsed <= parryWin && (!this.hero.guardBlockedHit || (this.hero.guardGraceTimer || 0) > 0);
+        if (canPerfectParry) {
+          dmg *= 0.10; // 90% damage reduction on Perfect Parry
           if (!this.hero.guardBlockedHit) {
             this.hero.guardBlockedHit = true;
-            this.hero.guardCd = Math.max(0, (this.hero.guardCd || 0) * 0.60);
+            this.hero.guardGraceTimer = 0.12;
+            this.hero.guardCd = Math.max(3.0, (this.hero.guardCd || 0) * 0.65);
             this.hero.counterBuff = 3.5;
             this.hero.counterDmgBonus = 0.35;
             this.hero.counterCritBonus = 12;
-            this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(this.hero.maxHp * 0.12));
+            this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(this.hero.maxHp * 0.10));
             if (attacker && attacker.rarity !== "boss") {
-              attacker.stunTimer = Math.max(attacker.stunTimer || 0, 1.1);
+              attacker.stunTimer = Math.max(attacker.stunTimer || 0, 0.9);
+            } else if (attacker && attacker.rarity === "boss") {
+              attacker.staggerTimer = Math.max(attacker.staggerTimer || 0, 0.4);
             }
             for (const e of this.enemies) {
               if (!e || e.hp <= 0 || e.rarity === "boss") continue;
-              const isMeleeEnemy = !["ranged", "caster", "heavy_ranged", "buffer", "totem_summoner", "cage_architect"].includes(e.role);
-              if (isMeleeEnemy && dist(this.hero.x, this.hero.y, e.x, e.y) <= 135) {
-                e.stunTimer = Math.max(e.stunTimer || 0, 1.1);
+              if (dist(this.hero.x, this.hero.y, e.x, e.y) <= 105) {
+                const pushDir = e.x >= this.hero.x ? 1 : -1;
+                e.x = clamp(e.x + pushDir * 85, ARENA_BOX.minX + 10, ARENA_BOX.maxX - 10);
               }
             }
             this.hitstopTimer = Math.max(this.hitstopTimer || 0, 0.045);
-            this.particles.push({ kind: "ring", x: this.hero.x, y: this.hero.y - 25, radius: 18, maxRadius: 155, color: "#facc15", life: 0.36, maxLife: 0.36 });
+            this.particles.push({ kind: "ring", x: this.hero.x, y: this.hero.y - 25, radius: 18, maxRadius: 105, color: "#facc15", life: 0.36, maxLife: 0.36 });
             this.spawnBurst(this.hero.x, this.hero.y - 28, "#fef08a", 14);
             this.triggerShake(0.18, 5);
             this.playSound("block");
@@ -14383,15 +14626,18 @@
             this.playSound("block");
           }
         } else {
-          dmg *= 0.30; // Standard Guard: 70% damage reduction
+          this.hero.guardHitsTaken = (this.hero.guardHitsTaken || 0) + 1;
+          const stdDr = Math.max(0.25, 0.55 - (this.hero.guardHitsTaken - 1) * 0.15);
+          dmg *= (1 - stdDr); // Standard Guard & Overwhelmed Break: 55% -> 40% -> 25% DR!
           if (!this.hero.guardBlockedHit) {
             this.hero.guardBlockedHit = true;
-            this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(this.hero.maxHp * 0.06));
+            this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(this.hero.maxHp * 0.04));
             this.hero.counterBuff = 2.0;
             this.hero.counterDmgBonus = 0.15;
             this.hero.counterCritBonus = 0;
           }
-          this.addFloatingText(this.hero.x, this.hero.y - 108, "🛡️ ZABLOKOWANO!", "#38bdf8", 18, 0.9);
+          const breakMsg = this.hero.guardHitsTaken >= 3 ? "🛡️ PRZECIĄŻONY BLOK!" : "🛡️ ZABLOKOWANO!";
+          this.addFloatingText(this.hero.x, this.hero.y - 108, breakMsg, this.hero.guardHitsTaken >= 3 ? "#fb923c" : "#38bdf8", 18, 0.9);
           this.playSound("block");
         }
       }
@@ -14784,7 +15030,7 @@
                   radius: 150,
                   charge: 0,
                   duration: 0.95,
-                  dmg: Math.round(b.dmg * 1.9),
+                  dmg: Math.round(b.dmg * 1.75),
                   statusOnHit: "sunder",
                   vfxOnBoom: "fire_wave",
                   playBoom: true,
@@ -15244,6 +15490,7 @@
           ignisEmbers: this.ignisEmbers || 0,
           runeEssence: this.runeEssence || 0,
           vendorSessionRerolls: this.vendorSessionRerolls || 0,
+          vendorTargetILvl: Number.isFinite(this.vendorTargetILvl) ? this.vendorTargetILvl : null,
           gamblePityCount: this.gamblePityCount || 0,
           totalKills: this.totalKills,
           bestDps: this.bestDps,
@@ -15297,6 +15544,8 @@
         if (Number.isFinite(d.ignisEmbers)) this.ignisEmbers = Math.max(0, Math.round(d.ignisEmbers));
         if (Number.isFinite(d.runeEssence)) this.runeEssence = Math.max(0, Math.round(d.runeEssence));
         if (Number.isFinite(d.vendorSessionRerolls)) this.vendorSessionRerolls = Math.max(0, Math.round(d.vendorSessionRerolls));
+        if (Number.isFinite(d.vendorTargetILvl)) this.vendorTargetILvl = Math.max(1, Math.round(d.vendorTargetILvl));
+        else this.vendorTargetILvl = null;
         if (Number.isFinite(d.gamblePityCount)) this.gamblePityCount = Math.max(0, Math.round(d.gamblePityCount));
         if (Number.isFinite(d.totalKills)) this.totalKills = d.totalKills;
         if (Number.isFinite(d.bestDps)) this.bestDps = d.bestDps;
@@ -15311,10 +15560,13 @@
         if (d.equipment) this.equipment = { ...this.equipment, ...d.equipment };
         if (Array.isArray(d.backpack)) this.backpack = d.backpack;
         if (Array.isArray(d.stash)) this.stash = d.stash;
-        // v0.9.1 PoE Unique Rebalance: migrate legacy inflated Uniques (+2 / Poświata / 2-3x base stats)
-        for (const k of Object.keys(this.equipment || {})) normalizeLegacyUniqueItem(this.equipment[k]);
-        (this.backpack || []).forEach((it) => normalizeLegacyUniqueItem(it));
-        (this.stash || []).forEach((it) => normalizeLegacyUniqueItem(it));
+        // v0.9.1 PoE Unique Rebalance + v0.9.5 Armor Rating migration for legacy saved items
+        for (const k of Object.keys(this.equipment || {})) {
+          normalizeLegacyUniqueItem(this.equipment[k]);
+          normalizeLegacyArmorItem(this.equipment[k]);
+        }
+        (this.backpack || []).forEach((it) => { normalizeLegacyUniqueItem(it); normalizeLegacyArmorItem(it); });
+        (this.stash || []).forEach((it) => { normalizeLegacyUniqueItem(it); normalizeLegacyArmorItem(it); });
         if (d.discoveredUniques && typeof d.discoveredUniques === "object") this.discoveredUniques = d.discoveredUniques;
         if (d.bossTrophies && typeof d.bossTrophies === "object") this.bossTrophies = d.bossTrophies;
         if (Array.isArray(d.activeContracts)) this.activeContracts = d.activeContracts;
@@ -15363,6 +15615,50 @@
     ctx.lineTo(x, y + rad);
     ctx.quadraticCurveTo(x, y, x + rad, y);
     ctx.closePath();
+  }
+
+  function _collectHeroStatusBadges(h) {
+    if (!h) return [];
+    const badges = [];
+    if ((h.bleedTimer || 0) > 0) badges.push({ key: "bleed", icon: "🩸", sec: h.bleedTimer, col: "#fb7185" });
+    if ((h.burnTimer || 0) > 0) badges.push({ key: "burn", icon: "🔥", sec: h.burnTimer, col: "#fb923c" });
+    if ((h.poisonTimer || 0) > 0) badges.push({ key: "poison", icon: "☣️", sec: h.poisonTimer, col: "#4ade80" });
+    if ((h.chillTimer || 0) > 0) badges.push({ key: "chill", icon: "❄️", sec: h.chillTimer, col: "#38bdf8" });
+    if ((h.shockTimer || 0) > 0) badges.push({ key: "shock", icon: "⚡", sec: h.shockTimer, col: "#facc15" });
+    if ((h.sunderTimer || 0) > 0) badges.push({ key: "sunder", icon: "🛡️", sec: h.sunderTimer, col: "#f59e0b" });
+    if ((h.thcBuffTimer || 0) > 0) badges.push({ key: "thc", icon: "🌿", sec: h.thcBuffTimer, col: "#4ade80" });
+    if ((h.counterBuff || 0) > 0) badges.push({ key: "counter", icon: "⚔️", sec: h.counterBuff, col: "#fde047" });
+    return badges;
+  }
+
+  function _drawHeroStatusBadgesOnCtx(ctx, h, hpBarY) {
+    if (!ctx || typeof ctx.fillText !== "function") return;
+    const badges = _collectHeroStatusBadges(h);
+    if (badges.length === 0) return;
+    const pillW = 46;
+    const pillH = 16;
+    const gap = 4;
+    const totalW = badges.length * pillW + (badges.length - 1) * gap;
+    const startX = h.x - totalW / 2;
+    const badgeY = hpBarY - 21;
+
+    ctx.save();
+    ctx.font = "bold 10px Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let i = 0; i < badges.length; i++) {
+      const b = badges[i];
+      const px = startX + i * (pillW + gap);
+      drawRoundedRect(ctx, px, badgeY, pillW, pillH, 4);
+      ctx.fillStyle = "rgba(10, 8, 20, 0.88)";
+      ctx.fill();
+      ctx.strokeStyle = b.col;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = b.col;
+      ctx.fillText(`${b.icon} ${b.sec.toFixed(1)}s`, px + pillW / 2, badgeY + pillH / 2 + 0.5);
+    }
+    ctx.restore();
   }
 
   class HordeRenderer {
@@ -18147,7 +18443,7 @@
       // Golden hexagonal ward shield while Guard / Parry [SPACJA] is active
       if (h.guardActive > 0) {
         ctx.save();
-        const isParryWindow = (h.guardElapsed !== undefined ? h.guardElapsed : ((h.guardWindowDuration || 0.70) - h.guardActive)) <= (h.guardParryWindow || 0.35);
+        const isParryWindow = (h.guardElapsed !== undefined ? h.guardElapsed : ((h.guardWindowDuration || 0.55) - h.guardActive)) <= (h.guardParryWindow || 0.26);
         const r = (isParryWindow ? 64 : 58) + Math.sin(time * 18) * 3;
         ctx.strokeStyle = isParryWindow ? "rgba(250, 204, 21, 0.96)" : "rgba(56, 189, 248, 0.85)";
         ctx.fillStyle = isParryWindow ? "rgba(250, 204, 21, 0.14)" : "rgba(56, 189, 248, 0.08)";
@@ -18335,6 +18631,21 @@
         }
       }
       ctx.restore();
+
+      // v0.9.5 Compact Hero Overhead Status Badges directly above HP bar (ZERO shadowBlur!)
+      if (typeof this.drawHeroStatusBadges === "function") {
+        this.drawHeroStatusBadges(ctx, h, by);
+      } else {
+        _drawHeroStatusBadgesOnCtx(ctx, h, by);
+      }
+    }
+
+    _collectHeroStatusBadges(h) {
+      return _collectHeroStatusBadges(h);
+    }
+
+    drawHeroStatusBadges(ctx, h, hpBarY) {
+      return _drawHeroStatusBadgesOnCtx(ctx, h, hpBarY);
     }
 
     drawEnemy(ctx, e, time, focusId, vdt, hero) {
@@ -20987,7 +21298,7 @@
         { key: "atk", label: "Atak", ico: "sword", suffix: "" },
         { key: "spell", label: "Moc Zaklęć", ico: "sparkle", suffix: "" },
         { key: "hp", label: "Życie", ico: "heart", suffix: "" },
-        { key: "armor", label: "Pancerz", ico: "shield", suffix: "%" },
+        { key: "armor", label: "Pancerz", ico: "shield", suffix: "" },
         { key: "crit", label: "Szansa Krytyka", ico: "target", suffix: "%" },
         { key: "leech", label: "Kradzież Życia", ico: "leech", suffix: "%" },
         { key: "movePct", label: "Prędkość Biegu", ico: "speed", suffix: "%" },
@@ -21381,7 +21692,7 @@
         { key: "atk", label: "Ataku", suffix: "" },
         { key: "spell", label: "Magii", suffix: "" },
         { key: "hp", label: "Życia", suffix: "" },
-        { key: "armor", label: "Pancerza", suffix: "%" },
+        { key: "armor", label: "Pancerza", suffix: "" },
         { key: "crit", label: "Krytyka", suffix: "%" },
         { key: "leech", label: "Kradzieży", suffix: "%" },
         { key: "movePct", label: "Biegu", suffix: "%" },
@@ -22364,7 +22675,7 @@
                   <h3 class="dpsr-card-title">${this.ico("shield", { size: 15, color: "#38bdf8" })} Przeżywalność i Bilans Many</h3>
                   <div class="dpsr-mini-stats">
                     <div><span>Życie / Efektywne HP</span><strong>${rep.survival.maxHp} / <span style="color:#4ade80">${rep.survival.ehp}</span></strong></div>
-                    <div><span>Redukcja Obrażeń (Pancerz)</span><strong>${rep.survival.armorPct}%</strong></div>
+                    <div><span>Pancerz (Redukcja Obrażeń)</span><strong>${rep.survival.armorRating} (${rep.survival.armorPct}%)</strong></div>
                     <div><span>Bariera Tarczy [SPACJA]</span><strong style="color:#38bdf8">+${rep.survival.guardBarrier}</strong></div>
                     <div><span>Kradzież Życia (${rep.survival.leechPct}%)</span><strong style="color:#fb7185">~${rep.survival.estLeechHps} HP/s</strong></div>
                     <div><span>Krytyk (Szansa × Mnożnik)</span><strong style="color:#facc15">${Math.round((st.critChance || 0) * 100)}% × ${(st.critMult || 1.75).toFixed(2)}×</strong></div>
@@ -22653,7 +22964,7 @@
       if (s.atk) tags.push(`<span class="stat-tag">${this.ico("sword", { size: 13 })} Atak +${s.atk}</span>`);
       if (s.spell) tags.push(`<span class="stat-tag">${this.ico("sparkle", { size: 13 })} Magia +${s.spell}</span>`);
       if (s.hp) tags.push(`<span class="stat-tag">${this.ico("heart", { size: 13 })} Życie +${s.hp}</span>`);
-      if (s.armor) tags.push(`<span class="stat-tag">${this.ico("shield", { size: 13 })} Pancerz +${s.armor}%</span>`);
+      if (s.armor) tags.push(`<span class="stat-tag">${this.ico("shield", { size: 13 })} Pancerz +${s.armor}</span>`);
       if (s.crit) tags.push(`<span class="stat-tag">${this.ico("target", { size: 13 })} Krytyk +${s.crit}%</span>`);
       if (s.leech) tags.push(`<span class="stat-tag">${this.ico("leech", { size: 13 })} Kradzież +${s.leech}%</span>`);
       return tags.join("");
@@ -22913,7 +23224,7 @@
               <div class="pd-stat"><span>${this.ico("sword", { size: 13 })} Atak</span><strong>${st.attackDmg}</strong></div>
               <div class="pd-stat"><span>${this.ico("sparkle", { size: 13 })} Magia</span><strong>${st.spellPower}</strong></div>
               <div class="pd-stat"><span>${this.ico("heart", { size: 13 })} Życie</span><strong>${st.maxHp}</strong></div>
-              <div class="pd-stat"><span>${this.ico("shield", { size: 13 })} Obrona</span><strong>${Math.round(st.dmgReduction * 100)}%</strong></div>
+              <div class="pd-stat" title="Łączny Pancerz: ${st.armorRating} (Redukcja obrażeń: ${Math.round(st.dmgReduction * 100)}%)"><span>${this.ico("shield", { size: 13 })} Pancerz</span><strong>${st.armorRating} (${Math.round(st.dmgReduction * 100)}%)</strong></div>
               <div class="pd-stat"><span>${this.ico("target", { size: 13 })} Krytyk</span><strong>${Math.round(st.critChance * 100)}%</strong></div>
               <div class="pd-stat"><span>${this.ico("leech", { size: 13 })} Kradzież</span><strong>${Math.round(st.leech * 100)}%</strong></div>
               <div class="pd-stat"><span>${this.ico("speed", { size: 13 })} Bieg</span><strong>${Math.round((st.moveSpeed / 288) * 100)}%</strong></div>
@@ -24376,7 +24687,7 @@
           if (eff.atk) statPills.push(fmtStatPill("atk", "⚔️", "Atak", eff.atk));
           if (eff.spell) statPills.push(fmtStatPill("spell", "✨", "Moc", eff.spell));
           if (eff.hp) statPills.push(fmtStatPill("hp", "❤️", "Życie", eff.hp));
-          if (eff.armor) statPills.push(fmtStatPill("armor", "🛡️", "Pancerz", eff.armor, "%"));
+          if (eff.armor) statPills.push(fmtStatPill("armor", "🛡️", "Pancerz", eff.armor, ""));
           if (eff.crit) statPills.push(fmtStatPill("crit", "🎯", "Krytyk", eff.crit, "%"));
           if (eff.leech) statPills.push(fmtStatPill("leech", "🩸", "Kradzież", eff.leech, "%"));
           if (eff.movePct) statPills.push(fmtStatPill("movePct", "💨", "Ruch", eff.movePct, "%"));
@@ -24418,7 +24729,7 @@
                   { key: "atk", label: "Atak", suf: "" },
                   { key: "spell", label: "Moc", suf: "" },
                   { key: "hp", label: "Życie", suf: "" },
-                  { key: "armor", label: "Pancerz", suf: "%" },
+                  { key: "armor", label: "Pancerz", suf: "" },
                   { key: "crit", label: "Krytyk", suf: "%" },
                   { key: "leech", label: "Kradzież", suf: "%" },
                   { key: "movePct", label: "Bieg", suf: "%" },
@@ -24892,8 +25203,9 @@
     renderVendorModal(box) {
       const eng = this.engine;
       this.hideTooltip();
+      const maxILvl = eng.getVendorMaxILvl ? eng.getVendorMaxILvl() : eng.getVendorReferenceLevel();
       const refLvl = eng.getVendorReferenceLevel();
-      // v0.6.1 Safety Sync: guarantee vendor stock is always strictly matched to player level and has ZERO Legendaries!
+      // v0.6.1 Safety Sync: guarantee vendor stock is always strictly matched to selected iLvl and has ZERO Legendaries!
       const staleStock = !Array.isArray(eng.vendorStock)
         || eng.vendorStock.length === 0
         || eng.vendorStock.some((o) => o.kind === "item" && o.item && (o.item.itemLevel !== refLvl || o.item.rarityKey === "legendary"));
@@ -24919,14 +25231,20 @@
         <div class="modal-head">
           <div class="modal-head-title">
             <h2>${this.ico("trade", { size: 22, color: "#facc15" })} Zdzisław z Nadarzyna — Kupiec Relikwii</h2>
-            <span class="vendor-lvl-badge">⭐ Towary: Poz. ${refLvl}</span>
+            <span class="vendor-lvl-badge">⭐ Towary: iLvl ${refLvl}</span>
+            <div class="vendor-ilvl-stepper" title="Ustaw docelowy iLvl oferty Kupca i Hazardu (maks. Twój Poziom lub najwyższy ukończony mLvl)">
+              <button type="button" class="vendor-step-btn" data-vendor-ilvl-step="-5" ${refLvl <= 1 ? "disabled" : ""}>-5</button>
+              <span class="vendor-ilvl-readout">iLvl <strong>${refLvl}</strong> / Maks ${maxILvl}</span>
+              <button type="button" class="vendor-step-btn" data-vendor-ilvl-step="5" ${refLvl >= maxILvl ? "disabled" : ""}>+5</button>
+              <button type="button" class="vendor-step-btn is-max ${refLvl >= maxILvl ? "active" : ""}" data-vendor-ilvl-max="1" ${refLvl >= maxILvl ? "disabled" : ""}>MAX</button>
+            </div>
             <span class="modal-gold-badge">${this.ico("gold", { size: 16 })} <span class="gold-txt">${eng.gold} Złota</span></span>
           </div>
           <button type="button" class="modal-close" data-close="1" title="Zamknij (ESC)">${this.ico("close", { size: 18 })}</button>
         </div>
 
         <div class="vendor-toolbar">
-          <p class="modal-desc">„10 przedmiotów dokładnie na Twój <strong>Poziom ${refLvl}</strong> (bez Legend, rzadkie Epiki i <strong style="color:#67e8f9">✦ Poświata</strong>) + <strong>${gemOffers.length === 1 ? "1 Klejnot</strong> (2 od Poz. 25)" : "2 Klejnoty</strong> (cenne Zaklęcie i Wsparcie)"}!”</p>
+          <p class="modal-desc">„10 przedmiotów na <strong>iLvl ${refLvl}</strong> (bez Legend, rzadkie Epiki i <strong style="color:#67e8f9">✦ Poświata</strong>) + <strong>${gemOffers.length === 1 ? "1 Klejnot</strong> (2 od iLvl 25)" : "2 Klejnoty</strong> (cenne Zaklęcie i Wsparcie)"}!”</p>
           <button type="button" class="btn-gold vendor-refresh-hot" id="vendor-refresh-btn" ${eng.gold < refreshCost ? "disabled" : ""} title="Szybkie odświeżenie klawiszem [R] — koszt rośnie do następnej mapy">
             <span>🔄 Odśwież Towar</span>
             <kbd class="vendor-keycap">R</kbd>
@@ -24998,8 +25316,8 @@
         <div class="vendor-gamble-box">
           <div class="vendor-gamble-head">
             <div>
-              <h3>🎲 Tajemnicza Paczka (Hazard • dokładnie Poz. ${refLvl})</h3>
-              <p class="modal-desc">Losowy przedmiot na wybrany slot (Poz. ${refLvl}, 0.60% na ★ Legendę + szansa na Epik i ✦ Poświatę!) — <strong>${gambleCost} Złota</strong>.</p>
+              <h3>🎲 Tajemnicza Paczka (Hazard • iLvl ${refLvl})</h3>
+              <p class="modal-desc">Losowy przedmiot na wybrany slot (iLvl ${refLvl}, 0.60% na ★ Legendę + szansa na Epik i ✦ Poświatę!) — <strong>${gambleCost} Złota</strong>.</p>
             </div>
           </div>
           <div class="gamble-slots">
@@ -25114,6 +25432,19 @@
         else this.showToast(res.msg || "Za mało Złota!", "warning", "#fb7185");
         this.renderVendorModal(box);
       });
+      box.querySelectorAll("[data-vendor-ilvl-step]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const step = Number(btn.dataset.vendorIlvlStep) || 0;
+          eng.setVendorTargetILvl(refLvl + step);
+          this.renderVendorModal(box);
+          this.updateHud();
+        });
+      });
+      box.querySelector("[data-vendor-ilvl-max]")?.addEventListener("click", () => {
+        eng.setVendorTargetILvl(null);
+        this.renderVendorModal(box);
+        this.updateHud();
+      });
       box.querySelectorAll("[data-gamble-slot]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const slotKey = btn.dataset.gambleSlot;
@@ -25149,12 +25480,19 @@
         if (rw.gold > 0) {
           pills.push(`<span class="bounty-rw-pill rw-gold"><img src="img/icons/ui/coins.png" alt="" /> +${rw.gold} Złota</span>`);
         }
+        if (rw.embers > 0) {
+          pills.push(`<span class="bounty-rw-pill rw-ember">🔥 +${rw.embers} Żaru</span>`);
+        }
+        if (rw.essence > 0) {
+          pills.push(`<span class="bounty-rw-pill rw-essence">💎 +${rw.essence} Esencji</span>`);
+        }
         if (rw.gemCount > 0) {
-          pills.push(`<span class="bounty-rw-pill rw-gem"><img src="img/icons/gems/prototype/trigger.png" alt="" /> +${rw.gemCount} Klejnot</span>`);
+          pills.push(`<span class="bounty-rw-pill rw-gem"><img src="img/icons/gems/prototype/trigger.png" alt="" /> +${rw.gemCount} Klejnot [T${rw.gemTier || 1}]</span>`);
         }
         if (rw.itemMinRarity) {
           const rarLabel = rw.itemMinRarity === "epic" ? "Epicki Relikt" : "Rzadki Relikt";
-          pills.push(`<span class="bounty-rw-pill ${rw.empowered ? "rw-empowered" : "rw-item"}">${rw.empowered ? "✦ Nasycony " : "⚔️ "}${rarLabel}</span>`);
+          const iLvlTag = rw.itemLevel ? ` (iLvl ${rw.itemLevel})` : "";
+          pills.push(`<span class="bounty-rw-pill ${rw.empowered ? "rw-empowered" : "rw-item"}">${rw.empowered ? "✦ Nasycony " : "⚔️ "}${rarLabel}${iLvlTag}</span>`);
         }
         return pills.join("");
       };
@@ -25174,9 +25512,17 @@
             ${(eng.activeContracts || []).map((c) => {
               const def = catalog.find((d) => d.id === c.id);
               if (!def) return "";
-              const pct = clamp((c.progress / Math.max(1, def.target)) * 100, 0, 100);
+              const cTarget = Math.max(1, c.target || def.target || 1);
+              const cRw = c.reward || def.reward;
+              const pct = clamp((c.progress / cTarget) * 100, 0, 100);
               const artSrc = def.artIcon || "img/icons/ui/attack_sword.png";
               const badgeTxt = def.badge || "ZLECENIE";
+              const minMLvlBadge = (c.minMLvl || 0) > 0
+                ? `<span class="contract-min-mlvl" title="Postęp liczy się na mapach o poziomie co najmniej mLvl ${c.minMLvl}">Min. mLvl ${c.minMLvl}</span>`
+                : "";
+              const descHtml = cTarget !== def.target
+                ? `${def.desc} <strong>(Cel: ${cTarget})</strong>`
+                : (def.richDesc || def.desc);
               return `
                 <div class="contract-card parchment-scroll ${c.completed ? "is-done" : ""}" style="--ccol:${def.color}">
                   <div class="contract-pin" aria-hidden="true"></div>
@@ -25185,17 +25531,17 @@
                       <img src="${artSrc}" alt="${def.name}" />
                     </div>
                     <div class="contract-title-wrap">
-                      <span class="contract-badge">${badgeTxt}</span>
+                      <span class="contract-badge">${badgeTxt}${minMLvlBadge}</span>
                       <strong>${def.name}</strong>
                     </div>
-                    <span class="contract-prog ${c.completed ? "done" : ""}">${c.progress} / ${def.target}</span>
+                    <span class="contract-prog ${c.completed ? "done" : ""}">${c.progress} / ${cTarget}</span>
                   </div>
-                  <p class="contract-rich-desc">${def.richDesc || def.desc}</p>
+                  <p class="contract-rich-desc">${descHtml}</p>
                   <div class="contract-bar">
                     <div class="contract-bar-fill" style="width:${pct.toFixed(1)}%"></div>
                   </div>
                   <div class="contract-rw-strip">
-                    ${renderRewardPills(def.reward)}
+                    ${renderRewardPills(cRw)}
                   </div>
                   <div class="contract-foot">
                     ${c.completed
@@ -25232,7 +25578,13 @@
       box.querySelectorAll("[data-claim-contract]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const res = eng.claimContract(btn.dataset.claimContract);
-          if (res.ok) this.showToast(`Odebrano nagrodę: ${res.def.reward?.label || "Nagroda"}!`, "trophy", "#a3e635");
+          if (res.ok) {
+            const rw = res.reward || res.def?.reward || {};
+            const summary = rw.embers
+              ? `+${rw.gold || 0} 🪙 • +${rw.embers} 🔥 • +${rw.essence || 0} 💎`
+              : (rw.label || "Nagroda");
+            this.showToast(`Odebrano nagrodę: ${summary}!`, "trophy", "#a3e635");
+          }
           this.renderContractsModal(box);
         });
       });
@@ -25488,29 +25840,49 @@
         if (gReady && !this._prevGuardReady) this.pulseEl(gBtn, "just-ready", 680);
       }
       this._prevGuardReady = gReady;
-      const parryActive = eng.hero.guardActive > 0 && (eng.hero.guardElapsed || 0) <= (eng.hero.guardParryWindow || 0.35);
+      const parryActive = eng.hero.guardActive > 0 && (eng.hero.guardElapsed || 0) <= (eng.hero.guardParryWindow || 0.26);
       const counterPctTxt = Math.round((eng.hero.counterDmgBonus || 0.35) * 100);
       setTxt("#cd-guard", eng.hero.guardActive > 0 ? (parryActive ? "PARADA!" : "BLOK!") : eng.hero.counterBuff > 0 ? `+${counterPctTxt}% (${eng.hero.counterBuff.toFixed(1)}s)` : gReady ? "GOTOWE" : `${eng.hero.guardCd.toFixed(1)}s`);
 
+      const formatFlaskText = (val, cd, activeSec = 0) => {
+        const v = clamp(Number(val) || 0, 0, 100);
+        const charges = Math.floor(v / 50);
+        const nextPct = Math.floor((v % 50) * 2);
+        if (activeSec > 0) return `AKTYWNE ${activeSec.toFixed(1)}s (${charges}/2)`;
+        if (cd > 0) return `CD ${cd.toFixed(1)}s (${charges}/2)`;
+        if (charges >= 1) return `Ładunki: ${charges}/2`;
+        return `0/2 (${nextPct}%)`;
+      };
+
+      const lVal = clamp(Number(eng.hero.lifeFlask) || 0, 0, 100);
+      const lCharges = Math.floor(lVal / 50);
       const lCd = eng.hero.lifeFlaskCd || 0;
-      const lReady = eng.hero.lifeFlask >= 50 && lCd <= 0;
+      const lReady = lCharges >= 1 && lCd <= 0;
       const lBtn = document.querySelector("#btn-life");
-      setW("#fill-life", eng.hero.lifeFlask);
-      setTxt("#cd-life", lCd > 0 ? `CD ${lCd.toFixed(1)}s` : lReady ? `GOTOWE (${Math.round(eng.hero.lifeFlask)}%)` : `${Math.round(eng.hero.lifeFlask)}%`);
+      setW("#fill-life", lVal);
+      setTxt("#cd-life", formatFlaskText(lVal, lCd, 0));
       if (lBtn) {
         lBtn.classList.toggle("ready", lReady);
+        lBtn.classList.toggle("charges-0", lCharges === 0);
+        lBtn.classList.toggle("charges-1", lCharges === 1);
+        lBtn.classList.toggle("charges-2", lCharges >= 2);
         if (lReady && !this._prevLifeReady) this.pulseEl(lBtn, "just-ready", 680);
       }
       this._prevLifeReady = lReady;
 
+      const sVal = clamp(Number(eng.hero.speedFlask) || 0, 0, 100);
+      const sCharges = Math.floor(sVal / 50);
       const sCd = eng.hero.speedFlaskCd || 0;
-      const sReady = eng.hero.speedFlask >= 50 && sCd <= 0;
+      const sReady = sCharges >= 1 && sCd <= 0;
       const sBtn = document.querySelector("#btn-speed");
-      setW("#fill-speed", eng.hero.speedFlask);
-      setTxt("#cd-speed", eng.hero.speedBuff > 0 ? `AKTYWNE ${eng.hero.speedBuff.toFixed(1)}s` : sCd > 0 ? `CD ${sCd.toFixed(1)}s` : sReady ? `GOTOWE (${Math.round(eng.hero.speedFlask)}%)` : `${Math.round(eng.hero.speedFlask)}%`);
+      setW("#fill-speed", sVal);
+      setTxt("#cd-speed", formatFlaskText(sVal, sCd, eng.hero.speedBuff || 0));
       if (sBtn) {
         sBtn.classList.toggle("ready", sReady);
         sBtn.classList.toggle("is-active", eng.hero.speedBuff > 0);
+        sBtn.classList.toggle("charges-0", sCharges === 0);
+        sBtn.classList.toggle("charges-1", sCharges === 1);
+        sBtn.classList.toggle("charges-2", sCharges >= 2);
         if (sReady && !this._prevSpeedReady) this.pulseEl(sBtn, "just-ready", 680);
       }
       this._prevSpeedReady = sReady;
@@ -25612,7 +25984,7 @@
     HIDEOUT_BOX, HIDEOUT_PORTAL_POS, HIDEOUT_STATION_POS,
     DIFFICULTIES, RUNE_UNLOCK_GATES, WEAPON_CLASS_IDS, GEAR_SLOT_KEYS,
     BIOMES, ENEMIES, EXPANSION_ENEMIES, WAVE_PLAN, SPELLS, RUNES, MAP_MODS,
-    getMapMonsterLevel, getXpToNextLevel, getGemDropMLvlMul, getItemSellValue,
+    getMapMonsterLevel, getXpToNextLevel, getGemDropMLvlMul, getCurrencyMLvlScale, rollGemTierForMLvl, getItemSellValue,
     generateItem, generateBossUniqueItem, generateUniqueItemById, generateWorldUniqueItem, normalizeLegacyUniqueItem, HordeEngine, HordeRenderer, HordeApp
   };
 });

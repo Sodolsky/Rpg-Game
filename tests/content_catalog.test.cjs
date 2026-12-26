@@ -435,9 +435,9 @@ test("WEAPON_CLASSES defines all 5 WASD archetypes with dedicated non-recycled i
   assert.equal(Catalog.WEAPON_CLASSES.bow.attackParams.projectileSprite, "img/projectiles/arrow01.png");
 
   // Signature classPassive mechanics
-  assert.equal(Catalog.WEAPON_CLASSES.sword.classPassive.params.guardCdSec, 6.5);
-  assert.equal(Catalog.WEAPON_CLASSES.sword.classPassive.params.guardCdMul, 0.8125);
-  assert.equal(Catalog.WEAPON_CLASSES.sword.classPassive.params.barrierMaxHpPct, 12);
+  assert.equal(Catalog.WEAPON_CLASSES.sword.classPassive.params.guardCdSec, 7.0);
+  assert.ok(Math.abs(Catalog.WEAPON_CLASSES.sword.classPassive.params.guardCdMul - 7.0 / 8.5) < 1e-9);
+  assert.equal(Catalog.WEAPON_CLASSES.sword.classPassive.params.barrierMaxHpPct, 10);
   assert.equal(Catalog.WEAPON_CLASSES.sword.classPassive.params.fullShieldBonus, true);
   assert.equal(Catalog.WEAPON_CLASSES.bow.classPassive.params.moveSpeedBonus, 0.10);
   assert.equal(Catalog.WEAPON_CLASSES.bow.classPassive.params.volleyEveryN, 4);

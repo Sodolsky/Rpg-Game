@@ -816,8 +816,24 @@ body:not(.is-hideout) .hud-toast-layer {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 4px;
-  background: rgba(0, 0, 0, 0.8);
+  height: 7px;
+  background: rgba(0, 0, 0, 0.86);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.flask-bar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgba(10, 8, 18, 0.96);
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.45);
+  z-index: 3;
+  pointer-events: none;
 }
 
 .flask-bar i {
@@ -825,6 +841,19 @@ body:not(.is-hideout) .hud-toast-layer {
   height: 100%;
   width: 100%;
   transition: width 0.2s var(--ease-out);
+}
+
+.skill-btn.charges-0 {
+  border-color: rgba(148, 163, 184, 0.24);
+}
+.skill-btn.charges-0 .skill-meta span {
+  color: var(--text-muted);
+}
+.skill-btn.charges-1 {
+  border-color: rgba(250, 204, 21, 0.55);
+}
+.skill-btn.charges-2 {
+  border-color: rgba(74, 222, 128, 0.72);
 }
 
 .flask-bar.life i {
@@ -8647,8 +8676,24 @@ body.is-hideout .hud-altar-core .hud-hint {
 }
 
 .bounty-rw-pill.rw-gold { color: #fde047; border-color: rgba(250, 204, 21, 0.6); background: rgba(48, 28, 8, 0.92); }
+.bounty-rw-pill.rw-ember { color: #fdba74; border-color: rgba(251, 146, 60, 0.62); background: rgba(68, 24, 10, 0.92); }
+.bounty-rw-pill.rw-essence { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.62); background: rgba(12, 36, 64, 0.92); }
 .bounty-rw-pill.rw-gem { color: #5eead4; border-color: rgba(45, 212, 191, 0.6); background: rgba(12, 46, 44, 0.92); }
 .bounty-rw-pill.rw-item { color: #93c5fd; border-color: rgba(96, 165, 250, 0.6); background: rgba(18, 34, 72, 0.92); }
+
+.contract-min-mlvl {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: rgba(127, 29, 29, 0.85);
+  border: 1px solid rgba(248, 113, 113, 0.72);
+  color: #fecaca;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
 .bounty-rw-pill.rw-empowered {
   color: #cffafe;
   border-color: rgba(103, 232, 249, 0.85);
@@ -8853,6 +8898,57 @@ body.is-hideout .hud-altar-core .hud-hint {
   color: #bfdbfe;
   font-size: 0.78rem;
   font-weight: 800;
+}
+
+.vendor-ilvl-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 10px;
+  background: rgba(12, 15, 28, 0.92);
+  border: 1px solid rgba(250, 204, 21, 0.38);
+}
+
+.vendor-ilvl-readout {
+  padding: 0 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vendor-ilvl-readout strong {
+  color: #fde047;
+}
+
+.vendor-step-btn {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(250, 204, 21, 0.42);
+  background: rgba(32, 24, 52, 0.9);
+  color: #fef08a;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.vendor-step-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(250, 204, 21, 0.85);
+  background: rgba(58, 42, 86, 0.95);
+}
+
+.vendor-step-btn.is-max.active {
+  background: linear-gradient(180deg, rgba(161, 98, 7, 0.85), rgba(113, 63, 18, 0.95));
+  border-color: rgba(250, 204, 21, 0.9);
+}
+
+.vendor-step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* ============================================================================

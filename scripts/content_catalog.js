@@ -991,19 +991,19 @@
       classPassive: {
         id: "blade_bulwark",
         name: "Bastion Tarczy",
-        shortDesc: "Parada / Tarcza [SPACJA] co 6.5s (zamiast 8.0s) i silniejsza Bariera 12% Maks. Życia z Tarczą.",
-        desc: "Parada / Tarcza [SPACJA] ładuje się szybciej (6.5s zamiast 8.0s) i z założoną Tarczą daje silniejszą Barierę przy idealnej paradzie (12% Maksymalnego Życia) oraz pełną skuteczność bloku.",
+        shortDesc: "Parada / Tarcza [SPACJA] co 7.0s (zamiast 8.5s) i pełna skuteczność tarczy przy paradzie (10% Maks. Życia Bariery).",
+        desc: "Parada / Tarcza [SPACJA] ładuje się szybciej (7.0s zamiast 8.5s) i z założoną Tarczą daje solidną Barierę przy idealnej paradzie (10% Maksymalnego Życia) oraz pełną skuteczność bloku.",
         details: [
-          "Parada / Tarcza [SPACJA] ładuje się co 6.5s (zamiast bazowych 8.0s)",
-          "Idealna Parada daje silną Barierę (12% Maks. Życia), zwrot 40% CD i +35% DMG / +12% Kryta",
+          "Parada / Tarcza [SPACJA] ładuje się co 7.0s (zamiast bazowych 8.5s)",
+          "Idealna Parada daje Barierę (10% Maks. Życia), zwrot 35% CD (min. 3.0s) i +35% DMG / +12% Kryta",
           "Pełna (100%) skuteczność bloku z Tarczy — w Drugiej Ręce pasuje tylko Tarcza"
         ],
         svgIcon: "shield",
         params: {
-          guardCdSec: 6.5,
-          baseGuardCdSec: 8.0,
-          guardCdMul: 0.8125,
-          barrierMaxHpPct: 12,
+          guardCdSec: 7.0,
+          baseGuardCdSec: 8.5,
+          guardCdMul: 7.0 / 8.5,
+          barrierMaxHpPct: 10,
           fullShieldBonus: true,
           shieldBlockBonusMul: 1.0
         }
@@ -4996,11 +4996,26 @@
   }
 
   function getGemDropMLvlMul(mLvl) {
-    const m = Math.max(1, Math.min(100, Number(mLvl) || 1));
+    const m = Math.max(1, Number(mLvl) || 1);
     if (m <= 25) return 0.34 + ((m - 1) / 24) * (0.42 - 0.34);
     if (m <= 50) return 0.42 + ((m - 25) / 25) * (1.00 - 0.42);
     if (m <= 75) return 1.00 + ((m - 50) / 25) * (1.18 - 1.00);
-    return 1.18 + ((m - 75) / 25) * (1.35 - 1.18);
+    if (m <= 100) return 1.18 + ((m - 75) / 25) * (1.35 - 1.18);
+    return 1.35 + Math.min(0.65, (m - 100) * 0.008);
+  }
+
+  function getCurrencyMLvlScale(mLvl) {
+    const m = Math.max(1, Number(mLvl) || 1);
+    return 1 + (m - 1) * 0.032 + Math.pow(Math.max(0, m - 50), 1.12) * 0.014;
+  }
+
+  function rollGemTierForMLvl(mLvl, rng = Math.random) {
+    const m = Math.max(1, Number(mLvl) || 1);
+    const rand = typeof rng === "function" ? rng : Math.random;
+    if (m < 60) return 1;
+    if (m < 100) return 2;
+    const t3Chance = 0.25 + Math.min(0.20, (m - 100) * 0.004);
+    return rand() < t3Chance ? 3 : 2;
   }
 
   function getXpToNextLevel(level) {
@@ -5975,6 +5990,8 @@
     IGNIS_FORGE_RECIPES,
     getMapMonsterLevel,
     getGemDropMLvlMul,
+    getCurrencyMLvlScale,
+    rollGemTierForMLvl,
     getXpToNextLevel,
     getGearIcon,
     isOffhandCompatible,

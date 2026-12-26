@@ -65,7 +65,7 @@ test("v0.3.5 starter weapon selection gives 5 distinct weapons, matching offhand
     if (cls === "sword") {
       assert.ok(eng.equipment.shield && eng.equipment.shield.offhandSubtype === "shield");
       eng.triggerGuard();
-      assert.ok(eng.hero.guardCd <= 6.6 && eng.hero.guardCd >= 6.4, `Sword Blade Bulwark guard CD must be ~6.5s, got ${eng.hero.guardCd}`);
+      assert.ok(eng.hero.guardCd <= 7.1 && eng.hero.guardCd >= 6.9, `Sword Blade Bulwark guard CD must be ~7.0s, got ${eng.hero.guardCd}`);
     } else if (cls === "bow") {
       assert.ok(eng.equipment.shield && eng.equipment.shield.offhandSubtype === "quiver");
     } else if (cls === "staff") {
@@ -253,10 +253,16 @@ test("v0.3.5 dense horde full Tier 1 run from 0 gems yields 500+ kills, drops Sk
     if (eng.state === "portal_pause") eng.reenterThroughPortal();
     if (eng.state === "map_complete" || eng.state === "map_failed") break;
 
-    // Pick up dropped gems manually (clicking ground drops as active player!)
+    // Pick up dropped gems & gear upgrades as an active player
     if (tick % 15 === 0 && eng.lootDrops.length > 0) {
       for (const d of [...eng.lootDrops]) {
-        if (d.kind === "rune") eng.handleArenaClick(d.x, d.y);
+        if (d.kind === "rune" || d.kind === "item") eng.handleArenaClick(d.x, d.y);
+      }
+      for (const it of [...eng.backpack]) {
+        const cur = eng.equipment[it.slot];
+        const curScore = cur ? (cur.atk || 0) * 1.4 + (cur.spell || 0) + (cur.hp || 0) * 0.2 + (cur.armor || 0) * 0.6 : 0;
+        const newScore = (it.atk || 0) * 1.4 + (it.spell || 0) + (it.hp || 0) * 0.2 + (it.armor || 0) * 0.6;
+        if (newScore > curScore) eng.equipFromBackpack(it.id);
       }
     }
 
@@ -271,7 +277,7 @@ test("v0.3.5 dense horde full Tier 1 run from 0 gems yields 500+ kills, drops Sk
     }
 
     eng.keys = {};
-    const hz = eng.hazardZones.find((z) => Math.hypot(z.x - eng.hero.x, z.y - eng.hero.y) < z.radius + 50);
+    const hz = eng.hazardZones.find((z) => Math.hypot(z.x - eng.hero.x, z.y - eng.hero.y) < z.radius + 55);
     if (hz) {
       if (eng.hero.x <= hz.x) eng.keys.KeyA = true; else eng.keys.KeyD = true;
       if (eng.hero.y <= hz.y) eng.keys.KeyW = true; else eng.keys.KeyS = true;
@@ -281,16 +287,29 @@ test("v0.3.5 dense horde full Tier 1 run from 0 gems yields 500+ kills, drops Sk
       if (dxp > 12) eng.keys.KeyD = true; else if (dxp < -12) eng.keys.KeyA = true;
       if (dyp > 12) eng.keys.KeyS = true; else if (dyp < -12) eng.keys.KeyW = true;
     } else if (eng.enemies.length > 0) {
-      const t = eng.pickTarget();
-      if (t) {
-        const d = Math.hypot(t.x - eng.hero.x, t.y - eng.hero.y);
-        const safeD = t.rarity === "boss" ? 155 : 95;
-        if (d < safeD) {
-          if (eng.hero.x <= t.x) eng.keys.KeyA = true; else eng.keys.KeyD = true;
-          if (eng.hero.y <= t.y) eng.keys.KeyW = true; else eng.keys.KeyS = true;
-        } else {
-          if (t.x - eng.hero.x > 145) eng.keys.KeyD = true;
-          else if (eng.hero.x - t.x > 145) eng.keys.KeyA = true;
+      let rx = 0;
+      let ry = 0;
+      for (const e of eng.enemies) {
+        const d = Math.hypot(e.x - eng.hero.x, e.y - eng.hero.y);
+        const r = e.rarity === "boss" ? 170 : 120;
+        if (d < r && d > 1) {
+          const w = (r - d) / r;
+          rx += ((eng.hero.x - e.x) / d) * w;
+          ry += ((eng.hero.y - e.y) / d) * w;
+        }
+      }
+      if (Math.hypot(rx, ry) > 0.15) {
+        if (eng.hero.x < H.ARENA_BOX.minX + 80) rx += 1;
+        else if (eng.hero.x > H.ARENA_BOX.maxX - 80) rx -= 1;
+        if (eng.hero.y < H.ARENA_BOX.minY + 80) ry += 1;
+        else if (eng.hero.y > H.ARENA_BOX.maxY - 80) ry -= 1;
+        if (rx > 0.1) eng.keys.KeyD = true; else if (rx < -0.1) eng.keys.KeyA = true;
+        if (ry > 0.1) eng.keys.KeyS = true; else if (ry < -0.1) eng.keys.KeyW = true;
+      } else {
+        const t = eng.pickTarget();
+        if (t) {
+          if (t.x - eng.hero.x > 135) eng.keys.KeyD = true;
+          else if (eng.hero.x - t.x > 135) eng.keys.KeyA = true;
           if (t.y - eng.hero.y > 40) eng.keys.KeyS = true;
           else if (eng.hero.y - t.y > 40) eng.keys.KeyW = true;
         }
@@ -298,7 +317,7 @@ test("v0.3.5 dense horde full Tier 1 run from 0 gems yields 500+ kills, drops Sk
     }
     if (eng.hero.hp < eng.hero.maxHp * 0.72 && eng.hero.lifeFlask >= 50) eng.useLifeFlask();
     if (eng.hero.speedFlask >= 50 && eng.hero.speedBuff <= 0 && eng.enemies.length >= 10) eng.useSpeedFlask();
-    const nearThreat = eng.enemies.some((e) => Math.hypot(e.x - eng.hero.x, e.y - eng.hero.y) < 120) || eng.projectiles.some((p) => p.from === "enemy" && Math.hypot(p.x - eng.hero.x, p.y - eng.hero.y) < 75);
+    const nearThreat = eng.enemies.some((e) => Math.hypot(e.x - eng.hero.x, e.y - eng.hero.y) < 72 && (e.atkTimer || 0) < 0.24) || eng.projectiles.some((p) => p.from === "enemy" && Math.hypot(p.x - eng.hero.x, p.y - eng.hero.y) < 75);
     if (eng.hero.guardCd <= 0 && (eng.hazardZones.length > 0 || nearThreat)) eng.triggerGuard();
 
     eng.step(1 / 30);
@@ -497,7 +516,7 @@ test("v0.3.5 new v2 enemies (crypt_necromancer totem_summoner, ripper_ghoul, orb
   eng.setDifficulty("normal");
   const normMob = eng.spawnEnemy("ripper_ghoul", "normal", 600, 720);
   assert.ok(nmMob.maxHp > normMob.maxHp * 2.1, "Nightmare v0.4.0 mobs must have ~+135% HP over Normal");
-  assert.ok(nmMob.dmg > normMob.dmg * 2.0, "Nightmare v0.4.0 mobs must deal ~+125% DMG over Normal");
+  assert.ok(nmMob.dmg > normMob.dmg * 1.30 && nmMob.dmg < normMob.dmg * 1.45, `Nightmare v0.9.5 anti-oneshot mobs must deal ~+36% DMG over Normal (got ${nmMob.dmg} vs ${normMob.dmg})`);
 });
 
 test("v0.4.0 Free-Form 3 Universal Support Sockets: stack 3x CDR, move/swap between sockets, and respect 0.35s CD floor", () => {
@@ -832,18 +851,23 @@ test("v0.5.0 Hideout Stations: Stash, Vendor + Gamble, Bounty Contracts, and Loc
   assert.equal(gamRes.ok, true);
   assert.ok(gamRes.item && gamRes.item.slot === "weapon");
 
-  // 3. Bounty Contracts progress & claim
+  // 3. Bounty Contracts progress & claim (strictly blocked in Hideout, active on maps!)
   assert.equal(eng.activeContracts.length, 3, "Must always have 3 active Bounty Contracts");
   const c = eng.activeContracts[0];
   const cDef = ContentCatalog.BOUNTY_CONTRACTS.find((d) => d.id === c.id);
   assert.ok(cDef, "Contract definition must exist in ContentCatalog");
-  eng.trackContractProgress(cDef.goalType, cDef.target, {
+  const cTarget = c.target || cDef.target;
+  const contractMeta = {
     statusId: cDef.filter?.statusId || "bleed",
     reactionId: cDef.filter?.reactionId || "frost_shatter",
     eventId: cDef.filter?.eventId || "blood_ritual",
     modCount: cDef.filter?.minMods || 5,
     portalsLost: 0
-  });
+  };
+  eng.trackContractProgress(cDef.goalType, cTarget, contractMeta);
+  assert.equal(c.progress, 0, "v0.9.5 Hideout state must block Bounty Contract progress");
+  eng.startMap(1, false);
+  eng.trackContractProgress(cDef.goalType, cTarget, contractMeta);
   assert.ok(eng.getClaimableContractsCount() >= 1);
   const goldBefore = eng.gold;
   const claimRes = eng.claimContract(c.id);
@@ -1612,8 +1636,8 @@ test("v0.6.1 Strict Vendor Zdzisław: always matches player level, ZERO Legendar
 
     for (const o of items) {
       totalItems++;
-      assert.equal(o.item.itemLevel, 12, `Vendor item iLvl must strictly equal player level 12, got ${o.item.itemLevel}`);
-      assert.equal(o.item.reqLevel, 12, `Vendor item reqLevel must strictly equal player level 12, got ${o.item.reqLevel}`);
+      assert.equal(o.item.itemLevel, 12, `Vendor item iLvl must strictly equal refLvl 12, got ${o.item.itemLevel}`);
+      assert.equal(o.item.reqLevel, 10, `Vendor item reqLevel must equal floor(12*0.86)=10, got ${o.item.reqLevel}`);
       if (o.item.rarityKey === "legendary") legendaryCount++;
       if (o.item.rarityKey === "epic") epicCount++;
       if (o.item.isEmpowered) empoweredCount++;
@@ -1642,7 +1666,7 @@ test("v0.6.1 Strict Vendor Zdzisław: always matches player level, ZERO Legendar
     const res = eng.gambleVendorSlot("weapon");
     assert.equal(res.ok, true);
     assert.equal(res.item.itemLevel, 12);
-    assert.equal(res.item.reqLevel, 12);
+    assert.equal(res.item.reqLevel, 10);
     if (res.item.rarityKey === "unique") gambleUniques++;
     if (res.item.rarityKey === "legendary") gambleLegendaries++;
   }
@@ -1653,7 +1677,7 @@ test("v0.6.1 Strict Vendor Zdzisław: always matches player level, ZERO Legendar
   eng.grantXp(eng.xpToNext + 50);
   assert.equal(eng.level, 13);
   const postLvlItems = eng.vendorStock.filter((o) => o.kind === "item");
-  assert.ok(postLvlItems.every((o) => o.item.itemLevel === 13 && o.item.reqLevel === 13), "Leveling up must immediately sync Vendor items to Lv 13");
+  assert.ok(postLvlItems.every((o) => o.item.itemLevel === 13 && o.item.reqLevel === 11), "Leveling up must immediately sync Vendor items to Lv 13");
 });
 
 test("v0.6.1 Economy & Balance: >=80% Gem drop reduction, Nightmare gold normalized, and rebalanced Reaction CDs / Support soft-cap", () => {
@@ -2078,19 +2102,21 @@ test("v0.7.0 Zdzisław Gem Prices scale at 2.5x/2.8x (Support) & 3.25x/3.5x (Ski
       assert.equal(supGemLow.price, Math.round(baseGold * 2.50), `T1 Support Gem price at Lv ${lvl} must be 2.50x baseMapGold`);
     }
 
-    // T2 gem roll (rng = 0.1 < 0.22 at Lv >= 18)
+    // v0.9.5 Endgame Gem Tier floors: T2 guaranteed at refLvl 60..99, T3 possible at refLvl >= 100
     if (lvl >= 25) {
       const engT2 = new H.HordeEngine({ rng: () => 0.1, startInHideout: true });
       engT2.selectStarterWeapon("sword");
       engT2.level = lvl;
+      engT2.clearedTiers = { 13: true }; // Map 13 -> mLvl 60
       engT2.vendorRerolls = 0;
       engT2.refreshVendorStock(false);
+      const baseGold60 = engT2.getBaseMapGold(60);
       const gSkillT2 = engT2.vendorStock.find((o) => o.kind === "gem" && o.gemKind === "skill");
       const gSupT2 = engT2.vendorStock.find((o) => o.kind === "gem" && o.gemKind !== "skill");
       assert.equal(gSkillT2.gemTier, 2);
       assert.equal(gSupT2.gemTier, 2);
-      assert.equal(gSkillT2.price, Math.round(baseGold * 3.50), `T2 Skill Gem price at Lv ${lvl} must be 3.50x baseMapGold`);
-      assert.equal(gSupT2.price, Math.round(baseGold * 2.80), `T2 Support Gem price at Lv ${lvl} must be 2.80x baseMapGold`);
+      assert.equal(gSkillT2.price, Math.round(baseGold60 * 3.50), `T2 Skill Gem price at refLvl 60 must be 3.50x baseMapGold`);
+      assert.equal(gSupT2.price, Math.round(baseGold60 * 2.80), `T2 Support Gem price at refLvl 60 must be 2.80x baseMapGold`);
     }
   }
 });
@@ -3634,22 +3660,22 @@ test("Kuźnia Ignisa QoL & Economy: Reforge Roll Ranges, Boosted Yields, Bulk Sa
   assert.equal(eng.stash.length, 1, "Stash must remain untouched after salvage all");
   assert.equal(eng.forgeSalvageBulk("all").ok, false, "Empty backpack bulk salvage must return ok: false");
 
-  // 4. Reduced (~50%) Ember & Essence drops from Breach & Boss
+  // 4. T1 Normal Breach & Boss Forge Currency Baseline (v0.9.5 Endgame-scaled formula at mLvl 1)
   eng.tier = 1;
   eng.difficulty = "normal";
   eng.mapRarity = "normal";
   eng.mapMods = [];
   const brT1 = eng.computeBreachRewards(10, 0);
-  assert.equal(brT1.embers, 1, "T1 Normal Bronze Breach must yield 1 Ember (~50% of 2)");
-  assert.equal(brT1.essence, 1, "T1 Normal Bronze Breach must yield 1 Essence (~50% of 2)");
+  assert.equal(brT1.embers, 2, "T1 Normal Bronze Breach must yield 2 Embers");
+  assert.equal(brT1.essence, 2, "T1 Normal Bronze Breach must yield 2 Essence");
 
   eng.startMap(1, false);
   eng.lootDrops = [];
   eng.handleBossDefeated({ x: 800, y: 800, rarity: "boss", name: "Król Szkieletów", key: "skeleton_king" });
   const bossEmbers = eng.lootDrops.filter((d) => d.kind === "ember").reduce((s, d) => s + (d.amount || 0), 0);
   const bossEssence = eng.lootDrops.filter((d) => d.kind === "essence").reduce((s, d) => s + (d.amount || 0), 0);
-  assert.equal(bossEmbers, 3, "T1 Normal Boss must drop 3 Embers (~50% of 6)");
-  assert.equal(bossEssence, 3, "T1 Normal Boss must drop 3 Essence (~50% of 5)");
+  assert.equal(bossEmbers, 5, "T1 Normal Boss must drop 5 Embers");
+  assert.equal(bossEssence, 4, "T1 Normal Boss must drop 4 Essence");
 });
 
 test("v0.9.0 Partia 2: 3-Ring Encirclement, 2-Pass Mass-Weighted Separation, Hero Cushion, Pursuit Surge, Anti-Kite, Tactical Parry, Flasks & Floating Text Coalescing", () => {
@@ -3772,16 +3798,16 @@ test("v0.9.0 Partia 2: 3-Ring Encirclement, 2-Pass Mass-Weighted Separation, Her
   pEng.hero.barrier = 0;
   pEng.hero.hp = pEng.hero.maxHp;
 
-  // 3a. Whiffed Guard -> full 8.0s CD, 4% barrier, ZERO Counter Buff
+  // 3a. Whiffed Guard -> full 8.5s CD, 0 barrier, ZERO Counter Buff
   assert.equal(pEng.triggerGuard(), true);
-  assert.ok(Math.abs(pEng.hero.guardCd - 8.0) < 0.05, `Non-sword base Guard CD must be 8.0s, got ${pEng.hero.guardCd}`);
+  assert.ok(Math.abs(pEng.hero.guardCd - 8.5) < 0.05, `Non-sword base Guard CD must be 8.5s, got ${pEng.hero.guardCd}`);
   assert.equal(pEng.hero.counterBuff, 0, "Whiffed guard must grant ZERO counterBuff");
-  assert.equal(pEng.hero.barrier, Math.round(pEng.hero.maxHp * 0.04), "Whiffed guard grants only 4% Max HP barrier");
-  for (let k = 0; k < 25; k++) pEng.step(1 / 30); // let 0.70s guard window expire
+  assert.equal(pEng.hero.barrier, 0, "Whiffed guard must grant ZERO initial barrier");
+  for (let k = 0; k < 20; k++) pEng.step(1 / 30); // let 0.55s guard window expire
   assert.equal(pEng.hero.guardActive, 0);
   assert.equal(pEng.hero.counterBuff, 0, "Whiffed guard must still have ZERO counterBuff after expiry");
 
-  // 3b. Perfect Parry at 0.15s -> 95% DR, -40% remaining CD refund, +35% DMG / +12% Crit for 3.5s, 12% barrier, stuns attacker 1.1s
+  // 3b. Perfect Parry at 0.15s -> 90% DR, 35% CD refund (floor >= 3.0s), +35% DMG / +12% Crit for 3.5s, 10% barrier, stuns attacker 0.9s
   pEng.hero.guardCd = 0;
   pEng.hero.barrier = 0;
   pEng.hero.hp = pEng.hero.maxHp;
@@ -3789,22 +3815,22 @@ test("v0.9.0 Partia 2: 3-Ring Encirclement, 2-Pass Mass-Weighted Separation, Her
   const attacker1 = pEng.spawnEnemy("crypt_guard", "normal", pEng.hero.x + 80, pEng.hero.y);
   attacker1.enteredArena = true;
   pEng.triggerGuard();
-  for (let k = 0; k < 3; k++) pEng.step(0.05); // 0.15s -> Perfect Parry window (0..0.35s)
+  for (let k = 0; k < 3; k++) pEng.step(0.05); // 0.15s -> Perfect Parry window (0..0.26s)
   const cdBeforeParry = pEng.hero.guardCd;
   const hpBeforeParry = pEng.hero.hp;
   const barBeforeParry = pEng.hero.barrier;
   pEng.damageHero(100, "physical", true, false, attacker1);
-  // 95% DR on 100 -> 5 dmg absorbed by barrier (4% + 12% = 16% barrier) -> 0 HP lost!
-  assert.equal(pEng.hero.hp, hpBeforeParry, "Perfect Parry must block 95% damage cleanly with barrier");
-  assert.ok(pEng.hero.barrier > barBeforeParry, "Perfect Parry must grant 12% Max HP barrier (net positive after 5 dmg)");
-  assert.ok(Math.abs(pEng.hero.guardCd - cdBeforeParry * 0.60) < 0.15, `Perfect Parry must refund 40% of remaining Guard CD (${(cdBeforeParry * 0.6).toFixed(2)} vs ${pEng.hero.guardCd.toFixed(2)})`);
+  // 90% DR on 100 -> 10 dmg absorbed by 10% barrier -> 0 HP lost!
+  assert.equal(pEng.hero.hp, hpBeforeParry, "Perfect Parry must block 90% damage cleanly with barrier");
+  assert.ok(pEng.hero.barrier > barBeforeParry, "Perfect Parry must grant 10% Max HP barrier (net positive after 10 dmg)");
+  assert.ok(Math.abs(pEng.hero.guardCd - Math.max(3.0, cdBeforeParry * 0.65)) < 0.15, `Perfect Parry must refund 35% of remaining Guard CD (${Math.max(3.0, cdBeforeParry * 0.65).toFixed(2)} vs ${pEng.hero.guardCd.toFixed(2)})`);
   assert.ok(pEng.hero.counterBuff >= 3.4, `Perfect Parry must grant 3.5s Counter Buff, got ${pEng.hero.counterBuff}`);
   const parrySt = pEng.getHeroStats();
   assert.ok(parrySt.attackDmg > 12 * 1.25, "Perfect Parry Counter Buff must grant +35% DMG");
-  assert.ok(attacker1.stunTimer >= 1.05, `Perfect Parry must stun attacker for 1.1s, got ${attacker1.stunTimer}`);
+  assert.ok(attacker1.stunTimer >= 0.85, `Perfect Parry must stun attacker for 0.9s, got ${attacker1.stunTimer}`);
   assert.ok(pEng.floatingTexts.some((ft) => ft.text.includes("IDEALNA PARADA!")), "Perfect Parry must show IDEALNA PARADA! text");
 
-  // 3c. Standard Guard at 0.50s -> 70% DR, NO CD refund, +15% DMG / 0% Crit for 2.0s, 6% barrier
+  // 3c. Standard Guard at 0.40s -> 55% DR on 1st hit, NO CD refund, +15% DMG / 0% Crit for 2.0s, 4% barrier
   pEng.hero.guardCd = 0;
   pEng.hero.guardActive = 0;
   pEng.hero.counterBuff = 0;
@@ -3814,17 +3840,17 @@ test("v0.9.0 Partia 2: 3-Ring Encirclement, 2-Pass Mass-Weighted Separation, Her
   pEng.hero.hp = pEng.hero.maxHp;
   const attacker2 = pEng.spawnEnemy("crypt_guard", "normal", pEng.hero.x + 180, pEng.hero.y);
   pEng.triggerGuard();
-  for (let k = 0; k < 10; k++) pEng.step(0.05); // 0.50s -> Standard Guard window (0.35..0.70s)
+  for (let k = 0; k < 8; k++) pEng.step(0.05); // 0.40s -> Standard Guard window (0.26..0.55s)
   const cdBeforeStd = pEng.hero.guardCd;
   const expectedBarBeforeStd = pEng.hero.barrier;
   pEng.damageHero(100, "physical", true, false, attacker2);
-  // 70% DR -> 30 dmg taken against (barrier + 6% barrier)
+  // 55% DR -> 45 dmg taken against (barrier + 4% barrier)
   const stStd = pEng.getHeroStats();
-  const expectedAddedBar = Math.round(pEng.hero.maxHp * 0.06);
+  const expectedAddedBar = Math.round(pEng.hero.maxHp * 0.04);
   const expectedTotalBar = expectedBarBeforeStd + expectedAddedBar;
-  const expectedStdDmg = Math.max(1, Math.round(100 * (1 - stStd.dmgReduction) * (stStd.dmgTakenMul || 1) * 0.30));
+  const expectedStdDmg = Math.max(1, Math.round(100 * (1 - stStd.dmgReduction) * (stStd.dmgTakenMul || 1) * 0.45));
   const expectedHpLost = Math.max(0, expectedStdDmg - expectedTotalBar);
-  assert.equal(pEng.hero.hp, pEng.hero.maxHp - expectedHpLost, "Standard Guard must apply 70% DR");
+  assert.equal(pEng.hero.hp, pEng.hero.maxHp - expectedHpLost, "Standard Guard must apply 55% DR on 1st hit");
   assert.equal(pEng.hero.guardCd, cdBeforeStd, "Standard Guard must NOT refund Guard CD");
   assert.ok(pEng.hero.counterBuff >= 1.9 && pEng.hero.counterBuff <= 2.05, "Standard Guard must grant 2.0s Counter Buff");
   assert.equal(pEng.hero.counterDmgBonus, 0.15, "Standard Guard Counter Buff must be +15% DMG");
@@ -4816,6 +4842,7 @@ test("v0.9.1 PoE Unique vs Legendary Rebalance, Legacy Save Migration, All 6 Wor
 
   // Step 4.90s -> Mocarz should NOT be active yet; step past 5.0s -> Mocarz triggers!
   thcEng.enemies = [];
+  thcEng.waveTimer = 99; // keep wave spawns paused during pure cycle-timer verification
   thcEng.hero.thcCycleTimer = 0;
   thcEng.hero.thcBuffTimer = 0;
   thcEng.hero.frenzyStacks = 0;
@@ -4989,4 +5016,253 @@ test("v0.9.1 PoE Unique vs Legendary Rebalance, Legacy Save Migration, All 6 Wor
   // 7. Zero ctx.shadowBlur or ctx.filter in scripts/horde_game.js
   const srcText = fs.readFileSync(path.join(__dirname, "../scripts/horde_game.js"), "utf8");
   assert.equal(/\bctx\.(shadowBlur|filter)\s*=/.test(srcText), false, "horde_game.js must contain ZERO ctx.shadowBlur or ctx.filter assignments");
+});
+
+test("v0.9.5 Partia 1: Anti-One-Shot mLvl 120 + Armor Rating, Uncapped Forge/Gem Scaling, Vendor Stepper, Bounties isDummy/Scaling, 2-Seg Flask & Status Badges, Anti-Cheese Guard", () => {
+  // 1. DIFFICULTIES, Anti-One-Shot mLvl 120 Boss Slam & Armor Rating Scaling
+  assert.equal(H.DIFFICULTIES.normal.dmgMul, 1.00);
+  assert.equal(H.DIFFICULTIES.hard.dmgMul, 1.18);
+  assert.equal(H.DIFFICULTIES.nightmare.dmgMul, 1.36);
+  assert.equal(H.DIFFICULTIES.nightmare.hpMul, 2.35);
+
+  const eng = new H.HordeEngine({ rng: makeRng(9501) });
+  eng.selectStarterWeapon("sword");
+  eng.level = 50;
+  eng.difficulty = "normal";
+  eng.startMap(25, false); // Normal Tier 25 -> mLvl 120
+  assert.equal(eng.getMapMonsterLevel(25, "normal"), 120);
+
+  for (const slot of ["weapon", "shield", "armor", "helmet", "boots", "ring", "ring2", "amulet"]) {
+    eng.equipment[slot] = H.generateItem(25, slot, false, false, eng.rng, {
+      itemLevel: 120,
+      forcedRarityKey: "rare",
+      forcedOffhandSubtype: slot === "shield" ? "shield" : undefined
+    });
+  }
+  assert.ok(eng.equipment.armor.armor > 100 && eng.equipment.armor._v095ArmorRating === true, "Armor piece at iLvl 120 must have flat Armor Rating + _v095ArmorRating flag");
+  assert.ok(eng.equipment.shield.armor > 80 && eng.equipment.helmet.armor > 50 && eng.equipment.boots.armor > 35);
+
+  const st120 = eng.getHeroStats();
+  assert.ok(st120.armorRating >= 500, `Expected high Armor Rating at iLvl 120, got ${st120.armorRating}`);
+  assert.ok(st120.armorDR >= 0.34 && st120.armorDR <= 0.65, `Expected realistic PoE mLvl 120 armorDR (0.34..0.65), got ${st120.armorDR}`);
+
+  const boss120 = eng.scaleEnemy({ id: "b_test", hpMul: 1, dmgMul: 1, speed: 120, armor: 0.16, xp: 100 }, "boss");
+  const slamAfterDr = Math.round(boss120.dmg * 1.75 * (1 - st120.dmgReduction));
+  assert.ok(slamAfterDr < st120.maxHp * 0.70, `mLvl 120 Boss Slam (${slamAfterDr}) must NOT one-shot well-geared Lv50 Hero (${st120.maxHp} HP)`);
+
+  // Legacy armor migration in load() + Starter armor preservation
+  const legacySave = {
+    version: "v0.9.1",
+    level: 30,
+    tier: 10,
+    equipment: {
+      armor: { id: "leg_arm", slot: "armor", name: "Stara Zbroja", rarity: "Rzadki", rarityKey: "rare", itemLevel: 60, armor: 18, hp: 50 },
+      shield: { id: "starter_sh", slot: "shield", name: "Tarcza", rarity: "Zwykły", rarityKey: "common", itemLevel: 1, armor: 7, _v095ArmorRating: true }
+    },
+    backpack: [
+      { id: "leg_helm", slot: "helmet", name: "Stary Hełm", rarity: "Rzadki", rarityKey: "rare", itemLevel: 60, armor: 9 }
+    ]
+  };
+  const prevLS = globalThis.localStorage;
+  try {
+    globalThis.localStorage = { getItem: () => JSON.stringify(legacySave), setItem: () => {} };
+    const migEng = new H.HordeEngine({ rng: makeRng(9502) });
+    assert.ok(migEng.equipment.armor.armor > 60 && migEng.equipment.armor._v095ArmorRating === true, "load() must migrate legacy % armor to scaled Armor Rating");
+    assert.ok(migEng.backpack[0].armor > 35 && migEng.backpack[0]._v095ArmorRating === true, "load() must migrate backpack legacy % armor");
+    assert.equal(migEng.equipment.shield.armor, 7, "Starter shield marked _v095ArmorRating must preserve 7 armor");
+  } finally {
+    if (prevLS === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLS;
+  }
+
+  // UI formatting must show flat Pancerz (no %) on items and Armor Rating in Hero stats
+  const mockApp = Object.assign(Object.create(H.HordeApp.prototype), { engine: eng });
+  const ttHtml = mockApp.buildItemTooltipHtml(eng.equipment.armor, { isEquipped: true });
+  assert.ok(ttHtml.includes("Pancerz") && ttHtml.includes(`+${eng.equipment.armor.armor} <`), "Item tooltip must display flat Pancerz +X without %");
+  assert.ok(!ttHtml.includes(`+${eng.equipment.armor.armor}%`), "Item tooltip must NOT append % to Armor Rating");
+  const compactStats = mockApp.formatItemStats(eng.equipment.armor);
+  assert.ok(compactStats.includes(`Pancerz +${eng.equipment.armor.armor}<`), "Compact item stats must display Pancerz +X without %");
+  const dpsRep = eng.computeBuildDpsReport(25);
+  assert.equal(dpsRep.survival.armorRating, st120.armorRating);
+
+  // 2. Full Endgame Forge Currency & Gem Tier Scaling
+  assert.ok(H.getCurrencyMLvlScale(120) > H.getCurrencyMLvlScale(60) && H.getCurrencyMLvlScale(150) > H.getCurrencyMLvlScale(120));
+  assert.ok(H.getGemDropMLvlMul(140) > H.getGemDropMLvlMul(100), "Gem drop multiplier must continue growing above mLvl 100");
+  for (let i = 0; i < 60; i++) {
+    assert.equal(H.rollGemTierForMLvl(59, makeRng(9510 + i)), 1);
+    assert.equal(H.rollGemTierForMLvl(60, makeRng(9520 + i)), 2);
+  }
+  const t3Rolls = [];
+  for (let i = 0; i < 120; i++) {
+    const t = H.rollGemTierForMLvl(120, makeRng(9600 + i));
+    assert.ok(t >= 2, `mLvl 120 must NEVER roll T1 gems, got T${t}`);
+    t3Rolls.push(t);
+  }
+  assert.ok(t3Rolls.includes(3), "mLvl 120 must be able to roll T3 gems");
+
+  eng.lootDrops = [];
+  eng.handleBossDefeated({ ...boss120, rarity: "boss", name: "Boss 120", x: 500, y: 500 });
+  const bossEmber = eng.lootDrops.find((d) => d.kind === "ember");
+  const bossEss = eng.lootDrops.find((d) => d.kind === "essence");
+  assert.ok(bossEmber && bossEmber.amount >= 20, `mLvl 120 Boss must drop uncapped Embers (>=20), got ${bossEmber?.amount}`);
+  assert.ok(bossEss && bossEss.amount >= 18, `mLvl 120 Boss must drop uncapped Essence (>=18), got ${bossEss?.amount}`);
+  assert.ok(eng.getForgeSalvageYield(eng.equipment.armor) >= 6, "Salvaging iLvl 120 Rare must include endgame iLvl bonus");
+
+  // Uncapped Breach rewards at mLvl 120
+  const highBreach = eng.computeBreachRewards(18, { extraLootJuice: 2.5 });
+  const lowTierEng = new H.HordeEngine({ rng: makeRng(9503) });
+  lowTierEng.startMap(1, false);
+  const lowBreach = lowTierEng.computeBreachRewards(18, { extraLootJuice: 0 });
+  assert.ok(highBreach.embers > lowBreach.embers * 3 && highBreach.essence > lowBreach.essence * 3, "mLvl 120 juiced Breach rewards must outscale Tier 1 without old 2.2 cap");
+
+  // 3. Vendor Uncap + Stepper + Strict isDummy & Hideout Bounty Exclusion + Scaled Bounties
+  eng.clearedTiers[25] = true;
+  assert.equal(eng.getVendorMaxILvl(), 120);
+  eng.setVendorTargetILvl(95);
+  assert.equal(eng.getVendorReferenceLevel(), 95);
+  eng.refreshVendorStock(false);
+  const vendorGear = eng.vendorStock.filter((o) => o.kind === "item");
+  const vendorGems = eng.vendorStock.filter((o) => o.kind === "gem");
+  assert.ok(vendorGear.every((o) => o.item.itemLevel === 95 && o.item.reqLevel <= eng.level), "Vendor items must match target iLvl 95 and clamp reqLevel <= hero.level");
+  assert.ok(vendorGems.every((o) => o.gemTier >= 2), "Vendor at refLvl 95 must strictly sell >= T2 gems");
+
+  // Strict Hideout & isDummy Bounty exclusion
+  const bEng = new H.HordeEngine({ rng: makeRng(9504) });
+  bEng.selectStarterWeapon("sword");
+  bEng.level = 45;
+  bEng.clearedTiers[15] = true; // mLvl 70 -> endgame bounty rewards + minMLvl
+  bEng.enterHideout();
+  bEng.rollBountyContracts(true);
+  assert.equal(bEng.activeContracts.length, 3);
+  assert.ok(bEng.activeContracts.every((c) => c.reward && c.reward.embers > 0 && c.reward.essence > 0 && (c.reward.gemCount === 0 || c.reward.gemTier >= 2)), "Endgame Bounties at refMLvl >= 60 must award scaled Forge currencies & T2+ gems");
+  const cat = require("../scripts/content_catalog.js").BOUNTY_CONTRACTS;
+  const firstContract = bEng.activeContracts[0];
+  const firstDef = cat.find((d) => d.id === firstContract.id);
+  const metaForFirst = { ...(firstDef.filter || {}), modCount: 4, portalsLost: 0, mLvl: 70 };
+  const beforeProg = bEng.activeContracts.map((c) => c.progress);
+  bEng.trackContractProgress(firstDef.goalType, 3, { ...metaForFirst, isDummy: false });
+  assert.deepEqual(bEng.activeContracts.map((c) => c.progress), beforeProg, "Hideout MUST block all Bounty progress");
+  bEng.startMap(15, false);
+  bEng.trackContractProgress(firstDef.goalType, 3, { ...metaForFirst, isDummy: true });
+  bEng.handleEnemyDeath({ id: "dummy_1", isDummy: true, name: "Kukła", rarity: "normal", x: 500, y: 500, gold: 0, xp: 0 });
+  assert.deepEqual(bEng.activeContracts.map((c) => c.progress), beforeProg, "Dummy kills/hits MUST never advance Bounties");
+  bEng.trackContractProgress(firstDef.goalType, 3, { ...metaForFirst, isDummy: false });
+  assert.ok(bEng.activeContracts[0].progress > beforeProg[0], "Real combat enemy must advance matching Bounty progress");
+
+  // 4. Flask 2-Segment UI Clarity & Hero Overhead Status Badges
+  const indexHtml = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const cssText = fs.readFileSync(path.join(__dirname, "../horde.css"), "utf8");
+  assert.ok(cssText.includes(".flask-bar::after") && cssText.includes(".skill-btn.charges-1"), "horde.css must define 2-segment flask divider and charge classes");
+  assert.ok(indexHtml.includes("Ładunki: 2/2"), "index.html must initialize flask counters with Ładunki: 2/2");
+
+  const makeMockEl = () => ({ textContent: "", innerHTML: "", style: {}, className: "", dataset: {}, offsetWidth: 0, classList: { _s: new Set(), add(k) { this._s.add(k); }, remove(k) { this._s.delete(k); }, contains(k) { return this._s.has(k); }, toggle(k, f) { if (f) this._s.add(k); else this._s.delete(k); } } });
+  const domMap = {
+    "#fill-life": makeMockEl(), "#cd-life": makeMockEl(), "#btn-life": makeMockEl(),
+    "#fill-speed": makeMockEl(), "#cd-speed": makeMockEl(), "#btn-speed": makeMockEl()
+  };
+  eng.hero.lifeFlask = 65; // 1 charge (65% -> 1/2)
+  eng.hero.lifeFlaskCd = 0;
+  eng.hero.lifeBuff = 0;
+  eng.hero.speedFlask = 30; // 0 charges (30% -> 60% to next)
+  eng.hero.speedFlaskCd = 0;
+  eng.hero.speedBuff = 0;
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  try {
+    globalThis.document = { body: makeMockEl(), querySelector: (sel) => domMap[sel] || null, querySelectorAll: () => [] };
+    globalThis.window = { requestAnimationFrame: () => 0, setTimeout: () => 0, clearTimeout: () => {} };
+    H.HordeApp.prototype.updateHud.call(Object.assign(Object.create(H.HordeApp.prototype), { engine: eng, _lastHudSlow: 0 }));
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+    if (prevWin === undefined) delete globalThis.window;
+    else globalThis.window = prevWin;
+  }
+  assert.equal(domMap["#cd-life"].textContent, "Ładunki: 1/2");
+  assert.ok(domMap["#btn-life"].classList._s.has("charges-1"), "65% flask must set .charges-1 on #btn-life");
+  assert.equal(domMap["#cd-speed"].textContent, "0/2 (60%)");
+  assert.ok(domMap["#btn-speed"].classList._s.has("charges-0"), "30% flask must set .charges-0 on #btn-speed");
+
+  // Status badges rendered above Hero HP bar via drawHero without shadowBlur/filter
+  eng.hero.burnTimer = 2.4;
+  eng.hero.shockTimer = 1.8;
+  eng.hero.thcBuffTimer = 1.0;
+  const drawnTexts = [];
+  const badgeCtx = {
+    globalCompositeOperation: "source-over", globalAlpha: 1, font: "", textAlign: "", textBaseline: "",
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, setLineDash() {}, drawImage() {},
+    fillText(txt) { drawnTexts.push(txt); },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; }
+  };
+  const badgeRenderer = {
+    engine: eng, _heroHpTrail: eng.hero.hp, _damageFlash: 0,
+    getImg() { return null; }, heroSpec: H.HordeRenderer.prototype.heroSpec, _drawWeaponGlowLayer: H.HordeRenderer.prototype._drawWeaponGlowLayer
+  };
+  H.HordeRenderer.prototype.drawHero.call(badgeRenderer, badgeCtx, eng.hero, 0.5);
+  assert.ok(drawnTexts.some((t) => t.includes("2.4s")) && drawnTexts.some((t) => t.includes("1.8s")) && drawnTexts.some((t) => t.includes("1.0s")), "drawHero must render overhead pill timers for active Hero statuses");
+
+  // 5. Anti-Cheese Guard Mechanics & Surrounded Pressure
+  const gEng = new H.HordeEngine({ rng: makeRng(9505) });
+  gEng.selectStarterWeapon("sword");
+  gEng.startMap(1, false);
+  gEng.enemies = [
+    { id: 1, x: gEng.hero.x + 60, y: gEng.hero.y, hp: 500, maxHp: 500, rarity: "normal", dmg: 20, speed: 60, atkTimer: 0.5, stunTimer: 0, role: "melee", anim: "idle", animTimer: 0 },
+    { id: 2, x: gEng.hero.x - 500, y: gEng.hero.y, hp: 500, maxHp: 500, rarity: "normal", dmg: 20, speed: 60, atkTimer: 0.5, stunTimer: 0, role: "melee", anim: "idle", animTimer: 0 },
+    { id: 3, x: gEng.hero.x + 150, y: gEng.hero.y, hp: 5000, maxHp: 5000, rarity: "boss", dmg: 60, speed: 90, atkTimer: 0.5, stunTimer: 0, staggerTimer: 0, role: "boss", anim: "idle", animTimer: 0 }
+  ];
+  gEng.hero.barrier = 0;
+  gEng.hero.invulnTimer = 0;
+  const xBeforeGuard = gEng.enemies[0].x;
+  assert.equal(gEng.triggerGuard(), true);
+  assert.equal(gEng.hero.barrier, 0, "Whiffed Guard must grant ZERO initial Barrier");
+  assert.equal(gEng.enemies[0].x, xBeforeGuard, "Whiffed Guard must NOT knock back nearby mobs on activation");
+
+  // Perfect Parry (0..0.26s): 90% DR + 35% CD refund (floor >= 3.0s) + +10% barrier + single-attacker stun 0.9s + narrow push
+  gEng.hero.guardElapsed = 0.10;
+  gEng.hero.hp = gEng.hero.maxHp;
+  const cdBeforeParry = gEng.hero.guardCd;
+  const parryDealt = gEng.damageHero(100, "physical", false, false, gEng.enemies[0]);
+  assert.ok(parryDealt <= 12, `Perfect Parry must apply 90% DR, dealt=${parryDealt}`);
+  assert.equal(gEng.enemies[0].stunTimer, 0.9, "Perfect Parry must stun attacking mob for 0.9s");
+  assert.ok(Math.abs(gEng.hero.guardCd - Math.max(3.0, cdBeforeParry * 0.65)) < 0.05, "Perfect Parry must refund 35% Guard CD");
+  assert.equal(gEng.hero.counterDmgBonus, 0.35);
+
+  // DoT bypasses active Guard completely
+  gEng.hero.barrier = 0;
+  const hpBeforeDot = gEng.hero.hp;
+  const dotDealt = gEng.damageHero(25, "fire", false, true, null);
+  assert.ok(dotDealt >= 15 && gEng.hero.hp < hpBeforeDot, `DoT damage must bypass active Guard (dealt=${dotDealt})`);
+
+  // Overwhelmed Standard Guard DR progression: 55% -> 40% -> 25%
+  gEng.hero.guardCd = 0;
+  gEng.hero.guardActive = 0.55;
+  gEng.hero.guardElapsed = 0.35; // past 0.26s parry window
+  gEng.hero.guardBlockedHit = false;
+  gEng.hero.guardHitsTaken = 0;
+  gEng.hero.guardGraceTimer = 0;
+  gEng.hero.barrier = 0;
+  gEng.equipment.shield = null;
+  gEng.equipment.armor = null;
+  gEng.equipment.helmet = null;
+  gEng.equipment.boots = null;
+  const h1 = gEng.damageHero(100, "physical", false, false, gEng.enemies[2]);
+  gEng.hero.barrier = 0;
+  const h2 = gEng.damageHero(100, "physical", false, false, gEng.enemies[2]);
+  gEng.hero.barrier = 0;
+  const h3 = gEng.damageHero(100, "physical", false, false, gEng.enemies[2]);
+  assert.ok(h1 < h2 && h2 < h3, `Standard Guard hits must escalate as Guard breaks (${h1} < ${h2} < ${h3})`);
+
+  // Surrounded Pressure: standing still >= 1.2s with >= 3 non-dummy mobs <= 100px accelerates atkTimer by 1.20x
+  const sEng = new H.HordeEngine({ rng: makeRng(9506) });
+  sEng.selectStarterWeapon("sword");
+  sEng.startMap(1, false);
+  sEng.hero.stillTimer = 1.5;
+  sEng.keys = {};
+  const mkNear = (id, dx) => ({ id, x: sEng.hero.x + dx, y: sEng.hero.y, hp: 500, maxHp: 500, rarity: "normal", dmg: 10, speed: 60, atkTimer: 2.0, stunTimer: 0, role: "melee", anim: "idle", animTimer: 0, enteredArena: true, mods: [] });
+  sEng.enemies = [mkNear(1, 50), mkNear(2, -50), mkNear(3, 75)];
+  sEng.updateEnemies(0.5);
+  assert.ok(Math.abs(sEng.enemies[0].atkTimer - 1.40) < 0.05, `Surrounded Pressure must tick atkTimer 1.20x faster (2.0 - 0.6 = 1.40), got ${sEng.enemies[0].atkTimer}`);
 });

@@ -503,14 +503,26 @@
 | **C** | `enemies` | `abyss_warchief` | `img/enemies/v2/abyss_warchief_sheet.png` | **✅ DONE (NB3)** | Dowódca Biom 2 — Wódz Otchłani (`768×256`, `3×1`) |
 | **C** | `enemies` | `blood_inquisitor` | `img/enemies/v2/blood_inquisitor_sheet.png` | **✅ DONE (NB3)** | Dowódca Biom 3 — Inkwizytor Krwi (`768×256`, `3×1`) |
 | **C** | `enemies` | `furnace_overseer` | `img/enemies/v2/furnace_overseer_sheet.png` | **✅ DONE (NB3)** | Dowódca Biom 4 — Nadzorca Pieców (`768×256`, `3×1`) |
-| **C** | `enemies` | `astral_commander` | `img/enemies/v2/astral_commander_sheet.png` | `img/enemies/v2/cosmic_knight_sheet.png` | Dowódca Biom 5 — Komandor Astralny (`768×256`, `3×1`) |
-| **D** | `enemies` | `bone_wheeler` | `img/enemies/v2/bone_wheeler_sheet.png` | `img/enemies/v2/ripper_ghoul_sheet.png` | Turlacz Biom 1 — Kościany Kołodziej (`768×256`, `3×1`) |
-| **D** | `enemies` | `magma_roller` | `img/enemies/v2/magma_roller_sheet.png` | `img/enemies/v2/infernal_charger_sheet.png` | Turlacz Biom 2 — Magmowy Pancernik (`768×256`, `3×1`) |
-| **D** | `enemies` | `shadow_spinner` | `img/enemies/v2/shadow_spinner_sheet.png` | `img/enemies/v2/abyssal_spider_sheet.png` | Turlacz Biom 3 — Cieniowy Wirnik (`768×256`, `3×1`) |
-| **D** | `enemies` | `plasma_gyro` | `img/enemies/v2/plasma_gyro_sheet.png` | `img/enemies/v2/orbital_drone_sheet.png` | Turlacz Biom 5 — Żyro-Kula Plazmy (`768×256`, `3×1`) |
-| **D** | `enemies` | `bone_gravedigger` | `img/enemies/v2/bone_gravedigger_sheet.png` | `img/enemies/v2/crypt_necromancer_sheet.png` | Architekt Klatki Biom 1 — Grabarz Kości (`768×256`, `3×1`) |
-| **D** | `enemies` | `lava_geomancer` | `img/enemies/v2/lava_geomancer_sheet.png` | `img/enemies/v2/magma_salamander_sheet.png` | Architekt Klatki Biom 2 — Geomanter Lawy (`768×256`, `3×1`) |
-| **D** | `enemies` | `shadow_weaver` | `img/enemies/v2/shadow_weaver_sheet.png` | `img/enemies/v2/blood_cultist_sheet.png` | Architekt Klatki Biom 3 — Tkacz Mroku (`768×256`, `3×1`) |
-| **D** | `enemies` | `forge_cagesmith` | `img/enemies/v2/forge_cagesmith_sheet.png` | `img/enemies/v2/hellforge_smith_sheet.png` | Architekt Klatki Biom 4 — Kowal Zapór (`768×256`, `3×1`) |
-| **D** | `enemies` | `field_custodian` | `img/enemies/v2/field_custodian_sheet.png` | `img/enemies/v2/void_acolyte_sheet.png` | Architekt Klatki Biom 5 — Kustosz Polowy (`768×256`, `3×1`) |
+| **C** | `enemies` | `astral_commander` | `img/enemies/v2/astral_commander_sheet.png` | **✅ DONE (NB3)** | Dowódca Biom 5 — Komandor Astralny (`768×256`, `3×1`) |
+| **D** | `enemies` | `bone_wheeler` | `img/enemies/v2/bone_wheeler_sheet.png` | **✅ DONE (NB3)** | Turlacz Biom 1 — Kościany Kołodziej (`768×256`, `3×1`) |
+| **D** | `enemies` | `magma_roller` | `img/enemies/v2/magma_roller_sheet.png` | **✅ DONE (NB3)** | Turlacz Biom 2 — Magmowy Pancernik (`768×256`, `3×1`) |
+| **D** | `enemies` | `shadow_spinner` | `img/enemies/v2/shadow_spinner_sheet.png` | **✅ DONE (NB3)** | Turlacz Biom 3 — Cieniowy Wirnik (`768×256`, `3×1`) |
+| **D** | `enemies` | `plasma_gyro` | `img/enemies/v2/plasma_gyro_sheet.png` | **✅ DONE (NB3)** | Turlacz Biom 5 — Żyro-Kula Plazmy (`768×256`, `3×1`) |
+| **D** | `enemies` | `bone_gravedigger` | `img/enemies/v2/bone_gravedigger_sheet.png` | **✅ DONE (NB3)** | Architekt Klatki Biom 1 — Grabarz Kości (`768×256`, `3×1`) |
+| **D** | `enemies` | `lava_geomancer` | `img/enemies/v2/lava_geomancer_sheet.png` | **✅ DONE (NB3)** | Architekt Klatki Biom 2 — Geomanter Lawy (`768×256`, `3×1`) |
+| **D** | `enemies` | `shadow_weaver` | `img/enemies/v2/shadow_weaver_sheet.png` | **✅ DONE (NB3)** | Architekt Klatki Biom 3 — Tkacz Mroku (`768×256`, `3×1`) |
+| **D** | `enemies` | `forge_cagesmith` | `img/enemies/v2/forge_cagesmith_sheet.png` | `TODO` (`hellforge_smith_sheet.png`) | Architekt Klatki Biom 4 — Kowal Zapór (`768×256`, `3×1`) |
+| **D** | `enemies` | `field_custodian` | `img/enemies/v2/field_custodian_sheet.png` | **✅ DONE (NB3)** | Architekt Klatki Biom 5 — Kustosz Polowy (`768×256`, `3×1`) |
+
+---
+
+## 5. Planowane Funkcje Na Później (Backlog `v1.0.0+`)
+
+- **Interaktywny Samouczek (Onboarding Tutorial):**
+  - Krótkie, nieinwazyjne wprowadzenie dla nowych graczy (możliwe do pominięcia 1 klikiem lub wyłączenia w ustawieniach):
+    1. Pierwsze kroki w Kryjówce (wybór broni, Manekin Treningowy, otwarcie 1. Portalu w Urządzeniu Map `[M]`).
+    2. Podstawy walki (ruch `WASD`, przełączenie celowania `[C]`, Idealna Parada `[SPACJA]`, Mikstury `[H]` / `[Q]` / `[R]`).
+    3. Pierwszy Klejnot i Łańcuchy Zaklęć `[L]`, Pierwszy Kamień Milowy w Drzewku `[T]` oraz pierwsze wykucie w Kuźni Kowala Ignisa `[F]`.
+  - *(Zaplanowane do wdrożenia po zamknięciu patcha `v0.9.5`!)*
+
 
