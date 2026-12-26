@@ -4697,3 +4697,296 @@ test("v0.9.0 Maximum Audit: light_beam + del_fork ±90° Refraction, ALL 2x Deli
   assert.equal(pTarget.sunderStacks, 3, "ignis_worldbreaker_hammer charged slam must apply max 3x Sunder stacks");
   assert.ok(pEng.aftershocks.length >= 1, "ignis_worldbreaker_hammer charged slam must trigger secondary seismic aftershock");
 });
+
+test("v0.9.1 PoE Unique vs Legendary Rebalance, Legacy Save Migration, All 6 World Uniques Combat/DPS/Drops & Zero shadowBlur", () => {
+  // 1. Exported helpers & all 6 WORLD_UNIQUES icons exist on disk
+  assert.equal(typeof H.generateUniqueItemById, "function", "generateUniqueItemById must be exported");
+  assert.equal(typeof H.generateWorldUniqueItem, "function", "generateWorldUniqueItem must be exported");
+  assert.equal(typeof H.normalizeLegacyUniqueItem, "function", "normalizeLegacyUniqueItem must be exported");
+  assert.equal(ContentCatalog.WORLD_UNIQUES.length, 6);
+  for (const wu of ContentCatalog.WORLD_UNIQUES) {
+    assert.ok(fs.existsSync(path.join(__dirname, "..", wu.icon)), `Missing WORLD_UNIQUES icon on disk: ${wu.icon}`);
+  }
+
+  // 2. Every BOSS_UNIQUES + WORLD_UNIQUES at iLvl 27 & iLvl 50 matches PoE Unique balance (upgrade=0, isEmpowered=false, power=null, raw stats <= 1.05x Legendary)
+  const allUniques = [...ContentCatalog.BOSS_UNIQUES, ...ContentCatalog.WORLD_UNIQUES];
+  assert.equal(allUniques.length, 11);
+  for (const iLvl of [27, 50]) {
+    for (const u of allUniques) {
+      const uniq = H.generateUniqueItemById(u.id, 1, makeRng(9100 + iLvl), "normal", { itemLevel: iLvl });
+      const leg = H.generateItem(1, u.slot, true, false, makeRng(42), {
+        itemLevel: iLvl,
+        forcedRarityKey: "legendary",
+        forcedWeaponClass: u.weaponClass || undefined,
+        forcedOffhandSubtype: u.offhandSubtype || (u.slot === "shield" ? "shield" : undefined)
+      });
+      assert.ok(uniq && uniq.isUnique, `${u.id} must generate cleanly at iLvl ${iLvl}`);
+      assert.equal(uniq.upgrade, 0, `${u.id} must have upgrade === 0 (no inflated +2)`);
+      assert.equal(uniq.isEmpowered, false, `${u.id} must have isEmpowered === false`);
+      assert.equal(uniq.power, null, `${u.id} must have power === null`);
+      for (const statKey of ["atk", "spell", "hp", "armor", "crit", "leech", "movePct", "cdrPct"]) {
+        const uVal = uniq[statKey] || 0;
+        const lVal = leg[statKey] || 0;
+        if (lVal > 0) {
+          assert.ok(
+            uVal <= lVal * 1.05,
+            `${u.id} iLvl ${iLvl} stat ${statKey}=${uVal} must be <= 1.05x Legendary (${lVal})`
+          );
+        }
+      }
+    }
+  }
+
+  // 3. normalizeLegacyUniqueItem & load() cleanly migrate old inflated Unique saves (upgrade: 2, isEmpowered: true, atk: 119)
+  const legacySave = {
+    equipment: {
+      weapon: {
+        id: "uniq_legacy_eq",
+        uniqueId: "miecz_tadka_z_firmy",
+        isUnique: true,
+        isEmpowered: true,
+        upgrade: 2,
+        itemLevel: 27,
+        slot: "weapon",
+        weaponClass: "sword",
+        atk: 119,
+        spell: 55,
+        power: { id: "volley_plus_2", name: "Old" }
+      }
+    },
+    backpack: [{
+      id: "uniq_legacy_bp",
+      uniqueId: "ignis_worldbreaker_hammer",
+      isUnique: true,
+      isEmpowered: true,
+      upgrade: 2,
+      itemLevel: 27,
+      slot: "weapon",
+      weaponClass: "warhammer",
+      atk: 150,
+      power: { id: "frost_nova_3rd", name: "Old" }
+    }],
+    stash: [{
+      id: "uniq_legacy_st",
+      uniqueId: "zbroja_twojego_taty_prime",
+      isUnique: true,
+      isEmpowered: true,
+      upgrade: 2,
+      itemLevel: 27,
+      slot: "armor",
+      hp: 340,
+      armor: 32,
+      power: { id: "blood_nova_dash", name: "Old" }
+    }]
+  };
+  const standaloneNorm = H.normalizeLegacyUniqueItem({ ...legacySave.equipment.weapon });
+  assert.equal(standaloneNorm.upgrade, 0);
+  assert.equal(standaloneNorm.isEmpowered, false);
+  assert.equal(standaloneNorm.power, null);
+  assert.ok(standaloneNorm.atk < 60, `Migrated atk must be normalized from 119, got ${standaloneNorm.atk}`);
+
+  const prevLS = global.localStorage;
+  global.localStorage = { getItem: () => JSON.stringify(legacySave), setItem() {} };
+  const migEng = new H.HordeEngine({ rng: makeRng(9101) });
+  global.localStorage = prevLS;
+  for (const migItem of [migEng.equipment.weapon, migEng.backpack[0], migEng.stash[0]]) {
+    assert.equal(migItem.upgrade, 0, "load() migration must reset upgrade to 0");
+    assert.equal(migItem.isEmpowered, false, "load() migration must reset isEmpowered to false");
+    assert.equal(migItem.power, null, "load() migration must clear power to null");
+    assert.equal(migItem._v091PoENorm, true, "load() migration must stamp _v091PoENorm");
+    assert.ok(migItem.atk < 90 && migItem.hp < 180, "load() migration must normalize legacy 2-3x stats");
+  }
+
+  // 4. Kastety THC: works 1:1 as daggers, procs Mocarz after 5.0s for 1.0s (+100% APS & 100% Crit), expires cleanly, triggers on Hideout dummies, renders emerald-gold aura & shows in DPS Report
+  const thcEng = new H.HordeEngine({ rng: makeRng(9102) });
+  thcEng.selectStarterWeapon("daggers");
+  thcEng.startMap(2, false);
+  const kastety = H.generateUniqueItemById("kastety_thc", 2, makeRng(9103), "normal", { itemLevel: 27 });
+  thcEng.equipment.weapon = kastety;
+  thcEng.equipment.shield = null;
+  const baseSt = thcEng.getHeroStats();
+  assert.equal(baseSt.weaponClass, "daggers");
+  assert.equal(baseSt.evasionPct, 0.15);
+  assert.ok(baseSt.critChance < 1.0);
+
+  // Check DPS report includes Kastety THC Mocarz before buff procs
+  const thcRep = thcEng.computeBuildDpsReport(2);
+  const thcPowerRow = thcRep.powers.find((p) => p.id === "unique_kastety_thc");
+  assert.ok(thcPowerRow && thcPowerRow.dpsSingle > 0 && thcPowerRow.dpsAoe > 0, "computeBuildDpsReport must include kastety_thc Mocarz DPS");
+
+  // Step 4.90s -> Mocarz should NOT be active yet; step past 5.0s -> Mocarz triggers!
+  thcEng.enemies = [];
+  thcEng.hero.thcCycleTimer = 0;
+  thcEng.hero.thcBuffTimer = 0;
+  thcEng.hero.frenzyStacks = 0;
+  for (let i = 0; i < 98; i++) thcEng.step(0.05); // 4.90s
+  assert.equal(thcEng.hero.thcBuffTimer, 0, "Mocarz must not trigger before 5.0s");
+  for (let i = 0; i < 4; i++) thcEng.step(0.05); // reach 5.10s (buff remaining ~0.90s)
+  assert.ok(thcEng.hero.thcBuffTimer > 0.85, `Mocarz must be active for ~1.0s after 5.0s, got ${thcEng.hero.thcBuffTimer}`);
+  thcEng.hero.frenzyStacks = 0;
+  const mocarzSt = thcEng.getHeroStats();
+  assert.equal(mocarzSt.critChance, 1.0, "Mocarz must guarantee 100% Crit (overriding 0.85 cap)");
+  assert.ok(Math.abs(mocarzSt.aps - baseSt.aps * 2.0) < 0.05, `Mocarz must give +100% APS (${baseSt.aps} -> ${mocarzSt.aps})`);
+
+  // Verify drawHero renders emerald-gold "lighter" Mocarz aura without shadowBlur/filter
+  const mocarzGradStops = [];
+  let sawLighter = false;
+  const mMockCtx = {
+    globalCompositeOperation: "source-over",
+    globalAlpha: 1,
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, setLineDash() {}, drawImage() {},
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() {
+      if (this.globalCompositeOperation === "lighter") sawLighter = true;
+      return { addColorStop(o, c) { mocarzGradStops.push(c); } };
+    }
+  };
+  const mStubRenderer = {
+    engine: thcEng,
+    _heroHpTrail: 100,
+    _damageFlash: 0,
+    getImg() { return null; },
+    heroSpec: H.HordeRenderer.prototype.heroSpec,
+    _drawWeaponGlowLayer: H.HordeRenderer.prototype._drawWeaponGlowLayer
+  };
+  H.HordeRenderer.prototype.drawHero.call(mStubRenderer, mMockCtx, thcEng.hero, 1.5);
+  assert.ok(sawLighter && mocarzGradStops.some((c) => c.includes("74, 222, 128")), "drawHero must render emerald-gold lighter aura while Mocarz is active");
+
+  // Expire Mocarz cleanly after 1.0s
+  for (let i = 0; i < 30; i++) {
+    thcEng.hero.hp = thcEng.hero.maxHp;
+    thcEng.hitstopTimer = 0;
+    thcEng.step(0.05);
+  } // +1.50s
+  assert.equal(thcEng.hero.thcBuffTimer, 0, "Mocarz must expire after 1.0s");
+  thcEng.hero.frenzyStacks = 0;
+  const expiredSt = thcEng.getHeroStats();
+  assert.ok(expiredSt.critChance < 1.0, "Crit must return below 1.0 after Mocarz expires");
+  assert.ok(Math.abs(expiredSt.aps - baseSt.aps) < 0.05, "APS must return to baseline after Mocarz expires");
+
+  // Hideout Dummy combat also triggers Kastety THC Mocarz
+  const hideoutEng = new H.HordeEngine({ rng: makeRng(9104), startInHideout: true });
+  hideoutEng.selectStarterWeapon("daggers");
+  hideoutEng.enterHideout();
+  hideoutEng.equipment.weapon = H.generateUniqueItemById("kastety_thc", 2, makeRng(9105), "normal", { itemLevel: 27 });
+  hideoutEng.hero.x = hideoutEng.hideoutDummy.x - 90;
+  hideoutEng.hero.y = hideoutEng.hideoutDummy.y;
+  hideoutEng.hero.focusEnemyId = hideoutEng.hideoutDummy.id;
+  for (let i = 0; i < 105; i++) hideoutEng.stepHideout(0.05); // 5.25s near training dummy
+  assert.ok(hideoutEng.hero.thcBuffTimer > 0, "Kastety THC Mocarz must trigger while fighting Training Dummies in Hideout");
+
+  // 5. All 5 other WORLD_UNIQUES trigger combat passives cleanly & wire into computeBuildDpsReport
+  // 5a. Klinga Tadka z Firmy (every 4th Sword swing: fiery wave + Burn + 10% Barrier)
+  const wEng = new H.HordeEngine({ rng: makeRng(9106) });
+  wEng.selectStarterWeapon("sword");
+  wEng.startMap(2, false);
+  wEng.equipment.weapon = H.generateUniqueItemById("miecz_tadka_z_firmy", 2, makeRng(9107), "normal", { itemLevel: 27 });
+  const wTarget = wEng.spawnEnemy("basalt_golem", "normal", wEng.hero.x + 80, wEng.hero.y);
+  wTarget.hp = 99999; wTarget.maxHp = 99999;
+  wEng.hero.attackCount = 3; // next attack is #4
+  wEng.hero.barrier = 0;
+  wEng.projectiles = [];
+  wEng.performBasicAttack(wTarget, wEng.getHeroStats());
+  assert.ok(wEng.projectiles.some((p) => p.isOvertimeWave && (p.applyBurn || p.opts?.applyBurn)), "miecz_tadka_z_firmy must fire fiery wave on 4th Sword swing");
+  wTarget.burnTimer = 0;
+  wEng.updateProjectiles(0.15, wEng.getHeroStats());
+  assert.ok(wTarget.burnTimer > 0, "miecz_tadka_z_firmy fiery wave must ignite hit enemies");
+  assert.ok(wEng.hero.barrier > 0, "miecz_tadka_z_firmy must grant +10% Max HP Barrier on 4th swing");
+  const tadekRep = wEng.computeBuildDpsReport(2);
+  assert.ok(tadekRep.activeStatuses.some((s) => s.id === "burn"), "computeBuildDpsReport must include Burn from miecz_tadka_z_firmy");
+  assert.ok(tadekRep.powers.some((p) => p.id === "unique_miecz_tadka_z_firmy" && p.dpsSingle > 0), "computeBuildDpsReport must include miecz_tadka_z_firmy power");
+
+  // 5b. Korona Króla Obszczymurów (every 2.5s -> 2x Poison + slow)
+  wEng.equipment.helmet = H.generateUniqueItemById("helm_korony_obszczymura", 2, makeRng(9108), "normal", { itemLevel: 27 });
+  wTarget.poisonStacks = 0;
+  wTarget.obszczymurSlowTimer = 0;
+  wEng.hero.obszczymurAuraTimer = 2.46;
+  wEng._tickUniqueCombatEffects(0.05, wEng.getHeroStats());
+  assert.ok(wTarget.poisonStacks >= 2, "helm_korony_obszczymura must apply 2x Poison stacks");
+  assert.ok(wTarget.obszczymurSlowTimer > 0, "helm_korony_obszczymura must apply slow timer");
+  const obszRep = wEng.computeBuildDpsReport(2);
+  assert.ok(obszRep.activeStatuses.some((s) => s.id === "poison"), "computeBuildDpsReport must include Poison from helm_korony_obszczymura");
+  assert.ok(obszRep.powers.some((p) => p.id === "unique_helm_korony_obszczymura" && p.dpsAoe > 0));
+
+  // 5c. Pancerz Twojego Taty (Rocznik '98) (<45% HP -> 35% Barrier + knockback wave, 10s CD)
+  wEng.equipment.armor = H.generateUniqueItemById("zbroja_twojego_taty_prime", 2, makeRng(9109), "normal", { itemLevel: 27 });
+  wEng.hero.tataGuardCd = 0;
+  wEng.hero.invulnTimer = 0;
+  wEng.hero.barrier = 0;
+  wEng.hero.maxHp = 200;
+  wEng.hero.hp = 100;
+  wTarget.stunTimer = 0;
+  const oldTargetHp = wTarget.hp;
+  wEng.damageHero(45, "physical", false, false); // drops HP cleanly below 45% of maxHp
+  assert.ok(wEng.hero.barrier >= 60, "zbroja_twojego_taty_prime must grant 35% Max HP barrier below 45% HP");
+  assert.ok(wEng.hero.tataGuardCd > 9.0, "zbroja_twojego_taty_prime must enter 10s cooldown");
+  assert.ok(wTarget.hp < oldTargetHp && wTarget.stunTimer > 0, "zbroja_twojego_taty_prime must stun & damage nearby horde");
+  const tataRep = wEng.computeBuildDpsReport(2);
+  assert.ok(tataRep.survival.emergencyBarrier > 0 && tataRep.activeCombos.some((c) => c.id === "syn_tata_iron_will"), "computeBuildDpsReport must expose defensive barrier synergy for zbroja_twojego_taty_prime");
+
+  // 5d. Trampki Miśka z Nadarzyna (2s WASD sprint + 4s lightning sparks + Shock)
+  wEng.equipment.boots = H.generateUniqueItemById("buty_miska_z_nadarzyna", 2, makeRng(9110), "normal", { itemLevel: 27 });
+  wEng.hero.isMoving = true;
+  wEng.hero.misiekMoveTimer = 1.96;
+  wEng.hero.misiekSparkTimer = 3.96;
+  wEng.hero.misiekSprintTimer = 0;
+  wTarget.burnTimer = 0;
+  wTarget.poisonTimer = 0;
+  wTarget.bleedTimer = 0;
+  wTarget.shockTimer = 0;
+  wEng._tickUniqueMovementEffects(0.05, wEng.getHeroStats(), wEng.enemies);
+  assert.ok(wEng.hero.misiekSprintTimer > 1.5, "buty_miska_z_nadarzyna must grant +22% sprint buff after 2s movement");
+  assert.ok(wTarget.shockTimer > 0, "buty_miska_z_nadarzyna must apply Shock from lightning sparks after 4s movement");
+  const misiekRep = wEng.computeBuildDpsReport(2);
+  assert.ok(misiekRep.activeStatuses.some((s) => s.id === "shock"), "computeBuildDpsReport must include Shock from buty_miska_z_nadarzyna");
+
+  // 5e. Sygnet Wiecznego Korisa (every 6.0s -> -1.2s spell CD + 25% Max Mana + Spell Chain DPS & Mana Regen in report)
+  wEng.gemStash.push({ uid: 901, kind: "skill", gemId: "fireball", tier: 1, quality: 0, equippedChain: 0 });
+  wEng.spellSlots[0].unlocked = true;
+  wEng.spellSlots[0].spellId = "fireball";
+  wEng.spellSlots[0].skillUid = 901;
+  wEng.spellSlots[0].cd = 2.5;
+  const repBeforeKoris = wEng.computeBuildDpsReport(2);
+  wEng.equipment.ring = H.generateUniqueItemById("pierscien_wiecznego_korisa", 2, makeRng(9111), "normal", { itemLevel: 27 });
+  wEng.hero.mana = 0;
+  wEng.hero.korisPulseTimer = 5.96;
+  wEng._tickUniqueCombatEffects(0.05, wEng.getHeroStats());
+  assert.ok(Math.abs(wEng.spellSlots[0].cd - 1.3) < 0.05, `pierscien_wiecznego_korisa must cut spell CD by 1.2s (expected 1.3s, got ${wEng.spellSlots[0].cd})`);
+  assert.ok(wEng.hero.mana > 0, "pierscien_wiecznego_korisa must restore 25% Max Mana");
+  const repAfterKoris = wEng.computeBuildDpsReport(2);
+  assert.ok(repAfterKoris.mana.regen > repBeforeKoris.mana.regen, "computeBuildDpsReport must reflect Koris Mana Regen boost");
+  assert.ok(repAfterKoris.chains[0].dpsSingle > repBeforeKoris.chains[0].dpsSingle, "computeBuildDpsReport must factor Koris -1.2s CD into Spell Chain DPS");
+
+  // 6. World Unique drops in rollLoot (Rare Elites ~3.5%, Treasure Goblins ~15%) & updateBreach (no ev ReferenceError!)
+  const dropEng = new H.HordeEngine({ rng: makeRng(9112) });
+  dropEng.selectStarterWeapon("sword");
+  dropEng.startMap(2, false);
+  dropEng._firstSkillDropped = true;
+  dropEng._firstSupportDropped = true;
+  let rareWorldUniques = 0;
+  for (let i = 0; i < 600; i++) {
+    dropEng.lootDrops = [];
+    dropEng.rollLoot({ x: 500, y: 500, rarity: "rare", isTreasureGoblin: false, name: "Czempion", key: "crypt_guard" }, {});
+    rareWorldUniques += dropEng.lootDrops.filter((d) => d.kind === "item" && d.item?.isUnique).length;
+  }
+  assert.ok(rareWorldUniques >= 8 && rareWorldUniques <= 40, `Expected ~3.5% (~21/600) World Uniques from Rare Elites, got ${rareWorldUniques}`);
+
+  let goblinWorldUniques = 0;
+  for (let i = 0; i < 400; i++) {
+    dropEng.lootDrops = [];
+    dropEng.rollLoot({ x: 500, y: 500, rarity: "rare", isTreasureGoblin: true, name: "Złoty Skarbnik", key: "goblin" }, {});
+    goblinWorldUniques += dropEng.lootDrops.filter((d) => d.kind === "item" && d.item?.isUnique).length;
+  }
+  assert.ok(goblinWorldUniques >= 38 && goblinWorldUniques <= 85, `Expected ~15% (~60/400) World Uniques from Treasure Goblins, got ${goblinWorldUniques}`);
+
+  // updateBreach gold/abyss completion must not throw ReferenceError on ev
+  dropEng.breach = { x: 600, y: 400, kills: 60, timeLeft: 0.01, spawnTimer: 1.0 };
+  dropEng.updateBreach(0.05);
+  assert.equal(dropEng.breach, null, "updateBreach must complete cleanly without ev ReferenceError");
+
+  // 7. Zero ctx.shadowBlur or ctx.filter in scripts/horde_game.js
+  const srcText = fs.readFileSync(path.join(__dirname, "../scripts/horde_game.js"), "utf8");
+  assert.equal(/\bctx\.(shadowBlur|filter)\s*=/.test(srcText), false, "horde_game.js must contain ZERO ctx.shadowBlur or ctx.filter assignments");
+});

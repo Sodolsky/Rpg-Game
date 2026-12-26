@@ -158,8 +158,8 @@
         rows: 2,
         frameW: 128,
         frameH: 128,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Arkusz 14 herbów afiksów mapy w Astrolabium"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Arkusz 14 herbów afiksów mapy 7x2 w Astrolabium)"
       },
       mod_bg_treasure: {
         batch: "A",
@@ -553,64 +553,64 @@
         targetSrc: "img/enemies/v2/astral_commander_sheet.png",
         fallbackSrc: "img/enemies/v2/cosmic_knight_sheet.png",
         cols: 3, rows: 1, frameW: 256, frameH: 256,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Dowódca Biom 5 — Komandor Astralny (768x256, 3x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Dowódca Biom 5 — Komandor Astralny 768x256, 3x1)"
       },
       bone_wheeler: {
         batch: "D",
         targetSrc: "img/enemies/v2/bone_wheeler_sheet.png",
         fallbackSrc: "img/enemies/v2/ripper_ghoul_sheet.png",
         cols: 3, rows: 1, frameW: 256, frameH: 256,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Turlacz Biom 1 — Kościany Kołodziej (768x256, 3x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Turlacz Biom 1 — Kościany Kołodziej 768x256, 3x1)"
       },
       magma_roller: {
         batch: "D",
         targetSrc: "img/enemies/v2/magma_roller_sheet.png",
         fallbackSrc: "img/enemies/v2/infernal_charger_sheet.png",
         cols: 3, rows: 1, frameW: 256, frameH: 256,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Turlacz Biom 2 — Magmowy Pancernik (768x256, 3x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Turlacz Biom 2 — Magmowy Pancernik 768x256, 3x1)"
       },
       shadow_spinner: {
         batch: "D",
         targetSrc: "img/enemies/v2/shadow_spinner_sheet.png",
         fallbackSrc: "img/enemies/v2/abyssal_spider_sheet.png",
         cols: 3, rows: 1, frameW: 256, frameH: 256,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Turlacz Biom 3 — Cieniowy Wirnik (768x256, 3x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Turlacz Biom 3 — Cieniowy Wirnik 768x256, 3x1)"
       },
       plasma_gyro: {
         batch: "D",
         targetSrc: "img/enemies/v2/plasma_gyro_sheet.png",
         fallbackSrc: "img/enemies/v2/orbital_drone_sheet.png",
         cols: 3, rows: 1, frameW: 256, frameH: 256,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Turlacz Biom 5 — Żyro-Kula Plazmy (768x256, 3x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Turlacz Biom 5 — Żyro-Kula Plazmy 768x256, 3x1)"
       },
       bone_gravedigger: {
         batch: "D",
         targetSrc: "img/enemies/v2/bone_gravedigger_sheet.png",
         fallbackSrc: "img/enemies/v2/crypt_necromancer_sheet.png",
         cols: 3, rows: 1, frameW: 256, frameH: 256,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Architekt Klatki Biom 1 — Grabarz Kości (768x256, 3x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Architekt Klatki Biom 1 — Grabarz Kości 768x256, 3x1)"
       },
       lava_geomancer: {
         batch: "D",
         targetSrc: "img/enemies/v2/lava_geomancer_sheet.png",
         fallbackSrc: "img/enemies/v2/magma_salamander_sheet.png",
         cols: 3, rows: 1, frameW: 256, frameH: 256,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Architekt Klatki Biom 2 — Geomanter Lawy (768x256, 3x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Architekt Klatki Biom 2 — Geomanter Lawy 768x256, 3x1)"
       },
       shadow_weaver: {
         batch: "D",
         targetSrc: "img/enemies/v2/shadow_weaver_sheet.png",
         fallbackSrc: "img/enemies/v2/blood_cultist_sheet.png",
         cols: 3, rows: 1, frameW: 256, frameH: 256,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Architekt Klatki Biom 3 — Tkacz Mroku (768x256, 3x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Architekt Klatki Biom 3 — Tkacz Mroku 768x256, 3x1)"
       },
       forge_cagesmith: {
         batch: "D",
@@ -625,8 +625,8 @@
         targetSrc: "img/enemies/v2/field_custodian_sheet.png",
         fallbackSrc: "img/enemies/v2/void_acolyte_sheet.png",
         cols: 3, rows: 1, frameW: 256, frameH: 256,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Architekt Klatki Biom 5 — Kustosz Polowy (768x256, 3x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Architekt Klatki Biom 5 — Kustosz Polowy 768x256, 3x1)"
       }
     }
   };
@@ -3658,6 +3658,215 @@
   ];
 
   // ===========================================================================
+  // 6B. KULTOWE POLSKIE UNIKATY ZE ŚWIATA (6 unikatów z Elit / Wyłomów / Skarbników / Bossów)
+  // ===========================================================================
+  const WORLD_UNIQUES = [
+    {
+      id: "kastety_thc",
+      name: "Kastety THC",
+      flavor: "„Legenda głosi, że po jednym buchu nawet Król Szkieletów zwalnia do 15 klatek na sekundę.”",
+      rarity: "Unikat",
+      rarityKey: "unique",
+      color: "#f97316",
+      slot: "weapon",
+      weaponClass: "daggers",
+      icon: "img/icons/v2/daggers/dagger_5.png",
+      svgIcon: "dagger",
+      baseStats: {
+        atk: 28,
+        spell: 14,
+        hp: 0,
+        armor: 0,
+        crit: 20,
+        leech: 3
+      },
+      traitIds: ["blood_edge"],
+      uniquePassive: {
+        id: "thc_mocarz_burst",
+        name: "Mocarz (Co 5s)",
+        desc: "Bohater pali co 5 sekund mocarza dającego na 1 sekundę +100% do szybkości ataku i +100% Szansy na Krytyk!",
+        triggerType: "periodic_burst",
+        params: {
+          intervalSec: 5.0,
+          durationSec: 1.0,
+          apsBonus: 1.0,
+          critBonusPct: 100
+        }
+      }
+    },
+
+    {
+      id: "miecz_tadka_z_firmy",
+      name: "Klinga Tadka z Firmy",
+      flavor: "„Tadek nigdy nie brał nadgodzin, bo wszystkie potwory padały przed 15:59.”",
+      rarity: "Unikat",
+      rarityKey: "unique",
+      color: "#f97316",
+      slot: "weapon",
+      weaponClass: "sword",
+      icon: "img/icons/v2/swords/sword_8.png",
+      svgIcon: "sword",
+      baseStats: {
+        atk: 32,
+        spell: 16,
+        hp: 0,
+        armor: 0,
+        crit: 12,
+        leech: 2
+      },
+      traitIds: ["death_detonation"],
+      uniquePassive: {
+        id: "tadek_overtime_wave",
+        name: "Nadgodziny na Fali",
+        desc: "Co 4. cięcie Miecza wyzwala przebijającą falę ognistej stali (380 px, 135% Ataku, Podpalenie) i daje +10% Bariery Maks. Życia.",
+        triggerType: "every_nth_attack",
+        params: {
+          everyNAttacks: 4,
+          rangePx: 380,
+          atkScale: 1.35,
+          barrierPct: 0.10
+        }
+      }
+    },
+
+    {
+      id: "helm_korony_obszczymura",
+      name: "Korona Króla Obszczymurów",
+      flavor: "„Śmierdzi starym browarem i czystą potęgą — wrogowie sami tracą wolę walki.”",
+      rarity: "Unikat",
+      rarityKey: "unique",
+      color: "#f97316",
+      slot: "helmet",
+      weaponClass: null,
+      icon: "img/icons/v2/helmets/helmet_8.png",
+      svgIcon: "crown",
+      baseStats: {
+        atk: 0,
+        spell: 14,
+        hp: 68,
+        armor: 8,
+        crit: 3,
+        leech: 0
+      },
+      traitIds: [],
+      uniquePassive: {
+        id: "obszczymur_toxic_aura",
+        name: "Aura Zgrozy",
+        desc: "Co 2.5 sekundy uwalnia trującą falę wokół bohatera (190 px), spowalniając wrogów o 25% i nakładając 2× Truciznę.",
+        triggerType: "periodic_aura",
+        params: {
+          intervalSec: 2.5,
+          radiusPx: 190,
+          poisonStacks: 2,
+          slowSec: 2.5
+        }
+      }
+    },
+
+    {
+      id: "zbroja_twojego_taty_prime",
+      name: "Pancerz Twojego Taty (Rocznik '98)",
+      flavor: "„Kiedyś to były pancerze — nie to co teraz, z tektury i mikrotransakcji.”",
+      rarity: "Unikat",
+      rarityKey: "unique",
+      color: "#f97316",
+      slot: "armor",
+      weaponClass: null,
+      icon: "img/icons/v2/armors/armor_8.png",
+      svgIcon: "armor",
+      baseStats: {
+        atk: 0,
+        spell: 0,
+        hp: 115,
+        armor: 12,
+        crit: 0,
+        leech: 0
+      },
+      traitIds: [],
+      uniquePassive: {
+        id: "tata_iron_will",
+        name: "Twardy jak Tata",
+        desc: "Gdy Twoje Życie spadnie poniżej 45%, natychmiast zyskujesz 35% Bariery Maks. Życia i odpychasz hordę falą uderzeniową (raz na 10s).",
+        triggerType: "low_hp_emergency",
+        params: {
+          hpThreshold: 0.45,
+          barrierPct: 0.35,
+          radiusPx: 220,
+          cooldownSec: 10.0
+        }
+      }
+    },
+
+    {
+      id: "buty_miska_z_nadarzyna",
+      name: "Trampki Miśka z Nadarzyna",
+      flavor: "„Najszybsze na osiedlu — goniły go już trzy patrole i dwa bossy.”",
+      rarity: "Unikat",
+      rarityKey: "unique",
+      color: "#f97316",
+      slot: "boots",
+      weaponClass: null,
+      icon: "img/icons/v2/boots/boots_8.png",
+      svgIcon: "speed",
+      baseStats: {
+        atk: 0,
+        spell: 0,
+        hp: 48,
+        armor: 6,
+        crit: 0,
+        leech: 0
+      },
+      traitIds: [],
+      uniquePassive: {
+        id: "misiek_osiedle_sprint",
+        name: "Sprint z Osiedla",
+        desc: "Bieg klawiszami WASD przez 2s daje na 2s zryw +22% prędkości ruchu i co 4s strzela iskrami Porażenia w pobliskich wrogów.",
+        triggerType: "continuous_movement_buff",
+        params: {
+          moveReqSec: 2.0,
+          buffSec: 2.0,
+          moveBonus: 0.22,
+          sparkCdSec: 4.0,
+          sparkCount: 3
+        }
+      }
+    },
+
+    {
+      id: "pierscien_wiecznego_korisa",
+      name: "Sygnet Wiecznego Korisa",
+      flavor: "„Koris zaklinał w nim wszystkie cztery żywioły naraz — bo nie umiał się zdecydować.”",
+      rarity: "Unikat",
+      rarityKey: "unique",
+      color: "#f97316",
+      slot: "ring",
+      weaponClass: null,
+      icon: "img/icons/v2/rings/ring_8.png",
+      svgIcon: "ring",
+      baseStats: {
+        atk: 10,
+        spell: 15,
+        hp: 0,
+        armor: 0,
+        crit: 4,
+        leech: 2
+      },
+      traitIds: [],
+      uniquePassive: {
+        id: "koris_chrono_pulse",
+        name: "Rezonans Korisa",
+        desc: "Co 6 sekund automatycznie skraca odnowienie wszystkich aktywnych Łańcuchów Zaklęć o 1.2s i odnawia 25% Many.",
+        triggerType: "periodic_cdr_mana",
+        params: {
+          intervalSec: 6.0,
+          cdrCutSec: 1.2,
+          manaRestorePct: 0.25
+        }
+      }
+    }
+  ];
+
+  // ===========================================================================
   // 8. MODYFIKATORY MAP v2 (14 modów: 5 Środowisko, 6 Horda, 3 Prawa Skarbów)
   // ===========================================================================
   const MAP_MODS_V2 = [
@@ -5172,6 +5381,15 @@
     return BOSS_UNIQUES.find((u) => u.bossId === bossId) || null;
   }
 
+  function getAllUniques() {
+    return [...BOSS_UNIQUES, ...WORLD_UNIQUES];
+  }
+
+  function getUniqueById(id) {
+    if (!id) return null;
+    return BOSS_UNIQUES.find((u) => u.id === id) || WORLD_UNIQUES.find((u) => u.id === id) || null;
+  }
+
   function getGearSlot(slotId) {
     if (Object.prototype.hasOwnProperty.call(GEAR_SLOTS, slotId)) {
       return GEAR_SLOTS[slotId];
@@ -5370,6 +5588,10 @@
     }
 
     for (const uniq of BOSS_UNIQUES) {
+      if (uniq.icon) set.add(uniq.icon);
+    }
+
+    for (const uniq of WORLD_UNIQUES) {
       if (uniq.icon) set.add(uniq.icon);
     }
 
@@ -5737,6 +5959,7 @@
     TACTICAL_ROSTER_BY_BIOME,
     EXPANSION_ENEMIES,
     BOSS_UNIQUES,
+    WORLD_UNIQUES,
     MAP_MODS_V2,
     MAP_TIERS_RARITY,
     MAP_EVENTS,
@@ -5766,6 +5989,8 @@
     getExtraGearNamePool,
     getExpansionEnemy,
     getBossUniqueByBossId,
+    getAllUniques,
+    getUniqueById,
     getWeaponIconPool,
     getWeaponNamePool,
     getTraitsForItem,

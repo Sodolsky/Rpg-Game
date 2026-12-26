@@ -103,6 +103,13 @@ function collectPlayerFacingTexts() {
     texts.push(["BOSS_UNIQUES." + u.id + ".uniquePassive.desc", u.uniquePassive.desc]);
   }
 
+  for (const u of Catalog.WORLD_UNIQUES || []) {
+    texts.push(["WORLD_UNIQUES." + u.id + ".name", u.name]);
+    texts.push(["WORLD_UNIQUES." + u.id + ".flavor", u.flavor]);
+    texts.push(["WORLD_UNIQUES." + u.id + ".uniquePassive.name", u.uniquePassive.name]);
+    texts.push(["WORLD_UNIQUES." + u.id + ".uniquePassive.desc", u.uniquePassive.desc]);
+  }
+
   for (const [clsId, rule] of Object.entries(Catalog.OFFHAND_RULES || {})) {
     texts.push(["OFFHAND_RULES." + clsId + ".label", rule.label]);
   }
@@ -1226,4 +1233,38 @@ test("v0.8.0 FORGE_CURRENCIES, IGNIS_FORGE_RECIPES (6 equipment + 6 gem), and Da
   assert.deepEqual(salv.yields, { common: 2, rare: 4, epic: 7, empowered: 14, legendary: 14, unique: 18 });
   const crush = recipes.gems.find((r) => r.id === "gem_crush");
   assert.equal(crush.yieldPerTier, 5);
+});
+
+test("v0.9.1 WORLD_UNIQUES defines 6 iconic Polish world-drop uniques with valid v2 icons on disk", () => {
+  assert.ok(Array.isArray(Catalog.WORLD_UNIQUES));
+  assert.equal(Catalog.WORLD_UNIQUES.length, 6);
+  const expectedIds = new Set([
+    "kastety_thc",
+    "miecz_tadka_z_firmy",
+    "helm_korony_obszczymura",
+    "zbroja_twojego_taty_prime",
+    "buty_miska_z_nadarzyna",
+    "pierscien_wiecznego_korisa"
+  ]);
+  const seenPassives = new Set();
+  for (const uniq of Catalog.WORLD_UNIQUES) {
+    assert.ok(expectedIds.has(uniq.id), `Unexpected world unique id: ${uniq.id}`);
+    expectedIds.delete(uniq.id);
+    assert.equal(uniq.rarityKey, "unique");
+    assert.ok(uniq.icon.startsWith("img/icons/v2/"), `World unique ${uniq.id} must use img/icons/v2/`);
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, uniq.icon)), `Missing icon on disk for ${uniq.id}: ${uniq.icon}`);
+    assert.ok(IconLibrary.has(uniq.svgIcon), `Missing IconLibrary icon '${uniq.svgIcon}' for ${uniq.id}`);
+    if (uniq.slot === "weapon") {
+      assert.ok(Catalog.WEAPON_CLASSES[uniq.weaponClass], `Invalid weaponClass '${uniq.weaponClass}' on ${uniq.id}`);
+    }
+    for (const tid of (uniq.traitIds || [])) {
+      assert.ok(Catalog.getWeaponTrait(tid), `Unknown traitId '${tid}' on ${uniq.id}`);
+    }
+    assert.ok(uniq.uniquePassive && uniq.uniquePassive.id && uniq.uniquePassive.name && uniq.uniquePassive.desc);
+    assert.ok(!seenPassives.has(uniq.uniquePassive.id), `Duplicate uniquePassive id: ${uniq.uniquePassive.id}`);
+    seenPassives.add(uniq.uniquePassive.id);
+    assert.equal(Catalog.getUniqueById(uniq.id)?.id, uniq.id);
+  }
+  assert.equal(expectedIds.size, 0, "All 6 WORLD_UNIQUES must be present");
+  assert.equal(Catalog.getAllUniques().length, 11, "getAllUniques must return 5 BOSS_UNIQUES + 6 WORLD_UNIQUES");
 });
