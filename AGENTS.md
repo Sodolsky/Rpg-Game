@@ -88,19 +88,35 @@ Każdy agent ma jasno wydzielone pliki i domenę, dzięki czemu wiele czatów mo
 
 ---
 
-## 3. Mapa Własności Plików i Modułów
+## 3. Mapa Plików Projektu, Przepływ Danych i Zasady Modularyzacji (Vanilla JS / `file://`)
 
+### Mapa plików projektu (1 linijka na plik)
 | Plik / Folder | Rola | Główny właściciel |
 |---|---|---|
-| `index.html` | Pełnoekranowy ekran gry 2D (Canvas + HUD + Modale) | Wspólny (ID: Rola A, Layout/UI: Rola B) |
-| `horde.css` | Stylistyka Dark Fantasy, HUD, modale, animacje UI | Rola B (UX / Wizualia) |
-| `scripts/icon_library.js` | Scentralizowana biblioteka 61+ ikon SVG | Rola B (UX / Wizualia) |
-| `scripts/content_catalog.js` | Katalog ekspansji: bronie, moby, efekty, runy, unikaty | Rola C (Content Designer) |
-| `scripts/audio_engine.js` | Silnik dźwięku Web Audio + dźwięki rzadkości łupu | Rola D (Sound Designer) |
-| `scripts/horde_game.js` | `HordeEngine` (Rola A) + `HordeRenderer` & `HordeApp` (Rola B) | Rola A / Rola B |
-| `tests/*.test.cjs` | Testy jednostkowe silnika, treści, audio i archiwum | Odpowiednie Role |
-| `AGENTS.md`, `ROADMAP.md` | Kontrakt ról, wersje `v0.1.0 → v0.6.0`, Handoff Log | Wspólny (Architekt: Rola A) |
-| `classic.html`, `scripts/app.js`, `style.css` | Archiwum klasycznej gry turowej (nie psuć!) | Zamrożone |
+| `index.html` | Pełnoekranowy ekran gry 2D (Canvas + HUD + Modale) oraz kolejność tagów `<script>` | Wspólny (ID: Rola A, Layout/UI: Rola B) |
+| `horde.css` | Stylistyka Dark Fantasy Gothic, HUD, modale, animacje UI | Rola B (UX / Wizualia) |
+| `scripts/icon_library.js` | Scentralizowana biblioteka 61+ ikon SVG (`window.IconLibrary`) | Rola B (UX / Wizualia) |
+| `scripts/audio_engine.js` | Silnik dźwięku Web Audio + BGM 5 biomów + dźwięki rzadkości (`window.AudioEngine`) | Rola D (Sound Designer) |
+| `scripts/content_catalog.js` | Katalog ekspansji: 5 broni, moby v2, moce, 11 unikatów, afiksy map, kontrakty (`window.ContentCatalog`) | Rola C (Content Designer) |
+| `scripts/modules/horde_config.js` | Stałe gry, wymiary areny/Kryjówki, flagi `FEATURES` i czyste funkcje skalowania `mLvl`/XP/walut/pancerza (`window.Game.Config`) | Rola A (Architekt) |
+| `scripts/modules/horde_data.js` | Statyczne tabele danych i balansu: `DIFFICULTIES`, `BIOMES`, `ENEMIES`, `WAVE_PLAN`, `SPELLS`, `RUNES`, `RARITIES`, `ITEM_NAMES` (`window.Game.Data`) | Rola C / Rola A |
+| `scripts/modules/horde_math.js` | Czyste funkcje matematyczne, kolory (`hexToRgba`), kotwice broni, raycast/kolizje przeszkód i `formatTime` (`window.Game.Math`) | Rola A (Architekt) |
+| `scripts/modules/horde_items.js` | Bezstanowa fabryka sprzętu i Unikatów (`generateItem`, `generateUniqueItemById`), migracja zapisów i `getEffectiveItemStats` (`window.Game.Items`) | Rola A / Rola C |
+| `scripts/horde_game.js` | Główny rdzeń: `HordeEngine` (pętla gry, stan, walka, zapis), `HordeRenderer` (Canvas) i `HordeApp` (DOM/Modale) (`window.HordeGame`) | Rola A / Rola B |
+| `tests/*.test.cjs` | Testy jednostkowe silnika, treści, audio, balansu (`tests/balance_sim.cjs`) i archiwum | Odpowiednie Role |
+| `AGENTS.md`, `ROADMAP.md` | Kontrakt ról, architektura modułów, roadmapa i Handoff Log | Wspólny (Architekt: Rola A) |
+| `classic.html`, `scripts/app.js`, `style.css` | Archiwum klasycznej gry turowej (zamrożone — nie psuć!) | Zamrożone |
+
+### Przepływ danych i gdzie żyje główny stan gry
+- **Warstwa bezstanowa (czysta):** `ContentCatalog` → `window.Game.Config` → `window.Game.Data` → `window.Game.Math` → `window.Game.Items`. Moduły są ładowane w tej kolejności przez `<script defer>` w `index.html` (100% zgodność z lokalnym `file://`, bez bundlerów i bez npm) oraz mają fallback CommonJS (`module.exports` / `require`) dla testów Node.
+- **Jedyny właściciel stanu gry:** instancja **`HordeEngine`** (w `scripts/horde_game.js`, dostępna przez `window.hordeApp.engine`) przechowuje CAŁY żywy stan rozgrywki (bohater, HP/Mana/flaszki, ekwipunek, plecak, skrytka, klejnoty, wrogowie, pociski, strefy, fale, Boss, waluty Kuźni, postęp Atlasu i zapis `localStorage`).
+- **Warstwa prezentacji (tylko odczyt + wywołania metod silnika):** `HordeRenderer` czyta stan `engine` i rysuje 60 FPS na `#game-canvas`, a `HordeApp` obsługuje zdarzenia DOM/klawiatury, HUD i modale, delegując wszystkie mutacje stanu do metod `HordeEngine`.
+
+### Twarde zasady dalszej pracy (Architektura Modułowa)
+1. **ZERO bundlerów / zależności:** Projekt to czysty Vanilla JS bez Vite/Webpack/TypeScriptu i bez zewnętrznych pakietów runtime — każdy plik musi działać bezpośrednio po otwarciu `index.html` z `file://` (przez współdzielony obiekt `window.Game`) oraz w testach Node (`module.exports`).
+2. **Nowe mechaniki ZAWSZE w osobnych modułach (`scripts/modules/`):** Nowe duże systemy (np. Drzewko Umiejętności, Drapieżne AI, Kalkulator/Resolve łańcuchów zaklęć, Celowanie Kursorem) tworzymy jako osobne pliki w `scripts/modules/` — docelowo utrzymując nowe pliki **poniżej ~500 linii** i nie rozbudowując dalej monolitu `scripts/horde_game.js`.
+3. **Obowiązkowy nagłówek pliku (3–5 linii):** Każdy nowo utworzony plik `.js` MUSI zaczynać się od zwięzłego komentarza 3–5 linijek: za co plik odpowiada, jakie dane przyjmuje/modyfikuje oraz co eksportuje.
+4. **Aktualizacja mapy w `AGENTS.md`:** Każde dodanie, przeniesienie lub usunięcie modułu wymaga natychmiastowego zaktualizowania tabeli plików powyżej oraz tagów `<script>` w `index.html`.
 
 ---
 
