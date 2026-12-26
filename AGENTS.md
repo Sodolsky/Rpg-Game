@@ -2,7 +2,9 @@
 
 Ten plik jest **nadrzędnym kontraktem** dla wszystkich agentów AI pracujących nad projektem `Rpg-Game` (**Horda Podziemi — 2.5D WASD Action-Autobattler w duchu Path of Exile**).
 
-Przed rozpoczęciem JAKICHKOLWIEK zmian przeczytaj w całości **`AGENTS.md`** oraz **`ROADMAP.md`**.
+Przed rozpoczęciem JAKICHKOLWIEK zmian przeczytaj w całości **`AGENTS.md`**, **`ROADMAP.md`** oraz aktualne **Źródła Prawdy** w folderze `docs/`:
+- **`docs/PLAN_V0_9_5.md`** — pełny, 7-partii Master Plan patcha `v0.9.5` („Path of Horda”), aktualny pasek postępu (co jest DONE, a co jest bieżącą Partią do wdrożenia) oraz dokładne wzory i zalecane nowe moduły `scripts/modules/`.
+- **`docs/MECHANICS_AUDIT_V0_9_5.md`** — pełny rejestr mechanik, audyt bugów i 10 rozjazdów stałych między walką, kalkulatorem DPS i dymkami, macierz cross-interakcji oraz 4-stopniowy Złoty Kontrakt Spójności.
 
 ---
 
@@ -106,6 +108,8 @@ Każdy agent ma jasno wydzielone pliki i domenę, dzięki czemu wiele czatów mo
 | `scripts/modules/horde_app.js` | Kontroler UI, HUD, klawiatury/myszy, dymków PoE i wszystkich modali DOM (`HordeApp`, `window.Game.App`) | Rola B (UX / Wizualia) |
 | `scripts/horde_game.js` | Czysty rdzeń silnika: `HordeEngine` (pętla gry, stan, walka, zapis, boot `HordeApp`) (`window.HordeGame`) | Rola A (Architekt) |
 | `tests/*.test.cjs` | Testy jednostkowe silnika, treści, audio, balansu (`tests/balance_sim.cjs`) i archiwum | Odpowiednie Role |
+| `docs/PLAN_V0_9_5.md` | **Źródło prawdy `v0.9.5`:** Master Plan Partii 1–7, bieżący status i specyfikacja nowych modułów | Wspólny (Architekt: Rola A) |
+| `docs/MECHANICS_AUDIT_V0_9_5.md` | **Źródło prawdy `v0.9.5`:** Rejestr mechanik, audyt bugów/rozjazdów stałych i macierz skalowania | Wspólny (Architekt: Rola A) |
 | `AGENTS.md`, `ROADMAP.md` | Kontrakt ról, architektura modułów, roadmapa i Handoff Log | Wspólny (Architekt: Rola A) |
 | `classic.html`, `scripts/app.js`, `style.css` | Archiwum klasycznej gry turowej (zamrożone — nie psuć!) | Zamrożone |
 

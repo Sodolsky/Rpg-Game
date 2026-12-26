@@ -1,9 +1,15 @@
 # ROADMAP.md — Plan Wersji, Lista Poprawek i Podział Zadań
 
 **Projekt:** Horda Podziemi — Pełnoekranowy 2.5D WASD Action-Autobattler w duchu Path of Exile  
-**Aktualna wersja w repo:** `v0.9.0` *(„Showcase Edition” — **DONE ✅**)*  
-**Następna wersja do wdrożenia:** `v0.10.0` *(Drzewko Talentów PoE pod zachowane Punkty Umiejętności + Boss Rush / Endgame Atlasu)*  
+**Aktualna wersja w repo:** `v0.9.5` *(„Path of Horda” — **W TRAKCIE**: Partia 1 ✅ + Refaktoryzacja Modułowa Paczki 1–3 ✅)*  
+**Aktualny krok do wdrożenia:** **`v0.9.5` — Partia 2** *(Celowanie Kursorem `[C]`, Ekonomia Many + Mikstura Many `[R]`, Single Source of Truth `resolveSpellChainStats()`, naprawa `heal` i Dynamiczne Dymki Live)*  
 **Archiwum poprzedniej wersji:** `classic.html` (stary RPG turowy) oraz branch `backup-prototype-ui-wip`.
+
+> [!IMPORTANT]
+> **Źródła Prawdy w Repo dla `v0.9.5` (Dla Każdego Nowego Okna Czatu):**
+> - **[`docs/PLAN_V0_9_5.md`](docs/PLAN_V0_9_5.md)** — pełny Master Plan wszystkich 7 Partii `v0.9.5` (Partia 1 DONE, dokładna specyfikacja i wzory Partii 2–7 oraz lista zalecanych nowych modułów `scripts/modules/`).
+> - **[`docs/MECHANICS_AUDIT_V0_9_5.md`](docs/MECHANICS_AUDIT_V0_9_5.md)** — pełny Rejestr Mechanik, audyt bugów i 10 rozjazdów stałych (walka vs DPS vs dymki) oraz Złoty Kontrakt Spójności.
+> - **[`AGENTS.md`](AGENTS.md)** — mapa zmodularyzowanych plików `scripts/modules/` i twarde zasady dalszej pracy (czysty Vanilla JS, `window.Game`, `file://`, nowe mechaniki w osobnych modułach `< ~500` linii).
 
 ---
 
@@ -451,12 +457,27 @@
   - Dodano `hero.spellEnchant` (`1.85s` po rzuceniu aktywnego zaklęcia: ogień, błyskawice, mróz, krew, tajemna moc, trucizna, światło) dynamicznie barwiący aurę broni, smugę cięcia/uderzenia broni białej oraz lekkie iskry `weapon_enchant_spark` (60 FPS, ZERO `ctx.shadowBlur` / `ctx.filter`).
   - Zaktualizowano `GAME_VERSION` (`scripts/horde_game.js`), `#hud-version` (`index.html`) oraz testy jednostkowe (`tests/horde_game.test.cjs`).
 
+### 2026-12-25 — `v0.9.1` („Rebalans Unikatów PoE, 6 Unikatów Światowych & 10 Arkuszy NB3”) — ROLA A + C + Sprite Artists (`commit 61f1932`)
+- **Rebalans Unikatów w stylu Path of Exile:** Unikaty mają teraz bazowo `~92%` surowych statystyk Legendarki, `upgrade: 0` i `power: null` (ich wartością jest build-defining **Moc Unikatu**!), z bezpieczną migracją zapisów w `load()`.
+- **6 Nowych Unikatów Światowych (`WORLD_UNIQUES`):** `kastety_thc` (Sztylety: co 5s 1s mocarza `+100% AS / +100% Kryt`), `miecz_tadka_z_firmy`, `helm_korony_obszczymura`, `zbroja_twojego_taty_prime`, `buty_miska_z_nadarzyna`, `pierscien_wiecznego_korisa` + pełny audyt kombosów gemów (`light_beam + del_fork` ±90° promienie + eksplozja pryzmatyczna, 2×/3× Multi-Delivery).
+- **Assety Nano Banana 3 (`35/47` V070 NB3 DONE):** wygenerowano i podpięto 10 brakujących arkuszy (5/5 Dowódców, 14/14 Herbów Modów Map, 4/4 Turlaczy, 4/5 Architektów Klatki; zostało 12 pozycji na Partię 7).
+
+### 2026-12-26 — `v0.9.5` Partia 1 („Endgame `mLvl 1–150+`, Koniec One-Shotów, Ekonomia Walut & Anty-Cheese Parady”) — ROLA A + B (`commit 9f825ea`)
+- **Koniec One-Shotów:** dwufazowa krzywa `scaleEnemy` (`1.0082^d` po `mLvl 50`), `Armor Rating` skalowany z `iLvl` + premia Witalności na `iLvl > 50` oraz zbalansowane `DIFFICULTIES.dmgMul`.
+- **Pełne Skalowanie Ekonomii:** `getCurrencyMLvlScale(mLvl)` bez capa `T16`, `rollStochasticInt`, przetop skalowany z `iLvl`, od `mLvl >= 60` wyłącznie klejnoty `≥ [T2]` (od `mLvl >= 100` rosnąca szansa na `[T3]`), uncap Kupca/Hazardu/Zleceń do `highestClearedMLvl` ze stepperem `iLvl` oraz blokada nabijania Zleceń na Manekinie (`isDummy` / `hideout`).
+- **UX i Walka:** 2-komorowe ładowanie Mikstur (`Ładunki: 1/2 | 2/2`), ikony statusów nad głową bohatera, Anty-Cheese Parady (`0.26s` okno, `0` bariery na pudle, Guard Break `55→40→25%`, DoT przebija tarczę, presja otoczenia). Weryfikacja: `npm test` **10/10 PASS**.
+
+### 2026-12-27 — Refaktoryzacja Modułowa Vanilla JS (Paczki 1–3) + Źródła Prawdy `docs/` — ROLA A (`commits 4f916d0`, `bafa883`, `1db0f8b`)
+- **Rozbicie 1:1 bez bundlerów (`window.Game`, pełne `file://` + CommonJS):** wydzielono z `scripts/horde_game.js` (`25 990 → 14 283` linii, `-11 707` linii!) 6 modułów w `scripts/modules/`: `horde_config.js`, `horde_data.js`, `horde_math.js`, `horde_items.js`, `horde_renderer.js` (`5 398` linii) oraz `horde_app.js` (`5 084` linii). Przetestowane w przeglądarce przez użytkownika (1:1) oraz `npm test` (**10/10 PASS**, `76/76` w `tests/horde_game.test.cjs`).
+- **Źródła Prawdy dla nowych okien czatu:** dodano do repo `docs/PLAN_V0_9_5.md` oraz `docs/MECHANICS_AUDIT_V0_9_5.md` i zaktualizowano wskaźniki w `AGENTS.md` i `ROADMAP.md`.
+- **👉 Następny krok:** `v0.9.5` **Partia 2** wg `docs/PLAN_V0_9_5.md` (tworząc nowe mechaniki jako osobne moduły w `scripts/modules/`, np. `horde_aim.js`, `horde_mana.js`, `horde_spell_math.js`).
+
 ---
 
 ## 4. TODO(NANO_BANANA_SWAP) — Lista Assetów do Podmiany po Resecie Quoty
 
 > [!NOTE]
-> **Status (2026-12-24, Runda 2):** Wygenerowano i wpięto na żywo łącznie **25 / 47 pozycji z `V070_ASSETS` (+ 5 bonusowych wariantów przeszkód i 7 ikon slotów Hazardu)**! Ukończono w 100%: **obie waluty Kuźni (`2/2`), wszystkie 5 kafelków podłogi (`5/5`), wszystkie 5 zestawów przeszkód (`5/5`), wszystkie 5 Klatek Jarvana (`5/5`), `4/5` UI (zostały tylko herby Astrolabium) oraz `4/5` Dowódców biomów**. Do wygenerowania w kolejnych oknach quoty pozostały **22 pozycje** (+ 1 opcjonalny upgrade `hero_run_6f`), wszystkie z bezpiecznymi fallbackami PNG (`0` błędów 404).
+> **Status (2026-12-25, Runda 3 — `commit 61f1932`):** Wygenerowano i wpięto na żywo łącznie **35 / 47 pozycji z `V070_ASSETS` (+ 5 bonusowych wariantów przeszkód i 7 ikon slotów Hazardu)**! Ukończono w 100%: **obie waluty Kuźni (`2/2`), wszystkie 5 UI (`5/5`, w tym 14 Herbów Modów Map), wszystkie 5 kafelków podłogi (`5/5`), wszystkie 5 zestawów przeszkód (`5/5`), wszystkie 5 Klatek Jarvana (`5/5`), wszystkich 5 Dowódców (`5/5`), wszystkich 4 Turlaczy (`4/4`) oraz `4/5` Architektów Klatki**. Do wygenerowania w **Partii 7 (`v0.9.5`)** pozostało **12 pozycji** (`11` VFX + `1` `forge_cagesmith`), wszystkie z bezpiecznymi fallbackami PNG (`0` błędów 404).
 
 ### Pozostały wpis z `ContentCatalog.NANO_BANANA_SWAP_LIST` (`V055_ASSETS` — 1 pozycja opcjonalna)
 | Grupa | Klucz | Plik na dysku (`src`) | Siatka / Uwaga |
@@ -470,7 +491,7 @@
 | **E** | `ui` | `rune_essence` | `img/ui/v3/rune_essence.png` | **✅ DONE (NB3)** | Ikona waluty Kuźni Ignisa — Esencja Runiczna (`128×128`) |
 | **A** | `ui` | `gamble_plaque_frame` | `img/ui/v3/gamble_plaque_frame.png` | **✅ DONE (NB3)** | Kuta gotycka tabliczka przycisku Hazardu (`384×128`) |
 | **A** | `ui` | `gamble_slots_sheet` | `img/ui/v3/gamble_slots_sheet.png` | **✅ DONE (NB3)** *(+ 7× `gamble_slot_*.png`)* | Arkusz 7 tajemniczych ikon slotów Hazardu (`7×1`, `128×128`) |
-| **A** | `ui` | `map_mods_emblems_sheet` | `img/ui/v3/map_mods_emblems_sheet.png` | `TODO` (`hud_hex_socket.png`) | Arkusz 14 herbów afiksów mapy w Astrolabium (`7×2`, `128×128`) |
+| **A** | `ui` | `map_mods_emblems_sheet` | `img/ui/v3/map_mods_emblems_sheet.png` | **✅ DONE (NB3)** | Arkusz 14 herbów afiksów mapy w Astrolabium (`7×2`, `128×128`) |
 | **A** | `ui` | `mod_bg_treasure` | `img/ui/v3/mod_bg_treasure.png` | **✅ DONE (NB3)** | Malowane tło kart Prawa Skarbów (`512×256`) |
 | **A** | `ui` | `minimap_frame` | `img/ui/v3/minimap_frame.png` | **✅ DONE (NB3)** | Kuta gotycka ramka Minimapy / Radaru (`392×224`) |
 | **B** | `tiles` | `throne_of_bones` | `img/backgrounds/v2/tile_1_throne.png` | **✅ DONE (NB3)** | Bezszwowy kafelek podłogi `512×512` — Tron Kości |
