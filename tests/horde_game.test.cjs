@@ -2183,7 +2183,8 @@ test("v0.7.0 UI Contracts: #hud-active-affixes, .mkw-* keywords, #hideout-dock c
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(root, "horde.css"), "utf8");
   const js = fs.readFileSync(path.join(root, "scripts", "horde_game.js"), "utf8")
-    + "\n" + fs.readFileSync(path.join(root, "scripts", "modules", "horde_renderer.js"), "utf8");
+    + "\n" + fs.readFileSync(path.join(root, "scripts", "modules", "horde_renderer.js"), "utf8")
+    + "\n" + fs.readFileSync(path.join(root, "scripts", "modules", "horde_app.js"), "utf8");
 
   assert.ok(html.includes('id="hud-active-affixes"'), "index.html must include #hud-active-affixes shield container");
   assert.ok(!/ctx\.(shadowBlur|filter)\s*=/.test(js), "scripts/horde_game.js must stay 100% free of ctx.shadowBlur / ctx.filter");
@@ -2348,7 +2349,8 @@ test("v0.8.0 M2 Configurable tactical aliveCap (20 + up to 4 bonus) and 85% obst
 test("v0.7.0 M2 Forged Minimap [TAB] toggle, 360-degree Edge Indicators (incl. valuable loot & y>=184), and zero geometry/shadowBlur", () => {
   const root = path.resolve(__dirname, "..");
   const js = fs.readFileSync(path.join(root, "scripts", "horde_game.js"), "utf8")
-    + "\n" + fs.readFileSync(path.join(root, "scripts", "modules", "horde_renderer.js"), "utf8");
+    + "\n" + fs.readFileSync(path.join(root, "scripts", "modules", "horde_renderer.js"), "utf8")
+    + "\n" + fs.readFileSync(path.join(root, "scripts", "modules", "horde_app.js"), "utf8");
 
   // 1. [TAB] tactical map toggle state rules
   const eng = new H.HordeEngine({ rng: makeRng(7240), startInHideout: true });
@@ -3201,7 +3203,8 @@ test("v0.8.0 Kuźnia Ignisa: Progressive Map Unlocks (1..14), All 12 Equipment/G
 test("v0.9.0 Partia 1 Boss Overhaul: clean boss archetype (no suicide/backward kite), unpacked multi-frame sheets, animLockTimer, and 5 bosses x 3 attacks + Phase 2", () => {
   const root = path.resolve(__dirname, "..");
   const js = fs.readFileSync(path.join(root, "scripts", "horde_game.js"), "utf8")
-    + "\n" + fs.readFileSync(path.join(root, "scripts", "modules", "horde_renderer.js"), "utf8");
+    + "\n" + fs.readFileSync(path.join(root, "scripts", "modules", "horde_renderer.js"), "utf8")
+    + "\n" + fs.readFileSync(path.join(root, "scripts", "modules", "horde_app.js"), "utf8");
   assert.ok(!/ctx\.(shadowBlur|filter)\s*=/.test(js), "scripts/horde_game.js must stay 100% free of ctx.shadowBlur / ctx.filter");
 
   // 1. Metadata & 9 unpacked multi-frame boss sheets on disk + preloaded
