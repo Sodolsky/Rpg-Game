@@ -257,8 +257,8 @@
         frameW: 256,
         frameH: 256,
         fps: 8,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Tlący krater lawowy po uderzeniu meteoru (6x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Tlący krater lawowy po uderzeniu meteoru 1536x256, 6x1)"
       },
       acid_geyser_sheet: {
         batch: "B",
@@ -271,8 +271,8 @@
         frameW: 256,
         frameH: 256,
         fps: 12,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Pionowy gejzer kwasu ze szczeliny (6x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Pionowy gejzer kwasu ze szczeliny 1536x256, 6x1)"
       },
       solar_pylon_sheet: {
         batch: "B",
@@ -285,8 +285,8 @@
         frameW: 192,
         frameH: 256,
         fps: 10,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Centralny Pylon Słoneczny 2.1x (6x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Centralny Pylon Słoneczny 2.1x 1152x256, 6x1)"
       },
       solar_beam_sheet: {
         batch: "B",
@@ -299,8 +299,8 @@
         frameW: 256,
         frameH: 128,
         fps: 14,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Animowana ognista wiązka Pylonu Słonecznego (6x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Animowana ognista wiązka Pylonu Słonecznego 1536x128, 6x1)"
       },
       frost_gale_sheet: {
         batch: "B",
@@ -313,8 +313,8 @@
         frameW: 256,
         frameH: 160,
         fps: 12,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Szerokie pędzące wstęgi Lodowej Wichury (6x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Szerokie pędzące wstęgi Lodowej Wichury 1536x160, 6x1)"
       },
       volatile_blood_orb_sheet: {
         batch: "B",
@@ -327,8 +327,8 @@
         frameW: 256,
         frameH: 256,
         fps: 12,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Pęczniejąca kula Wybuchowej Krwi (6x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Pęczniejąca kula Wybuchowej Krwi 1536x256, 6x1)"
       },
       eclipse_brazier_sheet: {
         batch: "B",
@@ -341,8 +341,8 @@
         frameW: 192,
         frameH: 224,
         fps: 11,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Płonący kandelabr Krwawego Zaćmienia (6x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Płonący kandelabr Krwawego Zaćmienia 1152x224, 6x1)"
       },
       enemy_totem_sheet: {
         batch: "B",
@@ -617,8 +617,8 @@
         targetSrc: "img/enemies/v2/forge_cagesmith_sheet.png",
         fallbackSrc: "img/enemies/v2/hellforge_smith_sheet.png",
         cols: 3, rows: 1, frameW: 256, frameH: 256,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Architekt Klatki Biom 4 — Kowal Zapór (768x256, 3x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Architekt Klatki Biom 4 — Kowal Zapór 768x256, 3x1)"
       },
       field_custodian: {
         batch: "D",
@@ -627,6 +627,22 @@
         cols: 3, rows: 1, frameW: 256, frameH: 256,
         needsNanoBanana: false,
         note: "Wygenerowane z Nano Banana 3 ✅ (Architekt Klatki Biom 5 — Kustosz Polowy 768x256, 3x1)"
+      },
+      apex_bloodhound: {
+        batch: "P4",
+        targetSrc: "img/enemies/v2/apex_bloodhound_sheet.png",
+        fallbackSrc: "img/enemies/v2/ripper_ghoul_sheet.png",
+        cols: 3, rows: 1, frameW: 256, frameH: 256,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Drapieżca Apex — Krwawy Ogar Pościgowy 768x256, 3x1)"
+      },
+      phantom_interceptor: {
+        batch: "P4",
+        targetSrc: "img/enemies/v2/phantom_interceptor_sheet.png",
+        fallbackSrc: "img/enemies/v2/tomb_wraith_sheet.png",
+        cols: 3, rows: 1, frameW: 256, frameH: 256,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Drapieżca Apex — Widmowy Przechwytywacz 768x256, 3x1)"
       }
     }
   };
@@ -2242,6 +2258,13 @@
       desc: "Bardzo szybki, agresywny przeciwnik próbujący otoczyć bohatera. Zatrzymuj go kontrolą tłumu lub szerokim cięciem.",
       svgIcon: "skull",
       color: "#4ade80"
+    },
+    apex_predator: {
+      id: "apex_predator",
+      name: "Drapieżca Apex",
+      desc: "Elitarny łowca szybszy od bohatera, ścinający zakręty i wymuszający taktykę. Idealna Parada [SPACJA], filar lub kontrola tłumu przełamuje jego pęd i nakłada status Odsłonięty (+50% obrażeń)!",
+      svgIcon: "speed",
+      color: "#f43f5e"
     }
   };
 
@@ -3445,8 +3468,96 @@
         telegraphColor: "#22d3ee"
       },
       sprites: makeV2Sprites("plasma_tick")
+    },
+
+    // =========================================================================
+    // PARTIA 4 (v0.9.5): 2 DRAPIEŻCY APEX SZYBSI OD GRACZA (405-540 px/s)
+    // =========================================================================
+    apex_bloodhound: {
+      id: "apex_bloodhound",
+      key: "apex_bloodhound",
+      name: "Krwawy Ogar Pościgowy",
+      role: "apex_predator",
+      tacticalRole: "apex_predator",
+      roleLabel: "Drapieżca Apex",
+      isEliteVariant: true,
+      isApexPredator: true,
+      inTacticalRoster: false,
+      biomes: ["throne_of_bones", "burning_abyss", "shadow_cathedral", "forge_of_souls", "ufo_orbit"],
+      desc: "Błyskawiczny łowca szybszy od bohatera. Zyskuje +18% szybkości w pościgu za uciekającym celem i wykonuje sygnalizowany Krwawy Skok — sparuj go [SPACJĄ] lub wpuść w filar, by go ogłuszyć i odsłonić (+50% obrażeń)!",
+      hpMul: 1.48,
+      dmgMul: 1.12,
+      speed: 312,
+      range: 92,
+      atkCd: 1.32,
+      armor: 0.12,
+      size: 124,
+      xp: 32,
+      hasTelegraph: false,
+      statusOnHit: "bleed",
+      svgIcon: "bleed",
+      behavior: {
+        isApexPredator: true,
+        predatorKind: "bloodhound",
+        minSpeed: 405,
+        maxSpeed: 540,
+        fleeHasteMul: 1.18,
+        leapTelegraphSec: 0.58,
+        leapLockBeforeSec: 0.22,
+        leapDurationSec: 0.38,
+        leapSpeed: 740,
+        leapCooldownSec: 4.2,
+        pillarStunSec: 1.4,
+        pillarExposedSec: 3.5,
+        telegraphColor: "#f43f5e"
+      },
+      // TODO(NANO_BANANA_SWAP): tymczasowo ripper_ghoul_sheet.png -> docelowo apex_bloodhound_sheet.png w Partii 7
+      sprites: makeV070EnemySprites("apex_bloodhound", "#e11d48")
+    },
+
+    phantom_interceptor: {
+      id: "phantom_interceptor",
+      key: "phantom_interceptor",
+      name: "Widmowy Przechwytywacz",
+      role: "apex_predator",
+      tacticalRole: "apex_predator",
+      roleLabel: "Drapieżca Apex",
+      isEliteVariant: true,
+      isApexPredator: true,
+      inTacticalRoster: false,
+      biomes: ["throne_of_bones", "burning_abyss", "shadow_cathedral", "forge_of_souls", "ufo_orbit"],
+      desc: "Widmowy myśliwy z powidokami, który ścina zakręty przewidując tor ruchu gracza i przecina drogę ucieczki poprzecznym Cięciem Odcinającym. Zmyłka kierunkowa, Idealna Parada [SPACJA] lub Mróz przełamują jego pęd!",
+      hpMul: 1.36,
+      dmgMul: 1.10,
+      speed: 332,
+      range: 94,
+      atkCd: 1.36,
+      armor: 0.10,
+      size: 120,
+      xp: 32,
+      hasTelegraph: false,
+      statusOnHit: "chill",
+      svgIcon: "speed",
+      behavior: {
+        isApexPredator: true,
+        predatorKind: "interceptor",
+        minSpeed: 420,
+        maxSpeed: 540,
+        interceptLeadSec: 0.68,
+        slashTelegraphSec: 0.55,
+        slashLockBeforeSec: 0.35,
+        slashLength: 230,
+        slashHalfWidth: 34,
+        slashCooldownSec: 4.0,
+        afterimageInterval: 0.055,
+        telegraphColor: "#a855f7"
+      },
+      // TODO(NANO_BANANA_SWAP): tymczasowo tomb_wraith_sheet.png -> docelowo phantom_interceptor_sheet.png w Partii 7
+      sprites: makeV070EnemySprites("phantom_interceptor", "#a855f7")
     }
   };
+
+  const APEX_PREDATOR_KEYS = Object.freeze(["apex_bloodhound", "phantom_interceptor"]);
 
   const TACTICAL_ROSTER_BY_BIOME = Object.freeze({
     throne_of_bones: Object.freeze(["bone_wheeler", "bone_gravedigger", "catacomb_marshal", "crypt_necromancer", "tomb_wraith"]),
@@ -5996,6 +6107,7 @@
     TACTICAL_ROLE_KEYS,
     TACTICAL_ROSTER_BY_BIOME,
     EXPANSION_ENEMIES,
+    APEX_PREDATOR_KEYS,
     BOSS_UNIQUES,
     WORLD_UNIQUES,
     MAP_MODS_V2,

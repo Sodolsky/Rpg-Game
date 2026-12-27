@@ -31,8 +31,7 @@
 7. ✅ **DONE (Partia 2):** `applyTriggerEvent`, `step()` i `RUNES.*.desc(t, qMul)` uwzględniają jakość klejnotu `qMul`.
 8. ✅ **DONE (Partia 2):** `computeBuildDpsReport` liczy realne mechaniki wszystkich 5 `BOSS_UNIQUES` + synergie Arcymaga i Katalizatora (Partia 3).
 9. ✅ **DONE (Partia 2):** Krytyki zaklęć odpalają `trig_crit_reset` (throttle `0.25s`).
-10. ⏳ **DO ZROBIENIA W PARTII 5 (Drzewko ~150 węzłów):**
-    - `orbitals` cap (`12` → `20` z węzłami Drzewka), `projectiles` cap (`180` → `240` z priorytetem głównych strzałów nad odłamkami), `barrierCap` (ujednolicić z modyfikatorem z Drzewka i `eff_shield`), `getHeroStats()` rozszerzyć o wszystkie modyfikatory Drzewka (`+projectiles`, `+chains`, `+pierce`, `elemDmgPct`, `dotDmgPct`, `reactionDmgPct`, `manaFlat/Pct/Regen/Leech/CostRed`, `maxBarrierPct`, `flaskChargeGain`, `guardCdMul`).
+10. ✅ **DONE (Partia 5):** `orbitals` cap podniesiony `12 → 20` (z węzłem `el_not_orbit`), `projectiles` cap podniesiony `180 → 240`, ujednolicony limit Bariery `getHeroBarrierCap(st, extraPct)` (spójny między walką, `eff_shield` i `horde_spell_math.js`), a `getHeroStats()` rozszerzone o wszystkie 37 modyfikatorów Drzewka (`+projectiles`, `+chains`, `+pierce`, `elemDmgPct`, `dotDmgPct`, `reactionDmgMul`, `reactionIcdMul`, `manaFlat/Pct/Regen/Leech/CostRed`, `maxBarrierPct`, `flaskChargeGainPct`, `flaskEffectPct`, `guardCdMul`, `parryWindowAdd`, `armorPenPct`, `bossDmgPct`, `cullPct`, `dmgTakenMul` oraz 27 flag `keystones`).
 
 ---
 

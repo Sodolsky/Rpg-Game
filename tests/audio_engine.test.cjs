@@ -944,3 +944,29 @@ test("v0.8.0 bespoke Kuźnia Ignisa Web Audio profiles exist and trigger cleanly
     assert.doesNotThrow(() => AudioEngine.play(ev, { force: true }));
   }
 });
+
+test("v0.9.5 Partia 6 bespoke Skill Tree Web Audio profiles (skill_allocate, keystone_unlock, skill_respec)", () => {
+  const rootDir = path.join(__dirname, "..");
+  const clock = makeFakeClock();
+  const { MockAudioContext } = makeMockAudioContext();
+  const eng = AudioEngine.createAudioEngine({
+    now: clock.now,
+    rng: () => 0.5,
+    AudioContext: MockAudioContext,
+    persist: false
+  });
+  const treeEvents = ["skill_allocate", "keystone_unlock", "skill_respec"];
+  for (const ev of treeEvents) {
+    const prof = AudioEngine.EVENT_PROFILES && AudioEngine.EVENT_PROFILES[ev];
+    assert.ok(prof, `Missing v0.9.5 skill tree audio profile: ${ev}`);
+    assert.ok(Array.isArray(prof.samples) && prof.samples.length >= 1, `${ev} must reference bespoke custom .wav sample`);
+    for (const s of prof.samples) {
+      assert.ok(s.startsWith("img/audio/custom/"), `${ev} sample must be in img/audio/custom/, got ${s}`);
+      assert.ok(fs.existsSync(path.join(rootDir, s)), `${ev} sample must exist on disk: ${s}`);
+    }
+    clock.advance(500);
+    assert.equal(eng.play(ev, { force: true }), true, `${ev} must play cleanly`);
+    assert.equal(eng.getLastPlayback().event, ev);
+  }
+  assert.ok(AudioEngine.EVENT_PROFILES.keystone_unlock.priority >= 9, "keystone_unlock must have high priority");
+});

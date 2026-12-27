@@ -588,7 +588,7 @@ test("WEAPON_TRAITS defines 12 unique traits with concrete numeric descriptions,
   assert.ok(epicBootsTraits.some((t) => t.id === "shadow_step"));
 });
 
-test("EXPANSION_ENEMIES defines 25 tactical roster units (5 roles x 5 biomes) + 9 legacy v2 mobs (34 total), ZERO Tiny RPG paths", () => {
+test("EXPANSION_ENEMIES defines 25 tactical roster units (5 roles x 5 biomes) + 9 legacy v2 mobs + 2 Apex Predators (36 total), ZERO Tiny RPG paths", () => {
   const expectedTacticalByBiome = {
     throne_of_bones: ["bone_wheeler", "bone_gravedigger", "catacomb_marshal", "crypt_necromancer", "tomb_wraith"],
     burning_abyss: ["magma_roller", "lava_geomancer", "abyss_warchief", "magma_salamander", "ember_sapper"],
@@ -600,10 +600,11 @@ test("EXPANSION_ENEMIES defines 25 tactical roster units (5 roles x 5 biomes) + 
     "bone_shieldbearer", "ripper_ghoul", "infernal_charger", "obsidian_mauler",
     "abyssal_spider", "cathedral_gargoyle", "hellforge_smith", "cosmic_knight", "void_acolyte"
   ];
-  const allExpectedKeys = [...Object.values(expectedTacticalByBiome).flat(), ...legacyCompatKeys];
+  const apexPredatorKeys = ["apex_bloodhound", "phantom_interceptor"];
+  const allExpectedKeys = [...Object.values(expectedTacticalByBiome).flat(), ...legacyCompatKeys, ...apexPredatorKeys];
 
   const keys = Object.keys(Catalog.EXPANSION_ENEMIES);
-  assert.equal(keys.length, 34, `Expected 34 EXPANSION_ENEMIES (25 tactical + 9 legacy v2), got ${keys.length}`);
+  assert.equal(keys.length, 36, `Expected 36 EXPANSION_ENEMIES (25 tactical + 9 legacy v2 + 2 Apex Predators), got ${keys.length}`);
   assert.deepEqual(keys.slice().sort(), allExpectedKeys.slice().sort());
 
   const validBiomes = new Set(HordeGame.BIOMES.map((b) => b.id));

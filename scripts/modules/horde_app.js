@@ -29,6 +29,8 @@
     || (typeof require === "function" ? require("./horde_mana.js") : null);
   const HordeSpellMath = (root && root.Game && root.Game.SpellMath)
     || (typeof require === "function" ? require("./horde_spell_math.js") : null);
+  const HordeSkillTreeUI = (root && root.Game && root.Game.SkillTreeUI)
+    || (typeof require === "function" ? require("./horde_skill_tree_ui.js") : null);
   const RendererMod = (root && root.Game && root.Game.Renderer)
     || (typeof require === "function" ? require("./horde_renderer.js") : null);
 
@@ -988,6 +990,8 @@
           }
         } else if (e.code === "KeyL") {
           this.toggleModal("spells");
+        } else if (e.code === "KeyT") {
+          this.toggleModal("talents");
         } else if (e.code === "KeyM") {
           this.toggleModal("maps");
         } else if (e.code === "KeyP") {
@@ -1139,6 +1143,11 @@
       });
       document.querySelector("#btn-gear")?.addEventListener("click", () => this.toggleModal("gear"));
       document.querySelector("#btn-spells")?.addEventListener("click", () => this.toggleModal("spells"));
+      document.querySelector("#btn-talents")?.addEventListener("click", () => this.toggleModal("talents"));
+      document.querySelector("#hud-level")?.addEventListener("click", () => this.toggleModal("talents"));
+      document.querySelector("#hud-level")?.addEventListener("keydown", (e) => {
+        if (e.code === "Enter" || e.code === "Space") { e.preventDefault(); this.toggleModal("talents"); }
+      });
       document.querySelector("#btn-maps")?.addEventListener("click", () => this.toggleModal("maps"));
       document.querySelector("#btn-pause")?.addEventListener("click", () => this.togglePause());
       document.querySelector("#btn-gamespeed")?.addEventListener("click", () => {
@@ -1344,6 +1353,7 @@
     toggleModal(name) {
       if (!this.engine.hasChosenStarter) return;
       if (this.openModal === name) { this.closeModals(); return; }
+      if (this.openModal === "talents" && HordeSkillTreeUI) HordeSkillTreeUI.unmount();
       this.hideTooltip();
       if (this._manualPause) {
         this._manualPause = false;
@@ -1362,12 +1372,14 @@
       this._draggingGem = null;
       this._draggingItem = null;
       this._syncNotifications();
+      document.querySelector("#modal-content")?.classList.toggle("is-skill-tree", name === "talents");
       this.renderActiveModal();
       document.querySelector("#modal-backdrop")?.classList.remove("hidden");
       this.updateHud();
     }
 
     closeModals() {
+      if (HordeSkillTreeUI) HordeSkillTreeUI.unmount();
       this.hideTooltip();
       this.openModal = null;
       this._openPickerKey = null;
@@ -1379,6 +1391,7 @@
       this._draggingItem = null;
       this._justSocketed = null;
       this._justEquippedSlot = null;
+      document.querySelector("#modal-content")?.classList.remove("is-skill-tree");
       document.querySelector("#modal-backdrop")?.classList.add("hidden");
       if (this._resumeAfterModal && this.engine.state === "paused") {
         this.engine.state = "running";
@@ -1796,6 +1809,7 @@
       else if (this.openModal === "contracts") this.renderContractsModal(box);
       else if (this.openModal === "weapons" || this.openModal === "weapon_rack") this.renderWeaponRackModal(box);
       else if (this.openModal === "dps_report") this.renderDpsReportModal(box);
+      else if (this.openModal === "talents" && HordeSkillTreeUI) HordeSkillTreeUI.mount(box, this);
     }
 
     renderDpsReportModal(box) {
@@ -5007,8 +5021,10 @@
       setHtml("#hud-portals", portalsHtml);
 
       setHtml("#hud-timer", `${this.ico("clock", { size: 14, color: "#cbd5e1" })}<span>${formatTime(eng.mapTime)}</span>`);
-      const spSuffix = (eng.skillPoints || 0) > 0 ? ` <small class="hud-sp-tag">+${eng.skillPoints}🌳</small>` : "";
+      const spCount = eng.skillPoints || 0;
+      const spSuffix = spCount > 0 ? ` <small class="hud-sp-tag">+${spCount}🌳</small>` : "";
       setHtml("#hud-level", `${this.ico("xp", { size: 14, color: "#e879f9" })}<span>Poz. ${eng.level}/${MAX_PLAYER_LEVEL}</span>${spSuffix}`);
+      document.querySelector("#hud-level")?.classList.toggle("has-sp", spCount > 0);
       setHtml("#hud-gold", `${this.ico("gold", { size: 14, color: "#facc15" })}<span>${eng.gold}</span>`);
       setHtml("#hud-embers", `${this.ico("fire", { size: 14, color: "#fb923c" })}<span>${eng.ignisEmbers || 0}</span>`);
       setHtml("#hud-essence", `${this.ico("rune", { size: 14, color: "#38bdf8" })}<span>${eng.runeEssence || 0}</span>`);
@@ -5042,8 +5058,8 @@
         const pCfg = eng.activeMapConfig;
         const pBiome = BIOMES[(pCfg.tier - 1) % BIOMES.length];
         setTxt("#hud-wave-label", pCfg.portalOpen
-          ? `Portal Aktywny: P${pCfg.tier} ${pBiome.name} — wejdź w środek!`
-          : `Kryjówka • Podejdź do stanowiska lub otwórz Portal [M]`);
+          ? `Portal P${pCfg.tier}: ${pBiome.name} — wejdź!`
+          : `Kryjówka • Portal [M]`);
       } else if (eng.arenaClearPhase === "cleanup") {
         const rem = (eng.enemies || []).filter((e) => e && e.hp > 0).length;
         setTxt("#hud-wave-label", `⚔️ Wybij pozostałych wrogów: ${rem}`);
@@ -5101,9 +5117,13 @@
       // Highlight open modal button + badges
       document.querySelector("#btn-gear")?.classList.toggle("is-open", this.openModal === "gear");
       document.querySelector("#btn-spells")?.classList.toggle("is-open", this.openModal === "spells");
+      document.querySelector("#btn-talents")?.classList.toggle("is-open", this.openModal === "talents");
+      document.querySelector("#btn-talents")?.classList.toggle("has-sp", (eng.skillPoints || 0) > 0);
       document.querySelector("#btn-maps")?.classList.toggle("is-open", this.openModal === "maps");
       this._updateNavBadge("#btn-gear", this._newGearCount);
       this._updateNavBadge("#btn-spells", this._newSpellNotif);
+      this._updateNavBadge("#btn-talents", eng.skillPoints || 0);
+      this._updateNavBadge("#hd-btn-talents", eng.skillPoints || 0);
 
       const prog = document.querySelector("#hud-progress-fill");
       if (prog) prog.style.width = `${pct}%`;

@@ -6,7 +6,11 @@
 > - **Refaktoryzacja Modułowa (Paczki 1–3):** ✅ **ZROBIONE** (commity `4f916d0`, `bafa883`, `1db0f8b` — wydzielone `scripts/modules/horde_{config,data,math,items,renderer,app}.js` pod `window.Game`, `scripts/horde_game.js` zredukowany z `25 990` do `14 283` linii!).
 > - **Partia 2 (`v0.9.5`):** ✅ **ZROBIONE** (nowe moduły `horde_aim.js`, `horde_mana.js`, `horde_spell_math.js` — Celowanie Kursorem `[C]` + magnetyzm `48px`, nowa Ekonomia Many + Mikstura Many `[R]` + 27 mnożników PoE `manaMul`, jedno źródło prawdy `resolveSpellChainStats` + pełna naprawa `heal` + synchronizacja 10 rozjazdów stałych + dynamiczne dymki live; `scripts/horde_game.js` dodatkowo odchudzony o `-387` linii!).
 > - **Partia 3 (`v0.9.5`):** ✅ **ZROBIONE** (nowy moduł `scripts/modules/horde_spell_entities.js` + rozszerzenie `horde_data.js`, `horde_mana.js`, `horde_spell_math.js`, `horde_renderer.js`, `horde_app.js`, `content_catalog.js`, `audio_engine.js` — **4 nowe zaklęcia aktywne** `mana_singularity` / `frost_totem` / `blood_lance` / `storm_cyclone` z drabinkami T1→T5 i **12 nowych Klejnotów Wsparcia** = **14 zaklęć × 39 wsparć** i pełna macierz **14×12 = 168** kształtów dostawy, 5 autorskich profili Web Audio, `0 shadowBlur/filter`, `npm test` 10/10 PASS / 78/78 subtestów!).
-> - **👉 AKTUALNY KROK DO WDROŻENIA: `PARTIA 4`** *(Drapieżne AI & 2 Łowców Szybszych od Gracza — Instynkt Drapieżcy — zgodnie z architekturą modułową w `AGENTS.md`!)*.
+> - **Partia 4 (`v0.9.5`):** ✅ **ZROBIONE** (nowy moduł `scripts/modules/horde_predator_ai.js` (`window.Game.PredatorAI`) + integracja w `content_catalog.js`, `horde_data.js`, `horde_game.js`, `horde_renderer.js`, `audio_engine.js`, `index.html` — Predykcja Krzywoliniowa `turnRateEma`, 2 Drapieżcy Apex szybsi od gracza `405–540 px/s` (`apex_bloodhound`, `phantom_interceptor`; limit 1–2 żywych, 0 na Fali 1 Mapy 1 i na Bossie), Szachownica Stref Odcinających + uczciwa blokada `0.35s` snajpera, Koordynacja Paczki: przerywalny *Rozkaz Natarcia*, *Osłona Tylnej Linii*, *Ogień Krzyżowy* `±95°`, kontry Idealnej Parady `⚡ PRZEŁAMANY! (+50% DMG)` i Przełamania Pędu CC, 4 autorskie dźwięki Web Audio, `0 shadowBlur/filter`, `npm test` 10/10 PASS / 79/79 subtestów!).
+> - **Partia 5 (`v0.9.5`):** ✅ **ZROBIONE** (3 nowe moduły `horde_skill_tree_data.js`, `horde_skill_tree.js`, `horde_skill_tree_combat.js` + 3 wygenerowane kute ramki PNG w `img/ui/v3/` (`skill_node_sockets_sheet.png`, `skill_tree_btn_frame.png`, `skill_tree_bar_frame.png`) + integracja w `horde_mana.js`, `horde_spell_math.js`, `horde_game.js`, `index.html` — **150 połączonych węzłów** `1 start + 89 małych + 33 Notable + 27 Keystonów`, **233 symetryczne krawędzie**, `minDist = 75.8px`, 11 sektorów spiętych pierścieniem wewnętrznym i 11 mostami obwodowymi, 5 transformujących Notable broni, wszystkie 15 Keystonów broni + 12 Keystonów uniwersalnych / Arcymaga Many + *Pakt Szklanego Boga* (`100%` Kryt / `5×` otrzymywane DMG), wieloźródłowy BFS `allocateSkillPathTo`, darmowy Respec `≤14` + zawsze darmowy zwrot nieaktywnej broni przy zmianie klasy, zapis `localStorage`, domknięty Audyt #10 (`orbitals` `20`, `projectiles` `240`, ujednolicony `getHeroBarrierCap`), `0` martwych węzłów, `npm test` 10/10 PASS / 80/80 subtestów!).
+> - **Partia 6 (`v0.9.5`):** ✅ **ZROBIONE** (nowy moduł `scripts/modules/horde_skill_tree_ui.js` (`window.Game.SkillTreeUI`) + integracja w `index.html`, `horde.css`, `horde_config.js` (`GAME_VERSION = "v0.9.5"`), `horde_app.js`, `horde_renderer.js`, `audio_engine.js`, `horde_skill_tree.js`, `horde_skill_tree_combat.js` — pełny interaktywny Canvas UI Drzewka `[T]` (Pan/Zoom `0.34×–1.85×`, 60 FPS, kute gniazda PNG `skill_node_sockets_sheet.png` + ramki `bar`/`btn`, skoki do 12 skrzydeł, podgląd ścieżki BFS, **🔍 Wyszukiwarka na żywo** z obsługą bez polskich znaków i szybkimi chipami, Inspektor z bezinwazyjną symulacją delty DPS/HP/Many/Kryta na żywo), przyciski `#btn-talents` / `#hd-btn-talents` / klikalny `#hud-level` z pulsującym licznikiem punktów, 3 autorskie dźwięki Web Audio (`skill_allocate`, `keystone_unlock`, `skill_respec`), widoczne aury VFX Keystonów w `drawHeroKeystoneAuras` (`0 shadowBlur/filter`), końcowy audyt cross-skalowania `5 broni × Keystony × 14 zaklęć × 39 wsparć`, `npm test` 10/10 PASS / 81/81 subtestów!).
+> - **Partia 7 (`v0.9.5` — Runda 1):** ✅ **10/10 NOWYCH ARKUSZY PNG WPIĘTYCH NA ŻYWO** (`100%` wrogów gry: `forge_cagesmith`, `apex_bloodhound`, `phantom_interceptor` + `7/11` ostatnich VFX `V070`: `meteor_crater`, `acid_geyser`, `solar_pylon`, `solar_beam`, `frost_gale`, `volatile_blood_orb`, `eclipse_brazier`).
+> - **👉 POZOSTAŁO DO RUNDY 2 PARTII 7 (po resecie quoty Nano Banana 3 o `22:52 CET`):** 4 ostatnie VFX `V070` (`enemy_totem_sheet`, `cage_exit_chevron_sheet`, `commander_banner_sheet`, `commander_aura_sheet`) + dedykowane VFX/ikony 4 nowych zaklęć i 12 wsparć Partii 3.
 
 > [!IMPORTANT]
 > **Złota Zasada Spójności (obowiązuje w KAŻDEJ Partii przed commitem):**
@@ -91,7 +95,7 @@
 
 ---
 
-## PARTIA 4 — 👉 NASTĘPNY KROK: Drapieżne AI & 2 Łowców Szybszych od Gracza (*Instynkt Drapieżcy*)
+## PARTIA 4 — ✅ UKOŃCZONA — Drapieżne AI & 2 Łowców Szybszych od Gracza (*Instynkt Drapieżcy*)
 *Cel: Moby przestają być bezmyślnymi piniatami — zmuszają do przewidywania, parowania i priorytetyzacji celów.*
 
 - **Predykcja Krzywoliniowa (`updateHeroMotionTracker` + `predictHeroPosition`):** śledzi prędkość kątową skrętu (`turnRateEma`), przecinając kiting po okręgu.
@@ -103,7 +107,7 @@
 
 ---
 
-## PARTIA 5 — Wielkie Połączone Drzewko Umiejętności PoE (`~150` Węzłów z Prawdziwym Pathingiem!) — Katalog & Silnik
+## PARTIA 5 — ✅ UKOŃCZONA — Wielkie Połączone Drzewko Umiejętności PoE (`150` Węzłów z Prawdziwym Pathingiem!) — Katalog & Silnik
 *Cel: Jedna gigantyczna, w pełni POŁĄCZONA pajęczyna w stylu Path of Exile (NIE oddzielne zakładki jak w Skyrim!) — ~50 pkt na Poz. 50 → ~100 węzłów nieodblokowanych + ekstremalne Keystony i build Arcymaga Many!*
 
 - **Jedna Połączona Sieć `SKILL_TREE_CATALOG` (~150 węzłów, prawdziwy graf z drogami, pierścieniami i mostami między sektorami!):**
@@ -117,7 +121,7 @@
 
 ---
 
-## PARTIA 6 — UI Drzewka PoE `[T]` (Pan/Zoom + WYSZUKIWARKA + Ikony/VFX Wszystkich Keystonów) & Końcowy Audyt Spójności
+## PARTIA 6 — ✅ UKOŃCZONA — UI Drzewka PoE `[T]` (Pan/Zoom + WYSZUKIWARKA + Ikony/VFX Wszystkich Keystonów) & Końcowy Audyt Spójności
 *Cel: Efekt „wow, ile tu jest możliwości!” przy otwarciu `[T]` + zero niespójności między mechanikami.*
 
 - **Rzeźbiony Modal Drzewka `[T]` (klikalny z `#hud-level` i `#btn-talents`):**
@@ -129,7 +133,7 @@
 
 ---
 
-## PARTIA 7 — Grafiki Nano Banana 3 (Ostatnie 12 `V070` + Nowe Zaklęcia, Supporty, Drapieżcy & Herby Keystonów!)
+## PARTIA 7 — 👉 NASTĘPNY KROK: Grafiki Nano Banana 3 (Ostatnie 12 `V070` + Nowe Zaklęcia, Supporty, Drapieżcy & Herby Keystonów!)
 *Po resecie quoty Nano Banana 3 (`~04:04 CET`) — realizowane seriami:*
 1. **Domknięcie 100% `V070_SWAP_LIST` (12 arkuszy):** `forge_cagesmith_sheet.png` (100% wrogów!) + 11 arkuszy VFX (`meteor_crater`, `acid_geyser`, `solar_pylon`, `solar_beam`, `frost_gale`, `volatile_blood_orb`, `eclipse_brazier`, `enemy_totem`, `cage_exit_chevron`, `commander_banner`, `commander_aura`).
 2. **Dedykowane VFX & Ikony dla 4 Nowych Zaklęć + 12 Nowych Wsparć:** `mana_singularity_sheet`, `frost_totem_sheet`, `blood_lance_sheet`, `storm_cyclone_sheet`, `runic_mine_sheet` + spójny arkusz ikon nowych Klejnotów (`4×4` lub `4×1` + `6×2`).

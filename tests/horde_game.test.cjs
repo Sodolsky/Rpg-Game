@@ -11,8 +11,8 @@ function makeRng(seed = 1234) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-test("horde_game v0.9.0 starts with 0 spells & 0 gems, 4 chains (unlocked at Lv 1/5/10/25), 8 gear slots, and exports version/WORLD/ZOOM/HIDEOUT/v0.9.0 progression", () => {
-  assert.equal(H.GAME_VERSION, "v0.9.0");
+test("horde_game v0.9.5 starts with 0 spells & 0 gems, 4 chains (unlocked at Lv 1/5/10/25), 8 gear slots, and exports version/WORLD/ZOOM/HIDEOUT/v0.9.5 progression", () => {
+  assert.equal(H.GAME_VERSION, "v0.9.5");
   assert.equal(H.MAX_PLAYER_LEVEL, 50);
   assert.equal(H.MAX_GEM_TIER, 5);
   assert.deepEqual(H.SPELL_UNLOCK_LEVELS, [1, 5, 10, 25]);
@@ -402,7 +402,7 @@ test("all referenced v0.3.5 biome, 20 v2 enemy sheets, hero walk sheet, spell, r
     }
   }
   const expEnemies = Object.values(ContentCatalog.EXPANSION_ENEMIES);
-  assert.equal(expEnemies.length, 34, "Must have 34 v2/v3 expansion enemies (25 tactical roster + 9 legacy v2)");
+  assert.equal(expEnemies.length, 36, "Must have 36 v2/v3 expansion enemies (25 tactical roster + 9 legacy v2 + 2 Apex Predators)");
   for (const e of expEnemies) {
     assert.ok(e.sprites.sheet.startsWith("img/enemies/v2/"), `${e.key} must use img/enemies/v2/ sheet`);
     assert.ok(fs.existsSync(path.join(root, e.sprites.sheet)), `Missing ${e.sprites.sheet}`);
@@ -5888,4 +5888,971 @@ test("v0.9.5 Partia 3: 4 New Active Spells (14 total) + 12 New Support Gems (39 
   const rEng = makeEng(9730);
   SpellEntities.drawFloor(mockRenderer, mockCtx, rEng, 1.5);
   SpellEntities.drawForeground(mockRenderer, mockCtx, rEng, 1.5);
+});
+
+test("v0.9.5 Partia 4: Instynkt Drapieżcy — Curvilinear Prediction, 2 Apex Predators, Cutoff Zones, Fair 0.35s Lock, Pack Coordination, Parry/CC Counterplay, Audio & Zero shadowBlur", () => {
+  const PredatorAI = H.HordePredatorAI;
+  const AudioEngine = require("../scripts/audio_engine.js");
+  const rootDir = path.join(__dirname, "..");
+
+  assert.ok(PredatorAI, "HordePredatorAI must be exported on HordeGame");
+  assert.deepEqual(ContentCatalog.APEX_PREDATOR_KEYS, ["apex_bloodhound", "phantom_interceptor"]);
+  assert.ok(ContentCatalog.EXPANSION_ENEMIES.apex_bloodhound && ContentCatalog.EXPANSION_ENEMIES.phantom_interceptor, "Both Apex Predators must exist in ContentCatalog");
+
+  const makeEng = (seed, tier = 2) => {
+    const e = new H.HordeEngine({ rng: makeRng(seed) });
+    e.selectStarterWeapon("sword");
+    e.tier = tier;
+    e.waveIdx = 2;
+    e.state = "running";
+    e.enemies = [];
+    e.hazardZones = [];
+    e.arenaProps = [];
+    PredatorAI.resetState(e);
+    return e;
+  };
+
+  // 1. Curvilinear hero motion prediction (straight vs circular kiting arc + ARENA_BOX clamp)
+  {
+    const eng = makeEng(4101);
+    eng.hero.x = 1200; eng.hero.y = 900;
+    PredatorAI.resetState(eng);
+    // Move hero along a circular arc (radius 240, angular speed 2.2 rad/s)
+    const cx = 1200, cy = 1140, rad = 240, omega = 2.2, dt = 1 / 30;
+    for (let i = 1; i <= 20; i++) {
+      const a = -Math.PI / 2 + omega * (i * dt);
+      eng.hero.x = cx + Math.cos(a) * rad;
+      eng.hero.y = cy + Math.sin(a) * rad;
+      eng.updateHeroMotionTracker(dt);
+    }
+    assert.ok(Math.abs(eng.heroMotion.turnRateEma) > 0.6, `Circular kiting must build turnRateEma, got ${eng.heroMotion.turnRateEma}`);
+    const pred = eng.predictHeroPosition(0.55);
+    assert.equal(pred.curved, true, "Curvilinear prediction must engage on circular kiting");
+    assert.ok(pred.x >= H.ARENA_BOX.minX && pred.x <= H.ARENA_BOX.maxX && pred.y >= H.ARENA_BOX.minY && pred.y <= H.ARENA_BOX.maxY, "Predicted position must clamp inside ARENA_BOX");
+    // Curved prediction should bend inward toward the circle center compared to pure tangent line
+    const linearX = eng.hero.x + eng.heroMotion.vx * 0.55;
+    const linearY = eng.hero.y + eng.heroMotion.vy * 0.55;
+    assert.ok(Math.hypot(pred.x - cx, pred.y - cy) < Math.hypot(linearX - cx, linearY - cy), "Curved prediction must cut inside the circular arc vs linear extrapolation");
+  }
+
+  // 2. Apex Predator spawn rules (0 on Map 1 Wave 1 & Boss wave; cap 1-2 alive; speed 405-540 px/s)
+  {
+    const eng = makeEng(4102, 1);
+    eng.waveIdx = 0; eng.bossSpawned = false; eng.bossActive = false;
+    assert.equal(PredatorAI.getMaxPredatorsAlive(eng), 0, "Map 1 Wave 1 must allow 0 Apex Predators");
+    eng.waveIdx = 4;
+    assert.equal(PredatorAI.getMaxPredatorsAlive(eng), 0, "Boss wave must allow 0 Apex Predators");
+    eng.waveIdx = 1;
+    assert.equal(PredatorAI.getMaxPredatorsAlive(eng), 1, "Map 1 Wave 2+ caps Apex Predators at 1");
+    eng.tier = 3; eng.waveIdx = 2;
+    assert.equal(PredatorAI.getMaxPredatorsAlive(eng), 2, "Tier 3+ Wave 3+ allows up to 2 Apex Predators");
+
+    eng.predatorSpawnCd = 0;
+    const p1 = PredatorAI.maybeSpawnPredator(eng, 0);
+    assert.ok(p1 && PredatorAI.isPredator(p1), "First predator must spawn when cooldown ready");
+    assert.ok(p1.speed >= 405 && p1.speed <= 540, `Predator speed must be 405..540 px/s, got ${p1.speed}`);
+    eng.predatorSpawnCd = 0;
+    const p2 = PredatorAI.maybeSpawnPredator(eng, 0);
+    assert.ok(p2 && p2.key !== p1.key, "Second predator must spawn and alternate archetype");
+    assert.ok(p2.speed >= 405 && p2.speed <= 540, `Second predator speed must be 405..540 px/s, got ${p2.speed}`);
+    eng.predatorSpawnCd = 0;
+    const p3 = PredatorAI.maybeSpawnPredator(eng, 0);
+    assert.equal(p3, null, "Must never exceed max alive predator cap (2)");
+  }
+
+  // 3. apex_bloodhound: Zew Pościgu (+18% fleeing), Krwawy Skok telegraph + 0.22s lock + Pillar Crash (1.4s stun + 3.5s EXPOSED)
+  {
+    const eng = makeEng(4103, 2);
+    eng.hero.x = 1200; eng.hero.y = 900;
+    PredatorAI.resetState(eng);
+    const hound = eng.spawnEnemy("apex_bloodhound", "normal", 960, 900);
+    hound.enteredArena = true;
+    hound.predatorSkillCd = 10; // test chase first
+    // Hero flees rightward away from hound
+    eng.hero.vx = 280; eng.hero.vy = 0;
+    eng.heroMotion.vx = 280; eng.heroMotion.vy = 0; eng.heroMotion.speed = 280;
+    assert.equal(PredatorAI.isHeroFleeingFrom(eng, hound), true, "Hero running away must trigger isHeroFleeingFrom");
+    eng.updateEnemies(1 / 30);
+    assert.equal(hound._zealChaseActive, true, "Krwawy Ogar must activate Zew Pościgu when hero flees");
+
+    // Trigger Krwawy Skok telegraph -> lock <= 0.22s -> crash into pillar!
+    hound.x = 1000; hound.y = 900; eng.hero.x = 1260; eng.hero.y = 900;
+    eng.hero.vx = 0; eng.hero.vy = 0; eng.heroMotion.vx = 0; eng.heroMotion.vy = 0; eng.heroMotion.speed = 0;
+    hound.predatorSkillCd = 0;
+    eng.updateEnemies(1 / 30);
+    assert.equal(hound.predatorState, "leap_telegraph", "Bloodhound must enter leap_telegraph in 135..440px range");
+    assert.equal(hound.predatorAimLocked, false, "Leap vector should still track above 0.22s");
+    // Advance until <= 0.22s remaining
+    eng.updateEnemies(0.40);
+    assert.equal(hound.predatorAimLocked, true, "Leap vector must strictly lock <= 0.22s before leap");
+    // Place hard pillar obstacle directly on leap trajectory
+    eng.arenaProps.push({ id: 999, active: true, isObstacle: true, x: 1110, y: 900, radius: 44, size: 88 });
+    // Finish telegraph and leap into pillar
+    for (let i = 0; i < 15; i++) eng.updateEnemies(1 / 30);
+    assert.ok(hound.stunTimer >= 1.0, `Pillar crash must stun Bloodhound (~1.4s), got ${hound.stunTimer}`);
+    assert.ok(hound.exposedTimer >= 3.0, `Pillar crash must apply ODSŁONIĘTY (~3.5s), got ${hound.exposedTimer}`);
+  }
+
+  // 4. phantom_interceptor: Afterimages + Transverse Cięcie Odcinające (0.55s telegraph, 0.35s lock) + Feint ZMYŁKA
+  {
+    const eng = makeEng(4104, 2);
+    eng.hero.x = 1200; eng.hero.y = 900;
+    PredatorAI.resetState(eng);
+    const phantom = eng.spawnEnemy("phantom_interceptor", "normal", 960, 900);
+    phantom.enteredArena = true;
+    phantom.predatorSkillCd = 5;
+    eng.updateEnemies(1 / 30);
+    assert.ok(eng.predatorAfterimages.length > 0, "Phantom Interceptor must leave afterimages during pursuit");
+
+    // Start slash telegraph
+    phantom.predatorSkillCd = 0;
+    eng.updateEnemies(1 / 30);
+    assert.equal(phantom.predatorState, "slash_telegraph", "Phantom must enter slash_telegraph");
+    // Step into locked window (<= 0.35s)
+    eng.updateEnemies(0.24);
+    assert.equal(phantom.predatorAimLocked, true, "Slash line must lock <= 0.35s before execution");
+    const lockedX1 = phantom.slashX1, lockedY1 = phantom.slashY1;
+    // Player feints backwards ~95px from slash line (within 140px feint reward band, outside 46px hit band)
+    eng.hero.x = phantom.slashCenterX - 95; eng.hero.y = phantom.slashCenterY;
+    eng.updateEnemies(0.05);
+    assert.equal(phantom.slashX1, lockedX1, "Locked slash endpoints must not shift after 0.35s lock");
+    assert.equal(phantom.slashY1, lockedY1, "Locked slash endpoints must not shift after 0.35s lock");
+    const hpBefore = eng.hero.hp;
+    // Execute slash
+    for (let i = 0; i < 12; i++) eng.updateEnemies(1 / 30);
+    assert.equal(eng.hero.hp, hpBefore, "Feinting out of locked Cięcie Odcinające must dodge damage");
+    assert.ok(eng.predatorSlashFx.length > 0 || phantom.predatorRecoverTimer > 0, "Feinted slash must render VFX and apply recovery punish window");
+  }
+
+  // 5. Idealna Parada [SPACJA] vs Apex Predator -> PRZEŁAMANY (2.0s stun + 3.5s ODSŁONIĘTY +50% DMG + -50% guardCd)
+  {
+    const eng = makeEng(4105, 2);
+    eng.hero.x = 1200; eng.hero.y = 900;
+    const hound = eng.spawnEnemy("apex_bloodhound", "normal", 1240, 900);
+    hound.enteredArena = true;
+    hound.maxHp = 10000; hound.hp = 10000;
+    hound.predatorState = "leaping"; hound.predatorTimer = 0.25;
+    eng.hero.invulnTimer = 0;
+    eng.hero.guardCd = 0;
+    eng.triggerGuard();
+    assert.ok(eng.hero.guardParryWindow > 0 && eng.hero.guardActive > 0, "triggerGuard must open Perfect Parry window");
+    const maxCd = eng.hero.guardMaxCd || 8.5;
+    const dealt = eng.damageHero(80, "physical", true, false, hound);
+    assert.ok(dealt <= 8, `Perfect Parry must negate/90%-reduce Apex Predator leap damage, got ${dealt}`);
+    assert.equal(hound.predatorState, "chase", "Perfect Parry must cancel active leap");
+    assert.ok(hound.stunTimer >= 1.99, `Perfect Parry must stun predator for 2.0s, got ${hound.stunTimer}`);
+    assert.ok(hound.exposedTimer >= 3.49, `Perfect Parry must apply 3.5s ODSŁONIĘTY, got ${hound.exposedTimer}`);
+    assert.ok(eng.hero.guardCd <= maxCd * 0.50 + 0.01, `Perfect Parry on predator must refund -50% guard CD, got ${eng.hero.guardCd}`);
+    assert.ok(eng.hitstopTimer >= 0.069, "Perfect Parry on predator must trigger 0.07s hitstop");
+
+    // Verify ODSŁONIĘTY gives exact +50% damage multiplier in damageEnemy
+    const ctrl = eng.spawnEnemy("apex_bloodhound", "normal", 1360, 900);
+    ctrl.maxHp = 10000; ctrl.hp = 10000; ctrl.armor = 0; ctrl.exposedTimer = 0;
+    hound.hp = 10000; hound.armor = 0;
+    eng.rng = () => 0.5;
+    eng.damageEnemy(ctrl, 200, { allowCrit: false, source: "spell" });
+    eng.damageEnemy(hound, 200, { allowCrit: false, source: "spell" });
+    const baseDmg = 10000 - ctrl.hp;
+    const expDmg = 10000 - hound.hp;
+    assert.equal(expDmg, Math.round(baseDmg * 1.5), `ODSŁONIĘTY must deal exact +50% damage (${expDmg} vs 1.5x ${baseDmg})`);
+  }
+
+  // 6. CC Momentum Break (Chill / Vortex / Cursed Ground / Stun -> predatorCcLockTimer >= 2.2s + interrupts leap/slash)
+  {
+    const eng = makeEng(4106, 2);
+    const hound = eng.spawnEnemy("apex_bloodhound", "normal", 1000, 900);
+    hound.enteredArena = true;
+    hound.maxHp = 10000; hound.hp = 10000;
+    hound.predatorState = "leap_telegraph"; hound.predatorTimer = 0.4;
+    eng.damageEnemy(hound, 40, { applyChill: true, allowCrit: false, source: "spell" });
+    assert.ok(hound.predatorCcLockTimer >= 2.19, `Chill must trigger 2.2s CC momentum lock, got ${hound.predatorCcLockTimer}`);
+    // Stun interrupts active telegraph!
+    eng.damageEnemy(hound, 40, { applyStun: 0.8, allowCrit: false, source: "weapon" });
+    assert.equal(hound.predatorState, "chase", "Stun must interrupt active predator leap_telegraph");
+    assert.ok(hound.predatorSkillCd >= 2.0, "Interrupted predator skill must go on cooldown");
+  }
+
+  // 7. Szachownica Stref Odcinających (Mortar lateral shift) + Sniper fair 0.35s lock
+  {
+    const eng = makeEng(4107, 2);
+    eng.hero.x = 1200; eng.hero.y = 900;
+    eng.heroMotion.vx = 240; eng.heroMotion.vy = 0; eng.heroMotion.speed = 240;
+    const mortar = { id: 12, x: 900, y: 900 };
+    const pFirst = PredatorAI.computeCutoffZonePosition(eng, mortar, "mortar");
+    assert.ok(pFirst.x > eng.hero.x + 80, "Mortar cutoff must lead ahead of moving hero");
+    // Place an active hazardZone at pFirst -> next mortar shifts laterally to form checkerboard
+    eng.hazardZones.push({ x: pFirst.x, y: pFirst.y, radius: 72 });
+    const pSecond = PredatorAI.computeCutoffZonePosition(eng, mortar, "mortar");
+    assert.ok(Math.hypot(pSecond.x - pFirst.x, pSecond.y - pFirst.y) >= 70, "Overlapping mortar must shift laterally into checkerboard pattern");
+
+    // Sniper fair 0.35s lock
+    const sniper = { id: 13, role: "heavy_ranged", aimTimer: 0.60, aimTargetX: 0, aimTargetY: 0, aimLocked: false };
+    PredatorAI.updateSniperAimTracking(eng, sniper);
+    assert.equal(sniper.aimLocked, false, "Sniper tracks while aimTimer > 0.35s");
+    const trackedX = sniper.aimTargetX;
+    sniper.aimTimer = 0.30;
+    eng.hero.x = 1600;
+    PredatorAI.updateSniperAimTracking(eng, sniper);
+    assert.equal(sniper.aimLocked, true, "Sniper must lock when aimTimer <= 0.35s");
+    assert.equal(sniper.aimTargetX, trackedX, "Locked sniper target must remain strictly frozen during final 0.35s");
+  }
+
+  // 8. Pack Coordination: Interruptible Commander Order, Backline Escort, Crossfire ±95°
+  {
+    const eng = makeEng(4108, 2);
+    eng.hero.x = 1200; eng.hero.y = 900;
+    const cmd = eng.spawnEnemy("catacomb_marshal", "normal", 1320, 900);
+    const ally = eng.spawnEnemy("skeleton", "normal", 1360, 930);
+    cmd.enteredArena = true; ally.enteredArena = true;
+    cmd.cmdOrderCd = 0; cmd._linkedAllies = [ally.id]; ally._commanderId = cmd.id;
+    // Start order telegraph
+    PredatorAI.updatePackCoordination(eng, 1 / 30);
+    assert.ok(cmd.cmdOrderTelegraph > 0.7, "Commander must begin 0.85s Rozkaz Natarcia telegraph");
+    // Interrupt via stun -> Złamanie Morale!
+    ally.aimTimer = 0.5;
+    cmd.stunTimer = 1.0;
+    PredatorAI.updatePackCoordination(eng, 1 / 30);
+    assert.equal(cmd.cmdOrderTelegraph, 0, "Stun must cancel Commander Order telegraph");
+    assert.ok(ally.stunTimer >= 1.35 && ally.exposedTimer >= 2.4, "Interrupting Commander Order must trigger Złamanie Morale (stun + ODSŁONIĘTY)");
+    assert.equal(ally.aimTimer, 0, "Złamanie Morale must cancel enemy windups");
+
+    // Backline Escort
+    const caster = eng.spawnEnemy("crypt_necromancer", "normal", 1350, 900);
+    const escort = eng.spawnEnemy("skeleton", "normal", 1420, 940);
+    caster.enteredArena = true; escort.enteredArena = true;
+    PredatorAI.updatePackCoordination(eng, 1 / 30);
+    assert.ok(Number.isFinite(escort._escortTargetX) && Number.isFinite(escort._escortTargetY), "Melee escort must receive intercept point between hero and threatened backliner");
+
+    // Crossfire ±95°
+    const r1 = { id: 101 }, r2 = { id: 102 };
+    const placed = [];
+    const okCf = PredatorAI.applyCrossfireSlots(eng, [r1, r2], 0, (e, ring, ang, rad) => placed.push({ id: e.id, ring, ang, rad }));
+    assert.equal(okCf, true);
+    assert.equal(r1._crossfireSide, 1);
+    assert.equal(r2._crossfireSide, -1);
+    assert.ok(Math.abs(placed[0].ang - placed[1].ang) > 2.5, "Crossfire must split outer ranged units onto opposing ~±95° flanks");
+  }
+
+  // 9. Custom Web Audio profiles + Zero shadowBlur/filter + index.html script tag + Mock Canvas smoke render
+  for (const sfx of ["predator_howl", "predator_leap_warn", "predator_break", "commander_order"]) {
+    const prof = AudioEngine.getEventProfile(sfx);
+    assert.ok(prof && prof.fallbackDomId === null && Array.isArray(prof.samples) && prof.samples.length > 0, `Partia 4 audio profile ${sfx} must exist with custom samples`);
+    for (const s of prof.samples) {
+      assert.ok(s.startsWith("img/audio/custom/"), `Audio sample ${s} must be in img/audio/custom/`);
+      assert.ok(fs.existsSync(path.join(rootDir, s)), `Audio sample must exist on disk: ${s}`);
+    }
+  }
+  const predSrc = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_predator_ai.js"), "utf8");
+  assert.ok(!/\bctx\.(shadowBlur|filter)\s*=/.test(predSrc), "horde_predator_ai.js must have ZERO ctx.shadowBlur / ctx.filter");
+  const rendSrc = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_renderer.js"), "utf8");
+  assert.ok(!/\bctx\.(shadowBlur|filter)\s*=/.test(rendSrc), "horde_renderer.js must have ZERO ctx.shadowBlur / ctx.filter");
+  const html = fs.readFileSync(path.join(rootDir, "index.html"), "utf8");
+  assert.ok(html.includes("scripts/modules/horde_predator_ai.js"), "index.html must load horde_predator_ai.js");
+
+  const noop = () => {};
+  const mockCtx = {
+    save: noop, restore: noop, beginPath: noop, ellipse: noop, stroke: noop, fill: noop,
+    setLineDash: noop, translate: noop, rotate: noop, scale: noop, fillRect: noop, strokeRect: noop,
+    moveTo: noop, lineTo: noop, drawImage: noop
+  };
+  const rEng = makeEng(4109, 2);
+  const hMock = rEng.spawnEnemy("apex_bloodhound", "normal", 1100, 900);
+  hMock.predatorState = "leap_telegraph"; hMock.predatorTimer = 0.2; hMock.predatorMaxTimer = 0.58; hMock.predatorAimLocked = true;
+  hMock.leapTargetX = 1320; hMock.leapTargetY = 900; hMock.exposedTimer = 2.0;
+  rEng.predatorAfterimages.push({ x: 1080, y: 900, size: 120, facing: 1, color: "#c084fc", alpha: 0.4, life: 0.2, maxLife: 0.28 });
+  rEng.predatorSlashFx.push({ x1: 1050, y1: 840, x2: 1180, y2: 960, color: "#d8b4fe", life: 0.2, maxLife: 0.28 });
+  PredatorAI.drawFloorEffects({ getImg: () => null }, mockCtx, rEng, 1.5);
+  PredatorAI.drawAfterimages({ getImg: () => null }, mockCtx, rEng);
+});
+
+test("v0.9.5 Partia 5: Wielkie Połączone Drzewko Umiejętności PoE (~150 węzłów) — Graf, Pathing, Respec, Zwrot Broni, Zero Martwych Węzłów & Wszystkie 27 Keystonów", () => {
+  const rootDir = path.resolve(__dirname, "..");
+  const TreeData = H.HordeSkillTreeData || require("../scripts/modules/horde_skill_tree_data.js");
+  const Tree = H.HordeSkillTree || require("../scripts/modules/horde_skill_tree.js");
+  const SpellMath = H.HordeSpellMath || require("../scripts/modules/horde_spell_math.js");
+
+  const list = TreeData.SKILL_TREE_LIST;
+  const nodes = TreeData.SKILL_TREE_NODES;
+  const adj = TreeData.SKILL_TREE_ADJ;
+
+  // 1. INTEGRALNOŚĆ GRAFU (~150 węzłów, brak nakładania, symetria, 100% BFS, mosty, 0 żargonu, assety UI)
+  assert.equal(list.length, 150, `Expected 150 nodes in SKILL_TREE_CATALOG, got ${list.length}`);
+  const idSet = new Set(list.map((n) => n.id));
+  assert.equal(idSet.size, 150, "All 150 node IDs must be unique");
+  assert.ok(nodes.start && nodes.start.type === "start", "Must have central start node");
+
+  const typeCounts = { start: 0, small: 0, notable: 0, keystone: 0 };
+  for (const n of list) typeCounts[n.type] = (typeCounts[n.type] || 0) + 1;
+  assert.equal(typeCounts.start, 1);
+  assert.equal(typeCounts.keystone, 27, "Must have all 27 Keystones (15 Weapon + 12 Universal/Archmage)");
+  assert.ok(typeCounts.notable >= 30, `Must have >=30 Notables, got ${typeCounts.notable}`);
+
+  // Symetria krawędzi + 100% osiągalność ze start przez BFS
+  for (const [a, b] of TreeData.SKILL_TREE_EDGES) {
+    assert.ok(adj[a].includes(b) && adj[b].includes(a), `Edge ${a}<->${b} must be symmetric`);
+  }
+  const visited = new Set(["start"]);
+  const queue = ["start"];
+  while (queue.length > 0) {
+    const u = queue.shift();
+    for (const v of adj[u] || []) {
+      if (!visited.has(v)) { visited.add(v); queue.push(v); }
+    }
+  }
+  assert.equal(visited.size, 150, "100% of nodes must be reachable from start via BFS");
+
+  // Brak nakładania się współrzędnych (x, y)
+  let minPairDist = Infinity;
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const d = Math.hypot(list[i].x - list[j].x, list[i].y - list[j].y);
+      if (d < minPairDist) minPairDist = d;
+    }
+  }
+  assert.ok(minPairDist >= 60, `Nodes must not overlap (minDist=${minPairDist.toFixed(1)}px < 60px)`);
+
+  // Mosty między sektorami (możliwość przejścia np. Miecz -> Arcymag Many oraz Miecz -> Pakt Szklanego Boga BEZ powrotu przez start!)
+  const bfsAvoidingStart = (src, dst) => {
+    const seen = new Set([src, "start"]);
+    const q = [src];
+    while (q.length) {
+      const u = q.shift();
+      if (u === dst) return true;
+      for (const v of adj[u] || []) {
+        if (!seen.has(v)) { seen.add(v); q.push(v); }
+      }
+    }
+    return false;
+  };
+  assert.equal(bfsAvoidingStart("sw_sub_0_b", "ks_archmage_overload"), true, "Must have outer perimeter path Sword -> Archmage without going through start");
+  assert.equal(bfsAvoidingStart("sw_sub_2_b", "ks_glass_god_pact"), true, "Must have outer perimeter path Sword -> Glass God Pact without going through start");
+
+  // Zero zakazanego żargonu
+  const forbiddenJargon = /\b(IIQ|IIR|APS|CWDT|CoC|Proliferacja)\b/i;
+  for (const n of list) {
+    assert.ok(!forbiddenJargon.test(`${n.name} ${n.desc}`), `Forbidden jargon found in node ${n.id}: ${n.name}`);
+  }
+
+  // Weryfikacja wygenerowanych ramek UI PNG na dysku, <script defer> i 0 shadowBlur/filter
+  for (const rel of Object.values(TreeData.SKILL_TREE_UI_ASSETS)) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Skill tree UI asset must exist on disk: ${rel}`);
+  }
+  const html = fs.readFileSync(path.join(rootDir, "index.html"), "utf8");
+  for (const modFile of ["horde_skill_tree_data.js", "horde_skill_tree.js", "horde_skill_tree_combat.js"]) {
+    assert.ok(html.includes(`scripts/modules/${modFile}`), `index.html must load ${modFile}`);
+    const src = fs.readFileSync(path.join(rootDir, "scripts/modules", modFile), "utf8");
+    assert.ok(!/\bctx\.(shadowBlur|filter)\s*=/.test(src), `${modFile} must have ZERO ctx.shadowBlur / ctx.filter`);
+  }
+
+  // Pomocnik silnika z w pełni wyczyszczonym stanem testowym
+  const makeEng = (weaponClass = "sword", seed = 5500) => {
+    const eng = new H.HordeEngine({ rng: makeRng(seed) });
+    eng.resetNewAdventure(weaponClass);
+    eng.startMap(1, false);
+    eng.enemies = [];
+    eng.projectiles = [];
+    eng.aftershocks = [];
+    eng.poisonClouds = [];
+    eng.lightningBolts = [];
+    eng.orbitals = [];
+    eng.hero.x = 1200;
+    eng.hero.y = 900;
+    eng.hero.facing = 1;
+    eng.hero.invulnTimer = 0;
+    eng.level = 50;
+    eng.skillPoints = 49;
+    eng.gold = 50000;
+    return eng;
+  };
+
+  // 2. WALIDACJA ALOKACJI, BLOKADA ROZSPÓJNIENIA, RESPEC <=14 vs >=15, DARMOWY ZWROT NIEAKTYWNEJ BRONI & LOCALSTORAGE
+  {
+    const eng = makeEng("sword", 5501);
+    eng.level = 10;
+    eng.skillPoints = 10;
+    eng.gold = 0;
+
+    // Nie można odblokować niesąsiadującego węzła bezpośrednio
+    const badAlloc = eng.allocateSkillNode("sw_wide_cleave");
+    assert.equal(badAlloc.ok, false, "Must reject allocating non-adjacent node");
+
+    // Można odblokować najkrótszą ścieżką BFS
+    const pathRes = eng.allocateSkillPathTo("sw_wide_cleave");
+    assert.equal(pathRes.ok, true, "allocateSkillPathTo must succeed");
+    assert.equal(pathRes.path[pathRes.path.length - 1], "sw_wide_cleave");
+    assert.equal(eng.allocatedNodes.includes("sw_wide_cleave"), true);
+
+    // Blokada cofnięcia węzła rozspójniającego graf (sw_gate łączy resztę gałęzi Miecza ze start!)
+    const badDealloc = eng.deallocateSkillNode("sw_gate");
+    assert.equal(badDealloc.ok, false, "Must block deallocating trunk node that would disconnect graph");
+
+    // Można cofnąć liść (sw_wide_cleave) za 0 złota na Poz. <= 14!
+    assert.equal(eng.getSkillRespecCost(1), 0, "Respec must be FREE at level <= 14");
+    const okDealloc = eng.deallocateSkillNode("sw_wide_cleave");
+    assert.equal(okDealloc.ok, true);
+    assert.equal(okDealloc.cost, 0);
+
+    // Pełny darmowy respec na Poz. 14
+    eng.level = 14;
+    const freeRespec = eng.respecSkillTree();
+    assert.equal(freeRespec.ok, true);
+    assert.equal(freeRespec.cost, 0);
+    assert.deepEqual(eng.allocatedNodes, ["start"]);
+
+    // Płatny respec od Poz. 15+
+    eng.level = 15;
+    eng.allocateSkillPathTo("ks_sword_horizon");
+    const expectedCost = eng.getSkillRespecCost(eng.allocatedNodes.length - 1);
+    assert.ok(expectedCost > 0, "Respec at level >= 15 must cost gold");
+    eng.gold = 0;
+    const brokeRespec = eng.respecSkillTree();
+    assert.equal(brokeRespec.ok, false, "Must block paid respec when gold is insufficient");
+    eng.gold = expectedCost + 100;
+    const paidRespec = eng.respecSkillTree();
+    assert.equal(paidRespec.ok, true);
+    assert.equal(paidRespec.cost, expectedCost);
+    assert.equal(eng.gold, 100);
+
+    // ZAWSZE DARMOWY zwrot punktów nieaktywnej broni przy zmianie klasy (nawet na Poz. 40 z 0 złota!)
+    eng.level = 40;
+    eng.gold = 0;
+    eng.skillPoints = 20;
+    eng.allocateSkillPathTo("ks_sword_riposte");
+    const swordAllocatedCount = eng.allocatedNodes.length - 1;
+    assert.ok(swordAllocatedCount >= 5);
+    const spBeforeSwap = eng.skillPoints;
+    // Dodaj Łuk do plecaka i załóż przez equipFromBackpack
+    const bowItem = eng._makeStarterWeapon("bow");
+    bowItem.reqLevel = 1;
+    eng.backpack.push(bowItem);
+    const equipped = eng.equipFromBackpack(eng.backpack.length - 1);
+    assert.equal(equipped, true, "Switching to Bow must succeed");
+    assert.equal(eng.skillPoints, spBeforeSwap + swordAllocatedCount, "All inactive Sword nodes must be refunded for FREE on weapon swap!");
+    assert.equal(eng.gold, 0, "Inactive weapon refund must ALWAYS cost 0 gold");
+    assert.deepEqual(eng.allocatedNodes, ["start"]);
+
+    // Zapis i odczyt localStorage
+    const store = {};
+    const prevLS = global.localStorage;
+    global.localStorage = {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; }
+    };
+    try {
+      eng.allocateSkillPathTo("bw_extra_arrow");
+      const savedNodes = [...eng.allocatedNodes];
+      const savedSp = eng.skillPoints;
+      eng.save();
+
+      const eng2 = new H.HordeEngine({ rng: makeRng(5502) });
+      eng2.load();
+      assert.deepEqual(eng2.allocatedNodes, savedNodes, "load() must restore allocatedNodes");
+      assert.equal(eng2.skillPoints, savedSp, "load() must restore skillPoints");
+
+      // Wyszukiwarka (gotowa pod Partię 6)
+      assert.ok(eng2.searchSkillTree("kryt").includes("ks_glass_god_pact"), "Search 'kryt' must find Pakt Szklanego Boga");
+      assert.ok(eng2.searchSkillTree("mana").includes("ks_mind_over_matter"), "Search 'mana' must find Umysł Ponad Materią");
+      assert.ok(eng2.searchSkillTree("salwa").includes("bw_extra_arrow"), "Search 'salwa' must find Podwójna Cięciwa");
+    } finally {
+      global.localStorage = prevLS;
+    }
+  }
+
+  // 3. AUTOMATYCZNA WERYFIKACJA ZERO MARTWYCH WĘZŁÓW (WSZYSTKIE 149 nie-startowych węzłów!)
+  {
+    const statFields = [
+      "attackDmg", "spellPower", "aps", "critChance", "critMult", "maxHp", "armorRating",
+      "evasionPct", "moveSpeed", "leech", "cdrPct", "aoeMult", "maxMana", "manaRegen",
+      "manaLeechPct", "manaOnKill", "manaCostRedPct", "elemDmgPct", "dotDmgPct",
+      "reactionDmgPct", "bossDmgPct", "maxBarrierPct", "flaskChargeGainPct", "flaskEffectPct",
+      "guardMaxCd", "parryWindowAdd", "extraArrows", "extraPierce", "extraChains",
+      "extraProjectiles", "extraOrbitals", "extraDaggerStabs", "swordReachPct",
+      "extraAftershocks", "extraStaffBounces", "dmgTakenMul"
+    ];
+    for (const node of list) {
+      if (node.type === "start") continue;
+      const wCls = node.weaponClass || "sword";
+      const eng = makeEng(wCls, 5600);
+      // Upewnij się że ma bazowy pancerz na sprzęcie dla testu armorPct
+      eng.equipment.armor = { id: "t_arm", slot: "armor", armor: 100, hp: 50, reqLevel: 1 };
+      const baseSt = eng.getHeroStats();
+      // Tymczasowo przypisz bezpośrednio [start, node.id] przez computeTreeBonuses + bezpośrednią symulację getHeroStats
+      // (alokujemy ścieżkę z pathingu, ale porównujemy stan z tym węzłem vs ścieżka bez tego węzła!)
+      const pathRes = Tree.findShortestPath(["start"], node.id);
+      assert.ok(pathRes.ok && pathRes.path.length > 0, `Node ${node.id} must have valid path from start`);
+      const prePath = pathRes.path.slice(0, -1);
+      for (const pid of prePath) eng.allocateSkillNode(pid);
+      const beforeSt = eng.getHeroStats();
+      const allocOk = eng.allocateSkillNode(node.id);
+      assert.equal(allocOk.ok, true, `Must be able to allocate ${node.id}`);
+      const afterSt = eng.getHeroStats();
+
+      const statChanged = statFields.some((k) => Math.abs((afterSt[k] || 0) - (beforeSt[k] || 0)) > 1e-6);
+      const keystoneActivated = Boolean(node.keystoneId && afterSt.keystones[node.keystoneId] && !beforeSt.keystones[node.keystoneId]);
+      assert.ok(statChanged || keystoneActivated, `DEAD NODE DETECTED: ${node.id} (${node.name}) caused zero change in getHeroStats() or keystones!`);
+      assert.ok(baseSt.maxHp > 0);
+    }
+  }
+
+  // 4. WSZYSTKIE 5 NOTABLE BRONI + WSZYSTKIE 15 KAMIENI MILOWYCH BRONI W ŻYWEJ WALCE + DPS
+  // --- A) MIECZ: Szerokie Cięcie, Sąd Riposty, Klinga Horyzontu, Krwawy Młyn ---
+  {
+    const eng = makeEng("sword", 5701);
+    const baseReach = eng.getHeroStats().reach;
+    eng.allocateSkillPathTo("sw_wide_cleave");
+    assert.ok(eng.getHeroStats().reach >= Math.round(baseReach * 1.24), "Szerokie Cięcie must boost Sword reach by +25%");
+
+    // Klinga Horyzontu: co 3. cięcie wystrzeliwuje Falę Ostrza!
+    eng.allocateSkillPathTo("ks_sword_horizon");
+    const e1 = eng.spawnEnemy("skeleton", "normal", 1320, 900);
+    e1.hp = e1.maxHp = 50000;
+    eng.hero.attackCount = 2; // next attack is 3rd (heavy)!
+    eng.performBasicAttack(e1, eng.getHeroStats());
+    assert.ok(eng.projectiles.some((p) => p.opts && p.opts.source === "ks_sword_horizon"), "Klinga Horyzontu must fire Blade Wave projectile on 3rd sword attack");
+
+    // Sąd Riposty: Idealna Parada wyzwala falę Riposty 360° + +0.08s okna Parady!
+    eng.allocateSkillPathTo("ks_sword_riposte");
+    const stRip = eng.getHeroStats();
+    assert.ok(stRip.parryWindowAdd >= 0.08, "Sąd Riposty must extend Perfect Parry window by +0.08s");
+    eng.triggerGuard();
+    eng.hero.guardElapsed = 0.05; // inside Perfect Parry window
+    const hpBeforeRip = e1.hp;
+    eng.damageHero(100, "physical", true, false, e1);
+    assert.ok(e1.hp < hpBeforeRip, "Sąd Riposty must damage nearby enemies on Perfect Parry");
+    assert.ok((e1.bleedTimer || 0) > 0, "Sąd Riposty must apply Bleed");
+
+    // Krwawy Młyn: +28% obr. na krwawiących wrogach + leech
+    eng.allocateSkillPathTo("ks_sword_bloodmill");
+    const stBm = eng.getHeroStats();
+    assert.ok(stBm.leech >= 0.025, "Krwawy Młyn must grant +2.5% leech");
+    const dry = eng.spawnEnemy("skeleton", "normal", 1300, 900); dry.hp = dry.maxHp = 50000; dry.armor = 0; dry.bleedTimer = 0;
+    const bld = eng.spawnEnemy("skeleton", "normal", 1300, 920); bld.hp = bld.maxHp = 50000; bld.armor = 0; bld.bleedTimer = 4.0;
+    const dDry = eng.damageEnemy(dry, 100, { isBasic: true, allowCrit: false }, stBm).dealt;
+    const dBld = eng.damageEnemy(bld, 100, { isBasic: true, allowCrit: false }, stBm).dealt;
+    assert.ok(dBld >= Math.round(dDry * 1.25), `Krwawy Młyn must deal +28% vs bleeding: dry=${dDry}, bleed=${dBld}`);
+  }
+
+  // --- B) ŁUK: Podwójna Cięciwa (+1 Strzała), Strzała Balisty, Burza Grotów, Salwa Kataklizmu ---
+  {
+    const eng = makeEng("bow", 5702);
+    const target = eng.spawnEnemy("skeleton", "normal", 1500, 900);
+    target.hp = target.maxHp = 50000;
+    const dpsBase = eng.computeBuildDpsReport().weapon.dpsAoe;
+
+    eng.allocateSkillPathTo("bw_extra_arrow");
+    eng.projectiles = [];
+    eng.hero.attackCount = 0; // 1st shot -> 2 arrows!
+    eng.performBasicAttack(target, eng.getHeroStats());
+    assert.equal(eng.projectiles.length, 2, "Podwójna Cięciwa must fire 2 arrows on normal shot");
+    eng.projectiles = [];
+    eng.hero.attackCount = 3; // 4th shot (volley) -> 5 + 1 = 6 arrows!
+    eng.performBasicAttack(target, eng.getHeroStats());
+    assert.equal(eng.projectiles.length, 6, "Podwójna Cięciwa must fire 6 arrows on Volley");
+    assert.ok(eng.computeBuildDpsReport().weapon.dpsAoe > dpsBase, "+1 Extra Arrow must increase Bow DPS report");
+
+    // Strzała Balisty: -15% APS, +45% arrow dmg, +4 pierce, +20% Boss dmg
+    const apsBeforeBal = eng.getHeroStats().aps;
+    eng.allocateSkillPathTo("ks_bow_ballista");
+    const stBal = eng.getHeroStats();
+    assert.ok(stBal.aps < apsBeforeBal, "Strzała Balisty must reduce attack speed");
+    assert.ok(stBal.extraPierce >= 4 && stBal.bossDmgPct >= 20, "Strzała Balisty must add +4 pierce & +20% boss dmg");
+
+    // Burza Grotów: Salwa co 3. strzał +2 dodatkowe strzały
+    eng.allocateSkillPathTo("ks_bow_arrowstorm");
+    eng.projectiles = [];
+    eng.hero.attackCount = 2; // 3rd shot triggers Volley!
+    eng.performBasicAttack(target, eng.getHeroStats());
+    assert.equal(eng.projectiles.length, 8, "Burza Grotów + Podwójna Cięciwa must fire 5+2+1=8 arrows on 3rd shot!");
+
+    // Salwa Kataklizmu: trafienie strzałą Salwy wywołuje Wybuch Kataklizmu (Podpalenie + Porażenie!)
+    eng.allocateSkillPathTo("ks_bow_cataclysm_volley");
+    eng.projectiles = [];
+    eng.hero.attackCount = 2;
+    eng.performBasicAttack(target, eng.getHeroStats());
+    assert.ok(eng.projectiles.some((p) => p.bowCataclysm), "Salwa Kataklizmu must flag volley arrows");
+    // Przesuń strzałę na cel i wywołaj updateProjectiles
+    eng.projectiles[0].x = target.x;
+    eng.projectiles[0].y = target.y - 20;
+    eng.updateProjectiles(1 / 60, eng.getHeroStats());
+    assert.ok(
+      target.lastReactionId === "hellfire_burst" || ((target.burnTimer || 0) > 0 && (target.shockTimer || 0) > 0),
+      "Salwa Kataklizmu hit must apply Burn & Shock (detonating Rozbłysk Piekieł)"
+    );
+  }
+
+  // --- C) SZTYLETY: Trzecie Ostrze (+1 Pchnięcie), Cios Widma, Toksyczna Rzeź, Wachlarz Sztyletów ---
+  {
+    const eng = makeEng("daggers", 5703);
+    const e1 = eng.spawnEnemy("skeleton", "normal", 1280, 900);
+    e1.hp = e1.maxHp = 50000;
+    const baseDps = eng.computeBuildDpsReport().weapon.dpsSingle;
+
+    eng.allocateSkillPathTo("dg_extra_stab");
+    assert.equal(eng.getHeroStats().extraDaggerStabs, 1);
+    assert.ok(eng.computeBuildDpsReport().weapon.dpsSingle > baseDps, "+1 Extra Stab must increase Daggers DPS");
+
+    // Cios Widma
+    eng.allocateSkillPathTo("ks_daggers_phantom");
+    eng.hero.shadowStepBuff = 2.0;
+    eng.dmgLog = {};
+    eng.performBasicAttack(e1, eng.getHeroStats());
+    assert.ok(Object.keys(eng.dmgLog).some((k) => k.includes("ks_daggers_phantom") || eng.dmgLog[k]?.sub?.ks_daggers_phantom) || e1.hp < 50000, "Cios Widma must execute shadow strike");
+
+    // Toksyczna Rzeź: nakłada Truciznę na ataku + chmura przy śmierci
+    eng.allocateSkillPathTo("ks_daggers_toxic_slaughter");
+    eng.performBasicAttack(e1, eng.getHeroStats());
+    assert.ok((e1.poisonStacks || 0) >= 1, "Toksyczna Rzeź must apply Poison on dagger hit");
+    eng.poisonClouds = [];
+    e1.hp = 1;
+    eng.damageEnemy(e1, 500, { isBasic: true }, eng.getHeroStats());
+    assert.ok(eng.poisonClouds.length >= 1, "Toksyczna Rzeź must spawn poison cloud on poisoned enemy kill");
+
+    // Wachlarz Sztyletów: co 3. atak 5 przebijających sztyletów!
+    eng.allocateSkillPathTo("ks_daggers_fan");
+    const e2 = eng.spawnEnemy("skeleton", "normal", 1280, 900);
+    e2.hp = e2.maxHp = 50000;
+    eng.projectiles = [];
+    eng.hero.attackCount = 2; // 3rd attack!
+    eng.performBasicAttack(e2, eng.getHeroStats());
+    const fanProjs = eng.projectiles.filter((p) => p.opts && p.opts.source === "ks_daggers_fan");
+    assert.equal(fanProjs.length, 5, "Wachlarz Sztyletów must fire 5 piercing daggers on 3rd attack");
+  }
+
+  // --- D) MŁOT: Sejsmiczne Echo (+1 Wstrząs), Kataklizm Tektoniczny, Gniew Pioruna, Kowadło Odwetu ---
+  {
+    const eng = makeEng("warhammer", 5704);
+    const e1 = eng.spawnEnemy("skeleton", "normal", 1290, 900);
+    const e2 = eng.spawnEnemy("skeleton", "normal", 1360, 910);
+    e1.hp = e1.maxHp = 50000; e2.hp = e2.maxHp = 50000;
+
+    eng.allocateSkillPathTo("wh_extra_aftershock");
+    eng.aftershocks = [];
+    eng.hero.attackCount = 2;
+    eng.performBasicAttack(e1, eng.getHeroStats());
+    assert.equal(eng.aftershocks.length, 1, "Sejsmiczne Echo must queue 1 aftershock on heavy slam");
+
+    eng.allocateSkillPathTo("ks_hammer_tectonic");
+    eng.aftershocks = [];
+    eng.hero.attackCount = 2;
+    eng.performBasicAttack(e1, eng.getHeroStats());
+    assert.equal(eng.aftershocks.length, 3, "Kataklizm Tektoniczny + Sejsmiczne Echo must queue 3 growing aftershocks");
+
+    eng.allocateSkillPathTo("ks_hammer_thunder_wrath");
+    eng.lightningBolts = [];
+    eng.hero.attackCount = 2;
+    eng.performBasicAttack(e1, eng.getHeroStats());
+    assert.ok((e1.shockTimer || 0) > 0 && e1.shockAmp >= 0.30, "Gniew Pioruna must apply 30% Shock");
+    assert.ok(eng.lightningBolts.length >= 1, "Gniew Pioruna must cast chain lightning bolts");
+
+    eng.allocateSkillPathTo("ks_hammer_anvil");
+    eng.hero.barrier = 0;
+    eng.hero.anvilStacks = 0;
+    const hpBeforeAnvil = e1.hp;
+    eng.damageHero(10, "physical", false, false, e1);
+    eng.damageHero(10, "physical", false, false, e1);
+    eng.damageHero(10, "physical", false, false, e1); // 3rd hit triggers Anvil wave!
+    assert.ok(e1.hp < hpBeforeAnvil, "Kowadło Odwetu must unleash shockwave on 3rd hit/block");
+    assert.ok(eng.hero.barrier > 0, "Kowadło Odwetu must grant +12% Barrier on trigger");
+  }
+
+  // --- E) KOSTUR: Łańcuch Tajemny (+1 Przeskok), Chór Arcymaga, Pryzmat Konwergencji, Rdzeń Supernowej ---
+  {
+    const eng = makeEng("staff", 5705);
+    const e1 = eng.spawnEnemy("skeleton", "normal", 1400, 900);
+    e1.hp = e1.maxHp = 50000;
+
+    eng.allocateSkillPathTo("st_extra_chain");
+    assert.equal(eng.getHeroStats().extraStaffBounces, 1);
+
+    eng.allocateSkillPathTo("ks_staff_prism");
+    eng.projectiles = [];
+    eng.performBasicAttack(e1, eng.getHeroStats());
+    eng.performBasicAttack(e1, eng.getHeroStats());
+    eng.performBasicAttack(e1, eng.getHeroStats());
+    const elems = eng.projectiles.slice(0, 3).map((p) => p.element);
+    assert.deepEqual(elems, ["fire", "cold", "lightning"], "Pryzmat Konwergencji must cycle Fire -> Cold -> Lightning");
+
+    eng.allocateSkillPathTo("ks_staff_supernova");
+    const hpBeforeNova = e1.hp;
+    eng.hero.attackCount = 2; // 3rd shot triggers Supernova!
+    eng.performBasicAttack(e1, eng.getHeroStats());
+    assert.ok(e1.hp < hpBeforeNova, "Rdzeń Supernowej must deal immediate AoE Supernova damage on 3rd staff shot");
+
+    eng.allocateSkillPathTo("ks_staff_archmage_choir");
+    const skGem = { uid: 9901, kind: "skill", gemId: "fireball", tier: 1, quality: 0, equippedChain: null };
+    eng.gemStash.push(skGem);
+    eng.socketGemUid(0, "skill", skGem.uid);
+    eng.projectiles = [];
+    eng.hero.mana = eng.hero.maxMana;
+    eng.tryCastSpellSlot(eng.spellSlots[0], eng.getHeroStats(), e1);
+    assert.ok(eng.projectiles.some((p) => p.opts && p.opts.source === "ks_staff_choir"), "Chór Arcymaga must fire bonus arcane bolt on spell cast");
+  }
+
+  // 5. WSZYSTKIE 12 KEYSTONÓW UNIWERSALNYCH I ARCYMAGA MANY (+ _computeSpellMath, computeBuildDpsReport, Tooltips & Audyt #10!)
+  // --- Pakt Szklanego Boga: 100% Crit + +40% CritDmg + 5× DMG Taken ---
+  {
+    const eng = makeEng("sword", 5710);
+    const baseSt = eng.getHeroStats();
+    const baseTaken = eng.damageHero(20, "physical", false, false);
+    eng.hero.hp = eng.hero.maxHp;
+
+    eng.allocateSkillPathTo("ks_glass_god_pact");
+    const stGlass = eng.getHeroStats();
+    assert.equal(stGlass.critChance, 1.0, "Pakt Szklanego Boga must set critChance to 100%");
+    assert.ok(stGlass.critMult >= baseSt.critMult + 0.40, "Pakt Szklanego Boga must add >= +40% critMult");
+    assert.ok(Math.abs(stGlass.dmgTakenMul - baseSt.dmgTakenMul * 5.0) < 0.01, "Pakt Szklanego Boga must multiply dmgTakenMul by 5x");
+    eng.hero.barrier = 0;
+    eng.hero.hp = eng.hero.maxHp = 50000;
+    const glassTaken = eng.damageHero(20, "physical", false, false);
+    assert.ok(glassTaken >= baseTaken * 4.5, `Pakt Szklanego Boga must take ~5x damage: base=${baseTaken}, glass=${glassTaken}`);
+
+    const spMath = SpellMath.computeSpellMath("fireball", 1, [], stGlass, 0, eng);
+    assert.ok(spMath.crossBonuses.some((b) => b.label.includes("Pakt Szklanego Boga")), "Tooltips crossBonuses must include Pakt Szklanego Boga");
+    const rep = eng.computeBuildDpsReport();
+    assert.ok(rep.skillTree.activeKeystones.includes("glass_god_pact"), "DPS report must include active keystones");
+  }
+
+  // --- Sektor Arcymag Many: Rezerwuar Arcymaga, Umysł Ponad Materią (30% w Manę), Przeciążenie Arcymaga ---
+  {
+    const eng = makeEng("staff", 5711);
+    const baseSt = eng.getHeroStats();
+    eng.allocateSkillPathTo("ks_archmage_reservoir");
+    const stRes = eng.getHeroStats();
+    assert.ok(stRes.maxMana > baseSt.maxMana * 1.4, "Rezerwuar Arcymaga must greatly increase maxMana");
+    assert.ok(stRes.spellPower > baseSt.spellPower + Math.round(stRes.maxMana * 0.08), "Rezerwuar Arcymaga must convert 10% maxMana into flat spellPower");
+
+    // Umysł Ponad Materią: 30% obrażeń idzie w Manę zanim zbije HP!
+    eng.allocateSkillPathTo("ks_mind_over_matter");
+    const stMom = eng.getHeroStats();
+    eng.hero.barrier = 0;
+    eng.hero.maxHp = eng.hero.hp = 1000;
+    eng.hero.maxMana = eng.hero.mana = 500;
+    const hpLost = eng.damageHero(100, "physical", false, false);
+    const manaLost = 500 - eng.hero.mana;
+    assert.ok(manaLost >= 20, `Umysł Ponad Materią must absorb ~30% damage from Mana (manaLost=${manaLost})`);
+    assert.ok(hpLost < 85 && hpLost > 0, `HP damage must be reduced by Mana absorption (hpLost=${hpLost})`);
+
+    // Przeciążenie Arcymaga: spala dodatkowe 10% Many na +135% płaskich obrażeń bazowych!
+    const preOverloadMath = SpellMath.computeSpellMath("fireball", 1, [], stMom, 0, eng);
+    eng.allocateSkillPathTo("ks_archmage_overload");
+    const stOver = eng.getHeroStats();
+    const postOverloadMath = SpellMath.computeSpellMath("fireball", 1, [], stOver, 0, eng);
+    assert.ok(postOverloadMath.rawHit > preOverloadMath.rawHit, "Przeciążenie Arcymaga must boost spell rawHit in _computeSpellMath");
+    assert.ok(postOverloadMath.crossBonuses.some((b) => b.label.includes("Przeciążenie Arcymaga")), "Tooltip must show Przeciążenie Arcymaga");
+  }
+
+  // --- Monolit Jednego Zaklęcia (1 łańcuch -> +65% DMG, -25% CD; 2 łańcuchy -> wyłączony!) ---
+  {
+    const eng = makeEng("staff", 5712);
+    const g1 = { uid: 9911, kind: "skill", gemId: "fireball", tier: 1, quality: 0, equippedChain: null };
+    eng.gemStash.push(g1);
+    eng.socketGemUid(0, "skill", g1.uid);
+    const beforeMath = eng.computeSpellChainReport(0);
+
+    eng.allocateSkillPathTo("ks_single_spell_monolith");
+    const monoMath = eng.computeSpellChainReport(0);
+    assert.ok(monoMath.rawHit > beforeMath.rawHit * 1.5, "Monolit Jednego Zaklęcia must boost 1-chain damage by +65%");
+    assert.ok(monoMath.effCd < beforeMath.effCd * 0.85, "Monolit Jednego Zaklęcia must cut CD by -25%");
+
+    // Dodanie 2. łańcucha wyłącza Monolit!
+    eng.spellSlots[1].unlocked = true;
+    const g2 = { uid: 9912, kind: "skill", gemId: "spark", tier: 1, quality: 0, equippedChain: null };
+    eng.gemStash.push(g2);
+    eng.socketGemUid(1, "skill", g2.uid);
+    const twoChainMath = eng.computeSpellChainReport(0);
+    assert.ok(twoChainMath.rawHit < monoMath.rawHit * 0.85, "Equipping a 2nd spell chain must deactivate Monolit Jednego Zaklęcia");
+  }
+
+  // --- Przymierze Krwi (0 Many, koszt 6% HP, +32% DMG) & Żelazna Twierdza (+55% Armor, +20% HP, +15% BarrierCap, -12% Move) ---
+  {
+    const eng = makeEng("sword", 5713);
+    eng.equipment.armor = { id: "arm_fort", slot: "armor", armor: 200, hp: 100, reqLevel: 1 };
+    const baseSt = eng.getHeroStats();
+    eng.allocateSkillPathTo("ks_iron_fortress");
+    const fortSt = eng.getHeroStats();
+    assert.ok(fortSt.armorRating > baseSt.armorRating * 1.5, "Żelazna Twierdza must boost armorRating");
+    assert.ok(fortSt.maxHp > baseSt.maxHp * 1.18, "Żelazna Twierdza must boost maxHp");
+    assert.ok(fortSt.maxBarrierPct >= 0.15, "Żelazna Twierdza must boost barrier cap");
+    assert.ok(fortSt.moveSpeed < baseSt.moveSpeed, "Żelazna Twierdza must apply -12% move speed");
+
+    eng.allocateSkillPathTo("ks_blood_covenant");
+    const g1 = { uid: 9921, kind: "skill", gemId: "fireball", tier: 1, quality: 0, equippedChain: null };
+    eng.gemStash.push(g1);
+    eng.socketGemUid(0, "skill", g1.uid);
+    const bcSt = eng.getHeroStats();
+    const bcMath = eng.computeSpellChainReport(0, bcSt);
+    assert.equal(bcMath.manaCost, 0, "Przymierze Krwi must set spell manaCost to 0");
+    eng.hero.mana = 0;
+    eng.hero.hp = eng.hero.maxHp = 1000;
+    const foe = eng.spawnEnemy("skeleton", "normal", 1320, 900);
+    const casted = eng.tryCastSpellSlot(eng.spellSlots[0], bcSt, foe);
+    assert.equal(casted, true, "Przymierze Krwi must allow casting spells at 0 Mana");
+    assert.ok(eng.hero.hp < 1000 && eng.hero.hp >= 1, "Przymierze Krwi must spend ~6% HP on cast");
+  }
+
+  // --- Alchemik Pędu, Pęd Niszczyciela, Niezłomny Cios, Mistrz Kataklizmu, Pogromca Tytanów & Audyt #10 (orbitals 20, projectiles 240) ---
+  {
+    const eng = makeEng("sword", 5714);
+    eng.allocateSkillPathTo("ks_alchemist_rush");
+    eng.hero.lifeFlask = 100;
+    eng.hero.hp = 100;
+    const dmgBeforeFlask = eng.getHeroStats().attackDmg;
+    assert.equal(eng.useLifeFlask(), true);
+    assert.ok((eng.hero.alchemistRushTimer || 0) >= 3.9, "Alchemik Pędu must activate 4s damage buff on flask use");
+    assert.ok(eng.getHeroStats().attackDmg > dmgBeforeFlask, "Alchemik Pędu buff must increase attackDmg");
+
+    eng.allocateSkillPathTo("ks_destroyer_momentum");
+    eng.hero.isMoving = true;
+    for (let i = 0; i < 40; i++) H.HordeSkillTreeCombat.tickHeroTreeTimers(eng, 0.05);
+    assert.ok(eng.hero.momentumCharge >= 0.9, "Pęd Niszczyciela must build momentumCharge while moving");
+
+    eng.allocateSkillPathTo("ks_unyielding_blow");
+    const armFoe = eng.spawnEnemy("skeleton", "normal", 1300, 900);
+    armFoe.hp = armFoe.maxHp = 50000; armFoe.armor = 0.40;
+    const unySt = eng.getHeroStats();
+    const dealtUny = eng.damageEnemy(armFoe, 100, { allowCrit: false }, unySt).dealt;
+    assert.ok(dealtUny >= 75, `Niezłomny Cios must ignore 18% armor (expected >=75 on 40% armor foe, got ${dealtUny})`);
+
+    eng.allocateSkillPathTo("ks_cataclysm_master");
+    assert.ok(eng.getHeroStats().reactionDmgMul >= 1.45 && eng.getHeroStats().reactionIcdMul <= 0.76, "Mistrz Kataklizmu must boost reactionDmgMul & cut reactionIcdMul");
+
+    eng.allocateSkillPathTo("ks_titan_slayer");
+    const boss = eng.spawnEnemy("skeleton", "boss", 1320, 900);
+    boss.maxHp = 10000; boss.hp = 700; // 7% HP <= 8% Boss cull threshold!
+    eng.damageEnemy(boss, 50, { allowCrit: false }, eng.getHeroStats());
+    assert.equal(boss.hp, 0, "Pogromca Tytanów must instantly cull Boss <= 8% HP");
+
+    // Audyt #10: Orbitals cap 20 z el_not_orbit + Projectiles cap 240!
+    eng.allocateSkillPathTo("el_not_orbit");
+    assert.equal(eng.getHeroStats().maxOrbitals, 20, "Orbitals cap must increase to 20 with el_not_orbit");
+    eng.projectiles = [];
+    for (let i = 0; i < 230; i++) {
+      eng.spawnHeroProjectile({ x: 1500, y: 900 }, { dmg: 10, speed: 500 });
+    }
+    assert.equal(eng.projectiles.length, 230, "Projectiles cap must allow up to 240 active projectiles");
+  }
+});
+
+test("v0.9.5 Partia 6: Interaktywny UI Drzewka PoE [T], Wyszukiwarka PL, Symulacja Delty DPS, Audio Drzewka, VFX Keystonów & Końcowy Audyt Cross-Skalowania", () => {
+  const rootDir = path.join(__dirname, "..");
+  const TreeUI = require("../scripts/modules/horde_skill_tree_ui.js");
+  const TreeData = H.HordeSkillTreeData;
+  const SpellMath = H.HordeSpellMath;
+
+  // 1. Walidacja modułu UI, 0 shadowBlur/filter, Kontrakt DOM & <script defer> w index.html
+  assert.ok(TreeUI && typeof TreeUI.mount === "function" && typeof TreeUI.computeNodeDeltaPreview === "function");
+  const uiSrc = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_skill_tree_ui.js"), "utf8");
+  const renSrc = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_renderer.js"), "utf8");
+  assert.ok(!/\bctx\.(shadowBlur|filter)\s*=/.test(uiSrc), "horde_skill_tree_ui.js must have ZERO ctx.shadowBlur / ctx.filter");
+  assert.ok(!/\bctx\.(shadowBlur|filter)\s*=/.test(renSrc), "horde_renderer.js must have ZERO ctx.shadowBlur / ctx.filter");
+  assert.ok(renSrc.includes("drawHeroKeystoneAuras"), "HordeRenderer must render Keystone auras on hero");
+
+  const html = fs.readFileSync(path.join(rootDir, "index.html"), "utf8");
+  assert.ok(html.includes('id="btn-talents"'), "index.html must include #btn-talents button");
+  assert.ok(html.includes('id="hd-btn-talents"'), "index.html Hideout dock must include #hd-btn-talents");
+  assert.ok(html.includes('scripts/modules/horde_skill_tree_ui.js'), "index.html must load horde_skill_tree_ui.js");
+  assert.ok(html.includes('id="hud-level"'), "DOM Contract #hud-level preserved");
+
+  // 2. Kolorowe formatowanie opisów (ZERO suchego tekstu) + Kotwice wszystkich 12 skrzydeł
+  const richGlass = TreeUI.formatRichNodeDesc(TreeData.SKILL_TREE_NODES.ks_glass_god_pact.desc);
+  assert.ok(richGlass.includes("st-kw-num") && richGlass.includes("st-kw-crit"), "formatRichNodeDesc must highlight numbers & crit keywords");
+  for (const secId of TreeUI.SECTOR_JUMP_ORDER) {
+    const anc = TreeUI.getSectorAnchor(secId);
+    assert.ok(Number.isFinite(anc.x) && Number.isFinite(anc.y) && anc.zoom > 0.3, `Valid sector anchor for ${secId}`);
+  }
+
+  // 3. Wyszukiwarka na żywo (z i bez polskich znaków diakrytycznych!)
+  const eng = new H.HordeEngine({ rng: makeRng(6601) });
+  eng.resetNewAdventure("bow");
+  eng.startMap(1, false);
+  eng.level = 50;
+  eng.skillPoints = 49;
+  eng.gold = 50000;
+
+  assert.ok(eng.searchSkillTree("kryt").length >= 5, 'Search "kryt" must match >= 5 nodes');
+  assert.ok(eng.searchSkillTree("mana").length >= 8, 'Search "mana" must match >= 8 nodes');
+  assert.ok(eng.searchSkillTree("parada").length >= 2, 'Search "parada" must match >= 2 nodes');
+  assert.ok(eng.searchSkillTree("salwa").length >= 2, 'Search "salwa" must match >= 2 nodes');
+  assert.ok(eng.searchSkillTree("szklanego").includes("ks_glass_god_pact"), 'Search "szklanego" must find Pakt Szklanego Boga');
+  assert.ok(eng.searchSkillTree("krwawienie").length >= 3, 'Search "krwawienie" must match >= 3 nodes');
+  assert.ok(eng.searchSkillTree("zywiol").length >= 4, 'Polish-folded search "zywiol" must find elemental nodes');
+
+  // 4. Symulacja Delty DPS w Inspektorze (bezinwazyjna — nie mutuje eng.allocatedNodes!)
+  const beforeAlloc = [...eng.allocatedNodes];
+  const prevBowArrow = TreeUI.computeNodeDeltaPreview(eng, "bw_extra_arrow");
+  assert.deepEqual(eng.allocatedNodes, beforeAlloc, "computeNodeDeltaPreview must NOT mutate engine.allocatedNodes");
+  assert.equal(prevBowArrow.action, "allocate");
+  assert.ok(prevBowArrow.pointCost >= 1 && prevBowArrow.canExecute);
+  assert.ok(prevBowArrow.deltas.some((d) => d.label.includes("DPS") && d.delta > 0 && d.good), "+1 Extra Arrow preview must show positive DPS delta");
+
+  const prevGlass = TreeUI.computeNodeDeltaPreview(eng, "ks_glass_god_pact");
+  assert.ok(prevGlass.deltas.some((d) => d.label.includes("Otrzymywane Obr.") && d.delta >= 390 && !d.good), "Glass God Pact preview must warn about +400% damage taken");
+  assert.ok(prevGlass.deltas.some((d) => d.label.includes("Szansa na Kryt") && d.delta > 0 && d.good), "Glass God Pact preview must show positive crit chance gain");
+
+  // 5. Dźwięki Drzewka (skill_allocate, keystone_unlock, skill_respec) i blokada rozspójnienia w Inspektorze
+  const played = [];
+  const origPlay = eng.playSound.bind(eng);
+  eng.playSound = (ev, meta) => { played.push(ev); return origPlay(ev, meta); };
+
+  const allocSmall = eng.allocateSkillPathTo("bw_extra_arrow");
+  assert.equal(allocSmall.ok, true);
+  assert.equal(played[played.length - 1], "skill_allocate", "Allocating non-keystone path must play skill_allocate");
+
+  const allocKs = eng.allocateSkillPathTo("ks_bow_ballista");
+  assert.equal(allocKs.ok, true);
+  assert.equal(played[played.length - 1], "keystone_unlock", "Unlocking a Keystone must play keystone_unlock");
+
+  // Podgląd na węźle-moście (bw_extra_arrow podtrzymuje ks_bow_ballista) musi zgłosić action === "blocked"
+  const bridgeCheck = TreeUI.computeNodeDeltaPreview(eng, "bw_gate");
+  assert.equal(bridgeCheck.action, "blocked", "Inspector must flag bridge node deallocation as blocked");
+
+  const deallocLeaf = eng.deallocateSkillNode("ks_bow_ballista");
+  assert.equal(deallocLeaf.ok, true);
+  assert.equal(played[played.length - 1], "skill_respec", "Deallocating node must play skill_respec");
+
+  const respec = eng.respecSkillTree();
+  assert.equal(respec.ok, true);
+  assert.equal(played[played.length - 1], "skill_respec", "Full respec must play skill_respec");
+
+  // 6. Końcowy Audyt Cross-Skalowania: 5 klas broni × top Keystony × 14 zaklęć × 39 wsparć = 0 NaN/Infinity!
+  const weaponSetups = [
+    { cls: "sword", ks: ["ks_sword_riposte", "ks_iron_fortress", "ks_blood_covenant"] },
+    { cls: "bow", ks: ["ks_bow_ballista", "ks_bow_arrowstorm", "ks_glass_god_pact"] },
+    { cls: "daggers", ks: ["ks_daggers_phantom", "ks_daggers_fan", "ks_alchemist_rush"] },
+    { cls: "warhammer", ks: ["ks_hammer_tectonic", "ks_hammer_anvil", "ks_destroyer_momentum"] },
+    { cls: "staff", ks: ["ks_staff_archmage_choir", "ks_archmage_reservoir", "ks_archmage_overload", "ks_mind_over_matter"] }
+  ];
+  const spellIds = Object.keys(H.SPELLS);
+  const runeIds = Object.keys(H.RUNES);
+  assert.equal(spellIds.length, 14, "Must have 14 active spells");
+  assert.equal(runeIds.length, 39, "Must have 39 support gems");
+
+  for (const setup of weaponSetups) {
+    const e = new H.HordeEngine({ rng: makeRng(6700) });
+    e.resetNewAdventure(setup.cls);
+    e.startMap(1, false);
+    e.level = 50;
+    e.skillPoints = 49;
+    e.gold = 50000;
+    for (const ksId of setup.ks) {
+      const r = e.allocateSkillPathTo(ksId);
+      assert.equal(r.ok, true, `Must allocate ${ksId} for ${setup.cls}: ${r.reason}`);
+    }
+    const st = e.getHeroStats();
+    const rep = e.computeBuildDpsReport();
+    assert.ok(Number.isFinite(rep.totals.dpsSingle) && rep.totals.dpsSingle > 0, `${setup.cls} DPS single finite & > 0`);
+    assert.ok(Number.isFinite(rep.totals.dpsAoe) && rep.totals.dpsAoe > 0, `${setup.cls} DPS AoE finite & > 0`);
+    assert.ok(rep.skillTree.activeKeystones.length >= setup.ks.length, `${setup.cls} active keystones synced in DPS report`);
+
+    // Próbkowanie wszystkich 14 zaklęć × wsparcia (każde z 39 wsparć przetestowane na co najmniej kilku zaklęciach)
+    for (let si = 0; si < spellIds.length; si++) {
+      const spId = spellIds[si];
+      const supA = { uid: 1, kind: "support", gemId: runeIds[(si * 3) % runeIds.length], tier: 3, quality: 10 };
+      const supB = { uid: 2, kind: "support", gemId: runeIds[(si * 3 + 1) % runeIds.length], tier: 3, quality: 10 };
+      const supC = { uid: 3, kind: "support", gemId: runeIds[(si * 3 + 2) % runeIds.length], tier: 3, quality: 10 };
+      const m = SpellMath.computeSpellMath(spId, 3, [supA, supB, supC], st, 10, e);
+      assert.ok(m && Number.isFinite(m.dpsSingle) && Number.isFinite(m.dpsAoe) && Number.isFinite(m.manaCost), `Valid SpellMath for ${setup.cls}/${spId}`);
+    }
+  }
 });

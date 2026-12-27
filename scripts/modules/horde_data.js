@@ -716,6 +716,9 @@
 
 
   const EXPANSION_ENEMIES = (ContentCatalog && ContentCatalog.EXPANSION_ENEMIES) ? ContentCatalog.EXPANSION_ENEMIES : {};
+  const APEX_PREDATOR_KEYS = (ContentCatalog && ContentCatalog.APEX_PREDATOR_KEYS)
+    ? ContentCatalog.APEX_PREDATOR_KEYS
+    : Object.freeze(["apex_bloodhound", "phantom_interceptor"]);
 
   return {
     DIFFICULTIES,
@@ -723,6 +726,7 @@
     BIOMES,
     ENEMIES,
     EXPANSION_ENEMIES,
+    APEX_PREDATOR_KEYS,
     BLUE_MODS,
     CHAMPION_MODS,
     WAVE_PLAN,

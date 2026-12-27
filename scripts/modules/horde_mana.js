@@ -164,7 +164,7 @@
       }
     }
 
-    if (isBloodSacrifice) {
+    if (isBloodSacrifice || (st && st.keystones && st.keystones.blood_covenant)) {
       return {
         cost: 0,
         baseCost,
@@ -173,6 +173,7 @@
         costRedMul: 1,
         totalMul: 0,
         isBloodSacrifice: true,
+        isBloodCovenant: Boolean(st && st.keystones && st.keystones.blood_covenant),
         breakdown
       };
     }
@@ -212,7 +213,8 @@
     if (engine.state === "running") {
       const bossAlive = (engine.bossActive || (engine.enemies || []).some((e) => e && e.rarity === "boss" && e.hp > 0)) && !engine.bossDefeated;
       if (bossAlive) {
-        hero.manaFlask = Math.min(100, (hero.manaFlask || 0) + MANA_FLASK_BOSS_PER_SEC * dt);
+        const chargeMul = 1 + ((st && st.flaskChargeGainPct) || 0) / 100;
+        hero.manaFlask = Math.min(100, (hero.manaFlask || 0) + MANA_FLASK_BOSS_PER_SEC * chargeMul * dt);
       }
     }
   }
@@ -227,19 +229,23 @@
       }
       return false;
     }
+    const st = typeof engine.getHeroStats === "function" ? engine.getHeroStats() : { maxMana: hero.maxMana || 50 };
+    const effectMul = 1 + ((st && st.flaskEffectPct) || 0) / 100;
     hero.manaFlask = Math.max(0, hero.manaFlask - 50);
     hero.manaFlaskCd = MANA_FLASK_CD;
-    hero.manaFlaskBuff = MANA_FLASK_BUFF_DUR;
-    const st = typeof engine.getHeroStats === "function" ? engine.getHeroStats() : { maxMana: hero.maxMana || 50 };
+    hero.manaFlaskBuff = MANA_FLASK_BUFF_DUR * effectMul;
     const maxMana = st.maxMana || hero.maxMana || 50;
     hero.maxMana = maxMana;
-    const restoreAmt = Math.round(maxMana * MANA_FLASK_INSTANT_PCT);
+    const restoreAmt = Math.round(maxMana * MANA_FLASK_INSTANT_PCT * effectMul);
     hero.mana = Math.min(maxMana, (hero.mana || 0) + restoreAmt);
     hero.manaStarvedTimer = 0;
+    if (root && root.Game && root.Game.SkillTreeCombat) {
+      root.Game.SkillTreeCombat.onFlaskUsed(engine, st);
+    }
     if (typeof engine.setHeroAnim === "function") engine.setHeroAnim("potion", 0.36);
     if (typeof engine.playSound === "function") engine.playSound("potion");
     if (typeof engine.addFloatingText === "function") {
-      engine.addFloatingText(hero.x, hero.y - 110, `💧 +${restoreAmt} MANY (+45% REGEN 5s)!`, "#38bdf8", 20, 1.3);
+      engine.addFloatingText(hero.x, hero.y - 110, `💧 +${restoreAmt} MANY (+45% REGEN ${(MANA_FLASK_BUFF_DUR * effectMul).toFixed(1)}s)!`, "#38bdf8", 20, 1.3);
     }
     if (typeof engine.spawnBurst === "function") engine.spawnBurst(hero.x, hero.y - 38, "#38bdf8", 14);
     return true;
@@ -261,7 +267,8 @@
   function gainManaOnKillAndFlask(engine, enemy, st) {
     if (!engine || !engine.hero || !enemy) return;
     const rarity = enemy.rarity || "normal";
-    const flaskGain = rarity === "boss" ? 25 : rarity === "rare" ? 25 : rarity === "magic" ? 10 : 5;
+    const chargeMul = 1 + ((st && st.flaskChargeGainPct) || 0) / 100;
+    const flaskGain = (rarity === "boss" ? 25 : rarity === "rare" ? 25 : rarity === "magic" ? 10 : 5) * chargeMul;
     engine.hero.manaFlask = Math.min(100, (engine.hero.manaFlask || 0) + flaskGain);
 
     const baseMok = (st && Number.isFinite(st.manaOnKill)) ? st.manaOnKill : BASE_MANA_ON_KILL;

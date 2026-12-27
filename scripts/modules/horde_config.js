@@ -15,7 +15,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
 
-  const GAME_VERSION = "v0.9.0";
+  const GAME_VERSION = "v0.9.5";
   const MAX_PLAYER_LEVEL = 50;
   const MAX_GEM_TIER = 5;
   const SELL_PRICE_RATIO = 0.22; // v0.7.1: 22% of vendor price — prevents Gamble > Sell infinite gold loop!

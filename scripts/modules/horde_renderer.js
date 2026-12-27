@@ -25,6 +25,8 @@
     || (typeof require === "function" ? require("./horde_aim.js") : null);
   const HordeSpellEntities = (root && root.Game && root.Game.SpellEntities)
     || (typeof require === "function" ? require("./horde_spell_entities.js") : null);
+  const HordePredatorAI = (root && root.Game && root.Game.PredatorAI)
+    || (typeof require === "function" ? require("./horde_predator_ai.js") : null);
 
   const {
     CANVAS_W, CANVAS_H, CAMERA_ZOOM, WORLD_W, WORLD_H, FLOOR_MIN_Y,
@@ -432,6 +434,8 @@
       this.drawJarvanCagesFloor(ctx, eng, eng.time);
       this.drawSkyMeteorWarnings(ctx, eng.skyMeteors, eng.time);
       this.drawEnemyTelegraphs(ctx, eng, eng.time);
+      if (HordePredatorAI) HordePredatorAI.drawFloorEffects(this, ctx, eng, eng.time);
+      if (HordePredatorAI) HordePredatorAI.drawAfterimages(this, ctx, eng, eng.time);
 
       const list = [];
       for (const c of eng.corpses) if (inView(c.x, c.y, 160)) list.push({ kind: "corpse", y: c.y, d: c });
@@ -2099,10 +2103,10 @@
           ctx.lineTo(tx, ty);
           ctx.stroke();
 
-          ctx.strokeStyle = pct > 0.7 ? "#fef08a" : "#fb923c";
-          ctx.lineWidth = 3.2 + pct * 1.8;
+          ctx.strokeStyle = (e.aimLocked || pct > 0.7) ? "#fef08a" : "#fb923c";
+          ctx.lineWidth = e.aimLocked ? 4.8 : (3.2 + pct * 1.8);
           ctx.globalAlpha = 0.72 + pct * 0.28;
-          ctx.setLineDash([14, 7]);
+          ctx.setLineDash(e.aimLocked ? [] : [14, 7]);
           ctx.lineDashOffset = -time * 105;
           ctx.beginPath();
           ctx.moveTo(sx, sy);
@@ -2757,6 +2761,161 @@
       ctx.restore();
     }
 
+    // v0.9.5 Partia 6: Widoczne gołym okiem sygnatury VFX aktywnych Keystonów Drzewka (60 FPS, 0 shadowBlur/filter!)
+    drawHeroKeystoneAuras(ctx, h, time) {
+      const eng = this.engine;
+      if (!eng || typeof eng.getSkillTreeBonuses !== "function") return;
+      const tb = eng.getSkillTreeBonuses();
+      const ks = tb && tb.keystones ? tb.keystones : null;
+      if (!ks) return;
+
+      // 1. Pakt Szklanego Boga: karmazynowo-złoty pryzmat 4 wirujących odłamków + korona ryzyka
+      if (ks.glass_god_pact) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const pulse = 1 + Math.sin(time * 9) * 0.08;
+        const gg = ctx.createRadialGradient(h.x, h.y - 44, 6, h.x, h.y - 44, 62 * pulse);
+        gg.addColorStop(0, "rgba(251, 113, 133, 0.28)");
+        gg.addColorStop(0.55, "rgba(250, 204, 21, 0.16)");
+        gg.addColorStop(1, "rgba(225, 29, 72, 0)");
+        ctx.fillStyle = gg;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y - 44, 62 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        for (let i = 0; i < 4; i++) {
+          const ang = time * 2.6 + (i * Math.PI) / 2;
+          const sx = h.x + Math.cos(ang) * 48;
+          const sy = h.y - 46 + Math.sin(ang) * 20;
+          ctx.fillStyle = i % 2 === 0 ? "rgba(251, 113, 133, 0.88)" : "rgba(254, 240, 138, 0.90)";
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - 7);
+          ctx.lineTo(sx + 5, sy);
+          ctx.lineTo(sx, sy + 7);
+          ctx.lineTo(sx - 5, sy);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 2. Sektor Arcymaga Many (Rezerwuar / Przeciążenie / Umysł Ponad Materią): szafirowy pierścień Many + błysk absorpcji!
+      if (ks.mind_over_matter || ks.archmage_reservoir || ks.archmage_overload) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const flash = clamp((h.momFlashTimer || 0) / 0.45, 0, 1);
+        const rad = 54 + flash * 14 + Math.sin(time * 5.5) * 2;
+        const mg = ctx.createRadialGradient(h.x, h.y - 42, 10, h.x, h.y - 42, rad);
+        mg.addColorStop(0, `rgba(56, 189, 248, ${(0.12 + flash * 0.34).toFixed(3)})`);
+        mg.addColorStop(0.7, `rgba(99, 102, 241, ${(0.08 + flash * 0.22).toFixed(3)})`);
+        mg.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y - 42, rad, 0, Math.PI * 2);
+        ctx.fill();
+        if (flash > 0.05) {
+          ctx.strokeStyle = `rgba(125, 211, 252, ${(0.45 + flash * 0.5).toFixed(3)})`;
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.arc(h.x, h.y - 42, 56 + (1 - flash) * 18, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 3. Żelazna Twierdza: kute półłuki bastionu u stóp
+      if (ks.iron_fortress) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.58)";
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.ellipse(h.x, h.y + 4, 52, 19, 0, 0.25, Math.PI - 0.25);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(h.x, h.y + 4, 52, 19, 0, Math.PI + 0.25, Math.PI * 2 - 0.25);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. Przymierze Krwi: karmazynowy krąg ofiary u stóp
+      if (ks.blood_covenant) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(225, 29, 72, 0.65)";
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([6, 5]);
+        ctx.lineDashOffset = time * 18;
+        ctx.beginPath();
+        ctx.ellipse(h.x, h.y + 3, 49, 17.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // 5. Kowadło Odwetu: żarzące stosy kowadła (1..3 orbitalnych iskierek żaru)
+      if (ks.hammer_anvil && (h.anvilStacks || 0) > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const stacks = Math.min(5, h.anvilStacks || 0);
+        for (let i = 0; i < stacks; i++) {
+          const ang = -time * 3.8 + (i * Math.PI * 2) / stacks;
+          const ax = h.x + Math.cos(ang) * 40;
+          const ay = h.y - 34 + Math.sin(ang) * 15;
+          ctx.fillStyle = "#fb923c";
+          ctx.beginPath();
+          ctx.arc(ax, ay, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(ax, ay, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 6. Pęd Niszczyciela: kinetyczne łuki pędu w biegu
+      if (ks.destroyer_momentum && (h.momentumCharge || 0) >= 0.25) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const ch = clamp(h.momentumCharge || 0, 0, 1);
+        const dir = h.vx !== 0 ? (h.vx > 0 ? -1 : 1) : -h.facing;
+        ctx.strokeStyle = `rgba(251, 146, 60, ${(0.32 + ch * 0.52).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        for (let i = 0; i < 3; i++) {
+          const sy = h.y - 18 - i * 20;
+          ctx.beginPath();
+          ctx.moveTo(h.x + dir * 22, sy);
+          ctx.lineTo(h.x + dir * (44 + ch * 26 + i * 6), sy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 7. Alchemik Pędu: szmaragdowo-złota poświata po wypiciu mikstury
+      if (ks.alchemist_rush && (h.alchemistRushTimer || 0) > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const fade = clamp((h.alchemistRushTimer || 0) / 0.5, 0.3, 1);
+        const ag = ctx.createRadialGradient(h.x, h.y - 40, 8, h.x, h.y - 40, 56);
+        ag.addColorStop(0, `rgba(74, 222, 128, ${(0.26 * fade).toFixed(3)})`);
+        ag.addColorStop(1, "rgba(74, 222, 128, 0)");
+        ctx.fillStyle = ag;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y - 40, 56, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 8. Monolit Jednego Zaklęcia: turkusowy krąg skupienia
+      if (ks.single_spell_monolith) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(45, 212, 191, 0.58)";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(h.x, h.y + 4, 56, 20, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     drawHero(ctx, h, time) {
       const weaponClass = this.engine?.equipment?.weapon?.weaponClass || (this.engine?.equipment?.weapon?.isStaff ? "staff" : null);
       const frenzyStacks = Math.min(5, h.frenzyStacks || 0);
@@ -2903,6 +3062,7 @@
       }
 
       // Golden hexagonal ward shield while Guard / Parry [SPACJA] is active
+      if (typeof this.drawHeroKeystoneAuras === "function") this.drawHeroKeystoneAuras(ctx, h, time);
       if (h.guardActive > 0) {
         ctx.save();
         const isParryWindow = (h.guardElapsed !== undefined ? h.guardElapsed : ((h.guardWindowDuration || 0.55) - h.guardActive)) <= (h.guardParryWindow || 0.26);
@@ -3672,33 +3832,42 @@
           ctx.fillStyle = "#93c5fd";
           ctx.fillRect(bx, barY - 4, bw * clamp(e.es / Math.max(1, e.maxEs), 0, 1), 3);
         }
-        if (isChamp || e.role === "commander" || (e.pinballStunTimer || 0) > 0) {
+        const isPred = Boolean(e.isApexPredator || e.role === "apex_predator");
+        const isExposed = (e.exposedTimer || 0) > 0;
+        const isCcBroken = isPred && (e.predatorCcLockTimer || 0) > 0;
+        if (isChamp || e.role === "commander" || isPred || isExposed || (e.pinballStunTimer || 0) > 0) {
           ctx.save();
           const parts = [];
-          if (e.role === "commander") parts.push("DOWÓDCA");
+          if (e.role === "commander") parts.push((e.cmdOrderTelegraph || 0) > 0 ? "ROZKAZ — PRZERWIJ!" : "DOWÓDCA");
+          if (isPred) parts.push(e.key === "phantom_interceptor" ? "ŁOWCA WIDMO" : "DRAPIEŻCA");
           if (isChamp && e.mods.length > 0) parts.push(e.mods.map((m) => m.name).join(" • "));
-          if ((e.pinballStunTimer || 0) > 0) parts.push("PINBALL +50% DMG");
+          if (isExposed) parts.push("ODSŁONIĘTY +50% DMG");
+          else if ((e.pinballStunTimer || 0) > 0) parts.push("PINBALL +50% DMG");
+          else if (isCcBroken) parts.push("PĘD ZŁAMANY");
           const txt = parts.join(" • ");
           ctx.font = '700 12px "Inter", system-ui, sans-serif';
           const tw = ctx.measureText(txt).width + 26;
           drawRoundedRect(ctx, e.x - tw / 2, barY - 27, tw, 20, 5);
           ctx.fillStyle = "rgba(20, 12, 34, 0.92)";
           ctx.fill();
-          ctx.strokeStyle = (e.pinballStunTimer || 0) > 0 ? "#fde047" : "rgba(250, 204, 21, 0.86)";
+          ctx.strokeStyle = (isExposed || (e.pinballStunTimer || 0) > 0)
+            ? "#fde047"
+            : isPred ? (e.key === "phantom_interceptor" ? "#c084fc" : "#fb7185") : "rgba(250, 204, 21, 0.86)";
           ctx.lineWidth = 1.5;
           ctx.stroke();
 
           const lib = getIconLib();
-          if (lib) lib.drawOnCanvas(ctx, (e.pinballStunTimer || 0) > 0 ? "stun" : "crown", e.x - tw / 2 + 11, barY - 17, 12, "#facc15");
+          const badgeIcon = (isExposed || (e.pinballStunTimer || 0) > 0) ? "stun" : isPred ? "speed" : "crown";
+          if (lib) lib.drawOnCanvas(ctx, badgeIcon, e.x - tw / 2 + 11, barY - 17, 12, isPred && !isExposed ? "#fb7185" : "#facc15");
 
-          ctx.fillStyle = "#fef08a";
+          ctx.fillStyle = isExposed ? "#fef08a" : isPred ? "#fda4af" : "#fef08a";
           ctx.textAlign = "center";
           ctx.fillText(txt, e.x + 6, barY - 12.5);
           ctx.restore();
         }
       }
 
-      const hasOverheadBadge = isChamp || e.role === "commander" || (e.pinballStunTimer || 0) > 0;
+      const hasOverheadBadge = isChamp || e.role === "commander" || Boolean(e.isApexPredator || e.role === "apex_predator") || (e.exposedTimer || 0) > 0 || (e.pinballStunTimer || 0) > 0;
       const statusY = hasOverheadBadge ? barY - 38 : showBar ? barY - 13 : barY - 4;
       this.drawEnemyStatuses(ctx, e, time, statusY);
     }
@@ -3711,6 +3880,7 @@
       if ((e.bleedStacks || 0) > 0) statuses.push({ icon: "bleed", color: "#fb7185", bg: "rgba(136, 19, 55, 0.9)", count: e.bleedStacks });
       if ((e.shockTimer || 0) > 0) statuses.push({ icon: "lightning", color: "#fde047", bg: "rgba(113, 63, 18, 0.9)" });
       if ((e.sunderStacks || 0) > 0) statuses.push({ icon: "sunder", color: "#fb923c", bg: "rgba(124, 45, 18, 0.9)", count: e.sunderStacks });
+      if ((e.exposedTimer || 0) > 0) statuses.push({ icon: "target", color: "#fde047", bg: "rgba(161, 98, 7, 0.94)" });
       if (e.stunTimer > 0) statuses.push({ icon: "stun", color: "#fef08a", bg: "rgba(113, 63, 18, 0.9)" });
 
       if (statuses.length === 0) return;
@@ -4265,6 +4435,15 @@
         if (e.rarity === "boss") {
           ctx.fillStyle = "#ef4444";
           ctx.fillRect(ex - 4, ey - 4, 8, 8);
+        } else if (e.isApexPredator || e.role === "apex_predator") {
+          ctx.fillStyle = e.key === "phantom_interceptor" ? "#d946ef" : "#fb7185";
+          ctx.beginPath();
+          ctx.moveTo(ex, ey - 4);
+          ctx.lineTo(ex + 4, ey);
+          ctx.lineTo(ex, ey + 4);
+          ctx.lineTo(ex - 4, ey);
+          ctx.closePath();
+          ctx.fill();
         } else if (e.rarity === "rare" || e.role === "commander") {
           ctx.fillStyle = "#facc15";
           ctx.fillRect(ex - 2.5, ey - 2.5, 5, 5);

@@ -23,6 +23,8 @@
     || (typeof require === "function" ? require("./horde_math.js") : null);
   const ManaMod = (root && root.Game && root.Game.Mana)
     || (typeof require === "function" ? require("./horde_mana.js") : null);
+  const SkillTreeCombat = (root && root.Game && root.Game.SkillTreeCombat)
+    || (typeof require === "function" ? require("./horde_skill_tree_combat.js") : null);
 
   const MAX_GEM_TIER = (Config && Config.MAX_GEM_TIER) || 5;
   const SPELLS = (Data && Data.SPELLS) || {};
@@ -72,6 +74,10 @@
     }
     if (spell && spell.id === "mana_singularity" && (s.maxMana || 0) > 0) {
       list.push({ label: `Skalowanie z Puli Many (${Math.round(s.maxMana)} Maks. Many)`, color: "#38bdf8" });
+    }
+    if (SkillTreeCombat && typeof SkillTreeCombat.collectTreeCrossBonuses === "function") {
+      const treeList = SkillTreeCombat.collectTreeCrossBonuses(spell, s, engine);
+      for (const item of treeList) list.push(item);
     }
     return list;
   }
@@ -441,8 +447,19 @@
     const echoMulApplied = opts.isEcho ? (opts.echoDmgMul || 0.72) : 1.0;
     if (opts.isEcho) mult *= echoMulApplied;
 
+    // v0.9.5 Partia 5: PoE Skill Tree spell modifiers (Monolit, Przymierze Krwi, Przeciążenie Arcymaga, Żywioły, +pociski/+przeskoki/+orbity)
+    const treeMods = SkillTreeCombat
+      ? SkillTreeCombat.getSpellTreeModifiers(spell, s, engine, { liveManaAvailable: opts.liveManaAvailable, hasBloodSacrifice })
+      : { dmgMul: 1, cdMul: 1, aoeMul: 1, extraProjectiles: 0, extraChains: 0, extraOrbitals: 0, extraPierce: 0, monolithActive: false, bloodCovenantActive: false, archmageOverloadCost: 0, archmageOverloadFlat: 0 };
+    mult *= treeMods.dmgMul;
+    aoeBonus *= treeMods.aoeMul;
+    multiAdd += treeMods.extraProjectiles;
+    chainAdd += treeMods.extraChains;
+    delOrbitExtraOrbs += treeMods.extraOrbitals;
+    if (treeMods.bloodCovenantActive) hasBloodSacrifice = true;
+
     const cdr = clamp((s.cdrPct || 0) / 100, 0, CDR_HARD_CAP);
-    const effCd = Math.max(MIN_SPELL_CD, cdBase * (1 - cdr));
+    const effCd = Math.max(MIN_SPELL_CD, cdBase * (1 - cdr) * treeMods.cdMul);
 
     const aps = Math.max(0.5, s.aps || 1.2);
     const critPerSec = aps * clamp(s.critChance || 0.12, 0, 1.0);
@@ -481,18 +498,18 @@
     const manaOverloadCost = (!hasBloodSacrifice && manaOverloadPct > 0)
       ? Math.min(Math.round(refCurMana), Math.round(maxManaVal * manaOverloadPct))
       : 0;
-    const manaOverloadFlat = manaOverloadCost > 0
-      ? Math.round(manaOverloadCost * manaOverloadPerMana)
-      : 0;
+    const totalManaOverloadCost = manaOverloadCost + (treeMods.archmageOverloadCost || 0);
+    const manaOverloadFlat = (manaOverloadCost > 0 ? Math.round(manaOverloadCost * manaOverloadPerMana) : 0)
+      + (treeMods.archmageOverloadFlat || 0);
     const manaSingularityPerMana = 0.07 + Math.min(4, skillTier - 1) * 0.005; // 7.0%..9.0% / 1 Mana
     const manaSingularityBurn = (spell.id === "mana_singularity" && !hasBloodSacrifice)
-      ? Math.max(0, Math.round(Math.max(0, refCurMana - manaOverloadCost) * 0.12))
+      ? Math.max(0, Math.round(Math.max(0, refCurMana - totalManaOverloadCost) * 0.12))
       : 0;
     const manaSingularityMul = spell.id === "mana_singularity"
       ? (1 + manaSingularityBurn * manaSingularityPerMana)
       : 1.0;
 
-    const totalCastMana = hasBloodSacrifice ? 0 : (manaCost + manaOverloadCost + manaSingularityBurn);
+    const totalCastMana = hasBloodSacrifice ? 0 : (manaCost + totalManaOverloadCost + manaSingularityBurn);
     const siphonRecoveryEst = manaSiphonPerHit > 0 ? Math.min(totalCastMana * 0.85, manaSiphonPerHit * 1.4) : 0;
     const netManaPerCast = Math.max(0, totalCastMana - siphonRecoveryEst);
     const manaPerSec = Math.round((netManaPerCast / Math.max(MIN_SPELL_CD, realCdSingle)) * 10) / 10;
@@ -507,7 +524,7 @@
     const healIsOffensive = spell.id === "heal" && (hasExplicitDelivery || hasOffensiveEffect || skillTier >= 5);
     const healPowerMul = 1 + Math.min(0.65, (Math.max(1, mult) - 1) * 0.45);
     const healSingleBoost = hasSingleDel ? (1 + singleDelHealBonus) : 1.0;
-    const healBarrierCapPct = shieldPct > 0 ? 0.45 : 0.35;
+    const healBarrierCapPct = clamp((shieldPct > 0 ? 0.45 : 0.35) + (s.maxBarrierPct || 0), 0.35, 0.70);
 
     const duplicateGemIds = Object.keys(dupCounts).filter((id) => dupCounts[id] >= 2);
 
@@ -562,8 +579,12 @@
       focusedBeamSpec,
       manaOverloadPct,
       manaOverloadPerMana,
-      manaOverloadCost,
+      manaOverloadCost: totalManaOverloadCost,
       manaOverloadFlat,
+      monolithActive: treeMods.monolithActive,
+      bloodCovenantActive: treeMods.bloodCovenantActive,
+      archmageOverloadCost: treeMods.archmageOverloadCost || 0,
+      archmageOverloadFlat: treeMods.archmageOverloadFlat || 0,
       manaSingularityPerMana,
       manaSingularityBurn,
       manaSingularityMul,
@@ -621,7 +642,9 @@
     const tSkill = r.skillTier;
     const moveUptime = 0.65;
     const movingDmgFactor = r.moveDmgBonus > 1 ? (1 + (r.moveDmgBonus - 1) * moveUptime) : 1;
-    const staffEchoFactor = s.weaponClass === "staff" ? 1.18 : 1.0;
+    const staffEchoFactor = s.weaponClass === "staff"
+      ? (s.keystones && s.keystones.staff_archmage_choir ? 1.36 : 1.18)
+      : 1.0;
     const echoSupportFactor = r.echoMult > 0 ? (1 + r.echoMult) : 1.0;
 
     // Effective Crit Chance & Crit Damage including Wzmocnienie Krytyczne (eff_crit_amp) + active Crit Momentum stacks!
@@ -680,7 +703,11 @@
       if (r.leechBonus > 0 || spell.element === "blood") m.push(`Kradzież +${Math.round((r.leechBonus + (spell.element === "blood" ? 0.04 : 0)) * 100)}%`);
       if (shieldAmt > 0) m.push(`Bariera +${shieldAmt}`);
       if (r.goldBonus > 0) m.push(`Złoto +${Math.round(r.goldBonus * 100)}%`);
-      if (s.weaponClass === "staff") m.push("Echo Kostura (+18% DPS)");
+      if (s.weaponClass === "staff") m.push(s.keystones && s.keystones.staff_archmage_choir ? "Chór Arcymaga (50% Echo Kostura)" : "Echo Kostura (+18% DPS)");
+      if (r.monolithActive) m.push("Monolit Jednego Zaklęcia (+65% DMG, -25% CD, +25% AoE)");
+      if (r.bloodCovenantActive) m.push("Przymierze Krwi (0 Many, 6% HP, +32% DMG)");
+      if (r.archmageOverloadFlat > 0) m.push(`Przeciążenie Arcymaga (-${r.archmageOverloadCost} Many → +${r.archmageOverloadFlat} DMG)`);
+      if (s.keystones && s.keystones.glass_god_pact) m.push("Pakt Szklanego Boga (100% Kryt!)");
       if (r.hasKorisRing) m.push("Rezonans Korisa (-1.2s CD / 6s)");
       if (r.hitProcCount > 0) m.push(`Mściwa Kontra (+${Math.round(r.hitProcBonus * 100)}%)`);
       if (r.moveDmgBonus > 1) m.push(`Ruch: +${Math.round((r.moveDmgBonus - 1) * 100)}% DMG`);

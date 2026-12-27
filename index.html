@@ -30,7 +30,7 @@
           <span class="hud-pill biome" id="hud-biome">Poziom 1 • Tron Kości</span>
           <span class="hud-pill portals" id="hud-portals" title="Pozostałe Portale (życia na mapie)">3/3</span>
           <span class="hud-pill timer" id="hud-timer" title="Czas trwania mapy">00:00</span>
-          <span class="hud-pill level" id="hud-level">Poz. 1</span>
+          <span class="hud-pill level is-clickable" id="hud-level" role="button" tabindex="0" title="Poziom i Punkty Umiejętności — kliknij lub naciśnij [T], aby otworzyć Wielkie Drzewko Run">Poz. 1</span>
           <span class="hud-pill gold" id="hud-gold" title="Posiadane Złoto">40</span>
           <span class="hud-pill embers" id="hud-embers" title="Żar Ignisa — waluta kucia ekwipunku w Kuźni Ignisa">0</span>
           <span class="hud-pill essence" id="hud-essence" title="Esencja Runiczna — waluta szlifu i przebudzenia Klejnotów">0</span>
@@ -57,6 +57,11 @@
             <span class="btn-lbl">Zaklęcia</span>
             <kbd>L</kbd>
           </button>
+          <button type="button" class="hud-btn accent" id="btn-talents" title="Wielkie Drzewko Run PoE (Klawisz T)">
+            <span class="btn-ico" data-ico="xp"></span>
+            <span class="btn-lbl">Drzewko</span>
+            <kbd>T</kbd>
+          </button>
           <button type="button" class="hud-btn accent" id="btn-maps" title="Wybór Map (Klawisz M)">
             <span class="btn-ico" data-ico="map"></span>
             <span class="btn-lbl">Mapy</span>
@@ -69,7 +74,7 @@
             <button type="button" class="hud-btn icon-only" id="btn-pause" title="Pauza (Klawisz P)">II</button>
             <button type="button" class="hud-btn icon-only" id="btn-mute" title="Mikser dźwięku i muzyki">SFX</button>
           </div>
-          <span class="hud-pill version" id="hud-version" title="Aktualna wersja gry">v0.9.0</span>
+          <span class="hud-pill version" id="hud-version" title="Aktualna wersja gry">v0.9.5</span>
         </div>
       </header>
 
@@ -110,6 +115,11 @@
             <span class="btn-ico" data-ico="fire"></span>
             <span>Kuźnia Ignisa</span>
             <kbd>F</kbd>
+          </button>
+          <button type="button" class="hd-btn hd-talents" id="hd-btn-talents" data-hd-modal="talents" title="Wielkie Drzewko Run PoE (150 węzłów) [T]">
+            <span class="btn-ico" data-ico="xp"></span>
+            <span>Drzewko Run</span>
+            <kbd>T</kbd>
           </button>
         </div>
         <div class="hideout-dummy-bar" title="Tryb Manekina Treningowego w Kryjówce">
@@ -213,7 +223,7 @@
               <span class="hint-dot">•</span>
               <span><kbd>H</kbd>/<kbd>Q</kbd>/<kbd>R</kbd> Mikstury</span>
               <span class="hint-dot">•</span>
-              <span><kbd>E</kbd><kbd>L</kbd><kbd>M</kbd> Panele</span>
+              <span><kbd>E</kbd><kbd>L</kbd><kbd>T</kbd><kbd>M</kbd> Panele</span>
             </div>
           </div>
 
@@ -259,10 +269,15 @@
     <script src="scripts/modules/horde_math.js" defer></script>
     <script src="scripts/modules/horde_items.js" defer></script>
     <script src="scripts/modules/horde_aim.js" defer></script>
+    <script src="scripts/modules/horde_skill_tree_data.js" defer></script>
+    <script src="scripts/modules/horde_skill_tree.js" defer></script>
+    <script src="scripts/modules/horde_skill_tree_combat.js" defer></script>
     <script src="scripts/modules/horde_mana.js" defer></script>
     <script src="scripts/modules/horde_spell_math.js" defer></script>
     <script src="scripts/modules/horde_spell_entities.js" defer></script>
+    <script src="scripts/modules/horde_predator_ai.js" defer></script>
     <script src="scripts/modules/horde_renderer.js" defer></script>
+    <script src="scripts/modules/horde_skill_tree_ui.js" defer></script>
     <script src="scripts/modules/horde_app.js" defer></script>
     <script src="scripts/horde_game.js" defer></script>
   </body>

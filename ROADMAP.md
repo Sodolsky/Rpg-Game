@@ -502,19 +502,74 @@
 - **Weryfikacja:** `node --check` OK na wszystkich 9 plikach JS, `npm test` — **10/10 PASS (`78/78` w `tests/horde_game.test.cjs`, w tym 2 730 kombinacji 5×14×39 bez martwych kombosów i pełna macierz 14×12 = 168)**, `0` użyć `ctx.shadowBlur`/`ctx.filter`, `0` zakazanego żargonu.
 - **👉 Następny krok:** `v0.9.5` **Partia 4** wg `docs/PLAN_V0_9_5.md` (*Drapieżne AI & 2 Łowców Szybszych od Gracza — Instynkt Drapieżcy*).
 
+### 2026-12-27 — `v0.9.5` Partia 4 („Instynkt Drapieżcy — Predykcja Krzywoliniowa, 2 Drapieżcy Apex, Szachownica Stref & Koordynacja Paczki”) — ROLA A + B + C + D
+- **Nowy moduł (`scripts/modules/horde_predator_ai.js`, `window.Game.PredatorAI`, Vanilla JS / `file://` + CommonJS):**
+  - **Predykcja Krzywoliniowa (`updateHeroMotionTracker` + `predictHeroPosition`):** śledzi wygładzoną prędkość kątową bohatera (`turnRateEma`), przecinając wygodny kiting po okręgu (z bezpiecznym clampem do `ARENA_BOX`).
+  - **2 Drapieżcy Apex Szybsi od Gracza (`405–540 px/s`, `APEX_PREDATOR_KEYS` w `scripts/content_catalog.js` → `36` mobów `EXPANSION_ENEMIES`; `0` na Fali 1 Mapy 1 oraz na fali Bossa, limit `1` na Mapie 1 i `1–2` na Mapach T2+):**
+    1. `apex_bloodhound` (**Krwawy Ogar Pościgowy**): *Zew Pościgu* (`+18%` przyspieszenia w ucieczce), *Krwawy Skok* (`0.58s` telegrafu zablokowany `0.22s` przed skokiem), rozbicie o filar/twardą przeszkodę = `1.4s` ogłuszenia + **`3.5s` `ODSŁONIĘTY (+50% DMG)`**.
+    2. `phantom_interceptor` (**Widmowy Przechwytywacz**): ścinanie zakrętów z powidokami + poprzeczne **Cięcie Odcinające** (`0.55s` telegrafu zablokowane `0.35s` przed cięciem) — nagradza gwałtowny zwrot/zmyłkę (`💨 ZMYŁKA!` + okno kary `0.32s`).
+  - **Szachownica Stref Odcinających + Uczciwa Blokada `0.35s`:** moździerze przewidują trasę i przy nakładaniu strefy przesuwają się bocznie (`±110px`), Architekt Klatki prowadzi klatkę lekko przed trasą (`0.26s`), a snajperzy (`heavy_ranged`) śledzą lekko wyłącznie przy `aimTimer > 0.35s`, po czym ściśle zamrażają cel (`aimLocked = true`) przez ostatnie `0.35s` przed strzałem.
+  - **Koordynacja Paczki:** przerywalny *Rozkaz Natarcia* Dowódcy (`0.85s` telegraf → `+22%` zrywu paczki, lub przerwanie stunem/śmiercią = **Złamanie Morale** `1.4s` stun + `2.5s` `ODSŁONIĘTY` + zerwanie ataków), *Osłona Tylnej Linii* (do 2 osłaniaczy między bohaterem a zagrożonym dystansowcem `<= 225px`) oraz *Ogień Krzyżowy* `±95°` dla `>= 2` zewnętrznych jednostek dystansowych.
+  - **Uczciwe Kontry, VFX 60 FPS & Audio:** Idealna Parada `[SPACJA]` na Drapieżcy = **`⚡ PRZEŁAMANY! (+50% DMG)`** (`2.0s` stun + `3.5s` `ODSŁONIĘTY` + `-50%` CD Parady + `0.07s` hitstop + proc `trig_parry_wrath`); Mróz / Wir Grawitacji / Przeklęta Ziemia / Ogłuszenie przełamują pęd (`-22%` szybkości, `2.2s` blokady skoku/cięcia, stun/wir przerywają aktywny telegraf/skok); pełne VFX na Canvasie (`drawFloorEffects`, `drawAfterimages`, etykiety nad głową, ikona statusu `ODSŁONIĘTY`, romby na minimapie — `0× ctx.shadowBlur`, `0× ctx.filter`) oraz **4 autorskie profile Web Audio** (`predator_howl`, `predator_leap_warn`, `predator_break`, `commander_order` — zero plików legacy).
+- **Zmienione / nowe pliki:** `scripts/modules/horde_predator_ai.js` *(NOWY)*, `scripts/content_catalog.js`, `scripts/modules/horde_data.js`, `scripts/audio_engine.js`, `scripts/horde_game.js`, `scripts/modules/horde_renderer.js`, `index.html`, `tests/horde_game.test.cjs`, `tests/content_catalog.test.cjs`, `AGENTS.md`, `docs/PLAN_V0_9_5.md`, `ROADMAP.md`.
+- **Weryfikacja:** `node --check` OK na wszystkich plikach JS, `npm test` — **10/10 PASS (`79/79` subtestów w `tests/horde_game.test.cjs`, `25/25` w `tests/content_catalog.test.cjs`, `15/15` w `tests/audio_engine.test.cjs`)**, `0` użyć `ctx.shadowBlur`/`ctx.filter`, `0` legacy audio.
+- **👉 Następny krok:** `v0.9.5` **Partia 5** wg `docs/PLAN_V0_9_5.md` (*Wielkie Połączone Drzewko Umiejętności PoE `~150` Węzłów — Katalog & Silnik*).
+
+### 2026-12-27 — `v0.9.5` Partia 5 („Wielkie Połączone Drzewko Umiejętności PoE — 150 Węzłów, Graf, Pathing, Respec, Zwrot Broni & 27 Keystonów + Kute Ramki UI PNG”) — ROLA A + B + C
+- **3 Nowe Moduły Vanilla JS (`scripts/modules/`, 100% `file://` + CommonJS, `0 shadowBlur/filter`):**
+  1. `scripts/modules/horde_skill_tree_data.js` (`window.Game.SkillTreeData`): jednolity graf **150 węzłów** (`1` centralne *Serce Run* + `89` małych + `33` Notable + `27` Keystonów), **233 symetryczne krawędzie**, `150/150` osiągalnych z `start`, `minDist = 75.8px` (zero kolizji współrzędnych), `0` zakazanego żargonu, `0` martwych węzłów. 11 promieni (`sword`, `fortress`, `bow`, `fury`, `daggers`, `alchemy`, `warhammer`, `elements`, `staff`, `archmage`, `mastery`) spiętych pełnym pierścieniem wewnętrznym i 11 obwodowymi mostami `bridge_0..10` (przejście między sektorami po obwodzie bez wracania do `start`).
+  2. `scripts/modules/horde_skill_tree.js` (`window.Game.SkillTree`): spójność grafu (`isGraphConnected`, `normalizeAllocatedNodes`), wieloźródłowy BFS (`findShortestPath`, `allocatePathTo`), blokada rozspójnienia przy cofaniu (`canDeallocateNode`), darmowy respec dla `Poz. ≤ 14` i koszt w złocie od `Poz. ≥ 15`, **ZAWSZE darmowy (`0g`)** zwrot węzłów nieaktywnej broni (`refundInactiveWeaponNodes` wywoływany automatycznie przy zmianie klasy w `equipFromBackpack`), agregacja wszystkich 37 statystyk + 27 Keystonów (`computeTreeBonuses`) i wyszukiwarka tekstowa (`searchNodes`).
+  3. `scripts/modules/horde_skill_tree_combat.js` (`window.Game.SkillTreeCombat`): pełna integracja z walką, `SpellMath` i tooltipami (`getSpellTreeModifiers`, `collectTreeCrossBonuses`, `tickHeroTreeTimers`, `applyMindOverMatter` `30%` obrażeń w Manę oraz procedury wszystkich 15 Keystonów broni + 12 Keystonów uniwersalnych i Arcymaga Many, w tym ekstremalny *Pakt Szklanego Boga* `100%` Kryt + `+40%` KrytDMG / `5×` otrzymywane obrażenia).
+- **Kute Gotyckie Ramki UI PNG (`img/ui/v3/`, z usuniętym czarnym tłem i przycięciem):** `skill_node_sockets_sheet.png` (`512×128`, 4 gniazda 128×128), `skill_tree_btn_frame.png` (tabliczka przycisku) oraz `skill_tree_bar_frame.png` (belka nagłówka/wyszukiwarki), podpięte w `SKILL_TREE_UI_ASSETS`.
+- **Pełna Integracja & Audyt #10 (`scripts/horde_game.js`, `horde_mana.js`, `horde_spell_math.js`, `index.html`):** `allocatedNodes` w `localStorage` z bezpieczną migracją, rozszerzone `getHeroStats()`, `computeBuildDpsReport().skillTree`, `orbitals` cap `12 → 20` (z `el_not_orbit`), `projectiles` cap `180 → 240`, ujednolicony `getHeroBarrierCap(st, extraPct)` i zero podwójnego naliczania `elemDmgPct` na zaklęciach.
+- **Zmienione / nowe pliki:** `scripts/modules/horde_skill_tree_data.js` *(NOWY)*, `scripts/modules/horde_skill_tree.js` *(NOWY)*, `scripts/modules/horde_skill_tree_combat.js` *(NOWY)*, `img/ui/v3/skill_node_sockets_sheet.png` *(NOWY)*, `img/ui/v3/skill_tree_btn_frame.png` *(NOWY)*, `img/ui/v3/skill_tree_bar_frame.png` *(NOWY)*, `scripts/modules/horde_mana.js`, `scripts/modules/horde_spell_math.js`, `scripts/horde_game.js`, `index.html`, `tests/horde_game.test.cjs`, `AGENTS.md`, `docs/PLAN_V0_9_5.md`, `docs/MECHANICS_AUDIT_V0_9_5.md`, `ROADMAP.md`.
+- **Weryfikacja:** `node -c` OK na wszystkich plikach JS, `npm test` — **10/10 PASS (`80/80` subtestów w `tests/horde_game.test.cjs`, w tym wyczerpujący test wszystkich 149 węzłów nie-startowych, wszystkich 5 Notable broni, wszystkich 27 Keystonów i Audytu #10)**.
+- **👉 Następny krok:** `v0.9.5` **Partia 6** wg `docs/PLAN_V0_9_5.md` (*Interaktywny Canvas UI Drzewka PoE `[T]` z Pan/Zoom, Wyszukiwarką na żywo, Inspektorami DPS, 3 dźwiękami Web Audio i Końcowym Audytem Spójności*).
+
+### 2026-12-27 — `v0.9.5` Partia 6 („Interaktywny Canvas UI Drzewka PoE `[T]` — Pan/Zoom, Wyszukiwarka na żywo, Inspektor Delty DPS, 3 Dźwięki Web Audio, Aury VFX Keystonów & Końcowy Audyt Spójności”) — ROLA A + B + D
+- **Nowy moduł UI (`scripts/modules/horde_skill_tree_ui.js`, `window.Game.SkillTreeUI`, Vanilla JS / `file://` + CommonJS, `0× ctx.shadowBlur`, `0× ctx.filter`):**
+  - **Interaktywny Canvas 60 FPS (`#skill-tree-canvas`)**: pełny Pan (drag myszą) & Zoom (`0.34×–1.85×` kółkiem ku kursorowi + `+`/`−`/`⌖`), płynne przeloty kamery do wszystkich 12 skrzydeł (5 autostrad broni + 6 sektorów uniwersalnych + Serce Run), render wszystkich **150 węzłów** przy użyciu kutych gniazd PNG `img/ui/v3/skill_node_sockets_sheet.png` (`4×1` po `128×128`), kute ramki nagłówka (`skill_tree_bar_frame.png`) i przycisków (`skill_tree_btn_frame.png`), złote pulsujące połączenia aktywnych ścieżek oraz błękitny podgląd najkrótszej ścieżki BFS po najechaniu (LPM = odblokuj ścieżkę 1 klikiem, PPM / Shift+LPM = cofnij liść).
+  - **🔍 Wyszukiwarka na żywo (`#st-search-input` + szybkie chipy + obsługa bez polskich znaków w `horde_skill_tree.js`):** natychmiast podświetla pasujące węzły pulsującą złotą obwódką, przygasza resztę, liczy trafienia i przenosi kamerę po `Enter`.
+  - **Inspektor Węzła z Symulacją Delty DPS na żywo (`computeNodeDeltaPreview`):** bezinwazyjnie wylicza zmianę `Łącznego DPS (Boss/Horda)`, `DPS Broni`, `DPS Zaklęć`, `Maks. HP`, `Maks. Many`, `Regen. Many`, `Szansy na Kryt`, `Obr. Krytycznych`, `Redukcji Pancerza`, `Szybkości Ruchu` oraz `Otrzymywanych Obrażeń` (np. ostrzeżenie `+400%` dla *Paktu Szklanego Boga*), plus lista aktywnych Kamieni Milowych z klikalnym skokiem kamery i bogatym kolorowaniem słów kluczowych (`formatRichNodeDesc`).
+- **HUD, Wersja `v0.9.5`, Audio & VFX Keystonów:**
+  - `index.html` + `horde.css` + `scripts/modules/horde_app.js`: przycisk `#btn-talents` (*Drzewko `[T]`*) w górnym HUD, przycisk `#hd-btn-talents` w Kryjówce, klikalny `#hud-level`, skrót klawiszowy `[T]` oraz pulsujący badge z wolnymi punktami umiejętności (`has-sp`).
+  - `scripts/modules/horde_config.js`: podbita wersja gry do **`GAME_VERSION = "v0.9.5"`**.
+  - `scripts/audio_engine.js` + `horde_skill_tree.js`: **3 autorskie profile Web Audio** (`skill_allocate`, `keystone_unlock`, `skill_respec` — ZERO plików legacy) spięte z alokacją, odblokowaniem Keystona i resetem Drzewka.
+  - `scripts/modules/horde_renderer.js` (`drawHeroKeystoneAuras`) + `horde_skill_tree_combat.js` (`momFlashTimer`): wyraźne aury VFX aktywnych Keystonów na bohaterze (*Pakt Szklanego Boga*, *Arcymag Many / Umysł Ponad Materią*, *Żelazna Twierdza*, *Przymierze Krwi*, *Kowadło Odwetu*, *Pęd Niszczyciela*, *Alchemik Pędu*, *Monolit Jednego Zaklęcia* — 60 FPS, `0 shadowBlur/filter`).
+- **Zmienione / nowe pliki:** `scripts/modules/horde_skill_tree_ui.js` *(NOWY)*, `index.html`, `horde.css`, `scripts/modules/horde_config.js`, `scripts/modules/horde_app.js`, `scripts/modules/horde_renderer.js`, `scripts/modules/horde_skill_tree.js`, `scripts/modules/horde_skill_tree_combat.js`, `scripts/audio_engine.js`, `tests/audio_engine.test.cjs`, `tests/horde_game.test.cjs`, `AGENTS.md`, `docs/PLAN_V0_9_5.md`, `ROADMAP.md`.
+- **Weryfikacja:** `node -c` OK na wszystkich plikach JS, `npm test` — **10/10 PASS (`81/81` subtestów w `tests/horde_game.test.cjs`, `16/16` w `tests/audio_engine.test.cjs`, `25/25` w `tests/content_catalog.test.cjs`)**, symulacja `tests/balance_sim.cjs`, `0× ctx.shadowBlur`/`ctx.filter`, `0` legacy audio.
+- **👉 Następny krok:** `v0.9.5` **Partia 7** wg `docs/PLAN_V0_9_5.md` (*Grafiki Nano Banana 3 — ostatnie 12 `V070` + dedykowane VFX/ikony 4 nowych zaklęć, 12 wsparć, 2 Drapieżców Apex & Herby Keystonów*).
+
+### 2026-12-27 — `v0.9.5` Partia 7 (Runda 1 — Audyt + 10 Nowych Arkuszy PNG z Nano Banana 3: 100% Wrogów & 7/11 VFX!) — ROLA B + C
+- **Audyt i Generacja (10/10 wpiętych na żywo w `scripts/content_catalog.js` z `needsNanoBanana: false`, czyste przezroczyste RGBA PNG):**
+  - **100% Wrogów w grze (`3×1`, `768×256` RGBA):** `img/enemies/v2/forge_cagesmith_sheet.png` (ostatni Architekt Klatki Biom 4!), `img/enemies/v2/apex_bloodhound_sheet.png` (Krwawy Ogar Pościgowy) i `img/enemies/v2/phantom_interceptor_sheet.png` (Widmowy Przechwytywacz).
+  - **7/11 ostatnich VFX `V070` (`6×1` RGBA):** `img/vfx/v3/meteor_crater_sheet.png` (`1536×256`), `img/vfx/v3/acid_geyser_sheet.png` (`1536×256`), `img/vfx/v3/solar_pylon_sheet.png` (`1152×256`), `img/vfx/v3/solar_beam_sheet.png` (`1536×128`), `img/vfx/v3/frost_gale_sheet.png` (`1536×160`), `img/vfx/v3/volatile_blood_orb_sheet.png` (`1536×256`), `img/vfx/v3/eclipse_brazier_sheet.png` (`1152×224`).
+- **Quota Nano Banana 3 wyczerpana (429 `RESOURCE_EXHAUSTED`, reset o `22:52 CET`):** do Rundy 2 Partii 7 pozostały **tylko 4 ostatnie VFX z `V070_SWAP_LIST`** (`enemy_totem_sheet`, `cage_exit_chevron_sheet`, `commander_banner_sheet`, `commander_aura_sheet`) + dedykowane VFX/ikony 4 zaklęć i 12 wsparć Partii 3 (wszystkie działają bezbłędnie na fallbackach, `0` błędów 404).
+- **Weryfikacja:** `node -c scripts/content_catalog.js` OK, `npm test` — **10/10 PASS**.
+
+### 2026-12-27 — `v0.9.5` (Pływający Dymek Drzewka `[T]` + Live Audyt `/browser` `1280×720` i Naprawa Zawijania/Przycinania UI) — ROLA B + E
+- **Pływający Dymek PoE bezpośrednio na Canvasie Drzewka (`#st-hover-tooltip` w `scripts/modules/horde_skill_tree_ui.js` & `horde.css`):** najechanie kursorem na dowolny z 150 węzłów natychmiast pokazuje przy kursorze kartę z nazwą, typem (Mały / Notable / Kamień Milowy), stanem, bogatym opisem słów kluczowych, pigułkami delty (`DPS`, `HP`, `Mana`, `Kryt`, `DMG otrz.`) i podpowiedzią LPM/PPM (z pilnowaniem granic `#st-canvas-stage`).
+- **6 Poprawek Layoutu & Sieci wyłapanych na żywo w `/browser` (`1280×720`, `0` błędów JS, `0` błędów 404 na 249 żądań):**
+  1. `.modal-content.is-skill-tree` (`horde_app.js` + `horde.css`): modal Drzewka mieści się w 100% bez obcinania prawej/dolnej krawędzi i bez pasków przewijania.
+  2. `UI_ASSETS.buttonFrame || UI_ASSETS.btnFrame` (`horde_skill_tree_ui.js`): usunięto `2× 404 /undefined` i wyświetlono kutą ramkę PNG na przycisku `Reset`.
+  3. `.st-header` i `.st-chips-row` ściśle w 1 linii (`flex-wrap: nowrap`, 6 krótkich chipów) + `.st-forged-btn.hidden { display: none !important; }` (ukryty `Zwrot Broni` nie wycieka).
+  4. `#btn-guard` (`horde.css`): zmniejszony padding/gap — `0px` przepełnienia poziomego.
+  5. `#hud-wave-label` (`horde.css` + `horde_app.js`): poprawiony `line-height: 24px` (idealne wyśrodkowanie w pionie), `display: block; text-overflow: ellipsis` oraz skrócony napis `"Kryjówka • Portal [M]"` — mieści się w całości bez ucinania ani wielokropka.
+- **Weryfikacja:** `node -c` OK, `npm test` — **10/10 PASS (0 fail)**.
+
 ---
 
 ## 4. TODO(NANO_BANANA_SWAP) — Lista Assetów do Podmiany po Resecie Quoty
 
 > [!NOTE]
-> **Status (2026-12-25, Runda 3 — `commit 61f1932`):** Wygenerowano i wpięto na żywo łącznie **35 / 47 pozycji z `V070_ASSETS` (+ 5 bonusowych wariantów przeszkód i 7 ikon slotów Hazardu)**! Ukończono w 100%: **obie waluty Kuźni (`2/2`), wszystkie 5 UI (`5/5`, w tym 14 Herbów Modów Map), wszystkie 5 kafelków podłogi (`5/5`), wszystkie 5 zestawów przeszkód (`5/5`), wszystkie 5 Klatek Jarvana (`5/5`), wszystkich 5 Dowódców (`5/5`), wszystkich 4 Turlaczy (`4/4`) oraz `4/5` Architektów Klatki**. Do wygenerowania w **Partii 7 (`v0.9.5`)** pozostało **12 pozycji** (`11` VFX + `1` `forge_cagesmith`), wszystkie z bezpiecznymi fallbackami PNG (`0` błędów 404).
+> **Status (2026-12-27, Partia 7 Runda 1):** Wygenerowano i wpięto na żywo łącznie **45 / 49 pozycji z `V070_ASSETS`** (+ 3 ramki UI Drzewka + 5 bonusowych wariantów przeszkód + 7 ikon slotów Hazardu)! Ukończono w **100%**: **WSZYSTKICH WROGÓW GRY (w tym `forge_cagesmith`, `apex_bloodhound`, `phantom_interceptor`), wszystkie 5 UI, 2 waluty Kuźni, 5 kafelków podłogi, 5 zestawów przeszkód, 5 Klatek Jarvana oraz 7/11 VFX afiksów**. Do wygenerowania w **Partii 7 (Runda 2 — po resecie quoty o `22:52 CET`)** pozostały tylko **4 ostatnie VFX `V070`** (`enemy_totem`, `cage_exit_chevron`, `commander_banner`, `commander_aura`) + opcjonalne dedykowane VFX/ikony 4 nowych zaklęć i 12 wsparć Partii 3 (wszystkie mają bezpieczne fallbacki PNG, `0` błędów 404).
 
 ### Pozostały wpis z `ContentCatalog.NANO_BANANA_SWAP_LIST` (`V055_ASSETS` — 1 pozycja opcjonalna)
 | Grupa | Klucz | Plik na dysku (`src`) | Siatka / Uwaga |
 |---|---|---|---|
 | `hero` | `run6f` | `img/player/v3/hero_run_6f.png` | `6×5` (`280×280`) — opcjonalny upgrade wierszy 3–4 (Młot Dwuręczny, Kostur); wiersze 0–2 już wygenerowane z NB3 ✅ |
 
-### Pozostała lista `ContentCatalog.V070_SWAP_LIST` (`22` pozostałe + `25` wygenerowanych ✅)
+### Status listy `ContentCatalog.V070_SWAP_LIST` (`4` pozostałe + `45` wygenerowanych ✅)
 | Partia | Grupa | Klucz | Docelowy plik (`targetSrc`) | Status / Fallback | Opis / Wymiary |
 |---|---|---|---|---|---|
 | **E** | `ui` | `ignis_ember` | `img/ui/v3/ignis_ember.png` | **✅ DONE (NB3)** | Ikona waluty Kuźni Ignisa — Żar Ignisa (`128×128`) |
@@ -529,13 +584,13 @@
 | **B** | `tiles` | `shadow_cathedral` | `img/backgrounds/v2/tile_3_cathedral.png` | **✅ DONE (NB3)** | Bezszwowy kafelek podłogi `512×512` — Katedra Cienia |
 | **B** | `tiles` | `forge_of_souls` | `img/backgrounds/v2/tile_4_forge.png` | **✅ DONE (NB3)** | Bezszwowy kafelek podłogi `512×512` — Kuźnia Dusz |
 | **B** | `tiles` | `ufo_orbit` | `img/backgrounds/v2/tile_5_orbit.png` | **✅ DONE (NB3)** | Bezszwowy kafelek podłogi `512×512` — Orbita Lichwały |
-| **B** | `vfx` | `meteor_crater_sheet` | `img/vfx/v3/meteor_crater_sheet.png` | `TODO` (`meteor_drop_sheet.png`) | Tlący krater lawowy po uderzeniu meteoru (`6×1`, `256×256`) |
-| **B** | `vfx` | `acid_geyser_sheet` | `img/vfx/v3/acid_geyser_sheet.png` | `TODO` (`acid_fissure_sheet.png`) | Pionowy gejzer kwasu ze szczeliny (`6×1`, `256×256`) |
-| **B** | `vfx` | `solar_pylon_sheet` | `img/vfx/v3/solar_pylon_sheet.png` | `TODO` (`storm_obelisk.png`) | Centralny Pylon Słoneczny `2.1×` (`6×1`, `192×256`) |
-| **B** | `vfx` | `solar_beam_sheet` | `img/vfx/v3/solar_beam_sheet.png` | `TODO` (`fire_wave_sheet.png`) | Animowana ognista wiązka Pylonu Słonecznego (`6×1`, `256×128`) |
-| **B** | `vfx` | `frost_gale_sheet` | `img/vfx/v3/frost_gale_sheet.png` | `TODO` (`frost_nova_sheet.png`) | Szerokie pędzące wstęgi Lodowej Wichury (`6×1`, `256×160`) |
-| **B** | `vfx` | `volatile_blood_orb_sheet` | `img/vfx/v3/volatile_blood_orb_sheet.png` | `TODO` (`corpse_boom_sheet.png`) | Pęczniejąca kula Wybuchowej Krwi (`6×1`, `256×256`) |
-| **B** | `vfx` | `eclipse_brazier_sheet` | `img/vfx/v3/eclipse_brazier_sheet.png` | `TODO` (`torch_flame_sheet.png`) | Płonący kandelabr Krwawego Zaćmienia (`6×1`, `192×224`) |
+| **B** | `vfx` | `meteor_crater_sheet` | `img/vfx/v3/meteor_crater_sheet.png` | **✅ DONE (NB3)** | Tlący krater lawowy po uderzeniu meteoru (`6×1`, `256×256`) |
+| **B** | `vfx` | `acid_geyser_sheet` | `img/vfx/v3/acid_geyser_sheet.png` | **✅ DONE (NB3)** | Pionowy gejzer kwasu ze szczeliny (`6×1`, `256×256`) |
+| **B** | `vfx` | `solar_pylon_sheet` | `img/vfx/v3/solar_pylon_sheet.png` | **✅ DONE (NB3)** | Centralny Pylon Słoneczny `2.1×` (`6×1`, `192×256`) |
+| **B** | `vfx` | `solar_beam_sheet` | `img/vfx/v3/solar_beam_sheet.png` | **✅ DONE (NB3)** | Animowana ognista wiązka Pylonu Słonecznego (`6×1`, `256×128`) |
+| **B** | `vfx` | `frost_gale_sheet` | `img/vfx/v3/frost_gale_sheet.png` | **✅ DONE (NB3)** | Szerokie pędzące wstęgi Lodowej Wichury (`6×1`, `256×160`) |
+| **B** | `vfx` | `volatile_blood_orb_sheet` | `img/vfx/v3/volatile_blood_orb_sheet.png` | **✅ DONE (NB3)** | Pęczniejąca kula Wybuchowej Krwi (`6×1`, `256×256`) |
+| **B** | `vfx` | `eclipse_brazier_sheet` | `img/vfx/v3/eclipse_brazier_sheet.png` | **✅ DONE (NB3)** | Płonący kandelabr Krwawego Zaćmienia (`6×1`, `192×224`) |
 | **B** | `vfx` | `enemy_totem_sheet` | `img/vfx/v3/enemy_totem_sheet.png` | `TODO` (`storm_obelisk.png`) | Animowany Totem wrogów (`6×2`, `192×224`) |
 | **C** | `vfx` | `cage_exit_chevron_sheet` | `img/vfx/v3/cage_exit_chevron_sheet.png` | `TODO` (`telegraph_sigil_sheet.png`) | Animowane strzałki otwartej bramy wyjściowej Klatki Jarvana (`6×1`, `192×192`) |
 | **C** | `vfx` | `commander_banner_sheet` | `img/vfx/v3/commander_banner_sheet.png` | `TODO` (`torch_flame_sheet.png`) | Sztandar i emblematy wsparcia Dowódcy (`6×3`, `192×224`) |
@@ -562,8 +617,10 @@
 | **D** | `enemies` | `bone_gravedigger` | `img/enemies/v2/bone_gravedigger_sheet.png` | **✅ DONE (NB3)** | Architekt Klatki Biom 1 — Grabarz Kości (`768×256`, `3×1`) |
 | **D** | `enemies` | `lava_geomancer` | `img/enemies/v2/lava_geomancer_sheet.png` | **✅ DONE (NB3)** | Architekt Klatki Biom 2 — Geomanter Lawy (`768×256`, `3×1`) |
 | **D** | `enemies` | `shadow_weaver` | `img/enemies/v2/shadow_weaver_sheet.png` | **✅ DONE (NB3)** | Architekt Klatki Biom 3 — Tkacz Mroku (`768×256`, `3×1`) |
-| **D** | `enemies` | `forge_cagesmith` | `img/enemies/v2/forge_cagesmith_sheet.png` | `TODO` (`hellforge_smith_sheet.png`) | Architekt Klatki Biom 4 — Kowal Zapór (`768×256`, `3×1`) |
+| **D** | `enemies` | `forge_cagesmith` | `img/enemies/v2/forge_cagesmith_sheet.png` | **✅ DONE (NB3)** | Architekt Klatki Biom 4 — Kowal Zapór (`768×256`, `3×1`) |
 | **D** | `enemies` | `field_custodian` | `img/enemies/v2/field_custodian_sheet.png` | **✅ DONE (NB3)** | Architekt Klatki Biom 5 — Kustosz Polowy (`768×256`, `3×1`) |
+| **P4** | `enemies` | `apex_bloodhound` | `img/enemies/v2/apex_bloodhound_sheet.png` | **✅ DONE (NB3)** | Drapieżca Apex — Krwawy Ogar Pościgowy (`768×256`, `3×1`) |
+| **P4** | `enemies` | `phantom_interceptor` | `img/enemies/v2/phantom_interceptor_sheet.png` | **✅ DONE (NB3)** | Drapieżca Apex — Widmowy Przechwytywacz (`768×256`, `3×1`) |
 
 ---
 

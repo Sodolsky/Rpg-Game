@@ -134,7 +134,10 @@
     pinball_stun: "shatter",
     cage_warn: "totem_spawn",
     cage_shatter: "shatter",
-    morale_break: "combo_reaction"
+    morale_break: "combo_reaction",
+    // Aliasy Partii 4 (v0.9.5 — Instynkt Drapieżcy)
+    predator_slash_warn: "predator_leap_warn",
+    predator_cc_break: "predator_break"
   });
 
   // =========================================================================
@@ -1078,6 +1081,151 @@
       notes: [
         { freq: 740.0, type: "triangle", delay: 0.0, duration: 0.08, attack: 0.002, gain: 0.07 },
         { freq: 1108.73, type: "sine", delay: 0.05, duration: 0.11, attack: 0.002, gain: 0.065 }
+      ]
+    },
+
+    // --- PARTIA 4 (v0.9.5): 4 AUTORSKIE DŹWIĘKI DRAPIEŻNEGO AI (100% WEB AUDIO + CUSTOM WAV) ---
+    predator_howl: {
+      name: "predator_howl",
+      description: "Mroczny zew pościgu przy pojawieniu się Drapieżcy Apex (limit 800 ms)",
+      samples: ["img/audio/custom/boss_roar.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.36,
+      sampleRate: 1.38,
+      throttleMs: 800,
+      maxConcurrent: 1,
+      priority: 7,
+      pitchJitter: 0.04,
+      durationMs: 620,
+      reverb: 0.48,
+      noise: { delay: 0.02, duration: 0.34, gain: 0.055, filter: { type: "bandpass", freq: 620, freqEnd: 1480, q: 2.6 }, reverb: 0.42 },
+      notes: [
+        { freq: 174.61, freqEnd: 349.23, type: "sawtooth", delay: 0.0, duration: 0.28, attack: 0.03, gain: 0.085, filter: { type: "lowpass", freq: 1400, q: 1.6 }, reverb: 0.44 },
+        { freq: 349.23, freqEnd: 233.08, type: "triangle", delay: 0.24, duration: 0.32, attack: 0.02, gain: 0.075, reverb: 0.52 }
+      ]
+    },
+
+    predator_leap_warn: {
+      name: "predator_leap_warn",
+      description: "Ostry sygnał przygotowania Krwawego Skoku lub Cięcia Odcinającego (limit 320 ms)",
+      samples: ["img/audio/custom/spell_blades.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.38,
+      sampleRate: 1.24,
+      throttleMs: 320,
+      maxConcurrent: 2,
+      priority: 7,
+      pitchJitter: 0.05,
+      durationMs: 360,
+      reverb: 0.24,
+      noise: { delay: 0.0, duration: 0.16, gain: 0.06, filter: { type: "bandpass", freq: 2400, freqEnd: 4200, q: 2.1 } },
+      notes: [
+        { freq: 329.63, freqEnd: 659.25, type: "sawtooth", delay: 0.0, duration: 0.16, attack: 0.006, gain: 0.08, filter: { type: "lowpass", freq: 2200, q: 1.4 } },
+        { freq: 987.77, type: "triangle", delay: 0.14, duration: 0.12, attack: 0.003, gain: 0.075 }
+      ]
+    },
+
+    predator_break: {
+      name: "predator_break",
+      description: "Spektakularne przełamanie pędu Drapieżcy (Idealna Parada lub rozbicie o filar — limit 300 ms)",
+      samples: ["img/audio/custom/spell_ice_shatter.wav", "img/audio/custom/crit_strike.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.52,
+      sampleRate: 1.04,
+      throttleMs: 300,
+      maxConcurrent: 2,
+      priority: 9,
+      pitchJitter: 0.03,
+      durationMs: 560,
+      reverb: 0.44,
+      noise: { delay: 0.0, duration: 0.18, gain: 0.09, filter: { type: "highpass", freq: 1800, q: 1.1 } },
+      notes: [
+        { freq: 146.83, freqEnd: 55.0, type: "sine", delay: 0.0, duration: 0.26, attack: 0.004, gain: 0.14 },
+        { freq: 587.33, type: "triangle", delay: 0.02, duration: 0.30, attack: 0.003, gain: 0.095, reverb: 0.45 },
+        { freq: 1174.66, type: "sine", delay: 0.05, duration: 0.36, attack: 0.003, gain: 0.085, reverb: 0.52 }
+      ]
+    },
+
+    commander_order: {
+      name: "commander_order",
+      description: "Róg bojowy przerywalnego Rozkazu Natarcia Dowódcy (limit 750 ms)",
+      samples: ["img/audio/custom/sfx_anvil_ping.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.32,
+      sampleRate: 0.72,
+      throttleMs: 750,
+      maxConcurrent: 1,
+      priority: 7,
+      pitchJitter: 0.03,
+      durationMs: 580,
+      reverb: 0.46,
+      notes: [
+        { freq: 196.0, type: "sawtooth", delay: 0.0, duration: 0.24, attack: 0.02, gain: 0.095, filter: { type: "lowpass", freq: 1100, q: 1.4 }, reverb: 0.42 },
+        { freq: 293.66, type: "sawtooth", delay: 0.16, duration: 0.34, attack: 0.02, gain: 0.105, filter: { type: "lowpass", freq: 1450, q: 1.3 }, reverb: 0.48 },
+        { freq: 392.0, type: "triangle", delay: 0.24, duration: 0.28, attack: 0.015, gain: 0.075, reverb: 0.50 }
+      ]
+    },
+
+    skill_allocate: {
+      name: "skill_allocate",
+      description: "Krystaliczno-metaliczny klik wpięcia węzła w Wielkim Drzewku Umiejętności (v0.9.5)",
+      samples: ["img/audio/custom/ui_socket_snap.wav", "img/audio/custom/loot_gem.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.46,
+      sampleRate: 1.08,
+      throttleMs: 55,
+      maxConcurrent: 3,
+      priority: 7,
+      pitchJitter: 0.04,
+      durationMs: 320,
+      reverb: 0.38,
+      notes: [
+        { freq: 523.25, type: "triangle", delay: 0.0, duration: 0.14, attack: 0.004, gain: 0.11, reverb: 0.34 },
+        { freq: 783.99, type: "sine", delay: 0.035, duration: 0.22, attack: 0.004, gain: 0.095, reverb: 0.44 },
+        { freq: 1046.5, type: "sine", delay: 0.065, duration: 0.24, attack: 0.005, gain: 0.065, reverb: 0.50 }
+      ]
+    },
+
+    keystone_unlock: {
+      name: "keystone_unlock",
+      description: "Monumentalny dzwon i chór runiczny odblokowania Kamienia Milowego Drzewka (v0.9.5)",
+      samples: ["img/audio/custom/loot_unique_ting.wav", "img/audio/custom/sfx_anvil_ping.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.58,
+      sampleRate: 0.96,
+      throttleMs: 220,
+      maxConcurrent: 2,
+      priority: 10,
+      pitchJitter: 0.02,
+      durationMs: 920,
+      reverb: 0.68,
+      notes: [
+        { freq: 146.83, type: "sine", delay: 0.0, duration: 0.52, attack: 0.008, gain: 0.13, reverb: 0.52 },
+        { freq: 440.0, type: "triangle", delay: 0.02, duration: 0.56, attack: 0.006, detune: -5, gain: 0.105, reverb: 0.62 },
+        { freq: 554.37, type: "sine", delay: 0.06, duration: 0.60, attack: 0.008, detune: 5, gain: 0.095, reverb: 0.66 },
+        { freq: 880.0, type: "sine", delay: 0.11, duration: 0.72, attack: 0.01, gain: 0.085, reverb: 0.74 },
+        { freq: 1318.51, type: "triangle", delay: 0.16, duration: 0.64, attack: 0.01, gain: 0.055, filter: { type: "lowpass", freq: 3800, q: 0.7 }, reverb: 0.78 }
+      ],
+      noise: { delay: 0.0, duration: 0.18, gain: 0.045, filter: { type: "bandpass", freq: 2200, freqEnd: 4200, q: 1.6 }, reverb: 0.55 }
+    },
+
+    skill_respec: {
+      name: "skill_respec",
+      description: "Opadający krystaliczny szmer cofnięcia węzła lub resetu Drzewka Umiejętności (v0.9.5)",
+      samples: ["img/audio/custom/ui_socket_remove.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.48,
+      sampleRate: 0.95,
+      throttleMs: 80,
+      maxConcurrent: 2,
+      priority: 6,
+      pitchJitter: 0.03,
+      durationMs: 420,
+      reverb: 0.40,
+      notes: [
+        { freq: 880.0, freqEnd: 659.25, type: "sine", delay: 0.0, duration: 0.16, attack: 0.005, gain: 0.095, reverb: 0.36 },
+        { freq: 659.25, freqEnd: 440.0, type: "triangle", delay: 0.06, duration: 0.22, attack: 0.005, gain: 0.085, reverb: 0.42 },
+        { freq: 440.0, freqEnd: 293.66, type: "sine", delay: 0.13, duration: 0.26, attack: 0.006, gain: 0.075, reverb: 0.46 }
       ]
     },
 
