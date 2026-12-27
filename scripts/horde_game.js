@@ -21,6 +21,10 @@
   const HordeData = Game.Data || (typeof require === "function" ? require("./modules/horde_data.js") : null);
   const HordeMath = Game.Math || (typeof require === "function" ? require("./modules/horde_math.js") : null);
   const HordeItems = Game.Items || (typeof require === "function" ? require("./modules/horde_items.js") : null);
+  const HordeAim = Game.Aim || (typeof require === "function" ? require("./modules/horde_aim.js") : null);
+  const HordeMana = Game.Mana || (typeof require === "function" ? require("./modules/horde_mana.js") : null);
+  const HordeSpellMath = Game.SpellMath || (typeof require === "function" ? require("./modules/horde_spell_math.js") : null);
+  const HordeSpellEntities = Game.SpellEntities || (typeof require === "function" ? require("./modules/horde_spell_entities.js") : null);
   const HordeRendererMod = Game.Renderer || (typeof require === "function" ? require("./modules/horde_renderer.js") : null);
   const HordeAppMod = Game.App || (typeof require === "function" ? require("./modules/horde_app.js") : null);
 
@@ -88,6 +92,8 @@
       this.totalKills = 0;
       this.bestDps = 0;
       this.autoSellCommon = true;
+      this.aimMode = "auto"; // "auto" | "cursor" (persisted in localStorage)
+      this.aimState = HordeAim ? HordeAim.createAimState() : { pointerScreen: null, pointerOverCanvas: false, overUi: false, cursorWorld: null, hoveredEnemyId: null, hoverRadius: 48 };
       this.clearedTiers = {};
       this.breachesCleared = 0;
       this.nextGemUid = 1;
@@ -250,8 +256,8 @@
         inTorchLight: false,
         hp: 145,
         maxHp: 145,
-        mana: 16,
-        maxMana: 16,
+        mana: 50,
+        maxMana: 50,
         barrier: 0,
         atkCd: 0,
         attackCount: 0,
@@ -274,6 +280,8 @@
         counterDmgBonus: 0,
         counterCritBonus: 0,
         leechPool: 24,
+        manaLeechPool: 6,
+        manaStarvedTimer: 0,
         lifeFlask: 100,
         lifeFlaskCd: 0,
         lifeFlaskHotTimer: 0,
@@ -282,6 +290,9 @@
         speedFlaskCd: 0,
         speedBuff: 0,
         speedBurstTimer: 0,
+        manaFlask: 100,
+        manaFlaskCd: 0,
+        manaFlaskBuff: 0,
         shadowStepBuff: 0,
         frenzyStacks: 0,
         frenzyTimer: 0,
@@ -338,6 +349,7 @@
       this.pendingSpellEchoes = [];
       this.gravityVortexes = [];
       this.cursedZones = [];
+      if (HordeSpellEntities) HordeSpellEntities.clearAll(this);
       this.floatingTexts = [];
       this.lootDrops = [];
       this.lootFountain = [];
@@ -420,6 +432,7 @@
           icon: "img/icons/v2/focuses/focus_1.png",
           upgrade: 0, itemLevel: 1, reqLevel: 1, isEmpowered: false, forgeTier: 0, maxForgeTier: 3,
           atk: 0, spell: 10, hp: 22, armor: 4, crit: 1, leech: 0, movePct: 4, cdrPct: 5,
+          manaFlat: 10, manaRegen: 0.8, manaLeechPct: 0, manaOnKill: 0,
           trait: null, secondTrait: null, power: null, _v095ArmorRating: true, price: 20
         };
       }
@@ -668,6 +681,7 @@
       this.pendingSpellEchoes = [];
       this.gravityVortexes = [];
       this.cursedZones = [];
+      if (HordeSpellEntities) HordeSpellEntities.clearAll(this);
       this.floatingTexts = [];
       this.lootDrops = [];
       this.lootFountain = [];
@@ -699,6 +713,11 @@
       this.hero.speedFlaskCd = 0;
       this.hero.speedBuff = 0;
       this.hero.speedBurstTimer = 0;
+      this.hero.manaFlask = 100;
+      this.hero.manaFlaskCd = 0;
+      this.hero.manaFlaskBuff = 0;
+      this.hero.manaLeechPool = st.maxMana * 0.12;
+      this.hero.manaStarvedTimer = 0;
       this.hero.guardCd = 0;
       this.hero.guardActive = 0;
       this.hero.guardElapsed = 0;
@@ -797,8 +816,13 @@
       let st = this.getHeroStats();
       this.hero.maxHp = st.maxHp;
       this.hero.hp = st.maxHp;
-      this.hero.maxMana = st.maxMana;
-      this.hero.mana = clamp(this.hero.mana + st.manaRegen * 2 * dt, 0, st.maxMana);
+      if (HordeMana) {
+        HordeMana.tickManaAndFlask(this, dt, st);
+      } else {
+        this.hero.maxMana = st.maxMana;
+        this.hero.mana = clamp(this.hero.mana + st.manaRegen * 2 * dt, 0, st.maxMana);
+      }
+      if (HordeAim) HordeAim.projectCursorWorld(this);
       this.hero.guardCd = Math.max(0, this.hero.guardCd - dt);
       if (this.hero.guardGraceTimer > 0) {
         this.hero.guardGraceTimer = Math.max(0, this.hero.guardGraceTimer - dt);
@@ -964,8 +988,16 @@
           for (const slot of this.spellSlots) {
             if (!slot.unlocked || !slot.spellId) continue;
             if (slot.cd > 0) slot.cd = Math.max(0, slot.cd - dt);
-            if (slot.cd <= 0 && SPELLS[slot.spellId] && SPELLS[slot.spellId].id !== "heal") {
-              this.tryCastSpellSlot(slot, dummySt, nearestDummy);
+            if (slot.cd <= 0 && SPELLS[slot.spellId]) {
+              const sp = SPELLS[slot.spellId];
+              if (sp.id === "heal") {
+                const resolved = this.resolveSpellChainStats(slot, dummySt);
+                if (resolved && resolved.healIsOffensive) {
+                  this.tryCastSpellSlot(slot, dummySt, nearestDummy);
+                }
+              } else {
+                this.tryCastSpellSlot(slot, dummySt, nearestDummy);
+              }
             }
           }
           this.updateOrbitals(dt, dummySt);
@@ -976,6 +1008,7 @@
           this.updatePendingSpellEchoes(dt, dummySt);
           this.updateGravityVortexes(dt, dummySt);
           this.updateCursedZones(dt, dummySt);
+          if (HordeSpellEntities) HordeSpellEntities.updateAll(this, dt, dummySt);
           for (const d of dummies) {
             if (d.hp < d.maxHp * 0.5) d.hp = d.maxHp;
           }
@@ -991,6 +1024,7 @@
           this.updatePendingSpellEchoes(dt, st);
           this.updateGravityVortexes(dt, st);
           this.updateCursedZones(dt, st);
+          if (HordeSpellEntities) HordeSpellEntities.updateAll(this, dt, st);
         }
       } else if (this.dummyCombatTimer > 0) {
         this._tickUniqueCombatEffects(dt, st);
@@ -1972,8 +2006,61 @@
       });
     }
 
+    setAimMode(mode) {
+      const next = HordeAim ? HordeAim.normalizeAimMode(mode) : (mode === "cursor" ? "cursor" : "auto");
+      if (this.aimMode !== next) {
+        this.aimMode = next;
+        this.save();
+        this.emit("aim_mode_changed", { mode: this.aimMode });
+        this.emit("state_changed");
+      }
+      return this.aimMode;
+    }
+
+    toggleAimMode() {
+      return this.setAimMode(this.aimMode === "cursor" ? "auto" : "cursor");
+    }
+
+    isCursorAimActive() {
+      return Boolean(HordeAim && HordeAim.isCursorAimActive(this));
+    }
+
+    getAimContext(fallbackTarget = null) {
+      if (HordeAim) return HordeAim.getAimContext(this, fallbackTarget);
+      const t = fallbackTarget || this.pickTarget();
+      const ang = t ? Math.atan2((t.y - 36) - (this.hero.y - 46), t.x - this.hero.x) : (this.hero.facing < 0 ? Math.PI : 0);
+      return {
+        isCursor: false,
+        x: t ? t.x : this.hero.x + this.hero.facing * 180,
+        y: t ? t.y : this.hero.y,
+        angle: ang,
+        dirX: Math.cos(ang),
+        dirY: Math.sin(ang),
+        facing: t ? (t.x >= this.hero.x ? 1 : -1) : this.hero.facing,
+        target: t,
+        pseudoTarget: t
+      };
+    }
+
+    getEffectiveSpellManaCost(slotOrSpellId, st = null) {
+      if (!HordeMana) return { cost: 6, baseCost: 6, totalMul: 1, breakdown: [], isBloodSacrifice: false };
+      const s = st || this.getHeroStats();
+      if (slotOrSpellId && typeof slotOrSpellId === "object") {
+        const skGem = this.getGemByUid(slotOrSpellId.skillUid);
+        const sups = this.getSlotSupportGems(slotOrSpellId);
+        return HordeMana.getEffectiveSpellManaCost(slotOrSpellId.spellId, skGem ? skGem.tier : 1, sups, s);
+      }
+      return HordeMana.getEffectiveSpellManaCost(slotOrSpellId, 1, [], s);
+    }
+
+    resolveSpellChainStats(slotOrSpec, st = null, opts = {}) {
+      if (!HordeSpellMath) return null;
+      return HordeSpellMath.resolveSpellChainStats(slotOrSpec, st || this.getHeroStats(), this, opts);
+    }
+
     getHeroStats() {
       let gearAtk = 0, gearSpell = 0, gearHp = 0, gearArmor = 0, gearCrit = 0, gearLeech = 0, gearMove = 0, gearCdr = 0;
+      let gearManaFlat = 0, gearManaRegen = 0, gearManaLeechPct = 0, gearManaOnKill = 0;
       for (const slot of GEAR_SLOT_KEYS) {
         const it = this.equipment[slot];
         if (!it) continue;
@@ -1988,6 +2075,10 @@
         gearLeech += it.leech || 0;
         gearMove += it.movePct || 0;
         gearCdr += it.cdrPct || 0;
+        gearManaFlat += (it.manaFlat || 0) * (1 + (it.forgeTier || 0) * 0.05);
+        gearManaRegen += it.manaRegen || 0;
+        gearManaLeechPct += it.manaLeechPct || 0;
+        gearManaOnKill += it.manaOnKill || 0;
       }
 
       const wpn = this.equipment.weapon;
@@ -2001,7 +2092,6 @@
       // Weapon Class Passives (distinct gameplay identity beyond basic attack!)
       const hpClassMul = weaponClass === "warhammer" ? 1.20 : 1.0;
       const spellClassMul = weaponClass === "staff" ? 1.30 : 1.0;
-      const manaClassMul = weaponClass === "staff" ? 1.35 : 1.0;
       const bowMoveBonus = weaponClass === "bow" ? 0.10 : 0;
       const daggerMoveBonus = weaponClass === "daggers" ? 0.08 : 0; // v0.8.0 Rekompensata braku tarczy (Zwinność Zabójcy)
       const evasionPct = weaponClass === "daggers" ? 0.15 : 0;       // v0.8.0 +15% stałej szansy na Unik dla Sztyletów!
@@ -2013,13 +2103,39 @@
       const pactCritDmg = (this.hasBreakthrough("glass_cannon") ? 60 : 0) + (this.hasBreakthrough("bow_frost_rain") ? 30 : 0);
       const pactLeech = this.hasBreakthrough("blood_pact") ? 6 : 0;
       const pactCdr = (this.hasBreakthrough("arcane_frenzy") ? 28 : 0) + (this.hasBreakthrough("staff_overload_surge") ? 18 : 0);
-      const cdrPct = clamp(gearCdr + (this.bonuses.cdrPct || 0) + pactCdr + (totals.playerCdrBonus || 0) + ((this.hero.hasteCrystalBuff || 0) > 0 ? 20 : 0), 0, 62);
+      // v0.9.5 Unified CDR hard-cap: 60% across getHeroStats, resolveSpellChainStats, and _computeSpellMath!
+      const cdrPct = clamp(gearCdr + (this.bonuses.cdrPct || 0) + pactCdr + (totals.playerCdrBonus || 0) + ((this.hero.hasteCrystalBuff || 0) > 0 ? 20 : 0), 0, 60);
       const baseGuardCd = (weaponClass === "sword" ? 7.0 : 8.5) - (this.hasBreakthrough("sword_whirlwind_guard") ? 0.8 : 0);
       const guardMaxCd = Math.max(4.5, baseGuardCd * (1 - cdrPct / 100));
 
-      // v0.6.0 Clean, modest per-level growth (no free OP crit inflation — PoE Skill Tree will spend skillPoints!)
+      // v0.6.0 Clean, modest per-level growth + v0.9.5 Tactical Mana Pool decoupled from gearSpell!
       const maxHp = Math.round((130 + (this.level - 1) * 14 + gearHp + this.bonuses.maxHpFlat) * hpClassMul * pactHpMul);
-      const maxMana = Math.round(18 + (this.level - 1) * 1.5 + gearSpell * 0.45);
+      const manaStats = HordeMana
+        ? HordeMana.computeManaPoolStats({
+          level: this.level,
+          isStaff,
+          gearManaFlat,
+          gearManaRegen,
+          gearManaLeechPct,
+          gearManaOnKill,
+          treeManaFlat: this.bonuses.manaFlat || 0,
+          treeManaPct: this.bonuses.manaPct || 0,
+          treeManaRegenPct: this.bonuses.manaRegenPct || 0,
+          treeManaLeechPct: this.bonuses.manaLeechPct || 0,
+          treeManaOnKill: this.bonuses.manaOnKill || 0,
+          treeManaCostRedPct: this.bonuses.manaCostRedPct || 0,
+          manaFlaskBuff: this.hero.manaFlaskBuff || 0,
+          manaCrystalBuff: this.hero.manaCrystalBuff || 0
+        })
+        : {
+          maxMana: Math.round((50 + (this.level - 1) * 2.6 + gearManaFlat) * (isStaff ? 1.25 : 1.0)),
+          manaRegen: (4.2 + 50 * 0.048 + gearManaRegen) * (isStaff ? 1.20 : 1.0),
+          manaLeechPct: 0,
+          manaOnKill: 1.5,
+          manaCostRedPct: 0,
+          manaFlaskBuffActive: false
+        };
+      const maxMana = manaStats.maxMana;
       const baseAtk = (12 + (this.level - 1) * 1.8 + gearAtk) * (1 + this.bonuses.atkPct / 100);
       const baseSpell = (12 + (this.level - 1) * 2.0 + gearSpell) * (1 + this.bonuses.spellPct / 100) * spellClassMul * pactSpellMul;
 
@@ -2095,7 +2211,11 @@
         dmgTakenMul: (this.hasBreakthrough("glass_cannon") ? 1.30 : 1.0)
           * (weaponClass === "warhammer" ? 0.74 : weaponClass === "sword" ? 0.80 : weaponClass === "daggers" ? 0.86 : 1.0),
         aoeMult: 1 + this.bonuses.aoePct / 100,
-        manaRegen: (3.2 + maxMana * 0.08) * manaClassMul
+        manaRegen: manaStats.manaRegen,
+        manaLeechPct: manaStats.manaLeechPct,
+        manaOnKill: manaStats.manaOnKill,
+        manaCostRedPct: manaStats.manaCostRedPct,
+        manaFlaskBuffActive: manaStats.manaFlaskBuffActive
       };
     }
 
@@ -2172,6 +2292,7 @@
       this.pendingSpellEchoes = [];
       this.gravityVortexes = [];
       this.cursedZones = [];
+      if (HordeSpellEntities) HordeSpellEntities.clearAll(this);
       this.floatingTexts = [];
       this.lootDrops = [];
       this.lootFountain = [];
@@ -2281,6 +2402,11 @@
       this.hero.speedFlaskCd = 0;
       this.hero.speedBuff = 0;
       this.hero.speedBurstTimer = 0;
+      this.hero.manaFlask = 100;
+      this.hero.manaFlaskCd = 0;
+      this.hero.manaFlaskBuff = 0;
+      this.hero.manaLeechPool = st.maxMana * 0.12;
+      this.hero.manaStarvedTimer = 0;
       this.hero.shadowStepBuff = 0;
       this.hero.frenzyStacks = 0;
       this.hero.frenzyTimer = 0;
@@ -2584,9 +2710,13 @@
 
       let st = this.getHeroStats();
       this.hero.maxHp = st.maxHp;
-      this.hero.maxMana = st.maxMana;
       this.hero.hp = clamp(this.hero.hp + st.maxHp * 0.0015 * dt, 0, st.maxHp); // light out-of-combat regen
-      this.hero.mana = clamp(this.hero.mana + st.manaRegen * dt, 0, st.maxMana);
+      if (HordeMana) {
+        HordeMana.tickManaAndFlask(this, dt, st);
+      } else {
+        this.hero.maxMana = st.maxMana;
+        this.hero.mana = clamp(this.hero.mana + st.manaRegen * dt, 0, st.maxMana);
+      }
       // PoE-style Life Leech rate cap: max 16% MaxHP healed per second from Leech!
       const maxLeechPerSec = st.maxHp * 0.16;
       this.hero.leechPool = Math.min(maxLeechPerSec, (this.hero.leechPool || 0) + maxLeechPerSec * dt);
@@ -2721,36 +2851,75 @@
       this._tickUniqueCombatEffects(dt, st);
       st = this.getHeroStats();
 
-      // v0.4.0 Auto-Cooldown Spell Chains with FREE-FORM Stacking of all 3 Universal Support Gems!
+      // v0.9.5 Auto-Cooldown Spell Chains using Single Source of Truth (qMul + dupScale + Offensive Heal + T2 Cleanse + Partia 3 Triggers!)
+      if ((this.hero.critAmpTimer || 0) > 0) {
+        this.hero.critAmpTimer = Math.max(0, this.hero.critAmpTimer - dt);
+        if (this.hero.critAmpTimer <= 0) this.hero.critAmpStacks = 0;
+      }
       const isMoving = Math.hypot(this.hero.vx, this.hero.vy) > 25;
       for (const slot of this.spellSlots) {
         if (!slot.unlocked || !slot.spellId) continue;
         if (slot.hitProcCd > 0) slot.hitProcCd = Math.max(0, slot.hitProcCd - dt);
+        if (slot.stepPulseCd > 0) slot.stepPulseCd = Math.max(0, slot.stepPulseCd - dt);
+        if (slot.parryWrathCd > 0) slot.parryWrathCd = Math.max(0, slot.parryWrathCd - dt);
+        const resolved = this.resolveSpellChainStats(slot, st);
         if (slot.cd > 0) {
           let cdRate = 1.0;
-          if (isMoving) {
-            const sups = this.getSlotSupportGems(slot);
-            for (const g of sups) {
-              if (g.gemId === "trig_move_cdr") cdRate += (0.50 + (g.tier || 1) * 0.35);
-            }
+          if (isMoving && resolved && resolved.moveCdrRateAdd > 0) {
+            cdRate += resolved.moveCdrRateAdd;
           }
           slot.cd = Math.max(0, slot.cd - dt * cdRate);
         }
-        // Automatically cast when cooldown hits 0 and enemies/totems exist (or heal when HP < 88%)!
+        // Automatically cast when cooldown hits 0!
         if (slot.cd <= 0) {
           const sp = SPELLS[slot.spellId];
-          if (sp && (sp.id === "heal" ? (this.hero.hp < this.hero.maxHp * 0.88 || this.hero.burnTimer > 0 || this.hero.poisonTimer > 0) : (this.enemies.length > 0 || this.totems.length > 0))) {
-            this.tryCastSpellSlot(slot, st, this.pickTarget());
+          if (sp) {
+            let shouldCast = false;
+            if (sp.id === "heal") {
+              const hasTargets = this.enemies.length > 0 || this.totems.length > 0;
+              if (resolved && resolved.healIsOffensive) {
+                shouldCast = hasTargets || this.hero.hp < this.hero.maxHp * 0.88;
+              } else {
+                const tSkill = resolved ? resolved.skillTier : 1;
+                const hasCleanseTarget = this.hero.burnTimer > 0 || this.hero.poisonTimer > 0
+                  || (tSkill >= 2 && ((this.hero.chillTimer || 0) > 0 || (this.hero.shockTimer || 0) > 0));
+                shouldCast = this.hero.hp < this.hero.maxHp * 0.88 || hasCleanseTarget;
+              }
+            } else {
+              shouldCast = this.enemies.length > 0 || this.totems.length > 0 || (this.isCursorAimActive() && this.isHeroInsideActiveCage());
+            }
+            if (shouldCast) {
+              this.tryCastSpellSlot(slot, st, this.pickTarget());
+            }
           }
         }
       }
       this.updatePendingSpellEchoes(dt, st);
 
-      // WASD Movement + Auto-Attack
+      // WASD Movement + Auto-Attack + Puls Kroku (trig_step_pulse) step distance tracker!
+      const prevStepX = this.hero.x;
+      const prevStepY = this.hero.y;
       this.updateHeroMovementAndAttack(dt, st);
+      const stepDelta = Math.hypot(this.hero.x - prevStepX, this.hero.y - prevStepY);
+      if (stepDelta > 0.5) {
+        const hasStepTargets = this.enemies.length > 0 || this.totems.length > 0;
+        for (const slot of this.spellSlots) {
+          if (!slot.unlocked || !slot.spellId) continue;
+          const resolved = this.resolveSpellChainStats(slot, st);
+          if (!resolved || !(resolved.stepPulseDist > 0)) continue;
+          slot.stepDistAccum = (slot.stepDistAccum || 0) + stepDelta;
+          if (slot.stepDistAccum >= resolved.stepPulseDist && (slot.stepPulseCd || 0) <= 0 && (hasStepTargets || slot.spellId === "heal")) {
+            slot.stepDistAccum = 0;
+            slot.stepPulseCd = 0.65;
+            this.addFloatingText(this.hero.x, this.hero.y - 114, "👟 PULS KROKU!", "#38bdf8", 15, 0.75);
+            this.tryCastSpellSlot(slot, st, this.pickTarget(), { forceFreeCast: true });
+          }
+        }
+      }
 
-      // Smooth clamped follow-camera tracking hero across the 2280x1200 arena
+      // Smooth clamped follow-camera tracking hero across the 3420x1860 arena + live cursor re-projection
       this.updateCamera(dt, false);
+      if (HordeAim) HordeAim.projectCursorWorld(this);
 
       // Wave Director, Runic Spawn Rifts, 6 Physical Events & 14 Map Mods!
       this.updateWaveDirector(dt);
@@ -2774,6 +2943,7 @@
       this.updatePoisonClouds(dt, st);
       this.updateGravityVortexes(dt, st);
       this.updateCursedZones(dt, st);
+      if (HordeSpellEntities) HordeSpellEntities.updateAll(this, dt, st);
       this.updateLootFountain(dt);
       this.updateLootDrops(dt);
       this.updateParticles(dt);
@@ -2948,21 +3118,49 @@
       this._tickUniqueMovementEffects(dt, st, this.enemies);
       st = this.getHeroStats();
 
-      // Auto-Attack nearest enemy (or nearby destructible Totem!) in weapon reach
+      // Auto-Attack nearest enemy (or cursor-aimed direction/target when Cursor Aim [C] is active!)
       this.hero.atkCd -= dt;
       if (this.hero.atkCd > 0) return;
 
-      const target = this.pickTarget();
-      if (!target) return;
+      const cursorActive = this.isCursorAimActive();
+      const autoTarget = this.pickTarget();
+      if (!cursorActive && !autoTarget) return;
+      const aimCtx = cursorActive ? this.getAimContext(autoTarget) : null;
+      const target = (cursorActive && aimCtx && aimCtx.target) ? aimCtx.target : autoTarget;
 
       const reach = st.reach || (st.isStaff ? 560 : 185);
-      const d = dist(this.hero.x, this.hero.y, target.x, target.y);
-      if (d <= reach) {
-        // v0.5.0 Anti-Moonwalk: only flip bodyFacing when standing still; attack direction still aims at target!
-        const aimDir = target.x >= this.hero.x ? 1 : -1;
+      let shouldAttack = false;
+      let attackTarget = target;
+
+      if (cursorActive && aimCtx) {
+        if (st.isRanged) {
+          // Ranged weapons (Bow / Staff) fire straight toward cursor whenever targets exist in arena or hovered!
+          if (aimCtx.target || this.enemies.length > 0 || this.totems.length > 0 || this.isHeroInsideActiveCage()) {
+            shouldAttack = true;
+            attackTarget = aimCtx.pseudoTarget;
+          }
+        } else {
+          // Melee weapons (Sword / Daggers / Warhammer) swing along cursor vector when any target is within reach!
+          const nearAny = (target && dist(this.hero.x, this.hero.y, target.x, target.y) <= reach + 24)
+            || this.enemies.some((e) => e && e.hp > 0 && dist(this.hero.x, this.hero.y, e.x, e.y) <= reach + 24)
+            || this.totems.some((tm) => tm && tm.hp > 0 && dist(this.hero.x, this.hero.y, tm.x, tm.y) <= reach + 24)
+            || this.arenaProps.some((p) => p && p.active && p.kind === "barrel" && dist(this.hero.x, this.hero.y, p.x, p.y) <= reach + 24);
+          if (nearAny) {
+            shouldAttack = true;
+            attackTarget = aimCtx.pseudoTarget;
+          }
+        }
+      } else if (target) {
+        const d = dist(this.hero.x, this.hero.y, target.x, target.y);
+        if (d <= reach) shouldAttack = true;
+      }
+
+      if (shouldAttack && attackTarget) {
+        // v0.5.0 Anti-Moonwalk: only flip bodyFacing when standing still; attack direction still aims at target/cursor!
+        const aimDir = (cursorActive && aimCtx) ? aimCtx.facing : (attackTarget.x >= this.hero.x ? 1 : -1);
         this.hero.facing = aimDir;
         if (!this.hero.isMoving) this.hero.bodyFacing = aimDir;
-        this.performBasicAttack(target, st);
+        this.performBasicAttack(attackTarget, st);
         this.hero.atkCd = 1 / Math.max(0.45, st.aps);
       } else {
         this.hero.atkCd = 0.08;
@@ -3850,7 +4048,20 @@
     }
 
     performBasicAttack(primary, st) {
-      if (primary && primary.isDummy) this.dummyCombatTimer = 3.0;
+      const aimCtx = this.getAimContext(primary);
+      const effectiveTarget = (aimCtx && aimCtx.isCursor) ? aimCtx.pseudoTarget : primary;
+      if (effectiveTarget && effectiveTarget.isDummy) this.dummyCombatTimer = 3.0;
+      else if (primary && primary.isDummy) this.dummyCombatTimer = 3.0;
+      const aimAng = (aimCtx && Number.isFinite(aimCtx.angle))
+        ? aimCtx.angle
+        : (effectiveTarget ? Math.atan2((effectiveTarget.y - 36) - (this.hero.y - 46), effectiveTarget.x - this.hero.x) : (this.hero.facing < 0 ? Math.PI : 0));
+      const aimCos = Math.cos(aimAng);
+      const aimSin = Math.sin(aimAng);
+      const useDirectionalMelee = Boolean(aimCtx && aimCtx.isCursor);
+      if (useDirectionalMelee) {
+        this.hero.facing = aimCtx.facing;
+        if (!this.hero.isMoving) this.hero.bodyFacing = aimCtx.facing;
+      }
       this.hero.attackCount++;
       const isHeavy = this.hero.attackCount % 3 === 0;
       const wClass = st.weaponClass || "sword";
@@ -3864,6 +4075,7 @@
         this.playSound("staff");
         const extraBounces = this.hasBreakthrough("staff_prismatic_split") ? 2 : 0;
         const projCfg = {
+          angle: aimAng,
           speed: 560,
           dmg: Math.round(st.spellPower * (isHeavy ? 1.54 : 1.14)),
           color: isHeavy ? "#fde047" : "#a78bfa",
@@ -3874,14 +4086,14 @@
           bounces: bounces + 1 + extraBounces,
           isBasic: true
         };
-        this.spawnHeroProjectile(primary, projCfg);
+        this.spawnHeroProjectile(effectiveTarget, projCfg);
         if (this.hasBreakthrough("staff_prismatic_split") && this.rng() < 0.24) {
-          this.spawnHeroProjectile(primary, { ...projCfg, dmg: Math.round(projCfg.dmg * 0.72), color: "#38bdf8" });
+          this.spawnHeroProjectile(effectiveTarget, { ...projCfg, dmg: Math.round(projCfg.dmg * 0.72), color: "#38bdf8" });
         }
       } else if (wClass === "bow") {
         this.setHeroAnim("attack_bow", 0.30);
         this.playSound("bow");
-        const baseAng = Math.atan2((primary.y - 36) - (this.hero.y - 46), primary.x - this.hero.x);
+        const baseAng = aimAng;
         // Bow Class Passive (windrunner_volley): every 4th shot fires a 5-arrow piercing fan (+2 with Frost Rain breakthrough)!
         const isVolley = this.hero.attackCount % 4 === 0;
         const frostRain = this.hasBreakthrough("bow_frost_rain");
@@ -3891,7 +4103,7 @@
         const isBoneSpikeShot = (this.equipment.weapon?.uniqueId === "skeletal_sovereign_bow") && (this.hero.attackCount % 3 === 0);
         for (let i = 0; i < arrowCount; i++) {
           const spread = arrowCount === 1 ? 0 : ((i / (arrowCount - 1)) - 0.5) * (frostRain ? 0.54 : 0.44);
-          this.spawnHeroProjectile(primary, {
+          this.spawnHeroProjectile(effectiveTarget, {
             angle: baseAng + spread,
             speed: 750,
             dmg: dmgPerArrow,
@@ -3912,11 +4124,14 @@
         this.setHeroAnim("attack_daggers", 0.26);
         this.playSound("daggers");
         const stabRange = isHeavy ? 188 : 172;
+        const stabCenterX = useDirectionalMelee ? (this.hero.x + aimCos * 58) : (this.hero.x + this.hero.facing * 54);
+        const stabCenterY = useDirectionalMelee ? (this.hero.y - 38 + aimSin * 46) : (this.hero.y - 40);
         this.particles.push({
           kind: "dagger_x",
-          x: this.hero.x + this.hero.facing * 54,
-          y: this.hero.y - 40,
+          x: stabCenterX,
+          y: stabCenterY,
           facing: this.hero.facing,
+          angle: useDirectionalMelee ? aimAng : 0,
           radius: isHeavy ? 84 : 70,
           color: activeEnchant ? activeEnchant.color : (isHeavy ? "#fda4af" : "#f43f5e"),
           enchantColor: activeEnchant ? activeEnchant.color : null,
@@ -3928,9 +4143,19 @@
         const phantomCrit = this.hasBreakthrough("daggers_phantom_bleed") && (this.hero.shadowStepBuff || 0) > 0;
         let hitTargets = 0;
         for (const e of [...this.enemies]) {
-          const dx = (e.x - this.hero.x) * this.hero.facing;
-          const dy = Math.abs(e.y - this.hero.y);
-          if (dx >= -50 && dx <= stabRange && dy <= 108 && hitTargets < 9) {
+          let inCone = false;
+          if (useDirectionalMelee) {
+            const relX = e.x - this.hero.x;
+            const relY = e.y - this.hero.y;
+            const fwd = relX * aimCos + relY * aimSin;
+            const lat = Math.abs(-relX * aimSin + relY * aimCos);
+            inCone = fwd >= -45 && fwd <= stabRange && lat <= 108;
+          } else {
+            const dx = (e.x - this.hero.x) * this.hero.facing;
+            const dy = Math.abs(e.y - this.hero.y);
+            inCone = dx >= -50 && dx <= stabRange && dy <= 108;
+          }
+          if (inCone && hitTargets < 9) {
             hitTargets++;
             for (let s = 0; s < 2; s++) {
               if (e.hp <= 0) break;
@@ -3950,11 +4175,13 @@
                 this.addHeroFrenzy(1, 4.2);
               }
             }
-            e.vx += this.hero.facing * 24;
+            e.vx += (useDirectionalMelee ? aimCos : this.hero.facing) * 24;
           }
         }
-        this.damageTotemsInArea(this.hero.x + this.hero.facing * 65, this.hero.y, stabRange * 0.75, st.attackDmg * 1.15);
-        this._checkMeleeBarrels(this.hero.x + this.hero.facing * 65, this.hero.y, stabRange * 0.78, st);
+        const totemCx = useDirectionalMelee ? (this.hero.x + aimCos * 65) : (this.hero.x + this.hero.facing * 65);
+        const totemCy = useDirectionalMelee ? (this.hero.y + aimSin * 55) : this.hero.y;
+        this.damageTotemsInArea(totemCx, totemCy, stabRange * 0.75, st.attackDmg * 1.15);
+        this._checkMeleeBarrels(totemCx, totemCy, stabRange * 0.78, st);
       } else if (wClass === "warhammer") {
         this.setHeroAnim("attack_warhammer", 0.42);
         this.playSound("warhammer");
@@ -3965,8 +4192,8 @@
         const aftershockCard = this.hasBreakthrough("warhammer_seismic_aftershock");
         const thunderCard = this.hasBreakthrough("warhammer_thunder_crush");
         const slamRadius = Math.round(((isUniqueCharged ? 195 : isMomentum ? 174 : isHeavy ? 156 : 134)) * st.aoeMult * (aftershockCard ? 1.30 : 1.0));
-        const slamX = clamp(this.hero.x + this.hero.facing * 82, ARENA_BOX.minX + 12, ARENA_BOX.maxX - 12);
-        const slamY = this.hero.y - 10;
+        const slamX = clamp(this.hero.x + (useDirectionalMelee ? aimCos * 84 : this.hero.facing * 82), ARENA_BOX.minX + 12, ARENA_BOX.maxX - 12);
+        const slamY = clamp(this.hero.y - 10 + (useDirectionalMelee ? aimSin * 66 : 0), ARENA_BOX.minY + 12, ARENA_BOX.maxY - 12);
 
         this.particles.push({
           kind: "hammer_slam",
@@ -4028,11 +4255,14 @@
         this.playSound("sword");
         const crimsonArc = this.hasBreakthrough("sword_crimson_arc");
         const cleaveRange = Math.round((isHeavy ? 225 : 200) * (crimsonArc ? 1.35 : 1.0));
+        const slashCx = useDirectionalMelee ? (this.hero.x + aimCos * 60) : (this.hero.x + this.hero.facing * 56);
+        const slashCy = useDirectionalMelee ? (this.hero.y - 40 + aimSin * 46) : (this.hero.y - 42);
         this.particles.push({
           kind: "slash",
-          x: this.hero.x + this.hero.facing * 56,
-          y: this.hero.y - 42,
+          x: slashCx,
+          y: slashCy,
           facing: this.hero.facing,
+          angle: useDirectionalMelee ? aimAng : 0,
           radius: Math.round((isHeavy ? 96 : 78) * (crimsonArc ? 1.28 : 1.0)),
           color: crimsonArc ? "#fb7185" : activeEnchant ? activeEnchant.color : isHeavy ? "#fde047" : "#f8fafc",
           enchantColor: activeEnchant ? activeEnchant.color : null,
@@ -4046,10 +4276,21 @@
         const bleedChance = crimsonArc ? 0.30 : 0;
         const swordDmgMul = isHeavy ? 1.50 : 1.15;
         const backReach = isHeavy ? -125 : -78;
+        const lateralHalf = crimsonArc ? 152 : 134;
         for (const e of [...this.enemies]) {
-          const dx = (e.x - this.hero.x) * this.hero.facing;
-          const dy = Math.abs(e.y - this.hero.y);
-          if (dx >= backReach && dx <= cleaveRange && dy <= (crimsonArc ? 152 : 134) && hits < maxTargets) {
+          let inCleave = false;
+          if (useDirectionalMelee) {
+            const relX = e.x - this.hero.x;
+            const relY = e.y - this.hero.y;
+            const fwd = relX * aimCos + relY * aimSin;
+            const lat = Math.abs(-relX * aimSin + relY * aimCos);
+            inCleave = fwd >= backReach * 0.7 && fwd <= cleaveRange && lat <= lateralHalf;
+          } else {
+            const dx = (e.x - this.hero.x) * this.hero.facing;
+            const dy = Math.abs(e.y - this.hero.y);
+            inCleave = dx >= backReach && dx <= cleaveRange && dy <= lateralHalf;
+          }
+          if (inCleave && hits < maxTargets) {
             hits++;
             const res = this.damageEnemy(e, Math.round(st.attackDmg * swordDmgMul), {
               element: "physical",
@@ -4057,17 +4298,19 @@
               isBasic: true,
               applyBleed: this.rng() < bleedChance
             }, st);
-            e.vx += this.hero.facing * (isHeavy ? 105 : 55);
+            e.vx += (useDirectionalMelee ? aimCos : this.hero.facing) * (isHeavy ? 105 : 55);
             if (res.crit) anyCrit = true;
           }
         }
-        this.damageTotemsInArea(this.hero.x + this.hero.facing * 75, this.hero.y, cleaveRange * 0.72, st.attackDmg * swordDmgMul);
-        this._checkMeleeBarrels(this.hero.x + this.hero.facing * 75, this.hero.y, cleaveRange * 0.78, st);
+        const swordTotemX = useDirectionalMelee ? (this.hero.x + aimCos * 75) : (this.hero.x + this.hero.facing * 75);
+        const swordTotemY = useDirectionalMelee ? (this.hero.y + aimSin * 60) : this.hero.y;
+        this.damageTotemsInArea(swordTotemX, swordTotemY, cleaveRange * 0.72, st.attackDmg * swordDmgMul);
+        this._checkMeleeBarrels(swordTotemX, swordTotemY, cleaveRange * 0.78, st);
 
         // World Unique: Klinga Tadka z Firmy (tadek_overtime_wave) — every 4th Sword swing!
         if (this.equipment.weapon?.uniqueId === "miecz_tadka_z_firmy" && (this.hero.attackCount % 4 === 0)) {
-          const waveTarget = primary || { x: this.hero.x + this.hero.facing * 200, y: this.hero.y };
-          const waveAng = Math.atan2((waveTarget.y - 36) - (this.hero.y - 46), waveTarget.x - this.hero.x);
+          const waveTarget = effectiveTarget || { x: this.hero.x + aimCos * 200, y: this.hero.y + aimSin * 200 };
+          const waveAng = aimAng;
           const waveDmg = Math.max(4, Math.round(st.attackDmg * 1.35));
           this.spawnHeroProjectile(waveTarget, {
             angle: waveAng,
@@ -4086,20 +4329,20 @@
           });
           const barrierAdd = Math.round((this.hero.maxHp || st.maxHp) * 0.10);
           this.hero.barrier = Math.min((this.hero.maxHp || st.maxHp) * 0.35, (this.hero.barrier || 0) + barrierAdd);
-          this.spawnVfxSprite("fire_wave", this.hero.x + this.hero.facing * 56, this.hero.y - 36, { radius: 135, life: 0.45 });
-          this.spawnBurst(this.hero.x + this.hero.facing * 56, this.hero.y - 36, "#fb923c", 10);
+          this.spawnVfxSprite("fire_wave", slashCx, slashCy + 6, { radius: 135, life: 0.45 });
+          this.spawnBurst(slashCx, slashCy + 6, "#fb923c", 10);
           this.addFloatingText(this.hero.x, this.hero.y - 118, "🔥 NADGODZINY! +10% BARIERY", "#fb923c", 17, 1.0);
         }
       }
 
       // --- v0.5.5 / v0.6.1 Rebalanced Item Powers triggered on Basic Attack ---
       // 1. Salwa Rozszczepienia (volley_plus_2): +2 piercing projectiles in a fan on every basic attack!
-      if (this.hasItemPower("volley_plus_2") && primary) {
+      if (this.hasItemPower("volley_plus_2") && effectiveTarget) {
         const pScale = this.getItemPowerScale("volley_plus_2");
-        const baseAng = Math.atan2((primary.y - 36) - (this.hero.y - 46), primary.x - this.hero.x);
+        const baseAng = aimAng;
         const extraDmg = Math.round(Math.max(st.attackDmg, st.spellPower) * 0.50 * pScale);
         for (const spread of [-0.22, 0.22]) {
-          this.spawnHeroProjectile(primary, {
+          this.spawnHeroProjectile(effectiveTarget, {
             angle: baseAng + spread,
             speed: 700,
             dmg: extraDmg,
@@ -4215,34 +4458,40 @@
       this.damageCageSegmentsInArea(cx, cy, radius + 24, 1, st);
     }
 
-    // Cooldown-Modifying Trigger Dispatcher (v0.4.0 — stacks ALL 3 universal support sockets!)
+    // Cooldown-Modifying Trigger Dispatcher (v0.9.5 — uses Gem Quality qMul + Duplicate 2x/3x Scaling!)
     applyTriggerEvent(evType, st, target) {
       for (const slot of this.spellSlots) {
         if (!slot.unlocked || !slot.spellId) continue;
-        const sups = this.getSlotSupportGems(slot);
-        let hitProcTriggered = false;
-        let hitProcBonus = 0;
-        let hitProcMinCd = 99;
-        for (const g of sups) {
-          const t = g.tier || 1;
-          if (evType === "attack" && g.gemId === "trig_atk_cdr" && slot.cd > 0) {
-            const pct = (12 + t * 4) / 100; // v0.6.1 balanced: 16% / 20% / 24% / 28% / 32%
-            slot.cd = Math.max(0, slot.cd * (1 - pct));
-          } else if (evType === "crit" && g.gemId === "trig_crit_reset" && slot.cd > 0) {
-            const pct = (24 + t * 8) / 100; // v0.6.1 balanced: 32% / 40% / 48% / 56% / 64%
-            slot.cd = Math.max(0, slot.cd * (1 - pct));
-          } else if (evType === "kill" && g.gemId === "trig_kill_cdr" && slot.cd > 0) {
-            const sec = 0.12 + t * 0.06; // v0.6.1 balanced: 0.18s -> 0.42s
-            slot.cd = Math.max(0, slot.cd - sec);
-          } else if (evType === "hit" && g.gemId === "trig_hit_proc") {
-            hitProcTriggered = true;
-            hitProcBonus += (15 + t * 7) / 100;
-            hitProcMinCd = Math.min(hitProcMinCd, Math.max(1.05, 2.3 - t * 0.25));
+        const resolved = this.resolveSpellChainStats(slot, st);
+        if (!resolved) continue;
+        if (evType === "attack" && resolved.atkCdrSum > 0 && slot.cd > 0) {
+          for (const sEntry of resolved.supports) {
+            if (sEntry.gemId === "trig_atk_cdr") {
+              const pct = clamp(((12 + sEntry.tier * 4) / 100) * sEntry.qMul * sEntry.dupScale, 0, 0.75);
+              slot.cd = Math.max(0, slot.cd * (1 - pct));
+            }
           }
-        }
-        if (hitProcTriggered && (slot.hitProcCd || 0) <= 0) {
-          slot.hitProcCd = hitProcMinCd;
-          this.tryCastSpellSlot(slot, st, target || this.pickTarget(), { forceFreeCast: true, bonusDmgMul: 1 + hitProcBonus });
+        } else if (evType === "crit" && resolved.critResetSum > 0 && slot.cd > 0) {
+          for (const sEntry of resolved.supports) {
+            if (sEntry.gemId === "trig_crit_reset") {
+              const pct = clamp(((24 + sEntry.tier * 8) / 100) * sEntry.qMul * sEntry.dupScale, 0, 0.85);
+              slot.cd = Math.max(0, slot.cd * (1 - pct));
+            }
+          }
+        } else if (evType === "kill" && resolved.killCdrSec > 0 && slot.cd > 0) {
+          slot.cd = Math.max(0, slot.cd - resolved.killCdrSec);
+        } else if (evType === "hit" && resolved.hitProcCount > 0 && (slot.hitProcCd || 0) <= 0) {
+          slot.hitProcCd = resolved.hitProcMinCd;
+          this.tryCastSpellSlot(slot, st, target || this.pickTarget(), { forceFreeCast: true, bonusDmgMul: 1 + resolved.hitProcBonus });
+        } else if (evType === "parry_evade" && resolved.parryWrathBonus > 0 && (slot.parryWrathCd || 0) <= 0) {
+          slot.parryWrathCd = 0.85;
+          slot.cd = Math.max(0, (slot.cd || 0) * 0.50);
+          this.addFloatingText(this.hero.x, this.hero.y - 134, "⚔️ GNIEW PARADY!", "#facc15", 17, 0.9);
+          this.tryCastSpellSlot(slot, st, target || this.pickTarget(), {
+            forceFreeCast: true,
+            forceCrit: true,
+            bonusDmgMul: 1 + resolved.parryWrathBonus
+          });
         }
       }
     }
@@ -4253,22 +4502,10 @@
     }
 
     getEffectiveSpellCd(slot, st) {
-      const spell = SPELLS[slot.spellId];
-      if (!spell) return 3.0;
-      let cd = spell.baseCd || 3.0;
-      const sups = this.getSlotSupportGems(slot);
-      for (const g of sups) {
-        if (g.gemId === "trig_overcharge") cd *= 1.35;
-        else if (g.gemId === "trig_echo") cd *= 1.22;
-        else if (g.gemId === "trig_blood_sacrifice") cd *= 0.82;
-        else if (g.gemId === "del_vortex") cd *= 1.15;
-        else if (g.gemId === "trig_atk_cdr" || g.gemId === "trig_kill_cdr" || g.gemId === "trig_crit_reset" || g.gemId === "trig_move_cdr") {
-          cd *= 0.92;
-        }
-      }
-      const cdr = clamp((st?.cdrPct || 0) / 100, 0, 0.50);
-      // v0.6.1: 0.45s minimum CD floor prevents infinite spell-spam combos while staying snappy at 60 FPS!
-      return Math.max(0.45, cd * (1 - cdr));
+      const resolved = this.resolveSpellChainStats(slot, st);
+      if (resolved) return resolved.effCd;
+      const spell = SPELLS[slot?.spellId];
+      return spell ? (spell.baseCd || 3.0) : 3.0;
     }
 
     tryCastSpellSlot(slot, st, target, castOpts = {}) {
@@ -4277,173 +4514,73 @@
       const spell = SPELLS[slot.spellId];
       if (!spell) return false;
 
-      const skGem = this.getGemByUid(slot.skillUid);
-      const skillT = clamp(skGem ? (skGem.tier || 1) : 1, 1, MAX_GEM_TIER);
-      const skillQual = clamp(skGem ? (skGem.quality || 0) : 0, 0, 25);
-      const skillQualMul = 1 + (skillQual / 5) * 0.03; // +3% DMG per 5% quality (up to +12% at 20%, +15% Awakened)
-      const sups = this.getSlotSupportGems(slot);
-      const hasBloodSacrifice = sups.some((g) => g.gemId === "trig_blood_sacrifice");
-      if (!castOpts.forceFreeCast && !castOpts.isEcho && !hasBloodSacrifice && this.hero.mana < spell.manaCost) return false;
+      // Single Source of Truth: resolveSpellChainStats() drives combat, DPS calculator, AND dynamic tooltips!
+      const resolved = this.resolveSpellChainStats(slot, st, {
+        applyMoveMultLive: true,
+        bonusDmgMul: castOpts.bonusDmgMul || 1.0,
+        isEcho: Boolean(castOpts.isEcho),
+        echoDmgMul: castOpts.echoDmgMul || 0.72,
+        liveManaAvailable: this.hero.mana
+      });
+      if (!resolved) return false;
 
-      // Aggregate ALL 3 universal support sockets with v0.6.1 diminishing returns soft-cap (>2.0×) + v0.8.0 Gem Quality!
-      let mult = (1 + (skillT - 1) * 0.16) * skillQualMul * (castOpts.bonusDmgMul || 1.0);
-      let aoeBonus = 1.0;
-      let multiAdd = 0;
-      let chainAdd = 0;
-      let delOrbitMaxT = 0;
-      let novaBonus = 0;
-      let hasSingleDel = false;
-      let hasNova = false;
-      let hasPierce = false;
-      let pierceTierSum = 0;
-      let hasBurnSpread = false;
-      let iceBoomTier = 0;
-      let poisonCloudTier = 0;
-      let shockTier = 0;
-      let bloodBoomTier = 0;
-      let leechBonus = 0;
-      let goldBonus = 0;
-      let shieldPct = 0;
-      let echoMult = 0;
-      let forkSpec = null;
-      let vortexSpec = null;
-      let execCfg = null;
-      let cursedSpec = null;
-      let hasExplicitDelivery = false;
-      const isMovingNow = Math.hypot(this.hero.vx, this.hero.vy) > 25;
+      const {
+        skillTier: skillT,
+        mult,
+        aoeBonus,
+        pierceMul,
+        multiAdd,
+        chainAdd,
+        delOrbitMaxT,
+        delOrbitExtraOrbs,
+        novaBonus,
+        hasSingleDel,
+        hasNova,
+        hasPierce,
+        pierceTierSum,
+        hasExplicitDelivery,
+        hasOffensiveEffect,
+        hasBurnSpread,
+        iceBoomTier,
+        poisonCloudTier,
+        shockTier,
+        shockAmp,
+        bloodBoomTier,
+        leechBonus,
+        goldBonus,
+        shieldPct,
+        echoMult,
+        hasBloodSacrifice,
+        forkSpec,
+        vortexSpec,
+        execCfg,
+        cursedSpec,
+        homingTier,
+        homingRangeMul,
+        manaOverloadCost,
+        manaOverloadFlat,
+        manaSingularityBurn,
+        manaSingularityMul,
+        manaSiphonPerHit,
+        alchemistPlagueTier,
+        alchemistDotBonus,
+        bloodVerdictSpec,
+        critAmpChance,
+        critAmpMult,
+        catalystPerStatus,
+        catalystReactionIcdMul,
+        manaCost,
+        effCd: fullCd,
+        healPowerMul,
+        healSingleBoost,
+        healBarrierCapPct
+      } = resolved;
 
-      for (const g of sups) {
-        const t = clamp(g.tier || 1, 1, MAX_GEM_TIER);
-        const qMul = 1 + (clamp(g.quality || 0, 0, 25) / 5) * 0.025; // +2.5% support potency per 5% quality
-        switch (g.gemId) {
-          case "trig_overcharge":
-            mult *= 1 + ((38 + t * 14) / 100) * qMul;
-            aoeBonus *= 1.24;
-            break;
-          case "trig_move_cdr":
-            if (isMovingNow) mult *= 1 + ((10 + t * 6) / 100) * qMul;
-            break;
-          case "trig_echo":
-            echoMult = Math.max(echoMult, (0.60 + t * 0.06) * qMul);
-            break;
-          case "trig_blood_sacrifice":
-            mult *= 1 + (0.28 + t * 0.10) * qMul;
-            break;
-          case "del_single":
-            mult *= 1 + (0.16 + t * 0.10) * qMul;
-            hasSingleDel = true;
-            hasExplicitDelivery = true;
-            break;
-          case "del_multi":
-            multiAdd += Math.min(4, t);
-            if (qMul > 1) mult *= 1 + (qMul - 1) * 0.6;
-            hasExplicitDelivery = true;
-            break;
-          case "del_chain":
-            chainAdd += Math.min(8, t * 2);
-            if (qMul > 1) mult *= 1 + (qMul - 1) * 0.6;
-            hasExplicitDelivery = true;
-            break;
-          case "del_nova":
-            hasNova = true;
-            novaBonus += Math.min(125, Math.round(t * 24 * qMul));
-            hasExplicitDelivery = true;
-            break;
-          case "del_pierce":
-            hasPierce = true;
-            pierceTierSum += t;
-            if (qMul > 1) mult *= 1 + (qMul - 1) * 0.6;
-            hasExplicitDelivery = true;
-            break;
-          case "del_orbit":
-            delOrbitMaxT = Math.max(delOrbitMaxT, t);
-            if (qMul > 1) mult *= 1 + (qMul - 1) * 0.6;
-            hasExplicitDelivery = true;
-            break;
-          case "del_fork": {
-            hasExplicitDelivery = true;
-            const fCount = t >= 4 ? 3 : 2;
-            const fRatio = (0.52 + t * 0.08) * qMul;
-            const fBounce = t >= 3 ? 1 : 0;
-            if (!forkSpec) forkSpec = { count: fCount, dmgRatio: fRatio, ricochet: fBounce };
-            else {
-              forkSpec.count = Math.max(forkSpec.count, fCount);
-              forkSpec.dmgRatio = Math.max(forkSpec.dmgRatio, fRatio);
-              forkSpec.ricochet = Math.max(forkSpec.ricochet, fBounce);
-            }
-            break;
-          }
-          case "del_vortex": {
-            hasExplicitDelivery = true;
-            const vDur = 1.5 + t * 0.3;
-            const vRad = 152 + t * 8;
-            const vPulse = (0.29 + t * 0.03) * qMul;
-            if (!vortexSpec) vortexSpec = { duration: vDur, radius: vRad, pulseRatio: vPulse };
-            else {
-              vortexSpec.duration = Math.max(vortexSpec.duration, vDur);
-              vortexSpec.radius = Math.max(vortexSpec.radius, vRad);
-              vortexSpec.pulseRatio = Math.max(vortexSpec.pulseRatio, vPulse);
-            }
-            break;
-          }
-          case "eff_none":
-            mult *= 1 + (0.12 + t * 0.08) * qMul;
-            break;
-          case "eff_burn_spread":
-            hasBurnSpread = true;
-            if (spell.element === "fire") mult *= 1 + (0.06 + t * 0.03) * qMul;
-            break;
-          case "eff_ice_boom":
-            iceBoomTier += t;
-            break;
-          case "eff_poison_cloud":
-            poisonCloudTier += t;
-            break;
-          case "eff_shock":
-            shockTier += t;
-            if (spell.element === "lightning") mult *= 1 + (0.08 + t * 0.03) * qMul;
-            break;
-          case "eff_blood_boom":
-            bloodBoomTier += t;
-            break;
-          case "eff_leech":
-            leechBonus += (0.03 + t * 0.015) * qMul;
-            break;
-          case "eff_gold":
-            goldBonus += (0.20 + t * 0.12) * qMul;
-            break;
-          case "eff_shield":
-            shieldPct += (0.03 + t * 0.015) * qMul;
-            break;
-          case "eff_executioner": {
-            const exLow = (0.35 + t * 0.12) * qMul;
-            const exMob = Math.min(0.30, (0.10 + t * 0.015) * qMul);
-            const exBoss = Math.min(0.20, (0.06 + t * 0.01) * qMul);
-            if (!execCfg) execCfg = { lowHpBonus: exLow, mobCullPct: exMob, bossCullPct: exBoss };
-            else {
-              execCfg.lowHpBonus = Math.max(execCfg.lowHpBonus, exLow);
-              execCfg.mobCullPct = Math.max(execCfg.mobCullPct, exMob);
-              execCfg.bossCullPct = Math.max(execCfg.bossCullPct, exBoss);
-            }
-            break;
-          }
-          case "eff_cursed_ground": {
-            const cgDur = 2.7 + t * 0.5;
-            const cgAmp = (0.14 + t * 0.04) * qMul;
-            if (!cursedSpec) cursedSpec = { duration: cgDur, radius: 145, amp: cgAmp };
-            else {
-              cursedSpec.duration = Math.max(cursedSpec.duration, cgDur);
-              cursedSpec.amp = Math.max(cursedSpec.amp, cgAmp);
-            }
-            break;
-          }
-        }
+      if (!castOpts.forceFreeCast && !castOpts.isEcho && !hasBloodSacrifice && this.hero.mana < manaCost) {
+        this.hero.manaStarvedTimer = Math.max(this.hero.manaStarvedTimer || 0, 0.75);
+        return false;
       }
-      // v0.6.1 Diminishing returns soft-cap so triple-support combos feel strong without breaking the game!
-      if (mult > 2.0) mult = 2.0 + (mult - 2.0) * 0.55;
-      if (castOpts.isEcho) mult *= (castOpts.echoDmgMul || 0.72);
 
-      const fullCd = this.getEffectiveSpellCd(slot, st);
       if (!castOpts.forceFreeCast && !castOpts.isEcho) {
         slot.maxCd = fullCd;
         slot.cd = fullCd;
@@ -4454,7 +4591,14 @@
           this.spawnBurst(this.hero.x, this.hero.y - 34, "#e11d48", 12);
           if (sacHp > 0) this.addFloatingText(this.hero.x, this.hero.y - 98, `-${sacHp} 🩸`, "#fb7185", 14, 0.75);
         } else {
-          this.hero.mana = Math.max(0, this.hero.mana - spell.manaCost);
+          this.hero.mana = Math.max(0, this.hero.mana - manaCost);
+        }
+      }
+      // Arcymag extra mana burn (eff_mana_overload + mana_singularity)
+      if (!castOpts.isEcho && !hasBloodSacrifice) {
+        const extraManaBurn = (manaOverloadCost || 0) + (manaSingularityBurn || 0);
+        if (extraManaBurn > 0) {
+          this.hero.mana = Math.max(0, this.hero.mana - extraManaBurn);
         }
       }
       slot.lastProcAt = this.time;
@@ -4475,7 +4619,7 @@
         });
       }
 
-      const preForkRaw = Math.max(2, Math.round(st.spellPower * spell.scale * mult));
+      const preForkRaw = Math.max(2, Math.round((st.spellPower * spell.scale * mult + (manaOverloadFlat || 0)) * (manaSingularityMul || 1)));
       const rawDmg = forkSpec ? Math.max(2, Math.round(preForkRaw * 0.85)) : preForkRaw;
       const forkCfg = forkSpec ? {
         count: forkSpec.count,
@@ -4498,7 +4642,8 @@
       } : null;
 
       if (shieldPct > 0) {
-        this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(this.hero.maxHp * Math.min(0.18, shieldPct)));
+        const capPct = spell.id === "heal" ? healBarrierCapPct : 0.35;
+        this.hero.barrier = Math.min(this.hero.maxHp * capPct, this.hero.barrier + Math.round(this.hero.maxHp * Math.min(0.18, shieldPct)));
       }
 
       const baseOpts = {
@@ -4510,6 +4655,7 @@
         spellIcon: spell.icon,
         effectId: slot.effectId,
         effT: Math.max(1, iceBoomTier || poisonCloudTier || bloodBoomTier || shockTier || 1),
+        forceCrit: Boolean(castOpts.forceCrit),
         hasBurnSpread,
         iceBoomTier,
         poisonCloudTier,
@@ -4518,9 +4664,12 @@
         burnBonusMul: (spell.id === "fireball" && skillT >= 2) ? 1.35 : 1.0,
         applyChill: spell.element === "cold" || iceBoomTier > 0,
         chillDuration: (spell.id === "splash" && skillT >= 2) ? 4.2 : 3.0,
-        applyPoison: spell.element === "poison" || poisonCloudTier > 0,
+        applyPoison: spell.element === "poison" || poisonCloudTier > 0 || alchemistPlagueTier > 0,
+        alchemistPlagueTier,
+        alchemistDotBonus,
         applyShock: spell.element === "lightning" || shockTier > 0,
-        applyBleed: spell.element === "blood" || spell.id === "orbit_blades" || bloodBoomTier > 0,
+        shockAmp: shockTier > 0 ? shockAmp : 0.25,
+        applyBleed: spell.element === "blood" || spell.id === "orbit_blades" || bloodBoomTier > 0 || Boolean(bloodVerdictSpec),
         bleedBonusMul: (spell.id === "orbit_blades" && skillT >= 4) ? 1.20 : 1.0,
         applySunder: spell.id === "arcane_nova" ? (skillT >= 2 ? 3 : 2) : 0,
         leechPct: leechBonus
@@ -4530,21 +4679,30 @@
         goldBonus,
         execCfg,
         cursedGroundAmp: cursedCfg ? cursedCfg.amp : 0,
-        cursedGroundDuration: cursedCfg ? cursedCfg.duration : 0
+        cursedGroundDuration: cursedCfg ? cursedCfg.duration : 0,
+        manaSiphonPerHit,
+        bloodVerdict: bloodVerdictSpec,
+        bonusCritChance: critAmpChance,
+        bonusCritMult: critAmpMult,
+        isCritAmpChain: critAmpChance > 0,
+        catalystPerStatus,
+        reactionIcdMul: catalystReactionIcdMul || 1.0
       };
 
-      const pierceMul = hasPierce ? (1.10 + Math.min(5, pierceTierSum) * 0.10) : 1.0;
+      const aimCtx = this.getAimContext(target);
+      const aimTarget = (aimCtx && aimCtx.isCursor) ? aimCtx.pseudoTarget : (target || this.pickTarget());
 
-      // Unique Skill 10: Tarcza Odnowy (heal) — T2..T5 Evolutions + Full Delivery Matrix Support!
+      // Unique Skill 10: Tarcza Odnowy (heal) — Full v0.9.5 Fix (healPowerMul, barrierCap 45% w/ eff_shield, Święty Rozbłysk 155px, T5 Aegis * mult & Delivery Matrix!)
       if (spell.id === "heal") {
-        const singleBoost = hasSingleDel ? 1.15 : 1.0;
-        const healAmt = Math.round(this.hero.maxHp * (0.14 + skillT * 0.03 + Math.min(0.12, leechBonus)) * singleBoost);
+        const echoHealFactor = castOpts.isEcho ? (castOpts.echoDmgMul || 0.72) : 1.0;
+        const healAmt = Math.round(this.hero.maxHp * (0.14 + skillT * 0.03 + Math.min(0.12, leechBonus)) * healPowerMul * healSingleBoost * echoHealFactor);
         this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + healAmt);
         const barrierMul = skillT >= 2 ? 0.55 : 0.42;
+        const maxBarrier = Math.round(this.hero.maxHp * healBarrierCapPct);
         if (skillT >= 5) {
-          this.hero.barrier = Math.round(this.hero.maxHp * 0.35);
+          this.hero.barrier = Math.max(this.hero.barrier || 0, maxBarrier);
         } else {
-          this.hero.barrier = Math.min(this.hero.maxHp * 0.35, this.hero.barrier + Math.round(healAmt * barrierMul * singleBoost));
+          this.hero.barrier = Math.min(maxBarrier, (this.hero.barrier || 0) + Math.round(healAmt * barrierMul * healSingleBoost));
         }
         this.hero.burnTimer = 0;
         this.hero.poisonTimer = 0;
@@ -4562,10 +4720,10 @@
 
         const holyDmgBase = Math.max(2, Math.round(st.spellPower * 0.72 * mult * pierceMul));
         const holyOpts = { ...baseOpts, element: "lightning", spellColor: "#fef08a" };
-        // T3: Impuls Odrodzenia — knockback & stun nearby enemies (165px)
+        // T3: Impuls Odrodzenia — knockback & stun nearby enemies (165px); T5: Święta Aegis scaled by mult!
         if (skillT >= 3) {
           const pushRad = skillT >= 5 ? 220 : 165;
-          const aegisDmg = skillT >= 5 ? Math.round(st.spellPower * 1.80) : 0;
+          const aegisDmg = skillT >= 5 ? Math.round(st.spellPower * 1.80 * mult) : 0;
           this.particles.push({ kind: "ring", x: this.hero.x, y: this.hero.y - 24, radius: 18, maxRadius: pushRad, color: skillT >= 5 ? "#fde047" : "#4ade80", life: 0.42, maxLife: 0.42 });
           if (skillT >= 5) {
             this.spawnVfxSprite("lightning_burst", this.hero.x, this.hero.y - 26, { radius: pushRad * 1.12, life: 0.68 });
@@ -4581,18 +4739,19 @@
               }
             }
           }
+          if (aegisDmg > 0) this.damageTotemsInArea(this.hero.x, this.hero.y, pushRad, aegisDmg);
         }
         // Offensive Holy Delivery Matrix when heal is paired with any del_* rune!
-        const hTarget = target || this.pickTarget();
+        const hTarget = aimTarget;
         if (hasExplicitDelivery && (hTarget || this.enemies.length > 0 || this.totems.length > 0)) {
           const tx = hTarget ? hTarget.x : this.hero.x + this.hero.facing * 120;
           const ty = hTarget ? hTarget.y : this.hero.y;
-          const baseAng = Math.atan2((ty - 36) - (this.hero.y - 46), tx - this.hero.x);
+          const baseAng = (aimCtx && aimCtx.isCursor) ? aimCtx.angle : Math.atan2((ty - 36) - (this.hero.y - 46), tx - this.hero.x);
           let holyVortexSpawned = false;
           if (delOrbitMaxT > 0) {
             const slotIdx = Number.isInteger(slot.slotIdx) ? slot.slotIdx : Math.max(0, this.spellSlots.indexOf(slot));
             const ownerSlotId = slot.ownerSlotId || `slot_${slotIdx}`;
-            const count = Math.min(8, (delOrbitMaxT >= 3 ? 4 : 3) + multiAdd);
+            const count = Math.min(8, (delOrbitMaxT >= 3 ? 4 : 3) + delOrbitExtraOrbs + multiAdd);
             const radius = Math.round((150 + (hasNova ? novaBonus * 0.5 : 0)) * st.aoeMult * aoeBonus);
             const orbDmg = Math.max(2, Math.round(holyDmgBase * 0.42));
             this.orbitals = this.orbitals.filter((o) => o.ownerSlotId !== ownerSlotId);
@@ -4684,6 +4843,23 @@
           if (vortexCfg && !holyVortexSpawned) {
             this.spawnGravityVortex(tx, ty, vortexCfg, holyOpts, st);
           }
+          if (HordeSpellEntities) {
+            HordeSpellEntities.applySecondaryDeliveries(this, resolved, this.hero.x, this.hero.y, hTarget || { x: tx, y: ty }, baseAng, holyDmgBase, "#fef08a", spell.id, holyOpts, st, { chainAdd, forkCfg, vortexCfg });
+          }
+        } else if (hasOffensiveEffect) {
+          // Base Święty Rozbłysk (155px, 0.55x SP * mult) for ANY offensive eff_* on heal (carries statuses, booms, curse, execute, gold from T1!)
+          const burstRad = Math.round(155 * (st.aoeMult || 1) * aoeBonus);
+          const burstDmg = Math.max(2, Math.round(st.spellPower * 0.55 * mult));
+          const cx = this.hero.x;
+          const cy = this.hero.y - 24;
+          this.particles.push({ kind: "ring", x: cx, y: cy, radius: 18, maxRadius: burstRad, color: "#fef08a", spellId: spell.id, life: 0.45, maxLife: 0.45 });
+          this.spawnBurst(cx, cy, "#fef08a", 12);
+          for (const e of [...this.enemies]) {
+            if (dist(cx, cy, e.x, e.y - 24) <= burstRad) {
+              this.damageEnemy(e, burstDmg, holyOpts, st);
+            }
+          }
+          this.damageTotemsInArea(cx, cy, burstRad, burstDmg);
         }
         if (cursedCfg) {
           const cx = hTarget ? hTarget.x : this.hero.x;
@@ -4694,10 +4870,10 @@
         return true;
       }
 
-      const mainTarget = target || this.pickTarget();
+      const mainTarget = aimTarget;
       if (!mainTarget) return false;
 
-      // Bespoke v0.4.0 Custom Spell SFX (all strictly throttled in AudioEngine!)
+      // Bespoke v0.4.0 / v0.9.5 Custom Spell SFX (all strictly throttled in AudioEngine!)
       const spellSfxMap = {
         fireball: "fire",
         spark: "electric",
@@ -4707,12 +4883,18 @@
         blood_magic: "blood",
         arcane_nova: "arcane",
         poison_orb: "poison",
-        light_beam: "light_beam"
+        light_beam: "light_beam",
+        mana_singularity: "mana_singularity",
+        frost_totem: "frost_totem",
+        blood_lance: "blood_lance",
+        storm_cyclone: "storm_cyclone"
       };
       this.playSound(spellSfxMap[spell.id] || "arcane");
       this._applySpellWeaponEnchant(spell);
 
       const opts = baseOpts;
+      const castBaseAng = Math.atan2((mainTarget.y - 36) - (this.hero.y - 46), mainTarget.x - this.hero.x);
+      let handledSecondaryInSpell = false;
 
       // Delivery Override: Orbita Energii (del_orbit) OR Signature Skill: Wirujące Ostrza (orbit_blades)
       if (spell.id === "orbit_blades" || delOrbitMaxT > 0) {
@@ -4723,8 +4905,8 @@
           ? (skillT >= 5 ? 6 : skillT >= 4 ? 5 : skillT >= 2 ? 4 : 3)
           : (delOrbitMaxT >= 3 ? 4 : 3);
         const count = isOrbitBlades
-          ? Math.min(8, baseBlades + (delOrbitMaxT > 0 ? 1 : 0) + multiAdd)
-          : Math.min(8, baseBlades + multiAdd);
+          ? Math.min(8, baseBlades + (delOrbitMaxT > 0 ? 1 + delOrbitExtraOrbs : 0) + multiAdd)
+          : Math.min(8, baseBlades + delOrbitExtraOrbs + multiAdd);
         const radius = Math.round(((isOrbitBlades ? (132 + (skillT >= 3 ? 28 : 0)) : 152) + (hasNova ? novaBonus * 0.65 : 0)) * st.aoeMult * aoeBonus);
         const dur = isOrbitBlades ? (3.6 + (skillT >= 3 ? 0.8 : 0)) : 3.6;
         const angSpd = isOrbitBlades
@@ -4859,6 +5041,18 @@
         if (cursedCfg) {
           this.spawnCursedZone(mainTarget.x, mainTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, spell.color);
         }
+      } else if (spell.id === "mana_singularity" && HordeSpellEntities) {
+        HordeSpellEntities.castManaSingularity(this, resolved, mainTarget, st, opts, { rawDmg, forkCfg, vortexCfg, cursedCfg });
+        handledSecondaryInSpell = true;
+      } else if (spell.id === "frost_totem" && HordeSpellEntities) {
+        HordeSpellEntities.castFrostTotem(this, resolved, mainTarget, st, opts, { rawDmg, forkCfg, vortexCfg, cursedCfg });
+        handledSecondaryInSpell = true;
+      } else if (spell.id === "blood_lance" && HordeSpellEntities) {
+        HordeSpellEntities.castBloodLance(this, resolved, mainTarget, st, opts, { rawDmg, forkCfg, vortexCfg, cursedCfg });
+        handledSecondaryInSpell = true;
+      } else if (spell.id === "storm_cyclone" && HordeSpellEntities) {
+        HordeSpellEntities.castStormCyclone(this, resolved, mainTarget, st, opts, { rawDmg, forkCfg, vortexCfg, cursedCfg });
+        handledSecondaryInSpell = true;
       } else if (spell.id === "meteor_rain") {
         // Signature Skill: Deszcz Meteorów — Full 8-Delivery Shape Matrix!
         const tierExtraMeteors = (skillT >= 2 ? 2 : 0) + (skillT >= 4 ? 1 : 0);
@@ -5365,8 +5559,23 @@
         for (let f = 0; f < forks; f++) {
           const hitSet = new Set();
           let curr = mainTarget;
+          if (curr && curr.isCursorPoint) {
+            let bestNear = null, bestNearD = Infinity;
+            for (const cand of this.enemies) {
+              if (!cand || cand.hp <= 0) continue;
+              const d = dist(curr.x, curr.y, cand.x, cand.y);
+              if (d < bestNearD) { bestNearD = d; bestNear = cand; }
+            }
+            for (const tm of this.totems) {
+              if (!tm || tm.hp <= 0) continue;
+              const d = dist(curr.x, curr.y, tm.x, tm.y);
+              if (d < bestNearD) { bestNearD = d; bestNear = tm; }
+            }
+            curr = bestNear;
+          }
+          if (!curr) continue;
           if (f > 0 && this.enemies.length > f) {
-            const alt = this.enemies.filter((e) => e.id !== mainTarget.id && e.hp > 0)[f - 1];
+            const alt = this.enemies.filter((e) => e.id !== curr.id && e.hp > 0)[f - 1];
             if (alt) curr = alt;
           }
           let lastTarget = curr;
@@ -5465,6 +5674,7 @@
             color: spell.color,
             radius: hasPierce ? 16 : spell.id === "poison_orb" ? 17 : 14,
             pierce: hasPierce,
+            homingTier,
             chainOnHit: chainAdd,
             spawnPoisonPool: spell.id === "poison_orb",
             poolRadiusMul: poolRadMul,
@@ -5474,7 +5684,8 @@
             forkConfig: forkCfg,
             vortexConfig: i === 0 ? vortexCfg : null,
             cursedConfig: i === 0 ? cursedCfg : null,
-            aoeRadius: defaultAoe * st.aoeMult * aoeBonus
+            aoeRadius: defaultAoe * st.aoeMult * aoeBonus,
+            life: 2.8 * (homingRangeMul || 1)
           });
         }
         if (cursedCfg) {
@@ -5492,6 +5703,11 @@
           }
           this.damageTotemsInArea(cx, cy, rad, waveDmg);
         }
+      }
+
+      // v0.9.5 Partia 3 Secondary Deliveries (del_cascade, del_mine, del_focused_beam) across ALL 14 spells!
+      if (!handledSecondaryInSpell && HordeSpellEntities) {
+        HordeSpellEntities.applySecondaryDeliveries(this, resolved, this.hero.x, this.hero.y, mainTarget, castBaseAng, rawDmg, spell.color, spell.id, opts, st, { chainAdd, forkCfg, vortexCfg });
       }
 
       // Staff Class Passive (arcane_echo): 25% chance to immediately echo every spell cast (at 72% power, 0 mana)!
@@ -5903,6 +6119,14 @@
         maxHits: cfg.maxHits || (cfg.pierce ? 99 : 1),
         bouncesLeft: cfg.bounces || 0,
         chainOnHit: cfg.chainOnHit || 0,
+        homingTier: cfg.homingTier || 0,
+        isBloodLance: Boolean(cfg.isBloodLance),
+        bloodLanceRampStep: cfg.bloodLanceRampStep || 0,
+        bloodLanceRampCap: cfg.bloodLanceRampCap || 1.2,
+        bloodLanceFinalWave: Boolean(cfg.bloodLanceFinalWave),
+        piercedCount: 0,
+        lastHitX: sx,
+        lastHitY: sy,
         boomerang: Boolean(cfg.boomerang),
         returnDmgMul: cfg.returnDmgMul || 1.0,
         returnDoubleBleed: Boolean(cfg.returnDoubleBleed),
@@ -7038,6 +7262,11 @@
       return true;
     }
 
+    useManaFlask() {
+      if (HordeMana) return HordeMana.useManaFlask(this);
+      return false;
+    }
+
     handleArenaClick(cx, cy) {
       for (let i = this.lootDrops.length - 1; i >= 0; i--) {
         const d = this.lootDrops[i];
@@ -7217,7 +7446,7 @@
           for (const s of (this.spellSlots || [])) {
             if (!s.unlocked || !s.spellId) continue;
             const sp = SPELLS[s.spellId];
-            if (sp?.element === "blood" || sp?.id === "orbit_blades" || this.getSlotSupportGems(s).some((g) => g.gemId === "eff_blood_boom")) {
+            if (sp?.element === "blood" || sp?.id === "orbit_blades" || this.getSlotSupportGems(s).some((g) => g.gemId === "eff_blood_boom" || g.gemId === "eff_blood_verdict")) {
               srcs.push(`Zaklęcie: ${sp.name}`);
             }
           }
@@ -7230,7 +7459,7 @@
           for (const s of (this.spellSlots || [])) {
             if (!s.unlocked || !s.spellId) continue;
             const sp = SPELLS[s.spellId];
-            if (sp?.element === "poison" || this.getSlotSupportGems(s).some((g) => g.gemId === "eff_poison_cloud")) {
+            if (sp?.element === "poison" || this.getSlotSupportGems(s).some((g) => g.gemId === "eff_poison_cloud" || g.gemId === "eff_alchemist_plague")) {
               srcs.push(`Zaklęcie: ${sp.name}`);
             }
           }
@@ -7432,642 +7661,10 @@
     // v0.5.5 ADVANCED PRE-MAP BUILD, GEM & COMBO DAMAGE CALCULATOR (EXACT MATH)
     // =========================================================================
     _computeSpellMath(spellId, skillTier, supportGems, st, skillQuality = 0) {
-      const spell = SPELLS[spellId];
-      if (!spell) return null;
-      const s = st || this.getHeroStats();
-      const sups = Array.isArray(supportGems) ? supportGems.filter(Boolean) : [];
-      const tSkill = Math.max(1, skillTier || 1);
-      const qSkill = clamp(skillQuality || 0, 0, 25);
-      const skillQualMul = 1 + (qSkill / 5) * 0.03;
-
-      let mult = (1 + (tSkill - 1) * 0.16) * skillQualMul;
-      let cdBase = spell.baseCd || 3.0;
-      let aoeBonus = 1.0;
-      let multiAdd = 0;
-      let chainAdd = 0;
-      let delOrbitMaxT = 0;
-      let novaBonus = 0;
-      let hasSingleDel = false;
-      let hasNova = false;
-      let hasPierce = false;
-      let pierceTierSum = 0;
-      let hasBurnSpread = false;
-      let iceBoomTier = 0;
-      let poisonCloudTier = 0;
-      let shockTier = 0;
-      let bloodBoomTier = 0;
-      let leechBonus = 0;
-      let goldBonus = 0;
-      let shieldPct = 0;
-      let echoMult = 0;
-      let hasBloodSacrifice = false;
-      let forkSpec = null;
-      let vortexSpec = null;
-      let execCfg = null;
-      let cursedSpec = null;
-      let hasExplicitDelivery = false;
-
-      let atkCdrSum = 0;
-      let critResetSum = 0;
-      let killCdrSec = 0;
-      let moveCdrSpeed = 1.0;
-      let moveDmgBonus = 1.0;
-      let hitProcTier = 0;
-      let overchargeCount = 0;
-
-      for (const g of sups) {
-        const t = clamp(g.tier || 1, 1, MAX_GEM_TIER);
-        const qMul = 1 + (clamp(g.quality || 0, 0, 25) / 5) * 0.025;
-        switch (g.gemId) {
-          case "trig_overcharge":
-            mult *= 1 + ((38 + t * 14) / 100) * qMul;
-            cdBase *= 1.35;
-            aoeBonus *= 1.24;
-            overchargeCount++;
-            break;
-          case "trig_atk_cdr":
-            cdBase *= 0.92;
-            atkCdrSum += ((12 + t * 4) / 100) * qMul;
-            break;
-          case "trig_crit_reset":
-            cdBase *= 0.92;
-            critResetSum += ((24 + t * 8) / 100) * qMul;
-            break;
-          case "trig_kill_cdr":
-            cdBase *= 0.92;
-            killCdrSec += (0.12 + t * 0.06) * qMul;
-            break;
-          case "trig_move_cdr":
-            cdBase *= 0.92;
-            moveCdrSpeed = Math.max(moveCdrSpeed, 1.45 + t * 0.30);
-            moveDmgBonus *= 1 + ((10 + t * 6) / 100) * qMul;
-            break;
-          case "trig_hit_proc":
-            hitProcTier += t;
-            break;
-          case "trig_echo":
-            cdBase *= 1.22;
-            echoMult = Math.max(echoMult, (0.60 + t * 0.06) * qMul);
-            break;
-          case "trig_blood_sacrifice":
-            hasBloodSacrifice = true;
-            cdBase *= 0.82;
-            mult *= 1 + (0.28 + t * 0.10) * qMul;
-            break;
-          case "del_single":
-            mult *= 1 + (0.16 + t * 0.10) * qMul;
-            hasSingleDel = true;
-            hasExplicitDelivery = true;
-            break;
-          case "del_multi":
-            multiAdd += Math.min(4, t);
-            if (qMul > 1) mult *= 1 + (qMul - 1) * 0.6;
-            hasExplicitDelivery = true;
-            break;
-          case "del_chain":
-            chainAdd += Math.min(8, t * 2);
-            if (qMul > 1) mult *= 1 + (qMul - 1) * 0.6;
-            hasExplicitDelivery = true;
-            break;
-          case "del_nova":
-            hasNova = true;
-            novaBonus += Math.min(125, Math.round(t * 24 * qMul));
-            hasExplicitDelivery = true;
-            break;
-          case "del_pierce":
-            hasPierce = true;
-            pierceTierSum += t;
-            if (qMul > 1) mult *= 1 + (qMul - 1) * 0.6;
-            hasExplicitDelivery = true;
-            break;
-          case "del_orbit":
-            delOrbitMaxT = Math.max(delOrbitMaxT, t);
-            if (qMul > 1) mult *= 1 + (qMul - 1) * 0.6;
-            hasExplicitDelivery = true;
-            break;
-          case "del_fork": {
-            hasExplicitDelivery = true;
-            const fCount = t >= 4 ? 3 : 2;
-            const fRatio = (0.52 + t * 0.08) * qMul;
-            const fBounce = t >= 3 ? 1 : 0;
-            if (!forkSpec) forkSpec = { count: fCount, dmgRatio: fRatio, ricochet: fBounce };
-            else {
-              forkSpec.count = Math.max(forkSpec.count, fCount);
-              forkSpec.dmgRatio = Math.max(forkSpec.dmgRatio, fRatio);
-              forkSpec.ricochet = Math.max(forkSpec.ricochet, fBounce);
-            }
-            break;
-          }
-          case "del_vortex": {
-            hasExplicitDelivery = true;
-            cdBase *= 1.15;
-            const vDur = 1.5 + t * 0.3;
-            const vRad = 152 + t * 8;
-            const vPulse = (0.29 + t * 0.03) * qMul;
-            if (!vortexSpec) vortexSpec = { duration: vDur, radius: vRad, pulseRatio: vPulse };
-            else {
-              vortexSpec.duration = Math.max(vortexSpec.duration, vDur);
-              vortexSpec.radius = Math.max(vortexSpec.radius, vRad);
-              vortexSpec.pulseRatio = Math.max(vortexSpec.pulseRatio, vPulse);
-            }
-            break;
-          }
-          case "eff_none":
-            mult *= 1 + (0.12 + t * 0.08) * qMul;
-            break;
-          case "eff_burn_spread":
-            hasBurnSpread = true;
-            if (spell.element === "fire") mult *= 1 + (0.06 + t * 0.03) * qMul;
-            break;
-          case "eff_ice_boom":
-            iceBoomTier = Math.max(iceBoomTier, t);
-            break;
-          case "eff_poison_cloud":
-            poisonCloudTier += t;
-            break;
-          case "eff_shock":
-            shockTier += t;
-            if (spell.element === "lightning") mult *= 1 + (0.08 + t * 0.03) * qMul;
-            break;
-          case "eff_blood_boom":
-            bloodBoomTier = Math.max(bloodBoomTier, t);
-            break;
-          case "eff_leech":
-            leechBonus += (0.03 + t * 0.015) * qMul;
-            break;
-          case "eff_gold":
-            goldBonus += (0.20 + t * 0.12) * qMul;
-            break;
-          case "eff_shield":
-            shieldPct += (0.03 + t * 0.015) * qMul;
-            break;
-          case "eff_executioner": {
-            const exLow = (0.35 + t * 0.12) * qMul;
-            const exMob = Math.min(0.30, (0.10 + t * 0.015) * qMul);
-            const exBoss = Math.min(0.20, (0.06 + t * 0.01) * qMul);
-            if (!execCfg) execCfg = { lowHpBonus: exLow, mobCullPct: exMob, bossCullPct: exBoss };
-            else {
-              execCfg.lowHpBonus = Math.max(execCfg.lowHpBonus, exLow);
-              execCfg.mobCullPct = Math.max(execCfg.mobCullPct, exMob);
-              execCfg.bossCullPct = Math.max(execCfg.bossCullPct, exBoss);
-            }
-            break;
-          }
-          case "eff_cursed_ground": {
-            const cgDur = 2.7 + t * 0.5;
-            const cgAmp = (0.14 + t * 0.04) * qMul;
-            if (!cursedSpec) cursedSpec = { duration: cgDur, radius: 145, amp: cgAmp };
-            else {
-              cursedSpec.duration = Math.max(cursedSpec.duration, cgDur);
-              cursedSpec.amp = Math.max(cursedSpec.amp, cgAmp);
-            }
-            break;
-          }
-        }
+      if (HordeSpellMath) {
+        return HordeSpellMath.computeSpellMath(spellId, skillTier, supportGems, st || this.getHeroStats(), skillQuality, this);
       }
-      if (mult > 2.0) mult = 2.0 + (mult - 2.0) * 0.55;
-
-      const cdr = clamp((s.cdrPct || 0) / 100, 0, 0.50);
-      const effCd = Math.max(0.45, cdBase * (1 - cdr));
-
-      // Estimate realistic active cooldown in combat including Trigger Support Gems!
-      const aps = Math.max(0.5, s.aps || 1.2);
-      const critPerSec = aps * clamp(s.critChance || 0.12, 0, 0.95);
-      // Assume player moves ~65% of time while kiting with WASD -> partial move speed bonus + move dmg bonus
-      const moveUptime = 0.65;
-      const hasKorisRing = this._hasEquippedUnique("pierscien_wiecznego_korisa");
-      const effTickRate = 1 + (moveCdrSpeed - 1) * moveUptime + (hasKorisRing ? 0.20 : 0);
-      const atkCutPerSec = Math.min(0.65, atkCdrSum) * aps * effCd * 0.55;
-      const critCutPerSec = Math.min(0.85, critResetSum) * critPerSec * effCd * 0.55;
-      const killCutPerSec = killCdrSec * 1.1; // realistic ~1.1 kill/s in horde waves
-      const realCdSingle = Math.max(0.45, effCd / Math.max(1, effTickRate + (atkCutPerSec + critCutPerSec) / Math.max(0.45, effCd)));
-      const realCdAoe = Math.max(0.45, effCd / Math.max(1, effTickRate + (atkCutPerSec + critCutPerSec + killCutPerSec) / Math.max(0.45, effCd)));
-
-      // Hit-proc adds counter-cast on taking hit / Guard [SPACJA] (modeled ~1 proc per guard/hit every ~4.5s)
-      const hitProcBonusCps = hitProcTier > 0 ? (1 / Math.max(2.6, 5.2 - hitProcTier * 0.40)) * (1 + (15 + hitProcTier * 7) / 100) : 0;
-
-      const movingDmgFactor = moveDmgBonus > 1 ? (1 + (moveDmgBonus - 1) * moveUptime) : 1;
-      const staffEchoFactor = s.weaponClass === "staff" ? 1.18 : 1.0; // 25% chance for 72% power free echo!
-      const echoSupportFactor = echoMult > 0 ? (1 + echoMult) : 1.0;
-      const critExpected = 1 + clamp(s.critChance || 0.12, 0, 0.95) * ((s.critMult || 1.75) - 1);
-
-      const rawBase = Math.max(2, Math.round(s.spellPower * spell.scale * mult * movingDmgFactor));
-      const shieldAmt = shieldPct > 0 ? Math.round(s.maxHp * Math.min(0.18, shieldPct)) : 0;
-      const effManaCost = hasBloodSacrifice ? 0 : spell.manaCost;
-      const pierceMul = hasPierce ? (1.10 + Math.min(5, pierceTierSum) * 0.10) : 1.0;
-
-      // Healing spell (Tarcza Odnowy)
-      if (spell.id === "heal") {
-        const singleBoost = hasSingleDel ? 1.15 : 1.0;
-        const healAmt = Math.round(s.maxHp * (0.14 + tSkill * 0.03 + Math.min(0.12, leechBonus)) * singleBoost);
-        const barrierAmt = (tSkill >= 5 ? Math.round(s.maxHp * 0.35) : Math.round(healAmt * (tSkill >= 2 ? 0.55 : 0.42) * singleBoost)) + shieldAmt;
-        const cps = 1 / realCdSingle;
-        const cpsAoeH = 1 / realCdAoe;
-        let holySingleDps = tSkill >= 5 ? Math.round(s.spellPower * 1.80 * critExpected * cps) : 0;
-        let holyAoeDps = tSkill >= 5 ? Math.round(s.spellPower * 1.80 * critExpected * cps * 3) : 0;
-        let holyHit = tSkill >= 5 ? Math.round(s.spellPower * 1.80) : 0;
-        const holyTags = [];
-        if (hasExplicitDelivery) {
-          const holyRaw = Math.max(2, Math.round(s.spellPower * 0.72 * mult * movingDmgFactor * pierceMul));
-          let hHitsS = 0;
-          let hHitsA = 0;
-          let holyUsedProj = false;
-          holyHit = forkSpec ? Math.max(2, Math.round(holyRaw * 0.85)) : holyRaw;
-          if (delOrbitMaxT > 0) {
-            const cnt = Math.min(8, (delOrbitMaxT >= 3 ? 4 : 3) + multiAdd);
-            hHitsS += 2.6; hHitsA += cnt * 2.2;
-            holyHit = Math.max(2, Math.round(holyRaw * 0.42));
-            holyTags.push(`${cnt}× Święta Orbita`);
-          }
-          if (hasNova) {
-            hHitsS += 1.0; hHitsA += 3.2;
-            holyTags.push(`Święta Nowa ${190 + novaBonus}px`);
-            if (multiAdd > 0 && delOrbitMaxT === 0) {
-              const radBolts = Math.min(8, multiAdd * 2);
-              hHitsS += 0.45; hHitsA += radBolts * 0.62;
-              holyTags.push(`+${radBolts} pocisków`);
-            }
-          }
-          if (delOrbitMaxT === 0 && !hasNova && (hasPierce || multiAdd > 0 || chainAdd === 0)) {
-            const cnt = Math.min(9, 1 + multiAdd);
-            hHitsS += cnt > 1 ? Math.min(2.2, 1 + (cnt - 1) * 0.3) : 1;
-            hHitsA += hasPierce ? cnt * 3.0 : Math.max(1.8, cnt * 1.6);
-            holyUsedProj = true;
-            holyTags.push(hasPierce ? (cnt > 1 ? `${cnt}× Święta Włócznia` : "Święta Włócznia") : cnt > 1 ? `${cnt}× Święty Pocisk` : "Święty Cios");
-          }
-          if (chainAdd > 0 && delOrbitMaxT === 0) {
-            hHitsS += holyUsedProj ? 0.55 : 1.0;
-            hHitsA += Math.min(6, chainAdd + (hasNova || holyUsedProj ? 0 : multiAdd)) * 0.85;
-            holyTags.push(`+Święty Łańcuch ×${chainAdd}`);
-          } else if (chainAdd > 0 && delOrbitMaxT > 0) {
-            hHitsS += 0.45; hHitsA += Math.min(4, chainAdd) * 0.55;
-            holyTags.push(`+Łańcuch ×${chainAdd}`);
-          }
-          if (forkSpec) {
-            hHitsS += 0.85 * (forkSpec.dmgRatio || 0.6);
-            hHitsA += (2.4 + forkSpec.count * 0.9) * (forkSpec.dmgRatio || 0.6);
-            holyTags.push(`+Krzyż ±90°`);
-          }
-          if (vortexSpec) {
-            hHitsS += 3 * vortexSpec.pulseRatio; hHitsA += 3 * vortexSpec.pulseRatio * 2.5;
-            holyTags.push(`+Wir Grawitacji`);
-          }
-          let hSingle = holyHit * critExpected * hHitsS * cps * echoSupportFactor;
-          let hAoe = holyHit * critExpected * hHitsA * cpsAoeH * echoSupportFactor;
-          if (execCfg) {
-            const below40Mul = 1 / (0.60 + 0.40 / (1 + execCfg.lowHpBonus));
-            hSingle *= below40Mul / Math.max(0.5, 1 - execCfg.bossCullPct);
-            hAoe *= below40Mul / Math.max(0.5, 1 - execCfg.mobCullPct);
-          }
-          if (cursedSpec) {
-            hSingle *= (1 + cursedSpec.amp * 0.92);
-            hAoe *= (1 + cursedSpec.amp * 0.92);
-          }
-          holySingleDps += Math.round(hSingle);
-          holyAoeDps += Math.round(hAoe);
-        }
-        return {
-          spellId: spell.id,
-          spell,
-          skillTier: tSkill,
-          isSupportUtility: true,
-          rawHit: holyHit,
-          critHit: Math.round(holyHit * (s.critMult || 1.75)),
-          avgHit: Math.round(holyHit * critExpected),
-          healAmt,
-          barrierAmt,
-          hps: Math.round(healAmt * cps * echoSupportFactor),
-          baseCd: spell.baseCd || 3.0,
-          effCd: Math.round(effCd * 100) / 100,
-          realCdSingle: Math.round(realCdSingle * 100) / 100,
-          realCdAoe: Math.round(realCdAoe * 100) / 100,
-          castsPerSecSingle: cps,
-          castsPerSecAoe: cpsAoeH,
-          manaPerSec: Math.round((effManaCost / realCdSingle) * 10) / 10,
-          dpsSingle: holySingleDps,
-          dpsAoe: holyAoeDps,
-          deliverySummary: holyTags.length > 0
-            ? `Leczy +${healAmt} HP + ${holyTags.join(" ")}`
-            : (tSkill >= 5 ? `Leczy +${healAmt} HP + Fala Światła 220px` : `Leczy +${healAmt} HP + ${barrierAmt} Bariery`),
-          statuses: [],
-          mechanics: [
-            `Leczenie: +${healAmt} HP`,
-            `Bariera: +${barrierAmt}`,
-            ...(hasBloodSacrifice ? ["Krwawa Ofiara (0 Many, -18% CD)"] : []),
-            ...(echoMult > 0 ? [`Echo Zaklęcia (+${Math.round(echoMult * 100)}%)`] : []),
-            tSkill >= 2 ? "Usuwa Ogień, Truciznę, Mróz i Porażenie" : "Usuwa Podpalenie i Truciznę",
-            ...(tSkill >= 3 ? ["T3: Odrzut i ogłuszenie (165px)"] : []),
-            ...(tSkill >= 4 ? ["T4: +20% prędkości biegu (2.5s)"] : []),
-            ...(tSkill >= 5 ? ["T5: Święta Aegis 220px (180% Magii)"] : [])
-          ],
-          staffEcho: false,
-          goldBonusPct: Math.round(goldBonus * 100),
-          leechPct: Math.round(leechBonus * 100),
-          shieldAmt
-        };
-      }
-
-      // Compute exact per-hit damage & hit multiplicity matching tryCastSpellSlot() (including T2-T5 evolutions!)
-      let perHitRaw = rawBase;
-      let hitsSingle = 1;
-      let hitsAoe = 1;
-      let deliverySummary = "Pojedynczy cel";
-      const extraTags = [];
-
-      let customForkHandled = false;
-      if (spell.id === "orbit_blades" || delOrbitMaxT > 0) {
-        const isOrbitBlades = spell.id === "orbit_blades";
-        const baseBlades = isOrbitBlades
-          ? (tSkill >= 5 ? 6 : tSkill >= 4 ? 5 : tSkill >= 2 ? 4 : 3)
-          : (delOrbitMaxT >= 3 ? 4 : 3);
-        const count = isOrbitBlades
-          ? Math.min(8, baseBlades + (delOrbitMaxT > 0 ? 1 : 0) + multiAdd)
-          : Math.min(8, baseBlades + multiAdd);
-        const dur = isOrbitBlades ? (3.6 + (tSkill >= 3 ? 0.8 : 0)) : 3.6;
-        const rad = Math.round(((isOrbitBlades ? (132 + (tSkill >= 3 ? 28 : 0)) : 152) + (hasNova ? novaBonus * 0.65 : 0)) * (s.aoeMult || 1) * aoeBonus);
-        const hitIcd = isOrbitBlades ? 0.22 : 0.25;
-        perHitRaw = Math.max(2, Math.round(rawBase * (isOrbitBlades ? 0.40 : 0.28) * pierceMul));
-        const activeDurSingle = Math.min(dur, realCdSingle);
-        const activeDurAoe = Math.min(dur, realCdAoe);
-        const refreshPulseSingle = realCdSingle < dur ? 0.35 / (isOrbitBlades ? 0.40 : 0.28) : 0;
-        const refreshPulseAoe = realCdAoe < dur ? 0.35 / (isOrbitBlades ? 0.40 : 0.28) : 0;
-        hitsSingle = Math.max(1.2, (activeDurSingle / hitIcd) * 0.60) + refreshPulseSingle * 0.9;
-        hitsAoe = Math.max(2.5, (activeDurAoe / hitIcd) * Math.min(3.8, 1.3 + count * 0.32)) + refreshPulseAoe * 2.8;
-        if (spell.id === "light_beam" || spell.id === "fireball" || spell.id === "meteor_rain" || spell.id === "spark") {
-          hitsSingle += 0.42;
-          hitsAoe += 1.35;
-        }
-        if (hasNova || (isOrbitBlades && tSkill >= 5)) {
-          hitsSingle += 0.75;
-          hitsAoe += 2.2;
-          extraTags.push(`+Nowa 360°`);
-        }
-        if (hasPierce) {
-          hitsSingle += 0.72;
-          hitsAoe += 2.2;
-          extraTags.push(`+Fala Przebijająca`);
-        }
-        if (chainAdd > 0) {
-          hitsSingle += 0.95;
-          hitsAoe += Math.min(6, chainAdd) * 0.95;
-          extraTags.push(`+Łańcuch ×${chainAdd}`);
-        }
-        deliverySummary = `${count}× orbita (${rad}px, ${dur.toFixed(1)}s, ICD ${hitIcd.toFixed(2)}s)${extraTags.length ? " " + extraTags.join(" ") : ""}`;
-      } else if (spell.id === "meteor_rain") {
-        const tierExtraMeteors = (tSkill >= 2 ? 2 : 0) + (tSkill >= 4 ? 1 : 0);
-        const lineTracks = hasPierce && multiAdd > 0 ? Math.min(3, 1 + Math.min(2, multiAdd)) : 1;
-        const meteorsPerLine = pierceTierSum >= 3 ? 4 : 3;
-        const count = hasPierce
-          ? lineTracks * meteorsPerLine
-          : hasNova
-            ? Math.min(11, 5 + (tSkill >= 3 ? 1 : 0) + multiAdd * 2)
-            : Math.min(11, 2 + tSkill + tierExtraMeteors + multiAdd);
-        const impactRad = Math.round((130 + (hasNova ? 48 + novaBonus * 0.5 : 0)) * (tSkill >= 2 ? 1.18 : 1.0) * (s.aoeMult || 1) * aoeBonus);
-        perHitRaw = Math.round(rawBase * 0.85 * pierceMul);
-        hitsSingle = Math.min(count, 1.45 + count * 0.36) + (tSkill >= 5 ? 0.9 : 0) + (tSkill >= 3 ? 0.65 : 0);
-        hitsAoe = count * (hasPierce ? 2.8 : hasNova ? 2.55 : 2.35) + (tSkill >= 5 ? 2.8 : 0) + (tSkill >= 3 ? 1.8 : 0);
-        if (hasPierce) extraTags.push(lineTracks > 1 ? `+${lineTracks}× Linia Przebijająca` : "+Linia Przebijająca");
-        else if (hasNova) extraTags.push(multiAdd > 0 ? "+Podwójny Pierścień 360°" : "+Pierścień 360°");
-        else if (multiAdd > 0) extraTags.push("+Wachlarz");
-        if (tSkill >= 5) extraTags.push("+Meteor Apokalipsy");
-        if (chainAdd > 0) {
-          hitsSingle += Math.min(2.6, count * 0.38);
-          hitsAoe += count * (Math.min(4, chainAdd) * 0.42 + 0.85);
-          extraTags.push(`+Łańcuch ×${Math.min(6, chainAdd)}`);
-        }
-        deliverySummary = `${count}× meteor (obszar ${impactRad}px)${extraTags.length ? " " + extraTags.join(" ") : ""}`;
-      } else if (spell.id === "light_beam") {
-        const tierExtraBeams = tSkill >= 5 ? 2 : 0;
-        const count = Math.min(9, 1 + tierExtraBeams + multiAdd);
-        const beamW = Math.round(40 * (tSkill >= 2 ? 1.35 : 1.0) * (hasPierce ? 1.35 : 1.0) * (s.aoeMult || 1) * aoeBonus);
-        perHitRaw = Math.round(rawBase * pierceMul * (tSkill >= 2 ? 1.15 : 1.0) * (hasPierce ? 1.25 : 1.0));
-        hitsSingle = count > 1 ? Math.min(2.4, 1 + (count - 1) * 0.25) : 1;
-        hitsAoe = (count + (tSkill >= 3 ? 1 : 0)) * (hasPierce ? 4.3 : 3.6);
-        if (tSkill >= 3) extraTags.push("+Krzyż 180°");
-        if (hasNova || tSkill >= 5) {
-          hitsSingle += hasNova ? 0.97 : 0.62;
-          hitsAoe += hasNova ? 4.0 : 2.2;
-          extraTags.push(hasNova ? `+Nowa 360° + 6× Wiązka` : `+Nowa 360°`);
-        }
-        if (chainAdd > 0) {
-          hitsSingle += 0.58;
-          hitsAoe += Math.min(6, chainAdd) * 0.72;
-          extraTags.push(`+Łańcuch ×${chainAdd}`);
-        }
-        if (forkSpec) {
-          customForkHandled = true;
-          perHitRaw = Math.max(2, Math.round(perHitRaw * 0.85));
-          const prismRatio = (forkSpec.dmgRatio || 0.6) * 0.95;
-          const hasBackFlare = forkSpec.count >= 3;
-          const refractCount = Math.min(4, count);
-          hitsSingle += (1.15 + (hasBackFlare ? 0.45 : 0)) * prismRatio;
-          hitsAoe += refractCount * (5.2 + (hasBackFlare ? 1.8 : 0) + (hasPierce ? 1.4 : 0)) * prismRatio;
-          const prismTag = `+ Pryzmat ±90°${hasBackFlare ? "/180°" : ""} + Wybuch`;
-          deliverySummary = `${count}× promień ${prismTag}${extraTags.length ? " " + extraTags.join(" ") : ""}`;
-        } else {
-          deliverySummary = `${count}× promień (szer. ${beamW * 2}px)${extraTags.length ? " " + extraTags.join(" ") : ""}`;
-        }
-      } else if (spell.id === "blood_magic") {
-        const tierExtra = tSkill >= 5 ? 2 : tSkill >= 3 ? 1 : 0;
-        const count = Math.min(9, 1 + tierExtra + multiAdd);
-        perHitRaw = Math.round((count > 1 ? rawBase * 0.85 : rawBase) * pierceMul);
-        const returnFactor = tSkill >= 4 ? 2.45 : 2.0;
-        hitsSingle = returnFactor * (count > 1 ? 1.25 : 1);
-        hitsAoe = count * (tSkill >= 4 ? 5.2 : 4.4);
-        if (hasNova || tSkill >= 5) {
-          hitsSingle += 0.65;
-          hitsAoe += 2.4;
-          extraTags.push(`+Krwawa Nowa`);
-        }
-        if (chainAdd > 0) {
-          hitsSingle += 0.72;
-          hitsAoe += Math.min(6, chainAdd) * 0.82;
-          extraTags.push(`+Łańcuch ×${chainAdd}`);
-        }
-        deliverySummary = `${count}× kosa-bumerang${extraTags.length ? " " + extraTags.join(" ") : ""}`;
-      } else if (hasNova || spell.id === "arcane_nova" || (spell.id === "splash" && !hasExplicitDelivery)) {
-        const stackedNova = (spell.id === "arcane_nova" || spell.id === "splash") && hasNova;
-        let tierRadMul = 1.0;
-        if (spell.id === "splash") tierRadMul = tSkill >= 5 ? 1.35 : tSkill >= 2 ? 1.24 : 1.0;
-        else if (spell.id === "arcane_nova" && tSkill >= 2) tierRadMul = 1.25;
-        const rad = Math.round((205 + (stackedNova ? (tSkill * 20 + novaBonus) : (hasNova ? novaBonus : tSkill * 20))) * tierRadMul * (s.aoeMult || 1) * aoeBonus);
-        perHitRaw = Math.round(rawBase * pierceMul * (stackedNova ? 1.15 : 1.0));
-        const hasEchoWave = (spell.id === "arcane_nova" && tSkill >= 3) || (spell.id === "splash" && tSkill >= 4);
-        hitsSingle = hasEchoWave ? 1.62 : 1;
-        hitsAoe = Math.min(7.5, 3.2 * (rad / 205)) * (hasEchoWave ? 1.55 : 1.0);
-        if (hasEchoWave) extraTags.push("+Wtórna Fala");
-        let radCount = multiAdd > 0 ? Math.min(8, multiAdd * 2) : 0;
-        if (spell.id === "splash" && tSkill >= 3) radCount = Math.max(radCount, tSkill >= 5 ? 8 : 4);
-        if (spell.id === "arcane_nova" && tSkill >= 5) radCount = Math.max(radCount, 8);
-        if (radCount > 0) {
-          hitsSingle += Math.min(1.5, 0.55 * (1 + radCount * 0.12));
-          hitsAoe += radCount * 0.65;
-          extraTags.push(`+${radCount} pocisków 360°`);
-        }
-        if (hasPierce && spell.id === "arcane_nova") {
-          hitsSingle += 0.65;
-          hitsAoe += 2.4;
-          extraTags.push("+3× Przebicie");
-        }
-        if (chainAdd > 0) {
-          hitsSingle += 0.55;
-          hitsAoe += Math.min(5, chainAdd) * 0.55;
-          extraTags.push(`+Łańcuch ×${chainAdd}`);
-        }
-        deliverySummary = `Nowa 360° (${rad}px)${extraTags.length ? " " + extraTags.join(" ") : ""}`;
-      } else if (spell.id === "spark" && hasPierce) {
-        const railCount = Math.min(5, 1 + multiAdd);
-        perHitRaw = Math.round(rawBase * pierceMul);
-        hitsSingle = railCount > 1 ? Math.min(2.2, 1 + (railCount - 1) * 0.25) : 1;
-        hitsAoe = railCount * 3.8;
-        if (chainAdd > 0) {
-          hitsSingle += 0.58;
-          hitsAoe += Math.min(6, chainAdd) * 0.72;
-          extraTags.push(`+Łańcuch ×${chainAdd}`);
-        }
-        deliverySummary = `${railCount}× Wiązka Piorunów${extraTags.length ? " " + extraTags.join(" ") : ""}`;
-      } else if ((chainAdd > 0 && (spell.id === "spark" || (!hasPierce && multiAdd === 0))) || (spell.id === "spark" && multiAdd === 0 && !hasPierce && !hasNova && delOrbitMaxT === 0)) {
-        const baseJumps = spell.id === "spark" ? (tSkill * 2 + (tSkill >= 5 ? 4 : tSkill >= 2 ? 2 : 0)) : 0;
-        const jumps = Math.min(18, 2 + baseJumps + chainAdd + multiAdd);
-        const forks = (spell.id === "spark")
-          ? Math.min(5, ((tSkill >= 3) ? 2 : 1) + (chainAdd > 0 ? multiAdd : 0))
-          : 1;
-        perHitRaw = Math.round(rawBase * pierceMul);
-        hitsSingle = forks + (spell.id === "spark" && tSkill >= 4 ? 0.75 : 0);
-        const effJumps = Math.min(jumps, 9);
-        let chainSum = 0;
-        for (let j = 0; j < effJumps; j++) chainSum += Math.pow(0.92, j);
-        hitsAoe = chainSum * forks * (spell.id === "spark" && tSkill >= 5 ? 1.35 : 1.0);
-        deliverySummary = `${forks > 1 ? `${forks}× ` : ""}Łańcuch ×${jumps} celów`;
-      } else {
-        const tierExtra = (spell.id === "fireball" || spell.id === "poison_orb") ? (tSkill >= 5 ? 2 : tSkill >= 3 ? 1 : 0) : 0;
-        const count = Math.min(11, 1 + tierExtra + multiAdd);
-        perHitRaw = hasPierce ? Math.round(rawBase * pierceMul) : (count > 1 ? Math.round(rawBase * 0.85) : rawBase);
-        const fbRadMul = spell.id === "fireball" ? (tSkill >= 5 ? 1.50 : tSkill >= 2 ? 1.25 : 1.0) : 1.0;
-        const poolRadMul = spell.id === "poison_orb" ? (tSkill >= 5 ? 1.45 : tSkill >= 2 ? 1.25 : 1.0) : 1.0;
-        const splashRad = Math.round((spell.element === "fire" ? 105 * fbRadMul : spell.id === "poison_orb" ? 110 * poolRadMul : spell.id === "splash" ? 92 : spell.id === "spark" ? 76 : 58) * (s.aoeMult || 1) * aoeBonus);
-        hitsSingle = (count > 1 ? Math.min(2.6, 1 + (count - 1) * 0.32) : 1) + (spell.id === "fireball" && tSkill >= 4 ? 0.7 : 0) + (spell.id === "fireball" && tSkill >= 5 ? 0.58 : 0);
-        if (hasPierce) {
-          hitsAoe = count * 3.4;
-          deliverySummary = `${count}× przebijający pocisk`;
-        } else if (spell.element === "fire" || spell.id === "poison_orb" || spell.id === "splash") {
-          hitsAoe = count * (spell.id === "poison_orb" ? 3.2 : 2.6) + (spell.id === "fireball" && tSkill >= 4 ? 1.8 : 0);
-          deliverySummary = `${count}× pocisk + wybuch ${splashRad}px`;
-        } else {
-          hitsAoe = Math.max(count * 1.6, 1.8);
-          deliverySummary = count > 1 ? `${count}× pocisk w wachlarzu` : "Celny pocisk";
-        }
-        if (chainAdd > 0) {
-          hitsSingle += 0.52;
-          hitsAoe += Math.min(6, chainAdd) * 0.62;
-          deliverySummary += ` +Łańcuch ×${chainAdd}`;
-        }
-      }
-
-      // Unified Delivery Extensions: del_fork & del_vortex across ALL 10 Active Skills!
-      if (forkSpec && !customForkHandled) {
-        perHitRaw = Math.max(2, Math.round(perHitRaw * 0.85));
-        const splinterRel = forkSpec.dmgRatio / 0.85;
-        const effectiveRicochet = Math.max(forkSpec.ricochet || 0, chainAdd > 0 ? Math.max(1, Math.min(2, chainAdd)) : 0);
-        const orbitForkScale = delOrbitMaxT > 0 ? 1.65 : 1.0; // 0.35s ICD on orbitals triggers splinters frequently!
-        hitsSingle += (effectiveRicochet > 0 ? 0.55 : 0.25) * splinterRel * orbitForkScale;
-        hitsAoe += forkSpec.count * (1 + effectiveRicochet * 0.75) * splinterRel * 0.85 * orbitForkScale;
-        deliverySummary += spell.id === "spark" ? ` +Rozszczepienie Łuków ×${forkSpec.count}` : ` +Rozszczepienie ×${forkSpec.count}`;
-      }
-      if (vortexSpec) {
-        const pulseRel = forkSpec ? (vortexSpec.pulseRatio / 0.85) : vortexSpec.pulseRatio;
-        hitsSingle += 3 * pulseRel * 0.90;
-        hitsAoe += 3 * pulseRel * 2.60;
-        deliverySummary += ` +Wir (${vortexSpec.radius}px)`;
-      }
-
-      const critHit = Math.round(perHitRaw * (s.critMult || 1.75));
-      const avgHit = Math.round(perHitRaw * critExpected);
-      const cpsSingle = (1 / realCdSingle) + hitProcBonusCps;
-      const cpsAoe = (1 / realCdAoe) + hitProcBonusCps;
-
-      // Extra poison pool DoT for poison_orb or eff_poison_cloud
-      const poisonPoolDpsSingle = spell.id === "poison_orb" ? Math.round(avgHit * 0.36) : 0;
-      const poisonPoolDpsAoe = (spell.id === "poison_orb" ? Math.round(avgHit * 0.95) : 0) + (poisonCloudTier > 0 ? Math.round(avgHit * (0.28 + poisonCloudTier * 0.10)) : 0);
-
-      // Explosion / spread on death bonuses (AoE estimate assuming ~1.1 kills/s)
-      let onDeathAoeBonus = 0;
-      if (hasBurnSpread) onDeathAoeBonus += Math.round(avgHit * 0.30);
-      if (iceBoomTier > 0) onDeathAoeBonus += Math.round(avgHit * (0.14 + iceBoomTier * 0.04));
-      if (bloodBoomTier > 0) onDeathAoeBonus += Math.round(avgHit * (0.13 + bloodBoomTier * 0.04));
-
-      let dpsSingle = Math.round(avgHit * hitsSingle * cpsSingle * staffEchoFactor * echoSupportFactor + poisonPoolDpsSingle);
-      let dpsAoe = Math.round(avgHit * hitsAoe * cpsAoe * staffEchoFactor * echoSupportFactor + poisonPoolDpsAoe + onDeathAoeBonus);
-
-      if (execCfg) {
-        const below40Mul = 1 / (0.60 + 0.40 / (1 + execCfg.lowHpBonus));
-        const bossCullMul = 1 / Math.max(0.5, 1 - execCfg.bossCullPct);
-        const mobCullMul = 1 / Math.max(0.5, 1 - execCfg.mobCullPct);
-        dpsSingle = Math.round(dpsSingle * below40Mul * bossCullMul);
-        dpsAoe = Math.round(dpsAoe * below40Mul * mobCullMul);
-      }
-      if (cursedSpec) {
-        const cursedAmpMul = 1 + cursedSpec.amp * 0.92;
-        dpsSingle = Math.round(dpsSingle * cursedAmpMul);
-        dpsAoe = Math.round(dpsAoe * cursedAmpMul);
-      }
-
-      const statuses = [];
-      if (spell.element === "fire" || hasBurnSpread) statuses.push("burn");
-      if (spell.element === "cold" || iceBoomTier > 0) statuses.push("chill");
-      if (spell.element === "poison" || poisonCloudTier > 0) statuses.push("poison");
-      if (spell.element === "lightning" || shockTier > 0) statuses.push("shock");
-      if (spell.element === "blood" || spell.id === "orbit_blades" || bloodBoomTier > 0) statuses.push("bleed");
-      if (spell.id === "arcane_nova") statuses.push("sunder");
-
-      const mechanics = [];
-      if (overchargeCount > 0) mechanics.push(`Przeciążenie ×${overchargeCount}`);
-      if (echoMult > 0) mechanics.push(`Echo Zaklęcia (+${Math.round(echoMult * 100)}%)`);
-      if (hasBloodSacrifice) mechanics.push("Krwawa Ofiara (0 Many, -18% CD)");
-      if (forkSpec) mechanics.push(`Rozszczepienie (${forkSpec.count} odłamki${forkSpec.ricochet > 0 ? ", +1 odbicie" : ""})`);
-      if (vortexSpec) mechanics.push(`Wir Grawitacji (${vortexSpec.duration.toFixed(1)}s, -35% Ruchu)`);
-      if (execCfg) mechanics.push(`Kat Egzekutor (Dobitka ${(execCfg.mobCullPct * 100).toFixed(1)}% / Boss ${(execCfg.bossCullPct * 100).toFixed(0)}%)`);
-      if (cursedSpec) mechanics.push(`Przeklęta Ziemia (+${Math.round(cursedSpec.amp * 100)}% obr., -20% Pancerza)`);
-      if (hasBurnSpread) mechanics.push("Szerzenie Ognia");
-      if (iceBoomTier > 0) mechanics.push(`Wybuch Lodu (${(4.0 + iceBoomTier * 1.2).toFixed(1)}% HP)`);
-      if (bloodBoomTier > 0) mechanics.push(`Krwawa Eksplozja (${(4.0 + bloodBoomTier * 1.1).toFixed(1)}% HP)`);
-      if (poisonCloudTier > 0) mechanics.push(`Chmura Trucizny (${(2.5 + poisonCloudTier * 0.8).toFixed(1)}s)`);
-      if (shockTier > 0) mechanics.push("Porażenie (+25% DMG)");
-      if (leechBonus > 0 || spell.element === "blood") mechanics.push(`Kradzież +${Math.round((leechBonus + (spell.element === "blood" ? 0.04 : 0)) * 100)}%`);
-      if (shieldAmt > 0) mechanics.push(`Bariera +${shieldAmt}`);
-      if (goldBonus > 0) mechanics.push(`Złoto +${Math.round(goldBonus * 100)}%`);
-      if (s.weaponClass === "staff") mechanics.push("Echo Kostura (+19% DPS)");
-      if (hasKorisRing) mechanics.push("Rezonans Korisa (-1.2s CD / 6s)");
-      if (hitProcTier > 0) mechanics.push(`Kontra przy Tarczowaniu (+${20 + hitProcTier * 10}%)`);
-      if (moveDmgBonus > 1) mechanics.push(`Ruch: +${Math.round((moveDmgBonus - 1) * 100)}% DMG`);
-
-      return {
-        spellId: spell.id,
-        spell,
-        skillTier: tSkill,
-        isSupportUtility: false,
-        rawHit: perHitRaw,
-        critHit,
-        avgHit,
-        hitsSingle: Math.round(hitsSingle * 10) / 10,
-        hitsAoe: Math.round(hitsAoe * 10) / 10,
-        baseCd: spell.baseCd || 3.0,
-        effCd: Math.round(effCd * 100) / 100,
-        realCdSingle: Math.round(realCdSingle * 100) / 100,
-        realCdAoe: Math.round(realCdAoe * 100) / 100,
-        castsPerSecSingle: Math.round(cpsSingle * 100) / 100,
-        castsPerSecAoe: Math.round(cpsAoe * 100) / 100,
-        manaPerSec: Math.round((effManaCost / Math.max(0.35, realCdSingle)) * 10) / 10,
-        dpsSingle,
-        dpsAoe,
-        deliverySummary,
-        statuses,
-        mechanics,
-        staffEcho: s.weaponClass === "staff",
-        goldBonusPct: Math.round(goldBonus * 100),
-        leechPct: Math.round((leechBonus + (spell.element === "blood" ? 0.04 : 0)) * 100),
-        shieldAmt
-      };
+      return null;
     }
 
     computeSpellChainReport(chainIdx, st = null) {
@@ -8140,6 +7737,9 @@
         if (!baseMath || !withMath) continue;
         const deltaSingle = withMath.dpsSingle - baseMath.dpsSingle;
         const deltaAoe = withMath.dpsAoe - baseMath.dpsAoe;
+        const deltaHeal = (withMath.healAmt || 0) - (baseMath.healAmt || 0);
+        const deltaBarrier = (withMath.barrierAmt || 0) - (baseMath.barrierAmt || 0);
+        const deltaManaCost = (withMath.manaCost || 0) - (baseMath.manaCost || 0);
         const pctSingle = baseMath.dpsSingle > 0 ? Math.round((deltaSingle / baseMath.dpsSingle) * 100) : 0;
         const pctAoe = baseMath.dpsAoe > 0 ? Math.round((deltaAoe / baseMath.dpsAoe) * 100) : 0;
         chainImpacts.push({
@@ -8147,20 +7747,30 @@
           spellId: slot.spellId,
           spellName: SPELLS[slot.spellId]?.name || slot.spellId,
           spellColor: SPELLS[slot.spellId]?.color || "#c084fc",
+          isSupportUtility: Boolean(withMath.isSupportUtility),
+          healIsOffensive: Boolean(withMath.healIsOffensive),
           alreadyInside,
           deltaSingle,
           deltaAoe,
+          deltaHeal,
+          deltaBarrier,
+          deltaManaCost,
           pctSingle,
           pctAoe,
           newDpsSingle: withMath.dpsSingle,
           newDpsAoe: withMath.dpsAoe,
+          newHealAmt: withMath.healAmt || 0,
+          newBarrierAmt: withMath.barrierAmt || 0,
+          newManaCost: withMath.manaCost || 0,
           newRawHit: withMath.rawHit,
           newEffCd: withMath.realCdSingle
         });
       }
 
-      // Best chain recommendation (highest AoE/Single combined gain)
-      const bestImpact = [...chainImpacts].sort((a, b) => (b.deltaSingle + b.deltaAoe * 0.5) - (a.deltaSingle + a.deltaAoe * 0.5))[0] || null;
+      // Best chain recommendation (highest AoE/Single/Heal combined gain)
+      const bestImpact = [...chainImpacts].sort((a, b) => (b.deltaSingle + b.deltaAoe * 0.5 + b.deltaHeal * 0.8 + b.deltaBarrier * 0.6) - (a.deltaSingle + a.deltaAoe * 0.5 + a.deltaHeal * 0.8 + a.deltaBarrier * 0.6))[0] || null;
+      const qMul = HordeSpellMath ? HordeSpellMath.getGemQualityMul(gem, false) : 1;
+      const manaMul = HordeMana ? HordeMana.getSupportManaMul(gem.gemId) : (def.manaMul ?? 1.15);
       const grantedStatuses = [];
       if (gem.gemId === "eff_burn_spread") grantedStatuses.push("burn");
       if (gem.gemId === "eff_ice_boom") grantedStatuses.push("chill");
@@ -8171,8 +7781,11 @@
       return {
         kind: gem.kind,
         tier,
+        quality: gem.quality || 0,
+        qMul,
+        manaMul,
         def,
-        shortStat: typeof def.shortStat === "function" ? def.shortStat(tier) : "",
+        shortStat: typeof def.shortStat === "function" ? def.shortStat(tier, qMul) : "",
         chainImpacts,
         bestImpact,
         grantedStatuses
@@ -8266,15 +7879,15 @@
         }
         addStatusSource("sunder", "Młot (co 3. cios / Pęd Kolosa — Rozbicie Pancerza)");
       } else {
-        // Sword
+        // Sword (v0.9.5 synced with performBasicAttack: 1.15x normal / 1.50x heavy & 7.0s base Guard CD!)
         const crimsonArc = this.hasBreakthrough("sword_crimson_arc");
-        wpnNormalRaw = Math.round(s.attackDmg * 1.02);
-        wpnSpecialRaw = Math.round(s.attackDmg * 1.40);
+        wpnNormalRaw = Math.round(s.attackDmg * 1.15);
+        wpnSpecialRaw = Math.round(s.attackDmg * 1.50);
         const avgCycle = (wpnNormalRaw * 2 + wpnSpecialRaw) / 3 * critExpected;
         wpnDpsSingle = Math.round(avgCycle * aps);
         wpnDpsAoe = Math.round(avgCycle * (crimsonArc ? 3.5 : 2.9) * aps);
-        wpnSpecialLabel = "Co 3. cięcie (1.40×) + Parada Tarczą co 6.5s";
-        wpnNotes.push("Parada / Tarcza [SPACJA] szybciej (6.5s) + Bariera 12% Max HP przy paradzie");
+        wpnSpecialLabel = "Co 3. cięcie (1.50×) + Parada Tarczą co 7.0s";
+        wpnNotes.push("Parada / Tarcza [SPACJA] szybciej (7.0s) + Bariera 12% Max HP przy paradzie");
         if (crimsonArc) {
           wpnNotes.push("Przełom: Szkarłatny Łuk (+35% zasięgu, 30% Krwawienie)");
           addStatusSource("bleed", "Miecz (Przełom: Szkarłatny Łuk 30%)");
@@ -8494,12 +8107,67 @@
         let uDetail = it.uniquePassive.desc;
         let uColor = "#fb923c";
 
-        if (uid === "magma_colossus_aegis") {
+        if (uid === "skeletal_sovereign_bow") {
+          // Real combat mechanic: +18% move speed on WASD + every 3rd shot spawns Bone Spike (bleed + 0.65x ATK AoE burst!)
+          addStatusSource("bleed", `Unikat: ${it.name} (Kościany Kolec)`);
+          uHit = Math.max(4, Math.round(s.attackDmg * 0.65));
+          uCrit = Math.round(uHit * critMult);
+          const spikePps = aps / 3;
+          uDpsSingle = Math.round(uHit * critExpected * spikePps);
+          uDpsAoe = Math.round(uHit * critExpected * 2.6 * spikePps);
+          uCadence = "Co 3. strzał (+18% Ruchu WASD)";
+          uDetail = `${it.uniquePassive.desc} (Kolec: ${uHit} obr. + Krwawienie)`;
+          uColor = "#bef264";
+        } else if (uid === "magma_colossus_aegis") {
+          // Real combat mechanic: Lava Trail puddles (0.45x max(ATK,SP) DPS while moving) + Guard Fire Ring!
           addStatusSource("burn", `Unikat: ${it.name} (Ślad Lawy)`);
+          const lavaDps = Math.max(8, Math.round(baseStat * 0.45));
+          const guardCd = Math.max(4.5, s.guardMaxCd || 7.0);
+          const ringHit = Math.round(baseStat * 1.10);
+          uHit = lavaDps;
+          uCrit = Math.round(ringHit * critMult);
+          uDpsSingle = Math.round(lavaDps * 0.65 + (ringHit * critExpected) / guardCd);
+          uDpsAoe = Math.round(lavaDps * 2.8 + (ringHit * critExpected * 3.5) / guardCd);
+          uCadence = `Ślad Lawy (WASD) + Pierścień Ognia (${guardCd.toFixed(1)}s)`;
+          uDetail = `${it.uniquePassive.desc} (${lavaDps} DPS/plamę + fala ${ringHit} obr.)`;
+          uColor = "#fb923c";
+        } else if (uid === "shadow_gargoyle_fangs") {
+          // Real combat mechanic: 3 guaranteed crits + Frenzy after Guard [SPACJA] / dodge!
+          const guardCd = Math.max(4.5, s.guardMaxCd || 8.5);
+          const critUplift = Math.max(0, (critMult - critExpected));
+          uHit = Math.round(wpnNormalRaw * critMult);
+          uCrit = uHit;
+          uDpsSingle = Math.round((wpnNormalRaw * 3 * critUplift) / guardCd);
+          uDpsAoe = Math.round((wpnNormalRaw * 3 * critUplift * 2.4) / guardCd);
+          uCadence = `3× pewny Kryt po Tarczy [SPACJA] (${guardCd.toFixed(1)}s)`;
+          uDetail = `${it.uniquePassive.desc} (+${uDpsSingle}/s średnio z pewnych krytyków)`;
+          uColor = "#c084fc";
         } else if (uid === "ignis_worldbreaker_hammer") {
+          // Real combat mechanic: charged 2.0x slam + 0.85x fire aftershock (1.70x ATK) + 3x Sunder every 220px WASD!
           addStatusSource("sunder", `Unikat: ${it.name} (Kowadło Rozbicia)`);
+          addStatusSource("burn", `Unikat: ${it.name} (Wstrząs Żaru)`);
+          const chargePeriod = Math.max(1.2, 220 / Math.max(120, (s.moveSpeed || 335) * 0.65));
+          const aftershockHit = Math.round(s.attackDmg * 2.0 * 0.85);
+          uHit = aftershockHit;
+          uCrit = Math.round(aftershockHit * critMult);
+          uDpsSingle = Math.round((aftershockHit * critExpected) / chargePeriod);
+          uDpsAoe = Math.round((aftershockHit * critExpected * 3.8) / chargePeriod);
+          uCadence = `Co 220px biegu (~${chargePeriod.toFixed(1)}s) — 3× Rozbicie`;
+          uDetail = `${it.uniquePassive.desc} (Wstrząs Wtórny: ${aftershockHit} obr.)`;
+          uColor = "#f97316";
         } else if (uid === "lichwala_orbital_staff") {
+          // Real combat mechanic: every 3.0s continuous WASD -> 1.80x SP orbital beam + 4 arcs at 0.55x beamDmg!
           addStatusSource("shock", `Unikat: ${it.name} (Wiązka z Orbity)`);
+          const beamHit = Math.round(s.spellPower * 1.80);
+          const arcHit = Math.round(beamHit * 0.55);
+          const cycleSec = 3.0 / 0.72; // realistic ~72% continuous movement uptime
+          uHit = beamHit;
+          uCrit = Math.round(beamHit * critMult);
+          uDpsSingle = Math.round((beamHit * critExpected) / cycleSec);
+          uDpsAoe = Math.round((beamHit * critExpected * 2.2 + arcHit * 4) / cycleSec);
+          uCadence = "Co 3.0s biegu WASD (1.80× Magii + 4 łuki)";
+          uDetail = `${it.uniquePassive.desc} (Promień: ${beamHit} obr. + 4× ${arcHit} obr.)`;
+          uColor = "#38bdf8";
         } else if (uid === "kastety_thc") {
           const frenzy = this.hero?.frenzyStacks || 0;
           const apsBracket = 1 + (this.bonuses?.apsPct || 0) / 100 + frenzy * 0.08 + (this.hasBreakthrough("daggers_blood_tempo") ? 0.12 : 0);
@@ -8851,6 +8519,35 @@
         });
       }
 
+      if (equippedSupIds.has("eff_mana_overload") || chains.some((c) => c && !c.empty && c.spellId === "mana_singularity")) {
+        activeCombos.push({
+          id: "syn_archmage_mana",
+          category: "Kombo Arcymaga",
+          name: "🔵 Rezonans Arcymaga Many",
+          color: "#38bdf8",
+          formula: `Spala część Many (${Math.round(s.maxMana || 50)} Maks.) → ogromne skalowanie zaklęć!`,
+          procDmg: Math.round((s.maxMana || 50) * 0.45),
+          dpsSingle: 0,
+          dpsAoe: 0,
+          sourcesText: "Wybuch Many / Przeciążenie Many",
+          desc: "Im większa pula Maks. Many i szybsza regeneracja (Kostur, Fokus, Kradzież Many), tym wyższe obrażenia Twoich łańcuchów!"
+        });
+      }
+      if (equippedSupIds.has("eff_elemental_catalyst")) {
+        activeCombos.push({
+          id: "syn_elemental_catalyst",
+          category: "Kombo Statusów",
+          name: "✨ Katalizator Żywiołów",
+          color: "#c084fc",
+          formula: `+10–30% obrażeń za każdy status na celu • -30% odnowienia Reakcji`,
+          procDmg: 0,
+          dpsSingle: 0,
+          dpsAoe: 0,
+          sourcesText: "Klejnot: Katalizator Żywiołów",
+          desc: "Łączenie wielu statusów (Podpalenie, Mróz, Trucizna, Porażenie, Krwawienie, Klątwa) wykładniczo zwiększa obrażenia!"
+        });
+      }
+
       if (equippedSupIds.has("eff_cursed_ground")) {
         let maxCursed = 0;
         for (const ch of chains) {
@@ -8900,8 +8597,14 @@
       const hasCursedGround = maxCursedAmp > 0;
       const cursedUptimeMul = hasCursedGround ? (1 + maxCursedAmp * 0.85) : 1.0;
 
-      // Apply realistic uptime amp: Shock (+25% at ~70% uptime = ×1.175), Sunder (~+10% effective vs armored boss), plus Cursed Ground vulnerability!
-      const baseAmpMul = (hasShock ? 1.175 : 1.0) * (hasSunder ? 1.10 : 1.0);
+      // Apply realistic uptime amp: Shock (+25%..+41% at ~70% uptime), Sunder (~+10% effective vs armored boss), plus Cursed Ground vulnerability!
+      let maxShockAmp = 0.25;
+      for (const ch of chains) {
+        if (ch && !ch.empty && (ch.shockAmpPct || 0) > maxShockAmp * 100) {
+          maxShockAmp = ch.shockAmpPct / 100;
+        }
+      }
+      const baseAmpMul = (hasShock ? (1 + maxShockAmp * 0.70) : 1.0) * (hasSunder ? 1.10 : 1.0);
       const ampMul = baseAmpMul * cursedUptimeMul;
       const rawTotalSingle = wpnDpsSingle + spellsDpsSingle + powersDpsSingle + dotDpsSingle + combosDpsSingle;
       const rawTotalAoe = wpnDpsAoe + spellsDpsAoe + powersDpsAoe + dotDpsAoe + combosDpsAoe;
@@ -8943,14 +8646,16 @@
       const tadekBarrier = this._hasEquippedUnique("miecz_tadka_z_firmy") ? Math.round(s.maxHp * 0.10) : 0;
       const guardBarrier = Math.round(s.maxHp * 0.10) + tadekBarrier;
       const estLeechHps = Math.round(Math.min(s.maxHp * 0.22, totalDpsAoe * (s.leech || 0)));
+      const manaOnKillRate = Math.round(((s.manaOnKill || 1.5) * 1.0) * 10) / 10; // ~1 kill/s in horde
       const manaRegen = Math.round(((s.manaRegen || 5) + korisManaPerSec) * 10) / 10;
+      const manaSustainHorde = Math.round((manaRegen + manaOnKillRate) * 10) / 10;
       const manaNet = Math.round((manaRegen - totalManaPerSec) * 10) / 10;
-      const manaStatus = totalManaPerSec <= manaRegen * 0.85 ? "stable" : totalManaPerSec <= manaRegen * 1.15 ? "tight" : "starved";
+      const manaStatus = totalManaPerSec <= manaRegen * 0.90 ? "stable" : totalManaPerSec <= manaSustainHorde * 1.15 ? "tight" : "starved";
       const manaLabel = manaStatus === "stable"
         ? "Stabilna (pełna ciągłość zaklęć)"
         : manaStatus === "tight"
-          ? "Na styku (przy długiej walce lekki spadek)"
-          : "Niedobór Many! (część zaklęć poczeka na regenerację)";
+          ? "Taktyczna (wspieraj Miksturą Many [R] / zabójstwami)"
+          : "Niedobór Many! (używaj Mikstury Many [R], Krwawej Ofiary lub sprzętu z Maną)";
 
       // --- 8. PRE-MAP BOSS READINESS FOR SELECTED MAP CONFIG ---
       const cfg = this.activeMapConfig || { tier: this.tier || 1, mods: [] };
@@ -9093,6 +8798,9 @@
         return { dealt: 0, crit: false, killed: broken };
       }
 
+      const critAmpStacks = opts.isCritAmpChain ? Math.min(5, this.hero.critAmpStacks || 0) : 0;
+      const effCritChance = clamp((s.critChance || 0.05) + (opts.bonusCritChance || 0) + critAmpStacks * 0.02, 0, 1.0);
+      const effCritMult = (s.critMult || 1.65) + (opts.bonusCritMult || 0) + critAmpStacks * 0.06;
       let isCrit = false;
       if (opts.allowCrit !== false) {
         if (opts.forceCrit) {
@@ -9101,11 +8809,33 @@
           isCrit = true;
           this.hero.guaranteedCrits--;
         } else {
-          isCrit = this.rng() < s.critChance;
+          isCrit = this.rng() < effCritChance;
         }
       }
+      if (isCrit && opts.isCritAmpChain && !opts.isDot) {
+        this.hero.critAmpStacks = Math.min(5, (this.hero.critAmpStacks || 0) + 1);
+        this.hero.critAmpTimer = 4.5;
+      }
 
-      let dmg = (Number.isFinite(rawDmg) ? rawDmg : 0) * (isCrit ? s.critMult : 1);
+      let dmg = (Number.isFinite(rawDmg) ? rawDmg : 0) * (isCrit ? effCritMult : 1);
+
+      // Delivery: Wiązka Skupiona (del_focused_beam) +25..45% vs Bosses & Champions!
+      if ((opts.bossBonusMul || 0) > 0 && (enemy.rarity === "boss" || enemy.rarity === "rare" || enemy.isDummy)) {
+        dmg *= (1 + opts.bossBonusMul);
+      }
+
+      // Effect: Katalizator Żywiołów (eff_elemental_catalyst) +10..30% MORE dmg per active status on target!
+      if ((opts.catalystPerStatus || 0) > 0 && !opts.isDot) {
+        const statusCnt =
+          ((enemy.burnTimer || 0) > 0 ? 1 : 0) +
+          ((enemy.chillTimer || 0) > 0 ? 1 : 0) +
+          ((enemy.poisonStacks || 0) > 0 && (enemy.poisonTimer || 0) > 0 ? 1 : 0) +
+          ((enemy.shockTimer || 0) > 0 ? 1 : 0) +
+          ((enemy.bleedTimer || 0) > 0 ? 1 : 0) +
+          ((enemy.sunderStacks || 0) > 0 && (enemy.sunderTimer || 0) > 0 ? 1 : 0) +
+          ((enemy.cursedGroundTimer || 0) > 0 ? 1 : 0);
+        if (statusCnt > 0) dmg *= (1 + opts.catalystPerStatus * statusCnt);
+      }
 
       // Map Mod: Immortal Escort Shield Totem reduces incoming damage by 55% while alive!
       if (!enemy.isDummy && this.totems.length > 0) {
@@ -9123,8 +8853,8 @@
         enemy.cursedGroundAmp = Math.max(enemy.cursedGroundAmp || 0, opts.cursedGroundAmp);
       }
 
-      // Status: Shock (+25% damage taken from all sources!)
-      if ((enemy.shockTimer || 0) > 0) dmg *= 1.25;
+      // Status: Shock (+25% base, up to +41% with T5 eff_shock & qMul!)
+      if ((enemy.shockTimer || 0) > 0) dmg *= (1 + (enemy.shockAmp || 0.25));
       // Effect: Przeklęta Ziemia (+18% -> +34% MORE damage taken from ALL sources!)
       if ((enemy.cursedGroundTimer || 0) > 0 && (enemy.cursedGroundAmp || 0) > 0) {
         dmg *= (1 + enemy.cursedGroundAmp);
@@ -9200,10 +8930,14 @@
       }
       if (opts.applyChill) enemy.chillTimer = Math.max(enemy.chillTimer, opts.chillDuration || 3.0);
       if (opts.applyPoison) {
-        const poisonAdd = typeof opts.applyPoison === "number" ? Math.max(1, Math.round(opts.applyPoison)) : 1;
-        enemy.poisonStacks = Math.min(5, (enemy.poisonStacks || 0) + poisonAdd);
+        const basePoisonAdd = typeof opts.applyPoison === "number" ? Math.max(1, Math.round(opts.applyPoison)) : 1;
+        const isAlchPlague = (opts.alchemistPlagueTier || 0) > 0;
+        const poisonAdd = isAlchPlague ? basePoisonAdd * 2 : basePoisonAdd;
+        const maxPoisonStacks = isAlchPlague ? 7 : 5;
+        const dotBoost = 1 + (opts.alchemistDotBonus || 0);
+        enemy.poisonStacks = Math.min(maxPoisonStacks, (enemy.poisonStacks || 0) + poisonAdd);
         enemy.poisonTimer = 4.5;
-        enemy.poisonDpsPerStack = Math.max(enemy.poisonDpsPerStack, Math.round(dmg * 0.14));
+        enemy.poisonDpsPerStack = Math.max(enemy.poisonDpsPerStack, Math.round(dmg * 0.14 * dotBoost));
         // Trait: Rozkwit Jadu (at 5 stacks, toxic burst!)
         if (enemy.poisonStacks >= 5 && this.hasTrait("venom_bloom") && opts.source !== "venom_bloom") {
           enemy.poisonStacks = 2;
@@ -9219,19 +8953,36 @@
         }
       }
 
-      // Status: Bleed (from Sword, Daggers, Bow Heavy, or blood_edge trait)
+      // Status: Bleed (from Sword, Daggers, Bow Heavy, blood_lance, or blood_edge trait)
       const shouldBleed = opts.applyBleed || (opts.isBasic && this.hasTrait("blood_edge") && this.rng() < 0.35);
       if (shouldBleed) {
         const bleedMul = this.hasTrait("blood_edge") ? 1.25 : 1.0;
-        enemy.bleedStacks = Math.min(3, (enemy.bleedStacks || 0) + 1);
+        const bleedAdd = Math.max(1, Number(opts.bleedStacksAdd) || 1);
+        enemy.bleedStacks = Math.min(3, (enemy.bleedStacks || 0) + bleedAdd);
         enemy.bleedTimer = Math.max(enemy.bleedTimer || 0, 4.0);
         enemy.bleedDps = Math.max(enemy.bleedDps || 0, Math.max(2, Math.round(dmg * 0.16 * bleedMul)));
       }
 
-      // Status: Shock (+25% dmg taken + electric sparks + shock_burst SFX!)
+      // Effect: Krwawy Osąd (eff_blood_verdict) — detonates >= 2 Bleed stacks for instant burst + heals 2.5% Max HP!
+      if (opts.bloodVerdict && !opts.isDot && opts.source !== "blood_verdict" && enemy.hp > 0 && (enemy.bleedStacks || 0) >= 2 && (enemy.bleedTimer || 0) > 0 && (this.time - (enemy._lastVerdictAt || -9)) >= 0.35) {
+        enemy._lastVerdictAt = this.time;
+        const detStacks = enemy.bleedStacks;
+        const detDmg = Math.max(Math.round(dmg * 0.55), Math.round((enemy.bleedDps || 4) * detStacks * (opts.bloodVerdict.mult || 1.35)));
+        enemy.bleedStacks = 0;
+        enemy.bleedTimer = 0;
+        const healV = Math.max(1, Math.round((this.hero.maxHp || 130) * (opts.bloodVerdict.healPct || 0.025)));
+        this.hero.hp = Math.min(this.hero.maxHp, (this.hero.hp || 0) + healV);
+        this.spawnVfxSprite("corpse_boom", enemy.x, enemy.y - 24, { radius: 96, life: 0.38 });
+        this.addFloatingText(enemy.x, enemy.y - (enemy.size || 60) * 0.88, `🩸 KRWAWY OSĄD!`, "#fb7185", 19, 0.95);
+        this.damageEnemy(enemy, detDmg, { element: "blood", source: "blood_verdict", allowCrit: false }, s);
+      }
+
+      // Status: Shock (+25% base, or scaled 25%..41% from eff_shock + qMul!)
       if (opts.applyShock) {
         const wasShocked = (enemy.shockTimer || 0) > 0;
         enemy.shockTimer = Math.max(enemy.shockTimer || 0, 3.5);
+        const appliedAmp = Number.isFinite(opts.shockAmp) ? opts.shockAmp : 0.25;
+        enemy.shockAmp = Math.max(enemy.shockAmp || 0.25, appliedAmp);
         this.spawnBurst(enemy.x, enemy.y - enemy.size * 0.4, "#fde047", 6);
         if (!wasShocked) this.playSound("shock_burst");
       }
@@ -9278,13 +9029,22 @@
         }
       }
 
-      // Life Leech (+ Trait: Głód Krwi vs bleeding enemies!) with PoE-style rate cap!
+      // Life Leech (+ Trait: Głód Krwi vs bleeding enemies!) & Mana Leech (cap 12% MaxMana/s)!
       const bleedLeech = ((enemy.bleedTimer || 0) > 0 && this.hasTrait("vampiric_hunger")) ? 0.04 : 0;
       const leech = s.leech + (opts.leechPct || 0) + bleedLeech;
       if (leech > 0 && rem > 0 && (this.hero.leechPool || 0) > 0) {
         const healAmt = Math.min(rem * leech, this.hero.leechPool);
         this.hero.leechPool = Math.max(0, this.hero.leechPool - healAmt);
         this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + healAmt);
+      }
+      if (HordeMana && !opts.isDot && effectiveDmg > 0) {
+        HordeMana.applyManaLeech(this, effectiveDmg, s);
+      }
+      // Effect: Kradzież Many (eff_mana_siphon) — immediate throttled Mana restore on spell hit!
+      if ((opts.manaSiphonPerHit || 0) > 0 && !opts.isDot && effectiveDmg > 0 && (this.time - (this._lastManaSiphonAt || -9)) >= 0.18) {
+        this._lastManaSiphonAt = this.time;
+        const maxM = this.hero.maxMana || s.maxMana || 50;
+        this.hero.mana = Math.min(maxM, (this.hero.mana || 0) + opts.manaSiphonPerHit);
       }
 
       if (opts.source === "basic" && !s.isRanged && enemy.mods.some((m) => m.id === "thorns")) {
@@ -9336,6 +9096,10 @@
       if (isCrit && opts.isBasic && s.isRanged) {
         this.fireTrigger("trig_crit", s, enemy);
         if (this.hasBreakthrough("bow_ricochet_wind")) this.hero.critSpeedBuff = 2.0;
+      } else if (isCrit && opts.source === "spell" && !opts.isDot && (this.time - (this._lastSpellCritTrigAt || -9)) >= 0.25) {
+        // v0.9.5 Fix #9: Spell crits also trigger trig_crit_reset (throttled 0.25s so AoE multi-crits stay balanced!)
+        this._lastSpellCritTrigAt = this.time;
+        this.fireTrigger("trig_crit", s, enemy);
       }
 
       // v0.5.0 6 Elemental / Status Reactions (work in combat AND on the Hideout DPS Dummy!)
@@ -9355,11 +9119,12 @@
       const triggered = [];
       if (!enemy.reactionCooldowns) enemy.reactionCooldowns = {};
       const now = this.time;
-      // v0.7.1 Anti-Stomp: shared per-enemy Global Reaction Lockout (1.8s) + max 1 reaction per hit + status consumption!
-      if (enemy.lastReactionAt !== undefined && (now - enemy.lastReactionAt) < GLOBAL_REACTION_ICD) {
+      // v0.7.1 Anti-Stomp: shared per-enemy Global Reaction Lockout (1.8s, reduced -30% by eff_elemental_catalyst!)
+      const icdMul = Number.isFinite(opts.reactionIcdMul) ? clamp(opts.reactionIcdMul, 0.5, 1.0) : 1.0;
+      if (enemy.lastReactionAt !== undefined && (now - enemy.lastReactionAt) < (GLOBAL_REACTION_ICD * icdMul)) {
         return triggered;
       }
-      const canTrigger = (id, cd) => (now - (enemy.reactionCooldowns[id] || -99)) >= cd;
+      const canTrigger = (id, cd) => (now - (enemy.reactionCooldowns[id] || -99)) >= (cd * icdMul);
       const rMul = st.reactionDmgMul || 1.0;
 
       const triggerFx = (id, label, color, radius) => {
@@ -9519,8 +9284,10 @@
       if (this.hasTrait("horde_reaper")) {
         this.addHeroFrenzy(1, 4.0);
       }
-      // Trait: Głód Krwi (+2 mana on kill!)
-      if (this.hasTrait("vampiric_hunger")) {
+      // v0.9.5 Mana-on-Kill (base +1.5 + gear + vampiric_hunger +2) & Mana Flask charges (+5/+10/+25)!
+      if (HordeMana) {
+        HordeMana.gainManaOnKillAndFlask(this, enemy, st);
+      } else if (this.hasTrait("vampiric_hunger")) {
         this.hero.mana = Math.min(this.hero.maxMana, this.hero.mana + 2);
       }
 
@@ -9660,6 +9427,29 @@
       if (enemy.poisonStacks > 0 && poisonCloudT > 0) {
         const dur = 2.5 + Math.min(5, poisonCloudT) * 0.8;
         this.poisonClouds.push({ x: enemy.x, y: enemy.y - 14, radius: 112, dps: Math.max(8, enemy.poisonDpsPerStack * enemy.poisonStacks), life: dur, maxLife: dur, tick: 0 });
+      }
+
+      // Effect: Zaraza Alchemika (eff_alchemist_plague) — spreads ALL active Poison & Bleed stacks to neighbors on death!
+      const alchPlagueT = maxSupTier("eff_alchemist_plague");
+      if (alchPlagueT > 0 && ((enemy.poisonStacks || 0) > 0 || (enemy.bleedStacks || 0) > 0)) {
+        const spreadRad = Math.round((165 + alchPlagueT * 14) * (st.aoeMult || 1));
+        this.particles.push({ kind: "ring", x: enemy.x, y: enemy.y - 22, radius: 16, maxRadius: spreadRad, color: "#4ade80", life: 0.36, maxLife: 0.36 });
+        this.spawnBurst(enemy.x, enemy.y - 24, "#4ade80", 10);
+        for (const o of this.enemies) {
+          if (!o || o.hp <= 0 || o.id === enemy.id) continue;
+          if (dist(enemy.x, enemy.y, o.x, o.y) <= spreadRad) {
+            if ((enemy.poisonStacks || 0) > 0) {
+              o.poisonStacks = Math.min(7, Math.max(o.poisonStacks || 0, enemy.poisonStacks));
+              o.poisonTimer = Math.max(o.poisonTimer || 0, Math.max(3.5, enemy.poisonTimer || 3.5));
+              o.poisonDpsPerStack = Math.max(o.poisonDpsPerStack || 0, enemy.poisonDpsPerStack || 2);
+            }
+            if ((enemy.bleedStacks || 0) > 0) {
+              o.bleedStacks = Math.min(3, Math.max(o.bleedStacks || 0, enemy.bleedStacks));
+              o.bleedTimer = Math.max(o.bleedTimer || 0, Math.max(3.5, enemy.bleedTimer || 3.5));
+              o.bleedDps = Math.max(o.bleedDps || 0, enemy.bleedDps || 2);
+            }
+          }
+        }
       }
 
       // Volatile Champion mod OR Expansion Volatile Bomber OR Map Mod volatile_blood!
@@ -13249,6 +13039,7 @@
         this.addFloatingText(this.hero.x, this.hero.y - 110, "💨 UNIK!", "#67e8f9", 18, 0.85);
         this.playSound("evade_whoosh");
         this.spawnBurst(this.hero.x, this.hero.y - 36, "#67e8f9", 6);
+        this.applyTriggerEvent("parry_evade", st, attacker || this.pickTarget());
         return 0;
       }
       let dmg = rawDmg * (1 - st.dmgReduction) * (st.dmgTakenMul || 1.0);
@@ -13289,6 +13080,7 @@
             this.playSound("block");
             this.playSound("crit");
             this.addFloatingText(this.hero.x, this.hero.y - 120, "⚡ IDEALNA PARADA!", "#facc15", 21, 1.25);
+            this.applyTriggerEvent("parry_evade", st, attacker || this.pickTarget());
           } else {
             this.addFloatingText(this.hero.x, this.hero.y - 108, "🛡️ ZABLOKOWANO!", "#facc15", 18, 0.9);
             this.playSound("block");
@@ -13415,6 +13207,10 @@
         const p = this.projectiles[i];
         if (!p) continue;
         p.age = (p.age || 0) + dt;
+        // Delivery: Poszukiwacz Celów (del_homing) smooth seeking toward nearest unhit enemy!
+        if (p.homingTier > 0 && HordeSpellEntities) {
+          HordeSpellEntities.updateHomingProjectile(this, p, dt);
+        }
         // Boomerang return curve (Krwawa Kosa!)
         if (p.boomerang) {
           if (!p.returning && p.age >= 0.58) {
@@ -13439,6 +13235,15 @@
         p.distTraveled = (p.distTraveled || 0) + Math.hypot(p.x - prevX, p.y - prevY);
         p.life -= dt;
         if (p.life <= 0 || (p.maxDist > 0 && p.distTraveled >= p.maxDist) || p.x < -120 || p.x > WORLD_W + 160 || p.y < 80 || p.y > WORLD_H + 100) {
+          if (p.from === "hero" && p.isBloodLance && p.bloodLanceFinalWave && p.piercedCount > 0) {
+            const wx = p.lastHitX || p.x, wy = p.lastHitY || p.y;
+            const wRad = Math.round(135 * (st?.aoeMult || 1));
+            const wDmg = Math.max(2, Math.round(p.dmg * 0.72));
+            this.spawnVfxSprite("corpse_boom", wx, wy, { radius: wRad * 1.1, life: 0.45 });
+            for (const o of [...this.enemies]) {
+              if (o && o.hp > 0 && dist(wx, wy, o.x, o.y) <= wRad) this.damageEnemy(o, wDmg, { ...(p.opts || {}), allowCrit: false }, st);
+            }
+          }
           if (p.from === "hero" && p.vortexConfig && !p._spawnedVortex && p.x >= 0 && p.x <= WORLD_W && p.y >= 100 && p.y <= WORLD_H) {
             p._spawnedVortex = true;
             this.spawnGravityVortex(p.x, p.y, p.vortexConfig, p.opts || {}, st);
@@ -13486,7 +13291,15 @@
               if (p.hitIds.has(e.id)) continue;
               if (dist(p.x, p.y, e.x, e.y - e.size * 0.36) <= (e.size * 0.34 + p.radius)) {
                 p.hitIds.add(e.id);
-                const hitDmg = (p.boomerang && p.returning && p.returnDmgMul > 1) ? Math.round(p.dmg * p.returnDmgMul) : p.dmg;
+                let hitDmg = (p.boomerang && p.returning && p.returnDmgMul > 1) ? Math.round(p.dmg * p.returnDmgMul) : p.dmg;
+                // Krwawa Lanca (blood_lance): +15..30% more DMG for each pierced enemy up to +120..150%!
+                if (p.isBloodLance && p.bloodLanceRampStep > 0) {
+                  const rampBonus = Math.min(p.bloodLanceRampCap || 1.2, (p.piercedCount || 0) * p.bloodLanceRampStep);
+                  hitDmg = Math.max(2, Math.round(hitDmg * (1 + rampBonus)));
+                  p.piercedCount = (p.piercedCount || 0) + 1;
+                  p.lastHitX = e.x;
+                  p.lastHitY = e.y - (e.size || 60) * 0.35;
+                }
                 this.damageEnemy(e, hitDmg, p.opts || {}, st);
                 // Delivery: Rozszczepienie (del_fork) — splits into 2-3 ±32° glowing splinters on first impact!
                 if (p.forkConfig && !p.isForkSplinter && !p._hasForked) {
@@ -14163,6 +13976,7 @@
           totalKills: this.totalKills,
           bestDps: this.bestDps,
           autoSellCommon: this.autoSellCommon,
+          aimMode: this.aimMode || "auto",
           clearedTiers: this.clearedTiers,
           breachesCleared: this.breachesCleared,
           nextGemUid: this.nextGemUid,
@@ -14218,6 +14032,7 @@
         if (Number.isFinite(d.totalKills)) this.totalKills = d.totalKills;
         if (Number.isFinite(d.bestDps)) this.bestDps = d.bestDps;
         if (typeof d.autoSellCommon === "boolean") this.autoSellCommon = d.autoSellCommon;
+        if (d.aimMode === "cursor" || d.aimMode === "auto") this.aimMode = d.aimMode;
         if (d.clearedTiers && typeof d.clearedTiers === "object") this.clearedTiers = d.clearedTiers;
         if (Number.isFinite(d.breachesCleared)) this.breachesCleared = d.breachesCleared;
         if (Number.isFinite(d.nextGemUid)) this.nextGemUid = Math.max(1, d.nextGemUid);
@@ -14278,6 +14093,7 @@
     DIFFICULTIES, RUNE_UNLOCK_GATES, WEAPON_CLASS_IDS, GEAR_SLOT_KEYS,
     BIOMES, ENEMIES, EXPANSION_ENEMIES, WAVE_PLAN, SPELLS, RUNES, MAP_MODS,
     getMapMonsterLevel, getXpToNextLevel, getGemDropMLvlMul, getCurrencyMLvlScale, rollGemTierForMLvl, getItemSellValue,
-    generateItem, generateBossUniqueItem, generateUniqueItemById, generateWorldUniqueItem, normalizeLegacyUniqueItem, HordeEngine, HordeRenderer, HordeApp
+    generateItem, generateBossUniqueItem, generateUniqueItemById, generateWorldUniqueItem, normalizeLegacyUniqueItem,
+    HordeAim, HordeMana, HordeSpellMath, HordeSpellEntities, HordeEngine, HordeRenderer, HordeApp
   };
 });

@@ -258,6 +258,10 @@
       leech: 0,
       movePct: 0,
       cdrPct: 0,
+      manaFlat: 0,
+      manaRegen: 0,
+      manaLeechPct: 0,
+      manaOnKill: 0,
       trait,
       secondTrait,
       power,
@@ -267,6 +271,10 @@
 
     // v0.6.0 Tightened Crit Economy: hard to reach high crit without dedicated endgame BiS rolls!
     const critRarBonus = rar.key === "legendary" ? 2 : rar.key === "epic" ? 1 : 0;
+    const manaILvlRatio = clamp((baseMLvl - 1) / 99, 0, 1);
+    const rollManaFlat = (lo, hi) => Math.max(8, Math.round((lo + (hi - lo) * manaILvlRatio) * (0.85 + rar.mult * 0.18)));
+    const mRoll1 = (r * 97.31) % 1;
+    const mRoll2 = (r * 193.73) % 1;
     if (slot === "weapon") {
       const ds = (wc && wc.damageScale) || { atkMul: 1, spellMul: 0.55, critBonus: 2 };
       const twoHandMul = (weaponClass === "daggers" || weaponClass === "warhammer") ? 1.18 : 1.0;
@@ -283,6 +291,9 @@
         item.spell = Math.round(10 * scale);
         item.cdrPct = Math.min(16, Math.round(3 + 2.8 * rar.mult));
         item.hp = Math.round(12 * scale * endgameVit);
+        item.manaFlat = Math.min(35, rollManaFlat(12, 30));
+        item.manaRegen = Math.round((0.8 + manaILvlRatio * 2.2 * rar.mult) * 10) / 10;
+        if (rar.key !== "common" && mRoll1 < 0.55) item.manaLeechPct = clamp(Math.round(1 + mRoll2 * 2.2 + (rar.key === "legendary" ? 1 : 0)), 1, 4);
       } else {
         item.hp = Math.round(24 * scale * endgameVit);
         item.armor = computeScaledArmorRating("shield", offhandSubtype, baseMLvl, rar.mult);
@@ -291,6 +302,8 @@
       item.hp = Math.round(26 * scale * endgameVit);
       item.armor = computeScaledArmorRating("helmet", null, baseMLvl, rar.mult);
       item.spell = Math.round(4 * scale);
+      item.manaFlat = Math.min(30, rollManaFlat(8, 22));
+      if (rar.key !== "common" && mRoll1 < 0.45) item.manaOnKill = Math.max(1, Math.round(1 + manaILvlRatio * 2.5));
       if (rar.key === "epic" || rar.key === "legendary") item.crit = Math.min(4, Math.round(1 + critRarBonus + rng() * 1.2));
     } else if (slot === "armor") {
       item.hp = Math.round(44 * scale * endgameVit);
@@ -303,11 +316,17 @@
       item.spell = Math.round(7 * scale);
       item.atk = Math.round(5 * scale);
       item.cdrPct = Math.min(18, Math.round(4 + 3.2 * rar.mult));
+      item.manaFlat = Math.min(35, rollManaFlat(10, 28));
+      item.manaRegen = Math.round((0.6 + manaILvlRatio * 1.8 * rar.mult) * 10) / 10;
       if (rar.key !== "common") item.crit = Math.min(6, Math.round(1.5 + rng() * 2.0 + critRarBonus));
+      if (rar.key === "epic" || rar.key === "legendary") item.manaLeechPct = clamp(Math.round(1 + mRoll2 * 2.2), 1, 4);
     } else if (slot === "ring") {
       item.atk = Math.round(4 * scale);
       item.spell = Math.round(6 * scale);
       item.crit = rar.key === "common" ? 1 : Math.min(5, Math.round(1.2 + rng() * 1.8 + critRarBonus));
+      item.manaFlat = Math.min(28, rollManaFlat(8, 22));
+      if (rar.key !== "common" && mRoll1 < 0.5) item.manaLeechPct = clamp(Math.round(1 + mRoll2 * 2.0), 1, 4);
+      if (rar.key !== "common" && mRoll2 < 0.45) item.manaOnKill = Math.max(1, Math.round(1 + manaILvlRatio * 2.2));
       if (rar.key === "epic" || rar.key === "legendary") item.leech = Math.round(1 + rng() * 1.8);
     }
     return item;
@@ -320,7 +339,8 @@
     const uniqueScale = (1 + dLvl * 0.026) * Math.pow(1.0068, dLvl) * 1.52;
     const endgameVit = 1 + Math.max(0, lvl - 50) * 0.0045;
     const rarMult = 1.52;
-    const out = { atk: 0, spell: 0, hp: 0, armor: 0, crit: 0, leech: 0, movePct: 0, cdrPct: 0 };
+    const manaILvlRatio = clamp((lvl - 1) / 99, 0, 1);
+    const out = { atk: 0, spell: 0, hp: 0, armor: 0, crit: 0, leech: 0, movePct: 0, cdrPct: 0, manaFlat: 0, manaRegen: 0, manaLeechPct: 0, manaOnKill: 0 };
 
     if (slot === "weapon") {
       const weaponClass = u.weaponClass || "sword";
@@ -341,6 +361,8 @@
         out.spell = Math.round(10 * uniqueScale);
         out.cdrPct = Math.min(16, Math.round(3 + 2.8 * rarMult));
         out.hp = Math.round(12 * uniqueScale * endgameVit);
+        out.manaFlat = Math.min(35, Math.round((12 + 18 * manaILvlRatio) * 1.10));
+        out.manaRegen = Math.round((0.8 + manaILvlRatio * 2.2 * rarMult) * 10) / 10;
       } else {
         out.hp = Math.round(24 * uniqueScale * endgameVit);
         out.armor = computeScaledArmorRating("shield", sub, lvl, rarMult);
@@ -350,6 +372,7 @@
       out.armor = computeScaledArmorRating("helmet", null, lvl, rarMult);
       out.spell = Math.round(4 * uniqueScale);
       out.crit = 3;
+      out.manaFlat = Math.min(30, Math.round((8 + 14 * manaILvlRatio) * 1.10));
     } else if (slot === "armor") {
       out.hp = Math.round(44 * uniqueScale * endgameVit);
       out.armor = computeScaledArmorRating("armor", null, lvl, rarMult);
@@ -362,11 +385,14 @@
       out.atk = Math.round(5 * uniqueScale);
       out.cdrPct = Math.min(18, Math.round(4 + 3.2 * rarMult));
       out.crit = 4;
+      out.manaFlat = Math.min(35, Math.round((10 + 18 * manaILvlRatio) * 1.10));
+      out.manaRegen = Math.round((0.6 + manaILvlRatio * 1.8 * rarMult) * 10) / 10;
     } else if (slot === "ring") {
       out.atk = Math.round(4 * uniqueScale);
       out.spell = Math.round(6 * uniqueScale);
       out.crit = 3;
       out.leech = 1;
+      out.manaFlat = Math.min(28, Math.round((8 + 14 * manaILvlRatio) * 1.10));
     }
     return out;
   }
@@ -441,6 +467,10 @@
       leech: stats.leech,
       movePct: stats.movePct,
       cdrPct: stats.cdrPct,
+      manaFlat: stats.manaFlat || 0,
+      manaRegen: stats.manaRegen || 0,
+      manaLeechPct: stats.manaLeechPct || 0,
+      manaOnKill: stats.manaOnKill || 0,
       trait: mapTrait(firstTrait),
       secondTrait: mapTrait(secondTrait),
       uniquePassive: u.uniquePassive || null,
@@ -520,7 +550,7 @@
   }
 
   function getEffectiveItemStats(it) {
-    if (!it) return { atk: 0, spell: 0, hp: 0, armor: 0, crit: 0, leech: 0, movePct: 0, cdrPct: 0, power: 0, offense: 0, defense: 0, tempo: 0 };
+    if (!it) return { atk: 0, spell: 0, hp: 0, armor: 0, crit: 0, leech: 0, movePct: 0, cdrPct: 0, manaFlat: 0, manaRegen: 0, manaLeechPct: 0, manaOnKill: 0, power: 0, offense: 0, defense: 0, tempo: 0 };
     const upMul = 1 + (it.upgrade || 0) * 0.14;
     const forgeMul = 1 + (it.forgeTier || 0) * 0.07; // v0.8.0 Kuźnia Ignisa: +7% per Poziom Kuźni!
     const statMul = upMul * forgeMul;
@@ -532,11 +562,15 @@
     const leech = it.leech || 0;
     const movePct = it.movePct || 0;
     const cdrPct = it.cdrPct || 0;
-    const power = atk * 2.2 + spell * 2.1 + hp * 0.55 + armor * 3.0 + crit * 2.4 + leech * 4.0 + movePct * 2.2 + cdrPct * 2.6;
+    const manaFlat = Math.round((it.manaFlat || 0) * (1 + (it.forgeTier || 0) * 0.05));
+    const manaRegen = Math.round((it.manaRegen || 0) * 10) / 10;
+    const manaLeechPct = it.manaLeechPct || 0;
+    const manaOnKill = it.manaOnKill || 0;
+    const power = atk * 2.2 + spell * 2.1 + hp * 0.55 + armor * 3.0 + crit * 2.4 + leech * 4.0 + movePct * 2.2 + cdrPct * 2.6 + manaFlat * 0.5 + manaRegen * 2.0 + manaLeechPct * 2.5 + manaOnKill * 1.8;
     const offense = Math.round(atk * 2.4 + spell * 2.3 + crit * 3.0);
     const defense = Math.round(hp * 0.7 + armor * 3.6 + leech * 4.2);
-    const tempo = Math.round(movePct * 3.0 + cdrPct * 3.4);
-    return { atk, spell, hp, armor, crit, leech, movePct, cdrPct, power, offense, defense, tempo };
+    const tempo = Math.round(movePct * 3.0 + cdrPct * 3.4 + manaFlat * 0.4 + manaRegen * 1.8);
+    return { atk, spell, hp, armor, crit, leech, movePct, cdrPct, manaFlat, manaRegen, manaLeechPct, manaOnKill, power, offense, defense, tempo };
   }
 
 

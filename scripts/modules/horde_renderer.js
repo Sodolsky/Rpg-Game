@@ -21,6 +21,10 @@
     || (typeof require === "function" ? require("./horde_data.js") : null);
   const MathUtil = (root && root.Game && root.Game.Math)
     || (typeof require === "function" ? require("./horde_math.js") : null);
+  const HordeAim = (root && root.Game && root.Game.Aim)
+    || (typeof require === "function" ? require("./horde_aim.js") : null);
+  const HordeSpellEntities = (root && root.Game && root.Game.SpellEntities)
+    || (typeof require === "function" ? require("./horde_spell_entities.js") : null);
 
   const {
     CANVAS_W, CANVAS_H, CAMERA_ZOOM, WORLD_W, WORLD_H, FLOOR_MIN_Y,
@@ -415,6 +419,7 @@
       this.drawCursedZones(ctx, visibleCursed, eng.time);
       const visibleVortexes = (eng.gravityVortexes || []).filter((v) => inView(v.x, v.y, (v.radius || 170) * 1.4 + 80));
       this.drawGravityVortexes(ctx, visibleVortexes, eng.time);
+      if (HordeSpellEntities) HordeSpellEntities.drawFloor(this, ctx, eng, eng.time);
 
       // Bubbling toxic poison clouds (frustum-culled!)
       const visibleClouds = (eng.poisonClouds || []).filter((c) => inView(c.x, c.y, (c.radius || 120) * 1.4 + 100));
@@ -456,6 +461,7 @@
       }
 
       this.drawTotems(ctx, eng, eng.time);
+      if (HordeSpellEntities) HordeSpellEntities.drawForeground(this, ctx, eng, eng.time);
       this.drawOrbitals(ctx, eng, eng.time);
       this.drawBeams(ctx, eng.beams, eng.time);
       this.drawEnemyLasers(ctx, eng, eng.time);
@@ -471,6 +477,9 @@
       }
 
       this.drawFloatingTexts(ctx, eng.floatingTexts);
+      if (HordeAim && typeof HordeAim.drawCursorReticle === "function") {
+        HordeAim.drawCursorReticle(ctx, eng, eng.time);
+      }
       ctx.restore();
 
       // 2. Crisp Screen-Space Atmosphere & Overlays (Ambient Embers, Event/Breach Banner, Edge Indicators, Minimap, Boss HP Bar, Vignettes)
@@ -658,12 +667,19 @@
       // Projectiles, orbitals, beams, lightning, particles & floating DPS numbers in Hideout (for Training Dummy!)
       this.drawCursedZones(ctx, eng.cursedZones || [], time);
       this.drawGravityVortexes(ctx, eng.gravityVortexes || [], time);
+      if (HordeSpellEntities) {
+        HordeSpellEntities.drawFloor(this, ctx, eng, time);
+        HordeSpellEntities.drawForeground(this, ctx, eng, time);
+      }
       this.drawOrbitals(ctx, eng, time);
       this.drawBeams(ctx, eng.beams, time);
       for (const b of eng.lightningBolts) this.drawBolt(ctx, b);
       for (const p of eng.projectiles) this.drawProj(ctx, p, time);
       for (const pt of eng.particles) this.drawParticle(ctx, pt, time);
       this.drawFloatingTexts(ctx, eng.floatingTexts);
+      if (HordeAim && typeof HordeAim.drawCursorReticle === "function") {
+        HordeAim.drawCursorReticle(ctx, eng, time);
+      }
 
       // Warm sanctuary dust motes
       this.drawAmbientMotes(ctx, { id: "forge_of_souls" }, vdt, time);
@@ -4697,10 +4713,32 @@
           sheetIdx = 2; row = 1; rot = time * 6; sz = p.isStaffBolt ? 42 : 56;
         } else if (p.spellId === "light_beam" || p.element === "light") {
           sheetIdx = 2; row = 3; rot = time * 6;
+        } else if (p.isBloodLance) {
+          // TODO(NANO_BANANA_SWAP): img/vfx/v3/blood_lance_sheet.png
+          sheetIdx = 2; row = 0; rot = ang; sz = Math.max(66, (p.radius || 15) * 4.8);
         } else if (p.element === "blood") {
           sheetIdx = 2; row = 0; rot = time * 16;
         }
         drawn = this.drawVfxSprite(ctx, sheetIdx, row, frame, p.x, p.y, sz, rot, 1, false);
+        if (p.isBloodLance) {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          ctx.globalCompositeOperation = "lighter";
+          const lg = ctx.createLinearGradient(-56, 0, 22, 0);
+          lg.addColorStop(0, "rgba(225, 29, 72, 0)");
+          lg.addColorStop(0.55, "rgba(251, 113, 133, 0.82)");
+          lg.addColorStop(1, "#fff1f2");
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.moveTo(26, 0);
+          ctx.lineTo(-56, -7);
+          ctx.lineTo(-42, 0);
+          ctx.lineTo(-56, 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
       }
 
       if (p.isForkSplinter) {

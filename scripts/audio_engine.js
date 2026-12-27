@@ -977,6 +977,110 @@
       ]
     },
 
+    // --- PARTIA 3 (v0.9.5): 4 NOWE ZAKLĘCIA + RUNICZNA MINA (100% AUTORSKIE WEB AUDIO + CUSTOM WAV) ---
+    mana_singularity: {
+      name: "mana_singularity",
+      description: "Implozja Wybuchu Many z krystalicznym pogłosem Arcymaga (limit 460 ms)",
+      routineSpell: true,
+      samples: ["img/audio/custom/spell_arcane.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.40,
+      sampleRate: 0.92,
+      throttleMs: 460,
+      maxConcurrent: 2,
+      priority: 6,
+      pitchJitter: 0.04,
+      durationMs: 520,
+      reverb: 0.46,
+      notes: [
+        { freq: 220.0, freqEnd: 82.41, type: "sine", delay: 0.0, duration: 0.26, attack: 0.01, gain: 0.12, reverb: 0.35 },
+        { freq: 659.25, freqEnd: 1318.51, type: "triangle", delay: 0.06, duration: 0.28, attack: 0.008, gain: 0.08, reverb: 0.52 },
+        { freq: 1567.98, type: "sine", delay: 0.11, duration: 0.24, attack: 0.005, gain: 0.055, reverb: 0.58 }
+      ]
+    },
+
+    frost_totem: {
+      name: "frost_totem",
+      description: "Krystaliczny rezonans przyzwania Totemu Mroźnej Straży (limit 460 ms)",
+      routineSpell: true,
+      samples: ["img/audio/custom/spell_ice_freeze.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.38,
+      sampleRate: 1.08,
+      throttleMs: 460,
+      maxConcurrent: 2,
+      priority: 5,
+      pitchJitter: 0.05,
+      durationMs: 440,
+      reverb: 0.38,
+      notes: [
+        { freq: 523.25, type: "triangle", delay: 0.0, duration: 0.22, attack: 0.004, gain: 0.08, reverb: 0.35 },
+        { freq: 1046.5, type: "sine", delay: 0.04, duration: 0.28, attack: 0.004, gain: 0.075, reverb: 0.46 },
+        { freq: 1567.98, type: "sine", delay: 0.08, duration: 0.24, attack: 0.004, gain: 0.05, reverb: 0.50 }
+      ]
+    },
+
+    blood_lance: {
+      name: "blood_lance",
+      description: "Ostry, przebijający świst Krwawej Lancy (limit 380 ms)",
+      routineSpell: true,
+      samples: ["img/audio/custom/spell_blood.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.38,
+      sampleRate: 1.18,
+      throttleMs: 380,
+      maxConcurrent: 2,
+      priority: 5,
+      pitchJitter: DEFAULT_PITCH_JITTER,
+      durationMs: 320,
+      reverb: 0.18,
+      noise: { delay: 0.0, duration: 0.16, gain: 0.065, filter: { type: "bandpass", freq: 3200, freqEnd: 1100, q: 2.2 } },
+      notes: [
+        { freq: 440.0, freqEnd: 130.81, type: "sawtooth", delay: 0.0, duration: 0.14, attack: 0.003, gain: 0.07, filter: { type: "lowpass", freq: 1800, q: 1.2 } }
+      ]
+    },
+
+    storm_cyclone: {
+      name: "storm_cyclone",
+      description: "Wirujący grzmot i świst wiatru Trąby Burzowej (limit 480 ms)",
+      routineSpell: true,
+      samples: ["img/audio/custom/spell_lightning.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.36,
+      sampleRate: 0.96,
+      throttleMs: 480,
+      maxConcurrent: 2,
+      priority: 5,
+      pitchJitter: 0.06,
+      durationMs: 500,
+      reverb: 0.34,
+      noise: { delay: 0.0, duration: 0.34, gain: 0.075, filter: { type: "bandpass", freq: 950, freqEnd: 2600, q: 1.6 }, reverb: 0.3 },
+      notes: [
+        { freq: 146.83, freqEnd: 293.66, type: "triangle", delay: 0.0, duration: 0.28, attack: 0.015, gain: 0.085, reverb: 0.3 },
+        { freq: 587.33, freqEnd: 440.0, type: "sine", delay: 0.06, duration: 0.24, attack: 0.008, gain: 0.055, reverb: 0.4 }
+      ]
+    },
+
+    runic_mine: {
+      name: "runic_mine",
+      description: "Metaliczny klik uzbrojenia Runicznej Miny (limit 260 ms)",
+      routineSpell: true,
+      samples: ["img/audio/custom/sfx_anvil_ping.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.34,
+      sampleRate: 1.32,
+      throttleMs: 260,
+      maxConcurrent: 2,
+      priority: 4,
+      pitchJitter: 0.05,
+      durationMs: 220,
+      reverb: 0.20,
+      notes: [
+        { freq: 740.0, type: "triangle", delay: 0.0, duration: 0.08, attack: 0.002, gain: 0.07 },
+        { freq: 1108.73, type: "sine", delay: 0.05, duration: 0.11, attack: 0.002, gain: 0.065 }
+      ]
+    },
+
     spell_proc_epic: {
       name: "spell_proc_epic",
       description: "Kinowy akcent wielkich zaklęć na długim cooldownie (Deszcz Meteorów / Promień Światła — limit 450 ms)",

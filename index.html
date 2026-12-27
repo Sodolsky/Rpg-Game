@@ -64,6 +64,7 @@
           </button>
 
           <div class="hud-util-group">
+            <button type="button" class="hud-btn aim-toggle" id="btn-aim-mode" title="Tryb celowania [C]: Auto / Kursor">⚡ Auto [C]</button>
             <button type="button" class="hud-btn icon-only" id="btn-gamespeed" title="Prędkość gry">1x</button>
             <button type="button" class="hud-btn icon-only" id="btn-pause" title="Pauza (Klawisz P)">II</button>
             <button type="button" class="hud-btn icon-only" id="btn-mute" title="Mikser dźwięku i muzyki">SFX</button>
@@ -206,16 +207,18 @@
             <div class="hud-hint">
               <span><kbd>WASD</kbd> Ruch</span>
               <span class="hint-dot">•</span>
-              <span><kbd>SPACJA</kbd> Parada / Tarcza</span>
+              <span><kbd>SPACJA</kbd> Parada</span>
               <span class="hint-dot">•</span>
-              <span><kbd>H</kbd>/<kbd>Q</kbd> Mikstury</span>
+              <span><kbd>C</kbd> Celowanie</span>
+              <span class="hint-dot">•</span>
+              <span><kbd>H</kbd>/<kbd>Q</kbd>/<kbd>R</kbd> Mikstury</span>
               <span class="hint-dot">•</span>
               <span><kbd>E</kbd><kbd>L</kbd><kbd>M</kbd> Panele</span>
             </div>
           </div>
 
-          <!-- RIGHT: ARCANE MANA ORB -->
-          <div class="orb-vessel orb-mp" title="Energia Magiczna (Mana)">
+          <!-- RIGHT: ARCANE MANA ORB (+ Click / [R] Mana Flask) -->
+          <div class="orb-vessel orb-mp" id="vital-mp-wrap" role="button" tabindex="0" title="Energia Magiczna (Mana) • Kliknij lub naciśnij [R], aby wypić Miksturę Many (+45% Many i +45% regeneracji na 5s, 2 ładunki)">
             <div class="orb-liquid-clip">
               <div class="orb-fill mana" id="bar-mana"></div>
               <div class="orb-gloss"></div>
@@ -255,6 +258,10 @@
     <script src="scripts/modules/horde_data.js" defer></script>
     <script src="scripts/modules/horde_math.js" defer></script>
     <script src="scripts/modules/horde_items.js" defer></script>
+    <script src="scripts/modules/horde_aim.js" defer></script>
+    <script src="scripts/modules/horde_mana.js" defer></script>
+    <script src="scripts/modules/horde_spell_math.js" defer></script>
+    <script src="scripts/modules/horde_spell_entities.js" defer></script>
     <script src="scripts/modules/horde_renderer.js" defer></script>
     <script src="scripts/modules/horde_app.js" defer></script>
     <script src="scripts/horde_game.js" defer></script>

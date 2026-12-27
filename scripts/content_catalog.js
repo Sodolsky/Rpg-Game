@@ -651,8 +651,8 @@
       synergyChip: "ZAMROŻENIE",
       synergyColor: "#a5f3fc",
       slots: ["weapon", "helmet", "amulet", "ring", "shield"],
-      richDesc: "Wypuszczasz pierścień lodu na <b>185px</b> (<b>92% ATK</b>). Z <b>KRYTYKIEM</b> odpala <b>KRUSZENIE MROZU</b>!",
-      params: { everyHits: 3, radius: 185, dmgMul: 0.92 }
+      richDesc: "Wypuszczasz pierścień lodu na <b>205px</b> (<b>92% ATK</b>). Z <b>KRYTYKIEM</b> odpala <b>KRUSZENIE MROZU</b>!",
+      params: { everyHits: 3, radius: 205, dmgMul: 0.92 }
     },
     crit_chain_lightning: {
       id: "crit_chain_lightning",
@@ -668,8 +668,8 @@
       synergyChip: "PORAŻENIE +25%",
       synergyColor: "#38bdf8",
       slots: ["weapon", "ring", "amulet", "helmet", "shield"],
-      richDesc: "Przeskakuje między <b>4 wrogami</b> (<b>68% DMG</b>), nakładając <b>PORAŻENIE (+25% DMG)</b>. Z <b>KRWAWIENIEM</b> tworzy <b>BURZĘ KRWI</b>!",
-      params: { jumps: 4, range: 230, dmgMul: 0.68, cd: 0.85 }
+      richDesc: "Przeskakuje między <b>4 wrogami</b> (<b>42% DMG</b>), nakładając <b>PORAŻENIE (+25% DMG)</b>. Z <b>KRWAWIENIEM</b> tworzy <b>BURZĘ KRWI</b>!",
+      params: { jumps: 4, range: 250, dmgMul: 0.42, cd: 0.85 }
     },
     guard_fire_wave: {
       id: "guard_fire_wave",
@@ -736,8 +736,8 @@
       synergyChip: "KRWAWIENIE",
       synergyColor: "#fda4af",
       slots: ["weapon", "armor", "boots", "ring"],
-      richDesc: "Przyzywa <b>3 wirujące ostrza</b> na <b>3.2s</b> (<b>62% DMG</b>), które tną hordę wokół Ciebie i nakładają <b>KRWAWIENIE</b>!",
-      params: { everyHits: 4, count: 3, duration: 3.2, dmgMul: 0.62 }
+      richDesc: "Przyzywa <b>3 wirujące ostrza</b> na <b>4.0s</b> (<b>62% DMG</b>), które tną hordę wokół Ciebie i nakładają <b>KRWAWIENIE</b>!",
+      params: { everyHits: 4, count: 3, duration: 4.0, dmgMul: 0.62 }
     },
     venom_fissure_hit: {
       id: "venom_fissure_hit",
@@ -753,8 +753,8 @@
       synergyChip: "2× TRUCIZNA",
       synergyColor: "#a3e635",
       slots: ["weapon", "boots", "ring", "amulet", "shield"],
-      richDesc: "Rozlewa pod celem bulgoczącą <b>KAŁUŻĘ KWASU</b> na <b>3.5s</b>. Z <b>PODPALENIEM</b> wywołuje <b>DETONACJĘ KWASU</b>!",
-      params: { everyHits: 3, radius: 112, duration: 3.5, dpsMul: 0.55 }
+      richDesc: "Rozlewa pod celem bulgoczącą <b>KAŁUŻĘ KWASU</b> (<b>125px</b>, <b>72% DMG/s</b>) na <b>3.6s</b>. Z <b>PODPALENIEM</b> wywołuje <b>DETONACJĘ KWASU</b>!",
+      params: { everyHits: 3, radius: 125, duration: 3.6, dpsMul: 0.72 }
     },
     blood_nova_dash: {
       id: "blood_nova_dash",
@@ -770,8 +770,8 @@
       synergyChip: "+6% LECZENIA",
       synergyColor: "#4ade80",
       slots: ["boots", "armor", "helmet", "amulet"],
-      richDesc: "Aktywacja <b>[SPACJI]</b> lub <b>[Q]</b> uwalnia falę krwi (<b>220px</b>), nakłada <b>KRWAWIENIE</b> i leczy <b>+6% Życia</b>!",
-      params: { radius: 220, dmgMul: 1.25, healPct: 0.06 }
+      richDesc: "Aktywacja <b>[SPACJI]</b> lub <b>[Q]</b> uwalnia falę krwi (<b>220px</b>, <b>155% DMG</b>), nakłada <b>KRWAWIENIE</b> i leczy <b>+6% Życia</b>!",
+      params: { radius: 220, dmgMul: 1.55, healPct: 0.06 }
     }
   };
 
@@ -1253,7 +1253,7 @@
       damageScale: {
         atkMul: 0.98,
         spellMul: 0.48,
-        critBonus: 14,
+        critBonus: 8,
         critDmgBonus: 30
       },
       attackParams: {
@@ -1649,8 +1649,8 @@
       svgIcon: "armor",
       color: "#f97316",
       statusId: "sunder",
-      shortDesc: "45% szansy na Rozbicie Pancerza (-6% pancerza/ładunek) i +30% obr. w cele opancerzone.",
-      desc: "Trafienia mają 45% szansy na Rozbicie Pancerza (-6% pancerza za ładunek przez 5s, maks. 3) oraz zadają +30% obrażeń opancerzonym celom.",
+      shortDesc: "45% szansy na Rozbicie Pancerza (-8% pancerza/ładunek) i +30% obr. w cele opancerzone.",
+      desc: "Trafienia mają 45% szansy na Rozbicie Pancerza (-8% pancerza za ładunek przez 5s, maks. 3) oraz zadają +30% obrażeń opancerzonym celom.",
       effect: {
         type: "armor_shred",
         statusId: "sunder",
@@ -1818,13 +1818,12 @@
       svgIcon: "gold",
       color: "#facc15",
       statusId: null,
-      shortDesc: "Pokonanie Elity lub Czempiona w 5s daje +40% złota i +12 premii do rzadkości łupu.",
-      desc: "Szybkie zabicie Elity lub Czempiona w ciągu 5s nagradza +40% większą ilością złota i +12 punktami premii do szansy na rzadszy sprzęt.",
+      shortDesc: "Pokonanie Elity lub Czempiona daje +25% złota i +3 premii do rzadkości łupu.",
+      desc: "Zabicie Elity lub Czempiona zawsze nagradza +25% większą ilością złota i +3 punktami premii do szansy na rzadszy sprzęt.",
       effect: {
         type: "elite_loot_bonus",
-        goldBonusPct: 40,
-        rarityRollBonus: 12,
-        quickKillWindowSec: 5.0
+        goldBonusPct: 25,
+        rarityRollBonus: 3
       }
     }
   ];
@@ -4978,6 +4977,30 @@
       { tier: 3, title: "Impuls Odrodzenia", desc: "Rzucenie odrzuca i ogłusza bliskich wrogów (165px)" },
       { tier: 4, title: "Błogosławieństwo Pędu", desc: "Daje +20% szybkości biegu na 2.5s" },
       { tier: 5, title: "Święta Aegis", desc: "Wybucha falą światła 220px za 180% Mocy Zaklęć + pełna Bariera!" }
+    ]),
+    mana_singularity: Object.freeze([
+      { tier: 2, title: "Głęboka Implozja", desc: "+7.5% obr./pkt spalonej Many, +32px promień implozji i silniejsze wciąganie" },
+      { tier: 3, title: "Rezonujący Wybuch", desc: "Kryształ Rezonansu po podniesieniu lub wygaśnięciu wybucha za 50% mocy" },
+      { tier: 4, title: "Kryształowe Źródło", desc: "Kryształ zwraca 60% spalonej Many i daje +20% regeneracji Many na 3s" },
+      { tier: 5, title: "Supernowa Arcymaga", desc: "+9% obr./pkt Many, wtórna implozja (55% DMG po 0.32s) i 2 Kryształy Rezonansu!" }
+    ]),
+    frost_totem: Object.freeze([
+      { tier: 2, title: "Kryształowe Przyspieszenie", desc: "+2s czasu trwania Totemu (9s) i +20% szybsze strzały" },
+      { tier: 3, title: "Trzecia Wieża", desc: "Limit aktywnych Totemów Mroźnej Straży rośnie z 2 do 3!" },
+      { tier: 4, title: "Mroźna Aura", desc: "Totem stale mrozi i spowalnia wrogów w 150px oraz strzela co 0.68s" },
+      { tier: 5, title: "Bastion Zimy", desc: "Wybuch Mroźnej Nowy przy przyzwaniu i zniknięciu Totemu +2 pociski!" }
+    ]),
+    blood_lance: Object.freeze([
+      { tier: 2, title: "Rozpęd Krwi", desc: "Bonus za przebicie rośnie do +20%/cel oraz +25% szybkości lancy" },
+      { tier: 3, title: "Podwójne Przebicie", desc: "Wystrzeliwuje +1 dodatkową Krwawą Lancę i nakłada 2 stosy Krwawienia" },
+      { tier: 4, title: "Głód Ostrza", desc: "Limit bonusu przebicia rośnie do +150% (+27%/cel) i +4% Kradzieży Życia" },
+      { tier: 5, title: "Karmazynowa Salwa", desc: "3 Krwawe Lance (+30%/cel do +150%) + Krwawa Fala przy ostatnim trafieniu!" }
+    ]),
+    storm_cyclone: Object.freeze([
+      { tier: 2, title: "Oko Cyklonu", desc: "+25% promień wciągania Tornada i +20% szybsze tiki błyskawic" },
+      { tier: 3, title: "Bliźniacza Trąba", desc: "Przyzywa 2 Tornada naraz (maks. 5 aktywnych) na 5.5s" },
+      { tier: 4, title: "Podwójna Absorpcja", desc: "Tornado wchłania do 2 żywiołów naraz (+25% DMG za każdy wchłonięty!)" },
+      { tier: 5, title: "Superburza Żywiołów", desc: "Przy zniknięciu wybucha Burzą 360° ze wszystkimi wchłoniętymi żywiołami!" }
     ])
   });
 

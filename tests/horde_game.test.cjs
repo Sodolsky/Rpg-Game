@@ -1194,8 +1194,8 @@ test("v0.5.5 Exhaustive 1,050-Combo Matrix (5 Weapons x 10 Skills x 21 Supports 
   const supportIds = Object.keys(H.RUNES);
   const powerIds = Object.keys(ContentCatalog.ITEM_POWERS || {});
   assert.equal(weapons.length, 5);
-  assert.equal(skillIds.length, 10);
-  assert.equal(supportIds.length, 27);
+  assert.equal(skillIds.length, 14);
+  assert.equal(supportIds.length, 39);
   assert.ok(powerIds.length >= 8);
 
   const eng = new H.HordeEngine({ rng: makeRng(777) });
@@ -1219,7 +1219,10 @@ test("v0.5.5 Exhaustive 1,050-Combo Matrix (5 Weapons x 10 Skills x 21 Supports 
             modMath.dpsSingle !== baseMath.dpsSingle ||
             modMath.dpsAoe !== baseMath.dpsAoe ||
             modMath.rawHit !== baseMath.rawHit ||
+            modMath.critHit !== baseMath.critHit ||
             modMath.realCdSingle !== baseMath.realCdSingle ||
+            modMath.manaCost !== baseMath.manaCost ||
+            modMath.manaMul !== baseMath.manaMul ||
             modMath.deliverySummary !== baseMath.deliverySummary ||
             modMath.shieldAmt !== baseMath.shieldAmt ||
             modMath.leechPct !== baseMath.leechPct ||
@@ -1230,7 +1233,7 @@ test("v0.5.5 Exhaustive 1,050-Combo Matrix (5 Weapons x 10 Skills x 21 Supports 
       }
     }
   }
-  assert.equal(testedCombos, 1350, "Must test all 1,350 weapon x skill x support combinations");
+  assert.equal(testedCombos, 2730, "Must test all 2,730 weapon x skill x support combinations (5 x 14 x 39)");
   assert.deepEqual(deadCombos, [], `Found dead skill+support combinations: ${deadCombos.join(", ")}`);
 
   // 2. Verify live combat execution & distinct animated VFX spawning across all 9 damaging skills x 8 delivery supports
@@ -1534,7 +1537,7 @@ test("v0.6.0 Starter weapons apply ZERO unsolicited statuses or reactions — ef
 test("v0.6.1 Skill Gem Fusion up to T5 unlocks unique evolving perks for all 10 Skill Gems live in combat", () => {
   assert.equal(H.MAX_GEM_TIER, 5);
   const allSpellIds = Object.keys(H.SPELLS);
-  assert.equal(allSpellIds.length, 10);
+  assert.equal(allSpellIds.length, 14);
   for (const sid of allSpellIds) {
     const perks = H.SKILL_TIER_PERKS[sid];
     assert.ok(Array.isArray(perks) && perks.length === 4, `Spell ${sid} must define 4 T2-T5 evolution perks`);
@@ -4085,10 +4088,10 @@ test("v0.9.0 Partia 4: 6 Build-Defining Support Gems + Full 10 Active Skills x 8
   assert.ok(forgeCats.some((c) => c.slot === "delivery"));
   assert.ok(forgeCats.some((c) => c.slot === "effect"));
 
-  // 2. Exhaustive 10 Active Skills x 8 Delivery Shapes Matrix (80 combinations)
+  // 2. Exhaustive 14 Active Skills x 8 Legacy Delivery Shapes Matrix (112 combinations; full 14x12 matrix tested in Partia 3!)
   const allSkills = Object.keys(H.SPELLS);
   const allDeliveries = ["del_single", "del_multi", "del_chain", "del_nova", "del_pierce", "del_orbit", "del_fork", "del_vortex"];
-  assert.equal(allSkills.length, 10);
+  assert.equal(allSkills.length, 14);
   assert.equal(allDeliveries.length, 8);
 
   const mEng = new H.HordeEngine({ rng: makeRng(9961) });
@@ -4152,12 +4155,13 @@ test("v0.9.0 Partia 4: 6 Build-Defining Support Gems + Full 10 Active Skills x 8
         assert.ok(mEng.skyMeteors.length >= 5, "meteor_rain + del_nova must drop a 360° ring of 5-6 meteors");
       }
 
-      // Advance simulation so projectiles/meteors/orbitals/vortexes land and deal damage
+      // Advance simulation so projectiles/meteors/orbitals/vortexes/totems/cyclones land and deal damage
       for (let k = 0; k < 24; k++) {
         mEng.updateOrbitals(0.03, stBase);
         mEng.updateSkyMeteors(0.03, stBase);
         mEng.updateProjectiles(0.03, stBase);
         mEng.updateGravityVortexes(0.03, stBase);
+        if (H.HordeSpellEntities) H.HordeSpellEntities.updateAll(mEng, 0.03, stBase);
       }
       const totalHpAfter = e1.hp + e2.hp + e3.hp;
       assert.ok(totalHpAfter < totalHpBefore, `${skId} + ${delId} must deal real damage to enemies`);
@@ -5275,4 +5279,613 @@ test("v0.9.5 Partia 1: Anti-One-Shot mLvl 120 + Armor Rating, Uncapped Forge/Gem
   sEng.enemies = [mkNear(1, 50), mkNear(2, -50), mkNear(3, 75)];
   sEng.updateEnemies(0.5);
   assert.ok(Math.abs(sEng.enemies[0].atkTimer - 1.40) < 0.05, `Surrounded Pressure must tick atkTimer 1.20x faster (2.0 - 0.6 = 1.40), got ${sEng.enemies[0].atkTimer}`);
+});
+
+test("v0.9.5 Partia 2: Cursor Aim [C], Mana Economy & Flask [R], Single-Source SpellMath, Heal Fix & 10 Constant Syncs", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const rootDir = path.join(__dirname, "..");
+
+  // 1. Cursor Aim [C] module, persistence, camera-relative projection, 48px magnetic lock & zero shadowBlur/filter
+  assert.ok(H.HordeAim && H.HordeMana && H.HordeSpellMath, "HordeAim, HordeMana, and HordeSpellMath must be exported");
+
+  let savedJson = null;
+  const prevLS = global.localStorage;
+  global.localStorage = {
+    getItem: () => savedJson,
+    setItem: (_k, v) => { savedJson = v; }
+  };
+  const aimEng = new H.HordeEngine({ rng: makeRng(9601) });
+  aimEng.selectStarterWeapon("bow");
+  assert.equal(aimEng.aimMode, "auto", "Default aimMode must be 'auto'");
+  assert.equal(aimEng.toggleAimMode(), "cursor", "toggleAimMode must switch to 'cursor'");
+  aimEng.save();
+  const aimReloaded = new H.HordeEngine({ rng: makeRng(9602) });
+  assert.equal(aimReloaded.aimMode, "cursor", "aimMode='cursor' must persist across save()/load()");
+  global.localStorage = prevLS;
+
+  // Camera-relative world projection & 48px magnetic target lock
+  aimEng.startMap(1, false);
+  H.HordeAim.setPointerScreen(aimEng, 640, 360, true, false);
+  aimEng.cameraX = 100;
+  aimEng.cameraY = 200;
+  const cw1 = H.HordeAim.projectCursorWorld(aimEng);
+  aimEng.cameraX = 420;
+  aimEng.cameraY = 380;
+  const cw2 = H.HordeAim.projectCursorWorld(aimEng);
+  assert.ok(cw2.x > cw1.x + 250 && cw2.y > cw1.y + 120, "projectCursorWorld must follow camera movement without new mousemove");
+
+  // Magnetic lock within 48px snaps onto enemy; cursor angle drives projectile direction
+  aimEng.enemies = [{
+    id: 777, x: cw2.x + 24, y: cw2.y - 12, hp: 500, maxHp: 500,
+    rarity: "normal", size: 48, dmg: 10, speed: 60, atkTimer: 2, stunTimer: 0, enteredArena: true, mods: []
+  }];
+  const aimCtx = aimEng.getAimContext();
+  assert.equal(aimCtx.isCursor, true);
+  assert.equal(aimCtx.target?.id, 777, "Cursor within 48px must magnetically lock onto enemy");
+
+  // Cursor Aim drives bow projectile toward cursor angle (even when an enemy is closer in opposite direction)
+  aimEng.enemies.push({
+    id: 778, x: aimEng.hero.x - 120, y: aimEng.hero.y, hp: 500, maxHp: 500,
+    rarity: "normal", size: 48, dmg: 10, speed: 60, atkTimer: 2, stunTimer: 0, enteredArena: true, mods: []
+  });
+  H.HordeAim.setPointerScreen(aimEng, 1180, 360, true, false); // far right of hero
+  aimEng.cameraX = Math.max(0, aimEng.hero.x - 640 / H.CAMERA_ZOOM);
+  aimEng.cameraY = Math.max(0, aimEng.hero.y - 360 / H.CAMERA_ZOOM);
+  aimEng.projectiles = [];
+  aimEng.performBasicAttack(aimEng.enemies[1], aimEng.getHeroStats());
+  assert.ok(aimEng.projectiles.length >= 1 && aimEng.projectiles[0].vx > 0, "Bow attack in Cursor Mode must shoot toward cursor (right), not closest auto target (left)");
+
+  // Zero ctx.shadowBlur / ctx.filter in new modules & renderer
+  for (const rel of ["scripts/modules/horde_aim.js", "scripts/modules/horde_mana.js", "scripts/modules/horde_spell_math.js", "scripts/modules/horde_renderer.js"]) {
+    const src = fs.readFileSync(path.join(rootDir, rel), "utf8");
+    assert.ok(!/\bctx\.(shadowBlur|filter)\s*=/.test(src), `${rel} must contain ZERO ctx.shadowBlur / ctx.filter assignments`);
+  }
+
+  // 2. Mana Economy & Mana Flask [R]
+  const manaEng = new H.HordeEngine({ rng: makeRng(9603) });
+  manaEng.selectStarterWeapon("sword");
+  const swSt = manaEng.getHeroStats();
+  const staffEng = new H.HordeEngine({ rng: makeRng(9604) });
+  staffEng.selectStarterWeapon("staff");
+  const stfSt = staffEng.getHeroStats();
+  assert.ok(stfSt.maxMana > swSt.maxMana * 1.18, `Staff must grant +25% MaxMana (${swSt.maxMana} -> ${stfSt.maxMana})`);
+  assert.ok(stfSt.manaRegen > swSt.manaRegen * 1.15, `Staff must grant +20% ManaRegen (${swSt.manaRegen} -> ${stfSt.manaRegen})`);
+
+  // All 39 Support Gems have explicit manaMul
+  const runeKeys = Object.keys(H.RUNES);
+  assert.equal(runeKeys.length, 39);
+  for (const rk of runeKeys) {
+    assert.ok(typeof H.RUNES[rk].manaMul === "number", `RUNES.${rk} must define numeric manaMul`);
+    assert.ok(typeof H.HordeMana.RUNE_MANA_MUL[rk] === "number", `HordeMana.RUNE_MANA_MUL.${rk} must exist`);
+  }
+  assert.equal(H.RUNES.trig_blood_sacrifice.manaMul, 0, "trig_blood_sacrifice must have manaMul=0");
+
+  // Multiplicative spell mana cost (fireball base 6 * del_multi 1.30 * trig_echo 1.35 = 11)
+  manaEng.startMap(1, false);
+  const fbGem = { uid: "g_fb_m", kind: "skill", gemId: "fireball", tier: 1, quality: 0, equippedChain: 0 };
+  const multiGem = { uid: "g_mul_m", kind: "delivery", gemId: "del_multi", tier: 1, quality: 0, equippedChain: 0 };
+  const echoGem = { uid: "g_ech_m", kind: "trigger", gemId: "trig_echo", tier: 1, quality: 0, equippedChain: 0 };
+  const bloodGem = { uid: "g_bld_m", kind: "trigger", gemId: "trig_blood_sacrifice", tier: 1, quality: 0, equippedChain: 0 };
+  manaEng.gemStash.push(fbGem, multiGem, echoGem, bloodGem);
+  manaEng.spellSlots[0].unlocked = true;
+  manaEng.spellSlots[0].skillUid = fbGem.uid;
+  manaEng.spellSlots[0].spellId = "fireball";
+  manaEng.spellSlots[0].supportUids = [multiGem.uid, echoGem.uid, null];
+  const mCostInfo = manaEng.getEffectiveSpellManaCost(manaEng.spellSlots[0]);
+  const expectedFbCost = Math.round(H.SPELLS.fireball.manaCost * H.RUNES.del_multi.manaMul * H.RUNES.trig_echo.manaMul);
+  assert.equal(mCostInfo.cost, expectedFbCost, `Expected ${expectedFbCost}, got ${mCostInfo.cost}`);
+  assert.ok(mCostInfo.cost > H.SPELLS.fireball.manaCost, "Linked supports must multiplicatively raise mana cost");
+
+  // Insufficient mana blocks cast & triggers manaStarvedTimer
+  manaEng.enemies = [{ id: 1, x: manaEng.hero.x + 120, y: manaEng.hero.y, hp: 500, maxHp: 500, rarity: "normal", size: 48, dmg: 10, speed: 60, atkTimer: 2, stunTimer: 0, enteredArena: true, mods: [] }];
+  manaEng.hero.mana = 2;
+  manaEng.spellSlots[0].cd = 0;
+  manaEng.hero.manaStarvedTimer = 0;
+  const blocked = manaEng.tryCastSpellSlot(manaEng.spellSlots[0], manaEng.getHeroStats(), manaEng.enemies[0]);
+  assert.equal(blocked, false, "Spell cast must be blocked when hero.mana < effective manaCost");
+  assert.ok(manaEng.hero.manaStarvedTimer > 0, "Failed cast due to low mana must set hero.manaStarvedTimer > 0");
+
+  // Blood Sacrifice overrides mana cost to 0
+  manaEng.spellSlots[0].supportUids = [multiGem.uid, bloodGem.uid, null];
+  const bCostInfo = manaEng.getEffectiveSpellManaCost(manaEng.spellSlots[0]);
+  assert.equal(bCostInfo.cost, 0);
+  assert.equal(bCostInfo.isBloodSacrifice, true);
+
+  // Mana Flask [R]: restores 45% MaxMana + 5s +45% regen buff, 50/100 charge, 2.5s CD
+  manaEng.hero.mana = 5;
+  manaEng.hero.manaFlask = 100;
+  manaEng.hero.manaFlaskCd = 0;
+  manaEng.hero.manaFlaskBuff = 0;
+  assert.equal(manaEng.useManaFlask(), true, "useManaFlask must succeed when mana < maxMana and charge >= 50");
+  assert.equal(manaEng.hero.manaFlask, 50, "useManaFlask must consume 50 charge");
+  assert.equal(manaEng.hero.manaFlaskCd, 2.5, "useManaFlask must set 2.5s CD");
+  assert.equal(manaEng.hero.manaFlaskBuff, 5.0, "useManaFlask must grant 5.0s +45% regen buff");
+  assert.ok(manaEng.hero.mana >= 5 + manaEng.hero.maxMana * 0.44, "useManaFlask must restore 45% MaxMana");
+  assert.equal(manaEng.useManaFlask(), false, "useManaFlask must reject while on CD");
+
+  // Mana Leech cap (12% MaxMana/s) & Mana-on-Kill + Boss flask regen
+  manaEng.hero.mana = 0;
+  manaEng.hero.manaLeechPool = 12;
+  const leechSt = { ...manaEng.getHeroStats(), manaLeechPct: 0.20, maxMana: 100 };
+  H.HordeMana.applyManaLeech(manaEng, 10000, leechSt);
+  assert.ok(manaEng.hero.mana <= 12.01 && manaEng.hero.mana >= 11.99, `Mana Leech per second must be capped at 12% MaxMana/s, got ${manaEng.hero.mana}`);
+  manaEng.hero.manaFlask = 20;
+  H.HordeMana.gainManaOnKillAndFlask(manaEng, { rarity: "magic" }, leechSt);
+  assert.equal(manaEng.hero.manaFlask, 30, "Magic kill must grant +10 Mana Flask charge");
+  H.HordeMana.gainManaOnKillAndFlask(manaEng, { rarity: "rare" }, leechSt);
+  assert.equal(manaEng.hero.manaFlask, 55, "Rare kill must grant +25 Mana Flask charge");
+
+  // Gear Mana stats roll on Focus / Helmet / Amulet / Ring
+  let sawManaGear = false;
+  for (let i = 0; i < 40; i++) {
+    const it = H.generateItem(3, "amulet", false, true, makeRng(9700 + i), { forcedRarityKey: "legendary" });
+    if ((it.manaFlat || 0) > 0 || (it.manaRegen || 0) > 0 || (it.manaLeechPct || 0) > 0 || (it.manaOnKill || 0) > 0) {
+      sawManaGear = true;
+      break;
+    }
+  }
+  assert.ok(sawManaGear, "Generated jewelry/focus/helmet items must roll Partia 2 mana stats");
+
+  // 3. Single Source of Truth (resolveSpellChainStats) + Duplicate Diminishing + Heal Fixes
+  const smEng = new H.HordeEngine({ rng: makeRng(9605) });
+  smEng.selectStarterWeapon("staff");
+  smEng.startMap(1, false);
+  const sGem = { uid: "sm_fb", kind: "skill", gemId: "fireball", tier: 3, quality: 20, equippedChain: 0 };
+  const f1 = { uid: "sm_fk1", kind: "delivery", gemId: "del_fork", tier: 2, quality: 10, equippedChain: 0 };
+  const f2 = { uid: "sm_fk2", kind: "delivery", gemId: "del_fork", tier: 2, quality: 10, equippedChain: 0 };
+  const t1 = { uid: "sm_tr1", kind: "trigger", gemId: "trig_echo", tier: 2, quality: 15, equippedChain: 0 };
+  smEng.gemStash.push(sGem, f1, f2, t1);
+  smEng.spellSlots[0].unlocked = true;
+  smEng.spellSlots[0].skillUid = sGem.uid;
+  smEng.spellSlots[0].spellId = "fireball";
+  smEng.spellSlots[0].supportUids = [f1.uid, f2.uid, t1.uid];
+  const smSt = smEng.getHeroStats();
+  const resChain = smEng.resolveSpellChainStats(smEng.spellSlots[0], smSt);
+  const effCdFn = smEng.getEffectiveSpellCd(smEng.spellSlots[0], smSt);
+  const calcMath = smEng._computeSpellMath("fireball", sGem.tier, [f1, f2, t1], smSt, sGem.quality);
+  assert.ok(Math.abs(resChain.effCd - effCdFn) < 0.001, `resolveSpellChainStats.effCd (${resChain.effCd}) must match getEffectiveSpellCd (${effCdFn})`);
+  assert.ok(Math.abs(calcMath.effCd - effCdFn) < 0.01, `_computeSpellMath.effCd (${calcMath.effCd}) must match getEffectiveSpellCd (${effCdFn})`);
+  assert.equal(resChain.forkSpec?.count, 3, "Duplicate del_fork (2x) must grant non-dead +3 forks (not capped at 2)");
+  assert.ok(Array.isArray(calcMath.crossBonuses), "_computeSpellMath must expose crossBonuses array for live tooltips");
+
+  // Unified 60% CDR cap
+  smEng.equipment.amulet = { id: "cdr_test_a", slot: "amulet", name: "Test A", rarity: "Legendarny", color: "#facc15", cdrPct: 45 };
+  smEng.equipment.ring = { id: "cdr_test_r", slot: "ring", name: "Test R", rarity: "Legendarny", color: "#facc15", cdrPct: 45 };
+  assert.equal(smEng.getHeroStats().cdrPct, 60, "CDR cap must be unified at 60%");
+
+  // Heal (Tarcza Odnowy) full fix: healPowerMul, del_single, eff_shield 45% cap, T5 Aegis mult, base Święty Rozbłysk on ANY offensive eff_* + T2 cleanse on chill/shock
+  const hEng = new H.HordeEngine({ rng: makeRng(9606) });
+  hEng.selectStarterWeapon("staff");
+  hEng.startMap(1, false);
+  const hSkill = { uid: "h_sk", kind: "skill", gemId: "heal", tier: 1, quality: 0, equippedChain: 0 };
+  const hBurn = { uid: "h_bn", kind: "effect", gemId: "eff_burn_spread", tier: 1, quality: 0, equippedChain: 0 };
+  const hShld = { uid: "h_sh", kind: "effect", gemId: "eff_shield", tier: 2, quality: 0, equippedChain: 0 };
+  const hSing = { uid: "h_sg", kind: "delivery", gemId: "del_single", tier: 2, quality: 0, equippedChain: 0 };
+  hEng.gemStash.push(hSkill, hBurn, hShld, hSing);
+  hEng.spellSlots[0].unlocked = true;
+  hEng.spellSlots[0].skillUid = hSkill.uid;
+  hEng.spellSlots[0].spellId = "heal";
+  hEng.spellSlots[0].supportUids = [null, null, null];
+  const hSt = hEng.getHeroStats();
+  const healBaseMath = hEng._computeSpellMath("heal", hSkill.tier, [], hSt, 0);
+  const healSingleMath = hEng._computeSpellMath("heal", hSkill.tier, [hSing], hSt, 0);
+  assert.ok(healSingleMath.healAmt > healBaseMath.healAmt, `del_single must boost healAmt (${healBaseMath.healAmt} -> ${healSingleMath.healAmt})`);
+
+  hEng.spellSlots[0].supportUids = [hShld.uid, hBurn.uid, null];
+  const healLinkedMath = hEng._computeSpellMath("heal", hSkill.tier, [hShld, hBurn], hSt, 0);
+  assert.equal(healLinkedMath.healIsOffensive, true, "heal + eff_burn_spread must set healIsOffensive = true from T1");
+  assert.ok(healLinkedMath.dpsSingle > 0 && healLinkedMath.dpsAoe > 0, "Offensive heal must compute real Święty Rozbłysk DPS");
+
+  // Cast offensive heal (without del_*) at full HP when enemy is within 155px -> deals instant Święty Rozbłysk damage + raises barrier cap to 45% MaxHP!
+  hEng.hero.hp = hEng.hero.maxHp;
+  hEng.hero.mana = hEng.hero.maxMana;
+  hEng.hero.barrier = hEng.hero.maxHp * 0.40;
+  const hEnemy = { id: 901, x: hEng.hero.x + 110, y: hEng.hero.y, hp: 600, maxHp: 600, rarity: "normal", size: 48, dmg: 10, speed: 60, atkTimer: 2, stunTimer: 0, enteredArena: true, mods: [] };
+  hEng.enemies = [hEnemy];
+  hEng.spellSlots[0].cd = 0;
+  hEng.tryCastSpellSlot(hEng.spellSlots[0], hEng.getHeroStats(), hEnemy);
+  assert.ok(hEnemy.hp < 600, "heal + eff_burn_spread must deal base Święty Rozbłysk damage within 155px at T1");
+  assert.ok(hEng.hero.barrier > hEng.hero.maxHp * 0.40, "eff_shield on heal must allow barrier above 35% up to 45% MaxHP");
+
+  // 4. 10 Constant Syncs + Spell Crits -> trig_crit_reset + BOSS_UNIQUES real DPS + DOM Contract
+  // eff_shock T5 deals +41% amp in combat & desc(5)
+  assert.ok(H.RUNES.eff_shock.desc(5).includes("+41%"), `RUNES.eff_shock.desc(5) must show +41%, got: ${H.RUNES.eff_shock.desc(5)}`);
+  assert.ok(H.RUNES.eff_shock.desc(5, 1.15).includes("+47%"), "RUNES.eff_shock.desc(5, qMul) must scale dynamically with quality");
+  assert.ok(H.RUNES.del_orbit.desc(1).includes("maks. 8"), "RUNES.del_orbit.desc must state maks. 8");
+
+  const shEng = new H.HordeEngine({ rng: makeRng(9607) });
+  shEng.selectStarterWeapon("sword");
+  shEng.startMap(1, false);
+  const shE1 = { id: 1, x: shEng.hero.x + 80, y: shEng.hero.y, hp: 5000, maxHp: 5000, rarity: "normal", size: 48, dmg: 10, speed: 60, atkTimer: 2, stunTimer: 0, shockTimer: 4, shockAmp: 0.41, mods: [] };
+  const shE2 = { id: 2, x: shEng.hero.x + 80, y: shEng.hero.y, hp: 5000, maxHp: 5000, rarity: "normal", size: 48, dmg: 10, speed: 60, atkTimer: 2, stunTimer: 0, shockTimer: 0, mods: [] };
+  shEng.damageEnemy(shE1, 100, { allowCrit: false, source: "spell" });
+  shEng.damageEnemy(shE2, 100, { allowCrit: false, source: "spell" });
+  assert.equal(5000 - shE1.hp, 141, `Shock with shockAmp=0.41 must deal 141 dmg, got ${5000 - shE1.hp}`);
+  assert.equal(5000 - shE2.hp, 100);
+
+  // Spell crits trigger trig_crit_reset (throttled 0.25s)
+  const crGem = { uid: "cr_sk", kind: "skill", gemId: "splash", tier: 1, quality: 0, equippedChain: 0 };
+  const crTrig = { uid: "cr_tr", kind: "trigger", gemId: "trig_crit_reset", tier: 3, quality: 0, equippedChain: 0 };
+  shEng.gemStash.push(crGem, crTrig);
+  shEng.spellSlots[0].unlocked = true;
+  shEng.spellSlots[0].skillUid = crGem.uid;
+  shEng.spellSlots[0].spellId = "splash";
+  shEng.spellSlots[0].supportUids = [crTrig.uid, null, null];
+  shEng.spellSlots[0].cd = 4.0;
+  shEng.time = 5.0;
+  shEng._lastSpellCritTrigAt = -99;
+  shEng.damageEnemy(shE2, 100, { forceCrit: true, source: "spell" });
+  assert.ok(shEng.spellSlots[0].cd < 3.6, `Spell crit must reduce CD of trig_crit_reset slot, cd=${shEng.spellSlots[0].cd}`);
+
+  // All 5 BOSS_UNIQUES have distinct real DPS rows in computeBuildDpsReport
+  const bossUniqueIds = ["skeletal_sovereign_bow", "magma_colossus_aegis", "shadow_gargoyle_fangs", "ignis_worldbreaker_hammer", "lichwala_orbital_staff"];
+  for (const uid of bossUniqueIds) {
+    const uEng = new H.HordeEngine({ rng: makeRng(9610) });
+    uEng.selectStarterWeapon("sword");
+    const uIt = H.generateUniqueItemById(uid, 3, makeRng(9611), "normal");
+    if (uIt.slot === "weapon") { uEng.equipment.weapon = uIt; uEng.equipment.shield = null; }
+    else uEng.equipment[uIt.slot] = uIt;
+    const uRep = uEng.computeBuildDpsReport(3);
+    const uRow = uRep.powers.find((p) => p.id === `unique_${uid}`);
+    assert.ok(uRow && (uRow.dpsSingle > 0 || uRow.dpsAoe > 0), `BOSS_UNIQUE ${uid} must have real combat DPS in computeBuildDpsReport`);
+  }
+
+  // index.html includes new Partia 2 modules + HUD controls & preserves DOM contract
+  const html = fs.readFileSync(path.join(rootDir, "index.html"), "utf8");
+  for (const needle of [
+    "scripts/modules/horde_aim.js",
+    "scripts/modules/horde_mana.js",
+    "scripts/modules/horde_spell_math.js",
+    'id="btn-aim-mode"',
+    'id="vital-mp-wrap"',
+    'id="bar-mana"',
+    'id="txt-mana"'
+  ]) {
+    assert.ok(html.includes(needle), `index.html must include ${needle}`);
+  }
+});
+
+test("v0.9.5 Partia 3: 4 New Active Spells (14 total) + 12 New Support Gems (39 total), Full 14x12 Delivery Matrix, Single-Source DPS/Mana, Audio & Zero shadowBlur", () => {
+  const rootDir = path.resolve(__dirname, "..");
+  const SpellEntities = require("../scripts/modules/horde_spell_entities.js");
+  const AudioEngine = require("../scripts/audio_engine.js");
+
+  // 1. Exact catalog counts, T2->T5 ladders, unlock gates, manaMul, icons on disk, zero forbidden jargon
+  const newSpells = ["mana_singularity", "frost_totem", "blood_lance", "storm_cyclone"];
+  const newSupports = [
+    "trig_step_pulse", "trig_parry_wrath",
+    "del_homing", "del_cascade", "del_mine", "del_focused_beam",
+    "eff_mana_overload", "eff_mana_siphon", "eff_alchemist_plague",
+    "eff_blood_verdict", "eff_crit_amp", "eff_elemental_catalyst"
+  ];
+  const allSpellIds = Object.keys(H.SPELLS);
+  const allRuneIds = Object.keys(H.RUNES);
+  assert.equal(allSpellIds.length, 14, "Must have exactly 14 active spells");
+  assert.equal(allRuneIds.length, 39, "Must have exactly 39 support gems");
+
+  const forbiddenJargon = /\b(IIQ|IIR|CWDT|CoC|APS|Proliferacja|Alch\s*&\s*Go)\b/i;
+  for (const sid of allSpellIds) {
+    const sp = H.SPELLS[sid];
+    assert.ok(fs.existsSync(path.join(rootDir, sp.icon)), `Missing spell icon on disk: ${sp.icon}`);
+    assert.ok(Array.isArray(H.SKILL_TIER_PERKS[sid]) && H.SKILL_TIER_PERKS[sid].length === 4, `Missing T2-T5 ladder for ${sid}`);
+    assert.equal(forbiddenJargon.test(`${sp.name} ${sp.shortDesc}`), false, `Forbidden jargon in spell ${sid}`);
+  }
+  for (const rid of allRuneIds) {
+    const r = H.RUNES[rid];
+    assert.ok(fs.existsSync(path.join(rootDir, r.icon)), `Missing support icon on disk: ${r.icon}`);
+    assert.ok(H.RUNE_UNLOCK_GATES[rid], `Missing RUNE_UNLOCK_GATES.${rid}`);
+    assert.ok(typeof r.manaMul === "number" && r.manaMul >= 0, `Invalid manaMul on RUNES.${rid}`);
+    assert.equal(H.HordeMana.RUNE_MANA_MUL[rid], r.manaMul, `RUNE_MANA_MUL.${rid} must match RUNES.${rid}.manaMul`);
+    assert.equal(forbiddenJargon.test(`${r.name} ${r.desc(3, 1.1)} ${r.shortStat(3, 1.1)}`), false, `Forbidden jargon in support ${rid}`);
+  }
+  assert.equal(H.RUNES.eff_mana_siphon.manaMul, 0.85, "eff_mana_siphon must have 0.85 manaMul (-15%)");
+
+  // 2. Full 14 Active Skills x 12 Delivery Shapes Matrix (168 combinations!) — live cast + Single-Source SpellMath!
+  const all12Deliveries = [
+    "del_single", "del_multi", "del_chain", "del_nova", "del_pierce", "del_orbit",
+    "del_fork", "del_vortex", "del_homing", "del_cascade", "del_mine", "del_focused_beam"
+  ];
+  const mEng = new H.HordeEngine({ rng: makeRng(9701) });
+  mEng.selectStarterWeapon("staff");
+  mEng.startMap(1, true);
+  const stBase = mEng.getHeroStats();
+
+  for (const sid of allSpellIds) {
+    for (const did of all12Deliveries) {
+      const sk = { uid: `p3_${sid}_${did}_sk`, kind: "skill", gemId: sid, tier: 3, quality: 10, equippedChain: 0 };
+      const dg = { uid: `p3_${sid}_${did}_dl`, kind: "delivery", gemId: did, tier: 3, quality: 10, equippedChain: 0 };
+      const math = mEng._computeSpellMath(sid, 3, [dg], stBase, 10);
+      assert.ok(math && Number.isFinite(math.dpsSingle) && Number.isFinite(math.dpsAoe), `computeSpellMath failed for ${sid} + ${did}`);
+      assert.ok(math.dpsSingle > 0 || math.healAmt > 0, `Zero output for ${sid} + ${did}`);
+      assert.ok(math.manaCost > 0, `Mana cost must be > 0 for ${sid} + ${did}`);
+
+      mEng.gemStash = [sk, dg];
+      mEng.spellSlots[0].unlocked = true;
+      mEng.spellSlots[0].skillUid = sk.uid;
+      mEng.spellSlots[0].spellId = sid;
+      mEng.spellSlots[0].supportUids = [dg.uid, null, null];
+      mEng.spellSlots[0].cd = 0;
+      mEng.hero.mana = mEng.hero.maxMana;
+      const e1 = { id: 8001, x: mEng.hero.x + 150, y: mEng.hero.y, hp: 5000, maxHp: 5000, rarity: "normal", size: 60, dmg: 10, speed: 60, atkTimer: 2, stunTimer: 0, enteredArena: true, mods: [] };
+      mEng.enemies = [e1];
+      const ok = mEng.tryCastSpellSlot(mEng.spellSlots[0], stBase, e1, { forceFreeCast: true });
+      assert.equal(ok, true, `tryCastSpellSlot must succeed for ${sid} + ${did}`);
+    }
+  }
+
+  // Helper to equip a clean chain on an engine
+  const makeEng = (seed, wpn = "staff") => {
+    const e = new H.HordeEngine({ rng: makeRng(seed) });
+    e.selectStarterWeapon(wpn);
+    e.startMap(1, false);
+    e.enemies = [];
+    return e;
+  };
+  const equipChain = (eng, spellId, skillTier, supSpecs = []) => {
+    const sk = { uid: "t_sk", kind: "skill", gemId: spellId, tier: skillTier, quality: 0, equippedChain: 0 };
+    const sups = supSpecs.map((s, idx) => ({
+      uid: `t_sup_${idx}`, kind: H.RUNES[s.id].slot, gemId: s.id, tier: s.tier || 3, quality: s.quality || 0, equippedChain: 0
+    }));
+    eng.gemStash = [sk, ...sups];
+    eng.spellSlots[0].unlocked = true;
+    eng.spellSlots[0].skillUid = sk.uid;
+    eng.spellSlots[0].spellId = spellId;
+    eng.spellSlots[0].supportUids = [sups[0]?.uid || null, sups[1]?.uid || null, sups[2]?.uid || null];
+    eng.spellSlots[0].cd = 0;
+    return { sk, sups };
+  };
+  const mkMob = (id, x, y, extra = {}) => ({
+    id, x, y, hp: 6000, maxHp: 6000, es: 0, maxEs: 0, armor: 0, rarity: "normal", size: 64,
+    dmg: 12, speed: 60, atkTimer: 2, stunTimer: 0, enteredArena: true, mods: [],
+    burnTimer: 0, burnDps: 0, chillTimer: 0, poisonStacks: 0, poisonTimer: 0, poisonDpsPerStack: 0,
+    shockTimer: 0, shockAmp: 0.25, bleedStacks: 0, bleedTimer: 0, bleedDps: 0, sunderStacks: 0, sunderTimer: 0,
+    ...extra
+  });
+
+  // 3. Spell #1: mana_singularity (burns 12% Mana -> +7-9%/pt scaling + Resonance Crystal pickup restores Mana + T4 regen buff)
+  {
+    const eng = makeEng(9710);
+    equipChain(eng, "mana_singularity", 4, []);
+    eng.hero.maxMana = 200;
+    eng.hero.mana = 200;
+    const e1 = mkMob(1, eng.hero.x + 120, eng.hero.y);
+    eng.enemies = [e1];
+    const st = { ...eng.getHeroStats(), maxMana: 200 };
+    eng.tryCastSpellSlot(eng.spellSlots[0], st, e1, {});
+    assert.ok(eng.hero.mana < 175, `mana_singularity must burn base cost + 12% current mana, mana=${eng.hero.mana}`);
+    assert.ok(e1.hp < 6000, "mana_singularity implosion must damage enemies");
+    assert.equal(eng.manaCrystals.length, 1, "mana_singularity must spawn a Resonance Crystal");
+    const manaBeforePickup = eng.hero.mana;
+    eng.hero.x = eng.manaCrystals[0].x;
+    eng.hero.y = eng.manaCrystals[0].y;
+    SpellEntities.updateAll(eng, 0.05, st);
+    assert.equal(eng.manaCrystals.length, 0, "Resonance Crystal must be collected on hero proximity");
+    assert.ok(eng.hero.mana > manaBeforePickup, "Collecting Resonance Crystal must restore Mana");
+    assert.ok(eng.hero.manaCrystalBuff > 0, "T4+ Resonance Crystal must grant Mana Regen buff");
+  }
+
+  // 4. Spell #2: frost_totem (2->3 totems, shots inherit ALL Deliveries & Effects)
+  {
+    const eng = makeEng(9711);
+    equipChain(eng, "frost_totem", 3, [{ id: "del_multi", tier: 2 }, { id: "eff_burn_spread", tier: 2 }]);
+    const e1 = mkMob(1, eng.hero.x + 220, eng.hero.y);
+    eng.enemies = [e1];
+    const st = eng.getHeroStats();
+    for (let k = 0; k < 4; k++) {
+      eng.tryCastSpellSlot(eng.spellSlots[0], st, e1, { forceFreeCast: true });
+    }
+    assert.equal(eng.playerTotems.length, 4, "T3 Frost Totem (3) + del_multi (+1) must cap at 4 active totems");
+    eng.projectiles = [];
+    SpellEntities.updateAll(eng, 0.25, st);
+    assert.ok(eng.projectiles.length >= 3, `Frost Totem shots must inherit del_multi fan, got ${eng.projectiles.length}`);
+    assert.equal(eng.projectiles[0].opts.applyBurn, true, "Frost Totem shots must inherit eff_burn_spread");
+  }
+
+  // 5. Spell #3: blood_lance (piercing ramp +15..30%/enemy up to +150% + Bleed)
+  {
+    const eng = makeEng(9712);
+    equipChain(eng, "blood_lance", 5, []);
+    const m1 = mkMob(1, eng.hero.x + 110, eng.hero.y);
+    const m2 = mkMob(2, eng.hero.x + 210, eng.hero.y);
+    const m3 = mkMob(3, eng.hero.x + 310, eng.hero.y);
+    eng.enemies = [m1, m2, m3];
+    const st = { ...eng.getHeroStats(), critChance: 0 };
+    eng.tryCastSpellSlot(eng.spellSlots[0], st, m1, { forceFreeCast: true });
+    // Keep only center straight lance to verify clean monotonic piercing ramp
+    const center = eng.projectiles.find((p) => p.isBloodLance && Math.abs(p.vy) < 40);
+    assert.ok(center, "blood_lance must spawn a straight piercing lance projectile");
+    eng.projectiles = [center];
+    for (let f = 0; f < 30; f++) eng.updateProjectiles(0.02, st);
+    const d1 = 6000 - m1.hp, d2 = 6000 - m2.hp, d3 = 6000 - m3.hp;
+    assert.ok(d1 > 0 && d2 > d1 && d3 > d2, `Blood Lance piercing ramp must strictly grow per pierced enemy: ${d1} -> ${d2} -> ${d3}`);
+    assert.ok(m1.bleedStacks >= 2, "T3+ Blood Lance must apply 2 Bleed stacks");
+  }
+
+  // 6. Spell #4: storm_cyclone (max 5 active cap + elemental absorption from enemies & poison clouds!)
+  {
+    const eng = makeEng(9713);
+    equipChain(eng, "storm_cyclone", 4, []);
+    const st = eng.getHeroStats();
+    const burningMob = mkMob(1, eng.hero.x + 80, eng.hero.y, { burnTimer: 4.0, burnDps: 20 });
+    eng.enemies = [burningMob];
+    eng.poisonClouds = [{ x: eng.hero.x + 85, y: eng.hero.y, element: "poison", radius: 120, dps: 10, life: 4, maxLife: 4, tick: 0 }];
+    for (let k = 0; k < 5; k++) eng.tryCastSpellSlot(eng.spellSlots[0], st, burningMob, { forceFreeCast: true });
+    assert.equal(eng.stormCyclones.length, 5, "Storm Cyclone must enforce max 5 active cyclones");
+    SpellEntities.updateAll(eng, 0.12, st);
+    const absorbedCyc = eng.stormCyclones.find((c) => c.absorbed.length >= 2);
+    assert.ok(absorbedCyc && absorbedCyc.absorbed.includes("fire") && absorbedCyc.absorbed.includes("poison"),
+      `T4 Storm Cyclone must absorb up to 2 elements (fire + poison), got: ${JSON.stringify(eng.stormCyclones[0].absorbed)}`);
+  }
+
+  // 7. Support Gems #1 & #2 (Triggers): trig_step_pulse + trig_parry_wrath
+  {
+    const eng = makeEng(9714, "daggers");
+    equipChain(eng, "fireball", 1, [{ id: "trig_step_pulse", tier: 5 }]);
+    eng.enemies = [mkMob(1, eng.hero.x + 250, eng.hero.y)];
+    eng.spellSlots[0].cd = 5.0; // On cooldown -> only step pulse can fire!
+    eng.keys.KeyD = true;
+    eng.projectiles = [];
+    let stepFired = false;
+    for (let f = 0; f < 40; f++) {
+      eng.step(0.05);
+      if (eng.projectiles.length > 0 || eng.floatingTexts.some((ft) => String(ft.text || "").includes("PULS KROKU"))) stepFired = true;
+    }
+    eng.keys.KeyD = false;
+    assert.ok(stepFired, "trig_step_pulse must fire free spell after running WASD distance");
+
+    const pEng = makeEng(9715, "sword");
+    equipChain(pEng, "spark", 1, [{ id: "trig_parry_wrath", tier: 3 }]);
+    const att = mkMob(1, pEng.hero.x + 90, pEng.hero.y);
+    pEng.enemies = [att];
+    pEng.spellSlots[0].cd = 4.0;
+    pEng.hero.invulnTimer = 0;
+    pEng.hero.guardActive = 0.55;
+    pEng.hero.guardElapsed = 0.05; // Inside Perfect Parry window (<= 0.26s)
+    pEng.hero.guardBlockedHit = false;
+    pEng.damageHero(40, "physical", true, false, att);
+    assert.ok(pEng.spellSlots[0].cd <= 2.01, `trig_parry_wrath must cut slot CD by -50%, got ${pEng.spellSlots[0].cd}`);
+    assert.ok(att.hp < 6000, "trig_parry_wrath must immediately cast guaranteed-crit spell on Perfect Parry");
+  }
+
+  // 8. Support Gems #3..#6 (Deliveries): del_homing, del_cascade, del_mine, del_focused_beam
+  {
+    // del_homing steers off-axis projectile toward enemy
+    const hEng = makeEng(9716);
+    equipChain(hEng, "fireball", 1, [{ id: "del_homing", tier: 4 }]);
+    const offMob = mkMob(1, hEng.hero.x + 220, hEng.hero.y - 160);
+    hEng.enemies = [offMob];
+    hEng.spawnHeroProjectile(null, { angle: 0, speed: 500, dmg: 25, homingTier: 4, color: "#fb923c" });
+    const initVy = hEng.projectiles[0].vy;
+    for (let f = 0; f < 10; f++) hEng.updateProjectiles(0.03, hEng.getHeroStats());
+    assert.ok(hEng.projectiles[0].vy < initVy - 50, "del_homing must steer projectile vertically toward off-axis enemy");
+
+    // del_cascade schedules 3 growing waves at T4+ and damages along the line
+    const cEng = makeEng(9717);
+    equipChain(cEng, "arcane_nova", 1, [{ id: "del_cascade", tier: 4 }]);
+    const cMob = mkMob(1, cEng.hero.x + 220, cEng.hero.y);
+    cEng.enemies = [cMob];
+    cEng.tryCastSpellSlot(cEng.spellSlots[0], cEng.getHeroStats(), cMob, { forceFreeCast: true });
+    assert.equal(cEng.waveCascades.length, 3, "T4 del_cascade must schedule 3 growing waves");
+    for (let f = 0; f < 25; f++) SpellEntities.updateAll(cEng, 0.03, cEng.getHeroStats());
+    assert.equal(cEng.waveCascades.length, 0);
+    assert.ok(cMob.hp < 6000, "del_cascade waves must detonate and damage enemies along the line");
+
+    // del_mine places armed mines and detonates on enemy proximity
+    const mnEng = makeEng(9718);
+    equipChain(mnEng, "fireball", 1, [{ id: "del_mine", tier: 3 }]);
+    const mnMob = mkMob(1, mnEng.hero.x + 200, mnEng.hero.y);
+    mnEng.enemies = [mnMob];
+    mnEng.tryCastSpellSlot(mnEng.spellSlots[0], mnEng.getHeroStats(), mnMob, { forceFreeCast: true });
+    assert.equal(mnEng.runicMines.length, 2, "T3 del_mine must plant 2 Runic Mines");
+    SpellEntities.updateAll(mnEng, 0.30, mnEng.getHeroStats());
+    assert.equal(mnEng.runicMines.length, 0, "Armed Runic Mines must detonate when enemy is within triggerRadius");
+    assert.ok(mnMob.hp < 6000, "Runic Mine detonation must damage nearby enemies");
+
+    // del_focused_beam deals +25..45% bonus damage to Boss vs Normal
+    const bEng = makeEng(9719);
+    equipChain(bEng, "fireball", 1, [{ id: "del_focused_beam", tier: 5 }]);
+    const normM = mkMob(1, bEng.hero.x + 180, bEng.hero.y, { rarity: "normal" });
+    const bossM = mkMob(2, bEng.hero.x + 320, bEng.hero.y, { rarity: "boss" });
+    bEng.enemies = [normM, bossM];
+    const stB = { ...bEng.getHeroStats(), critChance: 0 };
+    const resB = bEng.resolveSpellChainStats(bEng.spellSlots[0], stB);
+    SpellEntities.fireFocusedBeam(bEng, bEng.hero.x, bEng.hero.y - 36, 0, 100, resB.focusedBeamSpec, "#fde047", "fireball", { allowCrit: false, source: "spell" }, stB);
+    assert.equal(6000 - normM.hp, 100);
+    assert.equal(6000 - bossM.hp, 145, "T5 del_focused_beam must deal +45% bonus damage to Bosses");
+  }
+
+  // 9. Support Gems #7..#12 (Effects): eff_mana_overload, eff_mana_siphon, eff_alchemist_plague, eff_blood_verdict, eff_crit_amp, eff_elemental_catalyst
+  {
+    // eff_mana_overload boosts BOTH DPS calculator AND combat damage while burning extra Max Mana!
+    const moEng = makeEng(9720);
+    const moSt = { ...moEng.getHeroStats(), maxMana: 250 };
+    const mBase = moEng._computeSpellMath("fireball", 2, [], moSt, 0);
+    const mOver = moEng._computeSpellMath("fireball", 2, [{ gemId: "eff_mana_overload", tier: 5, quality: 0 }], moSt, 0);
+    assert.ok(mOver.rawHit > mBase.rawHit * 1.5, `eff_mana_overload must massively raise rawHit (${mBase.rawHit} -> ${mOver.rawHit})`);
+    assert.ok(mOver.dpsSingle > mBase.dpsSingle * 1.5, "eff_mana_overload must reflect in DPS calculator");
+
+    // eff_mana_siphon lowers mana cost (-15%) AND restores Mana on hit
+    const msEng = makeEng(9721);
+    const fbBase = msEng._computeSpellMath("fireball", 1, [], moSt, 0);
+    const fbSiph = msEng._computeSpellMath("fireball", 1, [{ gemId: "eff_mana_siphon", tier: 3, quality: 0 }], moSt, 0);
+    assert.ok(fbSiph.manaCost < fbBase.manaCost, `eff_mana_siphon (-15%) must reduce manaCost (${fbBase.manaCost} -> ${fbSiph.manaCost})`);
+    msEng.hero.mana = 20;
+    msEng.hero.maxMana = 100;
+    msEng.time = 5.0;
+    msEng.damageEnemy(mkMob(1, 500, 500), 40, { manaSiphonPerHit: 4.5, allowCrit: false, source: "spell" });
+    assert.ok(msEng.hero.mana >= 24.4, `eff_mana_siphon must immediately restore Mana on hit, mana=${msEng.hero.mana}`);
+
+    // eff_alchemist_plague applies 2x poison stacks (up to 7) AND spreads Poison + Bleed on death
+    const apEng = makeEng(9722);
+    equipChain(apEng, "poison_orb", 1, [{ id: "eff_alchemist_plague", tier: 4 }]);
+    const dying = mkMob(1, 500, 500, { hp: 30, maxHp: 6000, bleedStacks: 3, bleedTimer: 4, bleedDps: 25 });
+    const neigh = mkMob(2, 580, 500);
+    apEng.enemies = [dying, neigh];
+    apEng.damageEnemy(dying, 50, { applyPoison: 3, alchemistPlagueTier: 4, alchemistDotBonus: 0.24, allowCrit: false, source: "spell" });
+    assert.ok(neigh.poisonStacks >= 6, `eff_alchemist_plague must spread 2x poison stacks to neighbor on death, got ${neigh.poisonStacks}`);
+    assert.equal(neigh.bleedStacks, 3, "eff_alchemist_plague must also spread active Bleed stacks on death");
+
+    // eff_blood_verdict detonates >=2 Bleed stacks + heals 2.5% Max HP!
+    const bvEng = makeEng(9723);
+    bvEng.hero.maxHp = 400;
+    bvEng.hero.hp = 200;
+    bvEng.time = 6.0;
+    const bvMob = mkMob(1, 500, 500, { bleedStacks: 3, bleedTimer: 4, bleedDps: 40 });
+    bvEng.enemies = [bvMob];
+    bvEng.damageEnemy(bvMob, 50, { bloodVerdict: { mult: 1.85, healPct: 0.025 }, allowCrit: false, source: "spell" });
+    assert.equal(bvMob.bleedStacks, 0, "eff_blood_verdict must consume Bleed stacks on detonation");
+    assert.ok(bvMob.hp < 6000 - 150, `eff_blood_verdict must deal detonation burst damage, hp=${bvMob.hp}`);
+    assert.ok(bvEng.hero.hp >= 210, `eff_blood_verdict must heal 2.5% Max HP (+10 HP), hp=${bvEng.hero.hp}`);
+
+    // eff_crit_amp boosts crit chance/mult in combat + stacks critAmpStacks + reflects in DPS calculator!
+    const caEng = makeEng(9724);
+    const caMob = mkMob(1, 500, 500);
+    caEng.enemies = [caMob];
+    caEng.hero.critAmpStacks = 0;
+    caEng.damageEnemy(caMob, 100, { isCritAmpChain: true, bonusCritChance: 1.0, bonusCritMult: 0.60, source: "spell" });
+    assert.equal(caEng.hero.critAmpStacks, 1, "eff_crit_amp spell crit must build critAmpStacks");
+    assert.ok(6000 - caMob.hp > 200, "eff_crit_amp bonusCritMult must amplify crit damage");
+    const caBase = caEng._computeSpellMath("fireball", 1, [], moSt, 0);
+    const caAmp = caEng._computeSpellMath("fireball", 1, [{ gemId: "eff_crit_amp", tier: 4, quality: 0 }], moSt, 0);
+    assert.ok(caAmp.critHit > caBase.critHit && caAmp.dpsSingle > caBase.dpsSingle, "eff_crit_amp must increase critHit & DPS in computeSpellMath");
+
+    // eff_elemental_catalyst deals +10..30%/status AND reduces reaction ICD by -30%!
+    const ecEng = makeEng(9725);
+    const ecMob = mkMob(1, 500, 500, { burnTimer: 4, chillTimer: 4, poisonStacks: 2, poisonTimer: 4 }); // 3 active statuses
+    ecEng.enemies = [ecMob];
+    ecEng.damageEnemy(ecMob, 100, { catalystPerStatus: 0.30, allowCrit: false, source: "spell" });
+    assert.equal(6000 - ecMob.hp, 190, "eff_elemental_catalyst (+30% x 3 statuses = +90%) must deal 190 dmg");
+    // Reaction ICD test: at 1.30s (< 1.8s default, >= 1.8*0.7 = 1.26s), catalyst allows reaction while default blocks!
+    const rxMob = mkMob(2, 500, 500, { burnTimer: 4, shockTimer: 4, lastReactionAt: 10.0 });
+    ecEng.enemies = [rxMob];
+    ecEng.time = 11.30;
+    const blockedRx = ecEng.tryTriggerElementalReactions(rxMob, false, { reactionIcdMul: 1.0 });
+    assert.equal(blockedRx.length, 0, "Default 1.8s ICD must block reaction at +1.30s");
+    const allowedRx = ecEng.tryTriggerElementalReactions(rxMob, false, { reactionIcdMul: 0.70 });
+    assert.ok(allowedRx.length > 0, "eff_elemental_catalyst (-30% ICD = 1.26s) must trigger reaction at +1.30s!");
+  }
+
+  // 10. Audio profiles + Zero ctx.shadowBlur / ctx.filter + index.html wiring + render smoke test
+  for (const sfx of ["mana_singularity", "frost_totem", "blood_lance", "storm_cyclone", "runic_mine"]) {
+    const prof = AudioEngine.getEventProfile(sfx);
+    assert.ok(prof && prof.fallbackDomId === null && Array.isArray(prof.samples) && prof.samples.length > 0, `Audio profile ${sfx} must be valid`);
+  }
+  const entitiesSrc = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_spell_entities.js"), "utf8");
+  assert.ok(!/\bctx\.(shadowBlur|filter)\s*=/.test(entitiesSrc), "horde_spell_entities.js must have ZERO ctx.shadowBlur / ctx.filter");
+  const rendererSrc = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_renderer.js"), "utf8");
+  assert.ok(!/\bctx\.(shadowBlur|filter)\s*=/.test(rendererSrc), "horde_renderer.js must have ZERO ctx.shadowBlur / ctx.filter");
+  const html = fs.readFileSync(path.join(rootDir, "index.html"), "utf8");
+  assert.ok(html.includes("scripts/modules/horde_spell_entities.js"), "index.html must load horde_spell_entities.js");
+
+  // Mock Canvas smoke render for drawFloor & drawForeground
+  const noop = () => {};
+  const mockCtx = {
+    save: noop, restore: noop, beginPath: noop, arc: noop, fill: noop, moveTo: noop, lineTo: noop, closePath: noop, fillRect: noop, drawImage: noop,
+    createRadialGradient: () => ({ addColorStop: noop })
+  };
+  const mockRenderer = { drawV055Sheet: () => true, getImg: () => null };
+  const rEng = makeEng(9730);
+  SpellEntities.drawFloor(mockRenderer, mockCtx, rEng, 1.5);
+  SpellEntities.drawForeground(mockRenderer, mockCtx, rEng, 1.5);
 });

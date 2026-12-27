@@ -23,6 +23,12 @@
     || (typeof require === "function" ? require("./horde_math.js") : null);
   const Items = (root && root.Game && root.Game.Items)
     || (typeof require === "function" ? require("./horde_items.js") : null);
+  const HordeAim = (root && root.Game && root.Game.Aim)
+    || (typeof require === "function" ? require("./horde_aim.js") : null);
+  const HordeMana = (root && root.Game && root.Game.Mana)
+    || (typeof require === "function" ? require("./horde_mana.js") : null);
+  const HordeSpellMath = (root && root.Game && root.Game.SpellMath)
+    || (typeof require === "function" ? require("./horde_spell_math.js") : null);
   const RendererMod = (root && root.Game && root.Game.Renderer)
     || (typeof require === "function" ? require("./horde_renderer.js") : null);
 
@@ -411,8 +417,18 @@
         { key: "crit", label: "Szansa Krytyka", ico: "target", suffix: "%" },
         { key: "leech", label: "Kradzież Życia", ico: "leech", suffix: "%" },
         { key: "movePct", label: "Prędkość Biegu", ico: "speed", suffix: "%" },
-        { key: "cdrPct", label: "Skrócenie Odnowienia", ico: "clock", suffix: "%" }
+        { key: "cdrPct", label: "Skrócenie Odnowienia", ico: "clock", suffix: "%" },
+        { key: "manaFlat", label: "Maks. Mana", ico: "mana", suffix: "" },
+        { key: "manaRegen", label: "Regeneracja Many", ico: "mana", suffix: "/s", dec: 1 },
+        { key: "manaLeechPct", label: "Kradzież Many", ico: "mana", suffix: "%", dec: 1 },
+        { key: "manaOnKill", label: "Mana za Zabicie", ico: "mana", suffix: "", dec: 1 }
       ];
+
+      const fmtStatNum = (n, dec = 0) => {
+        if (!Number.isFinite(n)) return "0";
+        if (dec > 0 && !Number.isInteger(n)) return Number(n.toFixed(dec)).toString();
+        return String(Math.round(n));
+      };
 
       const statRows = [];
       for (const def of statDefs) {
@@ -420,14 +436,14 @@
         const diff = diffMap[def.key];
         if (val === 0 && !diff) continue;
         let deltaHtml = "";
-        if (diff && diff.delta !== 0) {
+        if (diff && Math.abs(diff.delta) > 0.001) {
           const pos = diff.delta > 0;
-          deltaHtml = `<span class="tt-delta ${pos ? "pos" : "neg"}">${pos ? "+" : ""}${diff.delta}${def.suffix} ${pos ? "▲" : "▼"}</span>`;
+          deltaHtml = `<span class="tt-delta ${pos ? "pos" : "neg"}">${pos ? "+" : ""}${fmtStatNum(diff.delta, def.dec || 0)}${def.suffix} ${pos ? "▲" : "▼"}</span>`;
         }
         statRows.push(`
           <div class="tt-stat-row">
             <span class="tt-stat-lbl">${this.ico(def.ico, { size: 13 })} ${def.label}</span>
-            <span class="tt-stat-val">+${val}${def.suffix} ${deltaHtml}</span>
+            <span class="tt-stat-val">+${fmtStatNum(val, def.dec || 0)}${def.suffix} ${deltaHtml}</span>
           </div>
         `);
       }
@@ -517,8 +533,11 @@
             ? { label: "Kształt Zaklęcia", col: "#38bdf8", ico: "sparkle" }
             : { label: "Efekt Dodatkowy", col: "#2dd4bf", ico: "fire" };
       const col = def.color || catMeta.col;
-      const desc = isSkill ? (def.shortDesc || "") : (typeof def.desc === "function" ? def.desc(tier) : (def.shortDesc || ""));
-      const shortStat = !isSkill && typeof def.shortStat === "function" ? def.shortStat(tier) : null;
+      const qMul = HordeSpellMath && typeof HordeSpellMath.getGemQualityMul === "function"
+        ? HordeSpellMath.getGemQualityMul(gem)
+        : 1;
+      const desc = isSkill ? (def.shortDesc || "") : (typeof def.desc === "function" ? def.desc(tier, qMul) : (def.shortDesc || ""));
+      const shortStat = !isSkill && typeof def.shortStat === "function" ? def.shortStat(tier, qMul) : null;
       const hasDup = !gem._isVendorPreview && tier < MAX_GEM_TIER && this.engine.gemStash.some(
         (g) => g.uid !== gem.uid && g.kind === gem.kind && g.gemId === gem.gemId && g.tier === tier && g.equippedChain === null
       );
@@ -550,23 +569,61 @@
         </div>
       ` : "";
 
-      // Live Exact Gem Damage & Synergy Calculator (v0.5.5!)
+      // Live Exact Gem Damage, Mana & Cross-Bonus Calculator (v0.9.5 Jedno Źródło Prawdy!)
       const preview = this.engine.computeGemDamagePreview(gem);
+      const activeSkillMath = isSkill && preview?.standalone
+        ? (preview.isEquipped && preview.linked ? preview.linked : preview.standalone)
+        : null;
+      const supManaMul = !isSkill
+        ? (preview?.manaMul ?? (HordeMana?.getSupportManaMul ? HordeMana.getSupportManaMul(gem.gemId) : 1))
+        : 1;
       let calcBlockHtml = "";
-      if (isSkill && preview?.standalone) {
-        const m = preview.isEquipped && preview.linked ? preview.linked : preview.standalone;
+      if (isSkill && activeSkillMath) {
+        const m = activeSkillMath;
         const statusNames = { burn: "🔥 Podpalenie", chill: "❄️ Mróz", poison: "☣️ Trucizna", shock: "⚡ Porażenie", bleed: "🩸 Krwawienie", sunder: "🛡️ Rozbicie" };
         const statusChips = (m.statuses || []).map((k) => `<span class="tt-dmg-chip">${statusNames[k] || k}</span>`).join("");
+        const manaBreakdownHtml = m.isBloodSacrifice
+          ? `<div class="tt-mana-breakdown is-blood">🩸 Krwawa Ofiara: <strong>0 Many</strong> (koszt: 6% Maks. HP)</div>`
+          : (m.manaBreakdown && m.manaBreakdown.length > 0
+            ? `<div class="tt-mana-breakdown">💧 Koszt Many: <strong>${m.manaCost}</strong> <small>(baz. ${m.baseManaCost} × ${m.manaBreakdown.map((b) => `${b.name} ${b.mul.toFixed(2)}×`).join(" × ")})</small></div>`
+            : `<div class="tt-mana-breakdown">💧 Koszt Many: <strong>${m.manaCost}</strong> <small>(${m.manaPerSec}/s)</small></div>`);
+        const crossBonusesHtml = Array.isArray(m.crossBonuses) && m.crossBonuses.length > 0
+          ? `<div class="tt-cross-bonuses">
+              <div class="tt-cross-hdr">✦ BONUSY Z EKWIPUNKU I POSTACI</div>
+              ${m.crossBonuses.map((cb) => {
+                const txt = typeof cb === "string" ? cb : (cb && cb.label ? cb.label : "");
+                const cCol = (cb && cb.color) ? ` style="color:${cb.color}"` : "";
+                return `<div class="tt-cross-row"${cCol}>• ${txt}</div>`;
+              }).join("")}
+            </div>`
+          : "";
+
         if (m.isSupportUtility) {
+          const hasHolyDps = Boolean(m.healIsOffensive || m.dpsSingle > 0 || m.dpsAoe > 0);
           calcBlockHtml = `
             <div class="tt-dmg-calc">
-              <div class="tt-dmg-calc-hdr"><span>💚 KALKULATOR LECZENIA (TWOJE STATYSTYKI)</span></div>
+              <div class="tt-dmg-calc-hdr">
+                <span>💚 KALKULATOR LECZENIA (TWOJE STATYSTYKI)</span>
+                ${hasHolyDps ? `<span class="tt-dmg-boost pos">✨ Ofensywne</span>` : ""}
+              </div>
               <div class="tt-dmg-grid">
                 <div class="tt-dmg-cell"><span>Leczenie / użycie</span><strong style="color:#4ade80">+${m.healAmt} HP</strong></div>
                 <div class="tt-dmg-cell"><span>Bariera / użycie</span><strong style="color:#38bdf8">+${m.barrierAmt}</strong></div>
                 <div class="tt-dmg-cell"><span>Efektywne odnowienie</span><strong>${m.realCdSingle.toFixed(2)}s</strong></div>
                 <div class="tt-dmg-cell"><span>Śr. Leczenie / s</span><strong style="color:#86efac">+${m.hps} HP/s</strong></div>
               </div>
+              ${hasHolyDps ? `
+                <div class="tt-dmg-calc-hdr" style="margin-top:6px;"><span>✨ ŚWIĘTY ROZBŁYSK / AEGIS (OBRAŻENIA)</span></div>
+                <div class="tt-dmg-grid">
+                  <div class="tt-dmg-cell"><span>Zwykły cios</span><strong>${this._formatBigNum(m.rawHit)}</strong></div>
+                  <div class="tt-dmg-cell"><span>Cios Krytyczny</span><strong style="color:#facc15">${this._formatBigNum(m.critHit)}!</strong></div>
+                  <div class="tt-dmg-cell"><span>Boss (1 cel)</span><strong style="color:#fb923c">${this._formatBigNum(m.dpsSingle)}/s</strong></div>
+                  <div class="tt-dmg-cell"><span>Horda (AoE)</span><strong style="color:#c084fc">${this._formatBigNum(m.dpsAoe)}/s</strong></div>
+                </div>
+              ` : ""}
+              ${manaBreakdownHtml}
+              ${statusChips ? `<div class="tt-dmg-chips">${statusChips}</div>` : ""}
+              ${crossBonusesHtml}
             </div>
           `;
         } else {
@@ -589,7 +646,9 @@
                 <span>${m.deliverySummary}</span>
                 <span>CD: <strong>${m.realCdSingle.toFixed(2)}s</strong> • Mana: <strong>${m.manaPerSec}/s</strong></span>
               </div>
+              ${manaBreakdownHtml}
               ${statusChips ? `<div class="tt-dmg-chips">${statusChips}</div>` : ""}
+              ${crossBonusesHtml}
             </div>
           `;
         }
@@ -604,12 +663,37 @@
                   ${impacts.map((imp) => {
                     const sSign = imp.deltaSingle >= 0 ? "+" : "";
                     const aSign = imp.deltaAoe >= 0 ? "+" : "";
+                    const mDelta = imp.deltaManaCost || 0;
+                    const manaTag = mDelta !== 0
+                      ? `<span class="tt-imp-mana ${mDelta < 0 ? "pos" : "neg"}">${mDelta > 0 ? "+" : ""}${mDelta} Many</span>`
+                      : "";
+                    if (imp.isSupportUtility) {
+                      const hSign = (imp.deltaHeal || 0) >= 0 ? "+" : "";
+                      const bSign = (imp.deltaBarrier || 0) >= 0 ? "+" : "";
+                      const healPart = imp.deltaHeal ? `<strong class="${imp.deltaHeal >= 0 ? "pos" : "neg"}">💚 ${hSign}${imp.deltaHeal} HP</strong>` : "";
+                      const barPart = imp.deltaBarrier ? `<span class="tt-imp-aoe">🛡️ ${bSign}${imp.deltaBarrier} Bariery</span>` : "";
+                      const dpsPart = (imp.deltaSingle !== 0 || imp.deltaAoe !== 0)
+                        ? `<span class="tt-imp-aoe">✨ DPS: ${sSign}${this._formatBigNum(imp.deltaSingle)}/s (${aSign}${this._formatBigNum(imp.deltaAoe)}/s AoE)</span>`
+                        : "";
+                      return `
+                        <div class="tt-impact-row ${imp.alreadyInside ? "is-active" : ""}">
+                          <span class="tt-imp-name" style="color:${imp.spellColor}">#${imp.chainIdx + 1} ${imp.spellName}${imp.alreadyInside ? " (wsadzone)" : ""}</span>
+                          <span class="tt-imp-vals">
+                            ${healPart || dpsPart || `<strong class="pos">Wsparcie użytkowe</strong>`}
+                            ${barPart}
+                            ${healPart && dpsPart ? dpsPart : ""}
+                            ${manaTag}
+                          </span>
+                        </div>
+                      `;
+                    }
                     return `
                       <div class="tt-impact-row ${imp.alreadyInside ? "is-active" : ""}">
                         <span class="tt-imp-name" style="color:${imp.spellColor}">#${imp.chainIdx + 1} ${imp.spellName}${imp.alreadyInside ? " (wsadzone)" : ""}</span>
                         <span class="tt-imp-vals">
                           <strong class="${imp.deltaSingle >= 0 ? "pos" : "neg"}">Boss: ${sSign}${this._formatBigNum(imp.deltaSingle)}/s (${sSign}${imp.pctSingle}%)</strong>
                           <span class="tt-imp-aoe">Horda: ${aSign}${this._formatBigNum(imp.deltaAoe)}/s</span>
+                          ${manaTag}
                         </span>
                       </div>
                     `;
@@ -626,6 +710,22 @@
           ? `<span class="tt-pill pos" style="border-color:#facc15;color:#fef08a;background:rgba(120,53,15,0.45);">✦ PRZEBUDZONY +${gemQual}% (+${isSkill ? (qualSteps * 3) : (qualSteps * 2.5)}% mocy)</span>`
           : `<span class="tt-pill pos" style="border-color:#38bdf8;color:#bae6fd;">💎 Jakość +${gemQual}% (+${isSkill ? (qualSteps * 3) : (qualSteps * 2.5)}% mocy)</span>`)
         : "";
+      const supManaPillHtml = !isSkill
+        ? (gem.gemId === "trig_blood_sacrifice"
+          ? `<span class="tt-pill" style="border-color:#fb7185;color:#fda4af;">🩸 0 Many (Krwawa Ofiara)</span>`
+          : supManaMul < 0.999
+            ? `<span class="tt-pill pos" style="border-color:#22d3ee;color:#67e8f9;">💧 Mnożnik Many: ×${supManaMul.toFixed(2)} (-${Math.round((1 - supManaMul) * 100)}%)</span>`
+            : supManaMul > 1.001
+              ? `<span class="tt-pill" style="border-color:#38bdf8;color:#bae6fd;">💧 Mnożnik Many: ×${supManaMul.toFixed(2)}</span>`
+              : "")
+        : "";
+      const skillManaCostLabel = activeSkillMath
+        ? (activeSkillMath.isBloodSacrifice
+          ? "0 Many (Krwawa Ofiara)"
+          : activeSkillMath.manaMul > 1.01
+            ? `${activeSkillMath.manaCost} Many (baz. ${activeSkillMath.baseManaCost})`
+            : `${activeSkillMath.manaCost} Many`)
+        : `${def.manaCost} Many`;
 
       return `
         <div class="tt-card tt-gem-card ${gem.awakened ? "is-awakened" : ""}" style="--rcol:${col}">
@@ -643,13 +743,14 @@
           ${isSkill ? `
             <div class="tt-gem-pills">
               <span class="tt-pill">${this.ico("clock", { size: 12, color: "#fef08a" })} Bazowe CD: <strong>${(def.baseCd || 3).toFixed(1)}s</strong></span>
-              <span class="tt-pill">${this.ico("mana", { size: 12, color: "#38bdf8" })} Koszt: <strong>${def.manaCost} Many</strong></span>
+              <span class="tt-pill">${this.ico("mana", { size: 12, color: "#38bdf8" })} Koszt: <strong>${skillManaCostLabel}</strong></span>
               ${tier > 1 ? `<span class="tt-pill pos">+${(tier - 1) * 16}% Bazowej Mocy (T${tier})</span>` : ""}
               ${qualPillHtml}
             </div>
-          ` : (shortStat || qualPillHtml) ? `
+          ` : (shortStat || qualPillHtml || supManaPillHtml) ? `
             <div class="tt-gem-pills">
               ${shortStat ? `<span class="tt-pill" style="border-color:${col};color:${col}">${shortStat}</span>` : ""}
+              ${supManaPillHtml}
               ${qualPillHtml}
             </div>
           ` : ""}
@@ -805,12 +906,16 @@
         { key: "crit", label: "Krytyka", suffix: "%" },
         { key: "leech", label: "Kradzieży", suffix: "%" },
         { key: "movePct", label: "Biegu", suffix: "%" },
-        { key: "cdrPct", label: "Szybsze Czary", suffix: "%" }
+        { key: "cdrPct", label: "Szybsze Czary", suffix: "%" },
+        { key: "manaFlat", label: "Maks. Many", suffix: "" },
+        { key: "manaRegen", label: "Regen. Many", suffix: "/s" },
+        { key: "manaLeechPct", label: "Kradzieży Many", suffix: "%" },
+        { key: "manaOnKill", label: "Many za Zabicie", suffix: "" }
       ];
       const diffs = [];
       for (const d of defs) {
-        const delta = next[d.key] - curr[d.key];
-        if (delta !== 0) diffs.push({ key: d.key, label: d.label, delta, suffix: d.suffix });
+        const delta = Number(((next[d.key] || 0) - (curr[d.key] || 0)).toFixed(2));
+        if (Math.abs(delta) > 0.001) diffs.push({ key: d.key, label: d.label, delta, suffix: d.suffix });
       }
       // v0.5.0 Build Synergy check (matches hero's weapon class strengths!)
       const wClass = this.engine.getHeroStats().weaponClass || "sword";
@@ -913,6 +1018,20 @@
             this.showToast(res.msg || "Za mało Złota na odświeżenie!", "warning", "#fb7185");
           }
           this.renderActiveModal();
+        } else if (e.code === "KeyR" && !this.openModal) {
+          const ok = this.engine.useManaFlask();
+          this.pulseEl(document.querySelector("#vital-mp-wrap"), ok ? "just-used" : "btn-denied", 340);
+          this.updateHud();
+        } else if (e.code === "KeyC" && !this.openModal) {
+          const mode = this.engine.toggleAimMode();
+          this.showToast(
+            mode === "cursor"
+              ? "Tryb celowania: KURSOR [C] (magnes 48px)"
+              : "Tryb celowania: AUTO [C]",
+            "target",
+            mode === "cursor" ? "#38bdf8" : "#facc15"
+          );
+          this.updateHud();
         } else if (e.code === "KeyV" && this.engine.state === "hideout") {
           this.toggleModal("vendor");
         } else if (e.code === "KeyB" && this.engine.state === "hideout") {
@@ -937,7 +1056,26 @@
       });
       window.addEventListener("blur", () => {
         this.engine.keys = {};
+        if (this.engine.aimState) this.engine.aimState.overUi = true;
+        if (this.canvas) this.canvas.style.cursor = "";
         this.hideTooltip();
+      });
+
+      // Live Cursor Aim [C] pointer tracking (tracks canvas coords & hides native cursor over combat floor)
+      window.addEventListener("pointermove", (e) => {
+        if (!HordeAim || !this.canvas) return;
+        const targetEl = e.target;
+        const overUi = Boolean(
+          this.openModal
+          || !this.engine.hasChosenStarter
+          || (targetEl && typeof targetEl.closest === "function" && targetEl.closest(".hud-top, .hud-bottom, .hideout-dock, .modal-card, .center-card, #audio-mixer-popover"))
+        );
+        HordeAim.updatePointerFromClient(this.engine, this.canvas, e.clientX, e.clientY, overUi);
+        this.canvas.style.cursor = (this.engine.isCursorAimActive() && !overUi) ? "none" : "";
+      });
+      document.addEventListener("pointerleave", () => {
+        if (this.engine.aimState) this.engine.aimState.overUi = true;
+        if (this.canvas) this.canvas.style.cursor = "";
       });
 
       this.canvas.addEventListener("click", (e) => {
@@ -974,6 +1112,30 @@
       document.querySelector("#btn-speed")?.addEventListener("click", () => {
         const ok = this.engine.useSpeedFlask();
         this.pulseEl(document.querySelector("#btn-speed"), ok ? "just-used" : "btn-denied", 340);
+      });
+      document.querySelector("#vital-mp-wrap")?.addEventListener("click", () => {
+        const ok = this.engine.useManaFlask();
+        this.pulseEl(document.querySelector("#vital-mp-wrap"), ok ? "just-used" : "btn-denied", 340);
+        this.updateHud();
+      });
+      document.querySelector("#vital-mp-wrap")?.addEventListener("keydown", (e) => {
+        if (e.code === "Enter" || e.code === "Space") {
+          e.preventDefault();
+          const ok = this.engine.useManaFlask();
+          this.pulseEl(document.querySelector("#vital-mp-wrap"), ok ? "just-used" : "btn-denied", 340);
+          this.updateHud();
+        }
+      });
+      document.querySelector("#btn-aim-mode")?.addEventListener("click", () => {
+        const mode = this.engine.toggleAimMode();
+        this.showToast(
+          mode === "cursor"
+            ? "Tryb celowania: KURSOR [C] (magnes 48px)"
+            : "Tryb celowania: AUTO [C]",
+          "target",
+          mode === "cursor" ? "#38bdf8" : "#facc15"
+        );
+        this.updateHud();
       });
       document.querySelector("#btn-gear")?.addEventListener("click", () => this.toggleModal("gear"));
       document.querySelector("#btn-spells")?.addEventListener("click", () => this.toggleModal("spells"));
@@ -1831,7 +1993,7 @@
                       </div>
                       <div class="dpsr-ch-dps-box">
                         ${ch.isSupportUtility
-                          ? `<strong style="color:#4ade80">+${ch.hps} HP/s</strong><span>Leczenie + Bariera</span>`
+                          ? `<strong style="color:#4ade80">+${ch.hps} HP/s</strong><span>${(ch.healIsOffensive || ch.dpsSingle > 0) ? `✨ ${this._formatBigNum(ch.dpsSingle)}/s Boss • ${this._formatBigNum(ch.dpsAoe)}/s Horda` : "Leczenie + Bariera"}</span>`
                           : `<strong style="color:#fb923c">${this._formatBigNum(ch.dpsSingle)}/s Boss</strong><span style="color:#c084fc">${this._formatBigNum(ch.dpsAoe)}/s Horda</span>`}
                       </div>
                     </div>
@@ -1839,13 +2001,14 @@
                       ${ch.isSupportUtility ? `
                         <span>Leczenie: <strong>+${ch.healAmt} HP</strong></span>
                         <span>Bariera: <strong>+${ch.barrierAmt}</strong></span>
+                        ${(ch.healIsOffensive || ch.dpsSingle > 0) ? `<span>Święty cios: <strong style="color:#fef08a">${this._formatBigNum(ch.rawHit)}</strong></span>` : ""}
                       ` : `
                         <span>Zwykły cios: <strong>${this._formatBigNum(ch.rawHit)}</strong></span>
                         <span>Krytyk: <strong style="color:#facc15">${this._formatBigNum(ch.critHit)}!</strong></span>
                         <span>Trafień/rzut: <strong>${ch.hitsSingle} (Boss) / ${ch.hitsAoe} (Horda)</strong></span>
                       `}
                       <span>Efektywne CD: <strong>${ch.realCdSingle.toFixed(2)}s</strong> <small>(bazowo ${ch.baseCd.toFixed(1)}s)</small></span>
-                      <span>Mana: <strong>${ch.manaPerSec}/s</strong></span>
+                      <span>Mana: <strong>${ch.isBloodSacrifice ? "0 (Krwawa Ofiara)" : `${ch.manaCost} (${ch.manaPerSec}/s)`}</strong></span>
                       ${!ch.isSupportUtility && ch.supportCount > 0 ? `<span class="dpsr-gain-chip">Wsparcia (${ch.supportCount}): <strong>${ch.supportGainPct >= 0 ? "+" : ""}${ch.supportGainPct}% Boss</strong> / <strong>${ch.supportGainAoePct >= 0 ? "+" : ""}${ch.supportGainAoePct}% Horda</strong></span>` : ""}
                     </div>
                     <div class="dpsr-ch-sups">
@@ -2338,6 +2501,8 @@
               <div class="pd-stat"><span>${this.ico("leech", { size: 13 })} Kradzież</span><strong>${Math.round(st.leech * 100)}%</strong></div>
               <div class="pd-stat"><span>${this.ico("speed", { size: 13 })} Bieg</span><strong>${Math.round((st.moveSpeed / 288) * 100)}%</strong></div>
               <div class="pd-stat"><span>${this.ico("clock", { size: 13 })} Szybsze Czary</span><strong>-${Math.round(st.cdrPct || 0)}%</strong></div>
+              <div class="pd-stat" title="Pula Many i regeneracja na sekundę (Mikstura Many pod [R])"><span>${this.ico("mana", { size: 13 })} Mana</span><strong>${Math.round(st.maxMana || 0)} (${Number((st.manaRegen || 0).toFixed(1))}/s)</strong></div>
+              <div class="pd-stat" title="Kradzież Many + Mana za zabicie wroga"><span>${this.ico("mana", { size: 13 })} Odzysk Many</span><strong>${Number(((st.manaLeechPct || 0)).toFixed(1))}% • +${Number((st.manaOnKill || 1.5).toFixed(1))}/kill</strong></div>
             </div>
             ${(() => {
               const rep = eng.computeBuildDpsReport();
@@ -2859,7 +3024,10 @@
                 <div class="poe-chain-dps-strip">
                   <span class="pcd-chip pcd-heal">💚 Leczenie: <strong>+${chRep.healAmt} HP</strong> (+${chRep.hps}/s)</span>
                   <span class="pcd-chip">🛡️ Bariera: <strong>+${chRep.barrierAmt}</strong></span>
-                  <span class="pcd-chip">💧 Mana: <strong>${chRep.manaPerSec}/s</strong></span>
+                  ${(chRep.healIsOffensive || chRep.dpsSingle > 0 || chRep.dpsAoe > 0)
+                    ? `<span class="pcd-chip pcd-boss">✨ Święty DPS: <strong>${this._formatBigNum(chRep.dpsSingle)}/s</strong> <em style="color:#c084fc">(${this._formatBigNum(chRep.dpsAoe)}/s AoE)</em></span>`
+                    : ""}
+                  <span class="pcd-chip">💧 Mana: <strong>${chRep.isBloodSacrifice ? "0 (HP)" : `${chRep.manaCost} (${chRep.manaPerSec}/s)`}</strong></span>
                 </div>
               ` : `
                 <div class="poe-chain-dps-strip">
@@ -2872,14 +3040,23 @@
               `
             ) : "";
 
+            const chainManaCost = chRep && !chRep.empty
+              ? (chRep.isBloodSacrifice ? 0 : chRep.manaCost)
+              : (sp ? sp.manaCost : 0);
+            const chainManaTitle = chRep && !chRep.empty
+              ? (chRep.isBloodSacrifice
+                ? "Krwawa Ofiara: 0 Many (koszt 6% Maks. HP)"
+                : `Koszt Many: ${chRep.manaCost} (bazowo ${chRep.baseManaCost} × ${(chRep.manaMul || 1).toFixed(2)})`)
+              : "Koszt Many";
+
             return `
               <div class="poe-chain-row ${rowSurged ? "row-surged" : ""} ${sp ? "has-skill" : "no-skill"}" style="--sp-col:${sp ? sp.color : "#64748b"}">
                 <div class="poe-chain-main">
                   <div class="poe-chain-meta">
                     <span class="poe-chain-num">#${chainIdx + 1}</span>
                     ${sp ? `
-                      <span class="poe-chain-cd" title="Realny czas odnowienia z rytmem i skróceniem (min. 0.35s)">${this.ico("clock", { size: 12, color: "#fef08a" })} <strong>${effCd}s</strong></span>
-                      <span class="poe-chain-mana" title="Koszt Many">${this.ico("mana", { size: 12, color: "#38bdf8" })} ${chRep && !chRep.empty && chRep.manaPerSec === 0 ? 0 : sp.manaCost}</span>
+                      <span class="poe-chain-cd" title="Realny czas odnowienia z rytmem i skróceniem (min. 0.45s)">${this.ico("clock", { size: 12, color: "#fef08a" })} <strong>${effCd}s</strong></span>
+                      <span class="poe-chain-mana" title="${chainManaTitle}">${this.ico("mana", { size: 12, color: "#38bdf8" })} ${chainManaCost}</span>
                     ` : `<span class="poe-chain-empty-tag">Brak Zaklęcia</span>`}
                   </div>
 
@@ -2946,11 +3123,15 @@
                       if (g.kind === "skill" && gPrev?.standalone) {
                         const m = gPrev.standalone;
                         gemDmgBadge = m.isSupportUtility
-                          ? `<div class="gem-inst-dmg is-heal">💚 +${m.healAmt} HP • ${m.hps}/s</div>`
+                          ? `<div class="gem-inst-dmg is-heal">💚 +${m.healAmt} HP • ${m.hps}/s${(m.healIsOffensive || m.dpsSingle > 0) ? ` • ✨ ${this._formatBigNum(m.dpsSingle)}/s` : ""}</div>`
                           : `<div class="gem-inst-dmg">⚔️ <strong>${this._formatBigNum(m.rawHit)}</strong> obr. • <span>${this._formatBigNum(m.dpsSingle)}/s</span></div>`;
                       } else if (gPrev) {
                         const best = gPrev.bestImpact;
-                        if (best && (best.deltaSingle !== 0 || best.deltaAoe !== 0)) {
+                        if (best && best.isSupportUtility && (best.deltaHeal || best.deltaBarrier)) {
+                          const hTxt = best.deltaHeal ? `+${best.deltaHeal} HP` : "";
+                          const bTxt = best.deltaBarrier ? `+${best.deltaBarrier} Bar.` : "";
+                          gemDmgBadge = `<div class="gem-inst-dmg is-heal">🔗 #${best.chainIdx + 1}: <strong>${[hTxt, bTxt].filter(Boolean).join(" • ")}</strong></div>`;
+                        } else if (best && (best.deltaSingle !== 0 || best.deltaAoe !== 0)) {
                           const sSign = best.deltaSingle >= 0 ? "+" : "";
                           gemDmgBadge = `<div class="gem-inst-dmg is-sup">🔗 #${best.chainIdx + 1}: <strong>${sSign}${this._formatBigNum(best.deltaSingle)}/s</strong>${best.deltaAoe > best.deltaSingle ? ` • AoE +${this._formatBigNum(best.deltaAoe)}/s` : ""}</div>`;
                         } else if (gPrev.shortStat) {
@@ -4888,6 +5069,22 @@
         }
       }
 
+      const aimBtn = document.querySelector("#btn-aim-mode");
+      if (aimBtn) {
+        const isCursor = eng.aimMode === "cursor";
+        aimBtn.classList.toggle("is-cursor-aim", isCursor);
+        setHtml("#btn-aim-mode", isCursor
+          ? `${this.ico("target", { size: 13, color: "#38bdf8" })}<span>Kursor</span><kbd>C</kbd>`
+          : `${this.ico("sparkle", { size: 13, color: "#fef08a" })}<span>Auto</span><kbd>C</kbd>`);
+        aimBtn.title = isCursor
+          ? "Tryb celowania: KURSOR [C] (magnes 48px na wrogów) — kliknij lub wciśnij C, aby przełączyć na Auto"
+          : "Tryb celowania: AUTO [C] (najbliższy wróg) — kliknij lub wciśnij C, aby celować Kursorem";
+      }
+      if (this.canvas) {
+        const showCustomCursor = Boolean(eng.isCursorAimActive && eng.isCursorAimActive() && !this.openModal && eng.hasChosenStarter);
+        this.canvas.style.cursor = showCustomCursor ? "none" : "";
+      }
+
       const speedBtn = document.querySelector("#btn-gamespeed");
       if (speedBtn) {
         speedBtn.classList.toggle("speed-fast", eng.speed > 1);
@@ -4931,11 +5128,34 @@
       document.querySelector("#vital-hp-wrap")?.classList.toggle("is-low-hp", lowHp);
       document.querySelector("#danger-vignette")?.classList.toggle("is-low-hp", lowHp);
 
+      const mpWrap = document.querySelector("#vital-mp-wrap");
+      const lowMana = mpPct < 22;
+      const manaStarved = (eng.hero.manaStarvedTimer || 0) > 0;
+      const manaFlaskBuff = eng.hero.manaFlaskBuff || 0;
+      const mVal = clamp(Number(eng.hero.manaFlask) || 0, 0, 100);
+      const mCharges = Math.floor(mVal / 50);
+      const mCd = eng.hero.manaFlaskCd || 0;
+      if (mpWrap) {
+        mpWrap.classList.toggle("is-low-mana", lowMana);
+        mpWrap.classList.toggle("mana-starved-pulse", manaStarved);
+        mpWrap.classList.toggle("is-flask-active", manaFlaskBuff > 0);
+        mpWrap.classList.toggle("charges-0", mCharges === 0);
+        mpWrap.classList.toggle("charges-1", mCharges === 1);
+        mpWrap.classList.toggle("charges-2", mCharges >= 2);
+      }
+      const manaFlaskSub = manaFlaskBuff > 0
+        ? `<span class="orb-mana-flask-sub is-buff">+45% ${manaFlaskBuff.toFixed(1)}s</span>`
+        : mCd > 0
+          ? `<span class="orb-mana-flask-sub is-cd">[R] ${mCd.toFixed(1)}s</span>`
+          : mCharges >= 1
+            ? `<span class="orb-mana-flask-sub">[R] ${mCharges}/2</span>`
+            : `<span class="orb-mana-flask-sub is-empty">[R] 0/2 (${Math.floor((mVal % 50) * 2)}%)</span>`;
+
       const shieldHtml = eng.hero.barrier > 0
         ? `<span class="orb-shield-sub">+${Math.round(eng.hero.barrier)} ${this.ico("barrier", { size: 10, color: "#93c5fd" })}</span>`
         : "";
       setHtml("#txt-hp", `<span class="orb-val-main">${Math.round(eng.hero.hp)}/${eng.hero.maxHp}</span>${shieldHtml}`);
-      setHtml("#txt-mana", `<span class="orb-val-main">${Math.round(eng.hero.mana)}/${eng.hero.maxMana}</span>`);
+      setHtml("#txt-mana", `<span class="orb-val-main">${Math.round(eng.hero.mana)}/${eng.hero.maxMana}</span>${manaFlaskSub}`);
       setHtml("#txt-xp", isMaxLvl
         ? `${this.ico("xp", { size: 13, color: "#facc15" })}<span>MAKS. POZIOM ${MAX_PLAYER_LEVEL}</span>`
         : `${this.ico("xp", { size: 13, color: "#f0abfc" })}<span>XP ${eng.xp} / ${eng.xpToNext}</span>`);
@@ -4996,9 +5216,10 @@
       }
       this._prevSpeedReady = sReady;
 
-      // Spell slots bar — All 4 PoE Spell Chains with live Cooldown Overlay & Support Dots!
+      // Spell slots bar — All 4 PoE Spell Chains with live Cooldown Overlay, Mana Starvation & Support Dots!
       const slotsEl = document.querySelector("#hud-spell-slots");
       if (slotsEl) {
+        const heroSt = eng.getHeroStats();
         const html = eng.spellSlots.map((slot, idx) => {
           if (!slot.unlocked) {
             return `
@@ -5021,6 +5242,10 @@
           const cd = Math.max(0, slot.cd || 0);
           const cdPct = clamp((cd / maxCd) * 100, 0, 100);
           const isReady = cd <= 0.05;
+          const mInfo = typeof eng.getEffectiveSpellManaCost === "function"
+            ? eng.getEffectiveSpellManaCost(slot, heroSt)
+            : { cost: sp.manaCost || 0, isBloodSacrifice: false };
+          const noMana = isReady && !mInfo.isBloodSacrifice && (eng.hero.mana || 0) < mInfo.cost;
           const procced = (eng.time - slot.lastProcAt) < 0.35;
           const supUids = Array.isArray(slot.supportUids) ? slot.supportUids : [slot.triggerUid, slot.deliveryUid, slot.effectUid];
           const dotsHtml = [0, 1, 2].map((k) => {
@@ -5029,20 +5254,21 @@
             const cls = g.kind === "trigger" ? "sdot-gold" : g.kind === "delivery" ? "sdot-cyan" : "sdot-em";
             return `<i class="sdot ${cls} lit"></i>`;
           }).join("");
+          const manaCostDesc = mInfo.isBloodSacrifice ? "0 Many (Krwawa Ofiara)" : `${mInfo.cost} Many`;
 
           return `
             <button
               type="button"
-              class="hud-spell has-skill ${isReady ? "is-ready" : "on-cd"} ${procced ? "procced" : ""}"
+              class="hud-spell has-skill ${noMana ? "no-mana" : isReady ? "is-ready" : "on-cd"} ${procced ? "procced" : ""}"
               style="--sp-col:${sp.color};--cd-pct:${cdPct.toFixed(1)}%"
-              title="${sp.name} — kliknij, aby otworzyć Łańcuchy Zaklęć [L]"
+              title="${sp.name} (Koszt: ${manaCostDesc}) — kliknij, aby otworzyć Łańcuchy Zaklęć [L]"
             >
               <div class="hud-spell-ico-wrap">
                 <img src="${sp.icon}" alt="${sp.name}" />
                 <div class="hud-spell-cd-veil"></div>
               </div>
               <div class="hud-spell-dots" aria-hidden="true">${dotsHtml}</div>
-              <span class="hud-spell-status">${isReady ? "GOTOWE!" : `${cd.toFixed(1)}s`}</span>
+              <span class="hud-spell-status">${noMana ? "BRAK MANY" : isReady ? "GOTOWE!" : `${cd.toFixed(1)}s`}</span>
             </button>
           `;
         }).join("");

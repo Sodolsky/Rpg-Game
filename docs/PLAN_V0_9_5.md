@@ -4,7 +4,9 @@
 > **Aktualny Status (Źródło Prawdy w Repo):**
 > - **Partia 1 (`v0.9.5`):** ✅ **ZROBIONE** (commit `9f825ea` — Anti-One-Shot `Armor Rating` + dwufazowa krzywa `mLvl 1–150+`, pełne skalowanie 🔥 Żaru / 💎 Esencji / Klejnotów `≥ [T2]` od `mLvl 60+`, uncap Kupca/Hazardu/Zleceń + blokada Manekina, 2-komorowe UI Mikstur `Ładunki: 1/2 | 2/2`, statusy nad głową bohatera, Anty-Cheese Parady `[SPACJA]`).
 > - **Refaktoryzacja Modułowa (Paczki 1–3):** ✅ **ZROBIONE** (commity `4f916d0`, `bafa883`, `1db0f8b` — wydzielone `scripts/modules/horde_{config,data,math,items,renderer,app}.js` pod `window.Game`, `scripts/horde_game.js` zredukowany z `25 990` do `14 283` linii!).
-> - **👉 AKTUALNY KROK DO WDROŻENIA: `PARTIA 2`** *(nowe mechaniki piszemy w osobnych modułach w `scripts/modules/` poniżej ~500 linii, zgodnie z `AGENTS.md`!)*.
+> - **Partia 2 (`v0.9.5`):** ✅ **ZROBIONE** (nowe moduły `horde_aim.js`, `horde_mana.js`, `horde_spell_math.js` — Celowanie Kursorem `[C]` + magnetyzm `48px`, nowa Ekonomia Many + Mikstura Many `[R]` + 27 mnożników PoE `manaMul`, jedno źródło prawdy `resolveSpellChainStats` + pełna naprawa `heal` + synchronizacja 10 rozjazdów stałych + dynamiczne dymki live; `scripts/horde_game.js` dodatkowo odchudzony o `-387` linii!).
+> - **Partia 3 (`v0.9.5`):** ✅ **ZROBIONE** (nowy moduł `scripts/modules/horde_spell_entities.js` + rozszerzenie `horde_data.js`, `horde_mana.js`, `horde_spell_math.js`, `horde_renderer.js`, `horde_app.js`, `content_catalog.js`, `audio_engine.js` — **4 nowe zaklęcia aktywne** `mana_singularity` / `frost_totem` / `blood_lance` / `storm_cyclone` z drabinkami T1→T5 i **12 nowych Klejnotów Wsparcia** = **14 zaklęć × 39 wsparć** i pełna macierz **14×12 = 168** kształtów dostawy, 5 autorskich profili Web Audio, `0 shadowBlur/filter`, `npm test` 10/10 PASS / 78/78 subtestów!).
+> - **👉 AKTUALNY KROK DO WDROŻENIA: `PARTIA 4`** *(Drapieżne AI & 2 Łowców Szybszych od Gracza — Instynkt Drapieżcy — zgodnie z architekturą modułową w `AGENTS.md`!)*.
 
 > [!IMPORTANT]
 > **Złota Zasada Spójności (obowiązuje w KAŻDEJ Partii przed commitem):**
@@ -40,7 +42,7 @@
 
 ---
 
-## PARTIA 2 — 👉 NASTĘPNY KROK: Tryb Celowania Kursorem `[C]`, Nowa Ekonomia Many & Refaktor `resolveSpellChainStats` + Naprawa `heal`/Dymków
+## PARTIA 2 — ✅ UKOŃCZONA — Tryb Celowania Kursorem `[C]`, Nowa Ekonomia Many & Refaktor `resolveSpellChainStats` + Naprawa `heal`/Dymków
 *Cel: Myszka ma realne znaczenie w walce, Mana staje się zasobem taktycznym, a system gemów i tooltipów zyskuje JEDNO źródło prawdy. Nowe systemy piszemy jako czyste moduły w `scripts/modules/` (< ~500 linii każdy)!*
 
 ### Sugerowane nowe moduły (`scripts/modules/`, podpięte w `index.html` i `AGENTS.md`):
@@ -74,7 +76,7 @@
 
 ---
 
-## PARTIA 3 — 16 Nowych Klejnotów (`4` Aktywne Zaklęcia + `12` Wsparć)
+## PARTIA 3 — ✅ UKOŃCZONA — 16 Nowych Klejnotów (`4` Aktywne Zaklęcia + `12` Wsparć)
 *Cel: Ogromna głębia buildów — w tym Czysty Arcymag Many, Totemy, Miny, Tornada i Snajper Kursora!*
 
 - **4 Nowe Zaklęcia Aktywne (`SPELLS` → łącznie `14`, każde z pełną drabinką `T1→T5`, VFX 60 FPS i pełną matrycą z 12 Kształtami):**
@@ -89,7 +91,7 @@
 
 ---
 
-## PARTIA 4 — Drapieżne AI & 2 Łowców Szybszych od Gracza (*Instynkt Drapieżcy*)
+## PARTIA 4 — 👉 NASTĘPNY KROK: Drapieżne AI & 2 Łowców Szybszych od Gracza (*Instynkt Drapieżcy*)
 *Cel: Moby przestają być bezmyślnymi piniatami — zmuszają do przewidywania, parowania i priorytetyzacji celów.*
 
 - **Predykcja Krzywoliniowa (`updateHeroMotionTracker` + `predictHeroPosition`):** śledzi prędkość kątową skrętu (`turnRateEma`), przecinając kiting po okręgu.
