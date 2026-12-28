@@ -29,22 +29,21 @@
   const dist = MathMod.dist || ((x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1));
 
   // =========================================================================
-  // 1. DEFINICJE 3 NOWYCH BIOMÓW AKTU II (Blueprint gotowy do gry z placeholderami)
+  // 1. DEFINICJE 3 PEŁNOPRAWNYCH BIOMÓW AKTU II (Mapy 6, 7 i 8 w rotacji Atlasu)
   // =========================================================================
   const ACT2_BIOMES = Object.freeze([
     {
       id: "amber_plague_mire",
       act: 2,
       order: 6,
-      isBlueprint: true,
+      isBlueprint: false,
       name: "Topielisko Zarazy",
       subtitle: "Wyspy i Mosty nad Bursztynowym Bagnem",
       layoutTag: "🌉 5 Wysp + 8 Mostów",
       mechanicTag: "🍄 Bulwy Zarodnikowe & Pęd Mostów",
       desc: "Zatopiona knieja z 5 okrągłymi wyspami spiętymi drewnianymi mostami nad toksyczną topielą. Rozbijaj Bulwy Zarodnikowe i wykorzystuj mosty jako gardła na hordę!",
-      // Placeholder na dysku (zero 404); docelowo img/backgrounds/v3/arena_6_mire.png
-      bg: "img/backgrounds/v2/arena_1_throne.png",
-      targetBg: "img/backgrounds/v3/arena_6_mire.png",
+      bg: "img/biomes/act2/mire_island_tile.png",
+      targetBg: "img/biomes/act2/mire_island_tile.png",
       bgmFallback: "throne_of_bones",
       tint: "rgba(16, 185, 129, 0.14)",
       palette: {
@@ -89,14 +88,14 @@
       id: "eternal_frost_bastion",
       act: 2,
       order: 7,
-      isBlueprint: true,
+      isBlueprint: false,
       name: "Bastion Wiecznego Szronu",
       subtitle: "Pęknięty Lodowiec, Koksowniki Ciepła & Pryzmaty",
       layoutTag: "❄️ 3 Płyty Lodowca + 4 Mosty Lodowe",
       mechanicTag: "🔥 Koksowniki vs Biały Szkwał + 💎 Pryzmaty",
       desc: "Twierdza rozcięta dwiema przepaściami lodowca z centralnym lustrem Czarnego Lodu. Rozpalaj Koksowniki przed Białym Szkwałem i rozszczepiaj pociski o Kryształowe Pryzmaty!",
-      bg: "img/backgrounds/v2/arena_5_orbit.png",
-      targetBg: "img/backgrounds/v3/arena_7_frost_bastion.png",
+      bg: "img/biomes/act2/frost_plateau_tile.png",
+      targetBg: "img/biomes/act2/frost_plateau_tile.png",
       bgmFallback: "ufo_orbit",
       tint: "rgba(56, 189, 248, 0.14)",
       palette: {
@@ -140,14 +139,14 @@
       id: "golden_chancery_of_time",
       act: 2,
       order: 8,
-      isBlueprint: true,
+      isBlueprint: false,
       name: "Złota Kancelaria Czasu",
       subtitle: "Wielka Tarcza Zegara, Mosty-Wskazówki & Dylatacja Czasu",
       layoutTag: "🕰️ Pierścień Zegara + 4 Mosty Godzinowe",
       mechanicTag: "⏳ Bańki Czasu & Odwracalne Klepsydry",
       desc: "Monumentalna tarcza zegarowa zawieszona nad chmurami. Walcz na centralnej wyspie i zewnętrznym pierścieniu rzymskich cyfr, wykorzystując Strefy Przyspieszenia, Zatrzymania i Klepsydry!",
-      bg: "img/backgrounds/v2/arena_4_forge.png",
-      targetBg: "img/backgrounds/v3/arena_8_chancery.png",
+      bg: "img/biomes/act2/chancery_marble_tile.png",
+      targetBg: "img/biomes/act2/chancery_marble_tile.png",
       bgmFallback: "forge_of_souls",
       tint: "rgba(251, 191, 36, 0.12)",
       palette: {

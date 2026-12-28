@@ -3775,39 +3775,6 @@
           })() : ""}
         </div>
 
-        ${HordeAct2Biomes && Array.isArray(HordeAct2Biomes.ACT2_BIOMES) ? `
-          <div class="act2-blueprint-section">
-            <div class="act2-blueprint-hdr">
-              <h3 class="section-title">${this.ico("portal", { size: 15, color: "#fbbf24" })} Akt II — Blueprint Nowych Lokacji <span class="act2-bp-pill">BLUEPRINT • PLACEHOLDERY</span></h3>
-              <span class="act2-blueprint-note">Wybierz arenę specjalną (mosty, szczeliny lodu lub tarcza zegara) — działa na dowolnym poziomie Mapy!</span>
-            </div>
-            <div class="act2-blueprint-grid">
-              <button type="button" class="act2-loc-card ${!cfg.biomeOverrideId ? "active" : ""}" data-act2-biome="" style="--acol:#94a3b8">
-                <div class="act2-loc-top">
-                  <strong>🏰 Akt I (Domyślna dla Mapy)</strong>
-                  <span class="act2-loc-tag">Standardowa Arena</span>
-                </div>
-                <div class="act2-loc-mech">Klasyczny biom przypisany do wybranego poziomu Mapy (${eng.getBiome(selTier, false).name}).</div>
-              </button>
-              ${HordeAct2Biomes.ACT2_BIOMES.map((b2) => {
-                const isAct = cfg.biomeOverrideId === b2.id;
-                const badgeIco = b2.id === "amber_plague_mire" ? "🍄" : b2.id === "eternal_frost_bastion" ? "❄️" : "⏳";
-                const bAccent = (b2.palette && b2.palette.accent) || b2.boss.color || "#fbbf24";
-                return `
-                  <button type="button" class="act2-loc-card ${isAct ? "active" : ""}" data-act2-biome="${b2.id}" style="--acol:${bAccent}">
-                    <div class="act2-loc-top">
-                      <strong>${badgeIco} ${b2.name}</strong>
-                      <span class="act2-loc-tag">${b2.layoutTag}</span>
-                    </div>
-                    <div class="act2-loc-mech">${b2.mechanicTag}</div>
-                    <div class="act2-loc-boss">Boss: <strong style="color:${b2.boss.color}">${b2.boss.name}</strong></div>
-                  </button>
-                `;
-              }).join("")}
-            </div>
-          </div>
-        ` : ""}
-
         <div class="map-preview astrolabe-preview">
           <div class="astrolabe-column">
             <div class="astrolabe-stage">
@@ -3826,7 +3793,7 @@
           <div>
             <h3>Astrolabium • Mapa ${selTier} (mLvl ${eng.getMapMonsterLevel(selTier, eng.difficulty)}): ${biome.name} <span style="color:${selRar.color};font-size:0.8em">(${selRar.shortName || selRar.name})</span></h3>
             <p class="modal-desc">${biome.desc}. 4 soczyste fale + 2 fizyczne zdarzenia + Boss <strong>${biome.boss.name}</strong>.</p>
-            ${biome.isBlueprint ? `
+            ${(biome.layoutTag && biome.mechanicTag) ? `
               <div class="act2-preview-banner" style="--acol:${(biome.palette && biome.palette.accent) || biome.boss.color || "#fbbf24"}">
                 <span>🗺️ <strong>Układ:</strong> ${biome.layoutTag}</span>
                 <span>⚙️ <strong>Mechanika:</strong> ${biome.mechanicTag}</span>
@@ -3978,19 +3945,6 @@
           const baseT = selTier >= 21 ? selTier : 21;
           const nextT = clamp(baseT + step, 21, maxT);
           eng.setMapDeviceTier(nextT);
-          this.renderMapsModal(box);
-        });
-      });
-      box.querySelectorAll("[data-act2-biome]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const id = btn.dataset.act2Biome || null;
-          eng.setMapBiomeOverride(id);
-          const nextB = eng.getBiome(selTier);
-          this.showToast(
-            id ? `Wybrano lokację Aktu II: ${nextB.name}` : `Przywrócono domyślny biom Aktu I: ${nextB.name}`,
-            "portal",
-            (nextB.palette && nextB.palette.accent) || (nextB.boss && nextB.boss.color) || "#fbbf24"
-          );
           this.renderMapsModal(box);
         });
       });
@@ -5532,7 +5486,7 @@
       setTxt("#hud-version", GAME_VERSION);
       if (isHideout) {
         const pCfg = eng.activeMapConfig;
-        const pBiome = BIOMES[(pCfg.tier - 1) % BIOMES.length];
+        const pBiome = eng.getBiome(pCfg.tier);
         setTxt("#hud-wave-label", pCfg.portalOpen
           ? `Portal P${pCfg.tier}: ${pBiome.name} — wejdź!`
           : `Kryjówka • Portal [M]`);

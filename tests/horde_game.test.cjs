@@ -7402,8 +7402,22 @@ test("Act II Blueprint Biomes (6-8): non-flat topology clamping, bridge/brazier/
     assert.ok(fs.existsSync(path.join(rootDir, b.bg)), `Act II biome ${b.id} fallback bg must exist: ${b.bg}`);
     assert.ok(b.boss && fs.existsSync(path.join(rootDir, b.boss.idle)), `Act II biome ${b.id} fallback boss idle must exist: ${b.boss?.idle}`);
     assert.ok(b.boss && fs.existsSync(path.join(rootDir, b.boss.idleSheet)), `Act II biome ${b.id} fallback boss idleSheet must exist: ${b.boss?.idleSheet}`);
-    assert.ok(b.isBlueprint && b.layoutTag && b.mechanicTag, `Act II biome ${b.id} must have blueprint metadata`);
+    assert.ok(b.isBlueprint === false && b.layoutTag && b.mechanicTag, `Act II biome ${b.id} must be a full map (not blueprint) with layout & mechanic metadata`);
   }
+  // Verify full natural 8-map Atlas progression (Maps 1-5 Act I -> 6 Mire -> 7 Frost -> 8 Chancery -> 9 loops back to Throne with higher mLvl!)
+  const engSeq = new H.HordeEngine({ rng: makeRng(9701), skipInitialLoad: true });
+  assert.equal(engSeq.getBiome(1).id, "throne_of_bones");
+  assert.equal(engSeq.getBiome(5).id, "ufo_orbit");
+  assert.equal(engSeq.getBiome(6).id, "amber_plague_mire", "Map 6 must natively be Topielisko Zarazy");
+  assert.equal(engSeq.getBiome(7).id, "eternal_frost_bastion", "Map 7 must natively be Bastion Wiecznego Szronu");
+  assert.equal(engSeq.getBiome(8).id, "golden_chancery_of_time", "Map 8 must natively be Złota Kancelaria Czasu");
+  assert.equal(engSeq.getBiome(9).id, "throne_of_bones", "Map 9 must cycle back to Map 1 with stronger monsters");
+  assert.equal(engSeq.getBiome(14).id, "amber_plague_mire", "Map 14 must cycle back to Topielisko Zarazy with stronger monsters");
+  assert.ok(engSeq.getMapMonsterLevel(9) > engSeq.getMapMonsterLevel(1), "Looped Map 9 must have higher mLvl than Map 1");
+  engSeq.selectStarterWeapon("sword");
+  engSeq.startMap(6, true);
+  assert.equal(engSeq.getBiome().id, "amber_plague_mire", "startMap(6) must activate Topielisko Zarazy without any override");
+  assert.equal(engSeq.act2State?.biomeId, "amber_plague_mire");
   for (const entry of Act2.ACT2_ASSET_SWAP_LIST) {
     assert.ok(fs.existsSync(path.join(rootDir, entry.fallbackSrc)), `ACT2_ASSET_SWAP_LIST fallback must exist: ${entry.fallbackSrc}`);
   }

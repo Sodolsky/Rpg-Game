@@ -1401,6 +1401,7 @@
     setMapDeviceTier(tier) {
       const t = clamp(Math.round(tier), 1, Math.max(1, this.highestTier));
       this.activeMapConfig.tier = t;
+      this.activeMapConfig.biomeOverrideId = null;
       this.activeMapConfig.portalBiomeId = this.getBiome(t).id;
       this.save();
       this.emit("state_changed");
@@ -2088,14 +2089,21 @@
       this.hero.frenzyTimer = Math.max(this.hero.frenzyTimer || 0, duration);
     }
 
+    getAllBiomes() {
+      return (HordeAct2Biomes && Array.isArray(HordeAct2Biomes.ACT2_BIOMES) && HordeAct2Biomes.ACT2_BIOMES.length > 0)
+        ? [...BIOMES, ...HordeAct2Biomes.ACT2_BIOMES]
+        : BIOMES;
+    }
+
     getBiome(tier = this.tier, overrideId = null) {
-      if (overrideId === false) return BIOMES[(Math.max(1, tier) - 1) % BIOMES.length];
+      const allBiomes = this.getAllBiomes();
+      if (overrideId === false) return allBiomes[(Math.max(1, tier) - 1) % allBiomes.length];
       const ov = overrideId !== null ? overrideId : (this.state === "running" ? this.currentBiomeOverrideId : (this.activeMapConfig && this.activeMapConfig.biomeOverrideId));
       if (ov && HordeAct2Biomes) {
         const b2 = HordeAct2Biomes.getBiomeById(ov);
         if (b2) return b2;
       }
-      return BIOMES[(Math.max(1, tier) - 1) % BIOMES.length];
+      return allBiomes[(Math.max(1, tier) - 1) % allBiomes.length];
     }
 
     setMapBiomeOverride(biomeId = null) {
