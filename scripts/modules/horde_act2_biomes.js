@@ -1219,18 +1219,19 @@
     ctx.rotate(ang);
 
     // Głębia cienia pod mostem
-    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-    ctx.fillRect(0, -hw + 14, len, hw * 2);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+    ctx.fillRect(10, -hw + 14, Math.max(0, len - 20), hw * 2);
 
     // Modułowy, powtarzalny i obracalny klocek PNG mostu (jeśli gotowy na dysku)
     if (segImg) {
-      const segLen = Math.max(64, Math.round(hw * 2 * (segImg.naturalWidth / Math.max(1, segImg.naturalHeight))));
+      const visHw = hw * 1.12;
+      const segLen = Math.max(64, Math.round(visHw * 2 * (segImg.naturalWidth / Math.max(1, segImg.naturalHeight))));
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, -hw, len, hw * 2);
+      ctx.rect(0, -visHw, len, visHw * 2);
       ctx.clip();
       for (let sx = 0; sx < len; sx += segLen) {
-        ctx.drawImage(segImg, sx, -hw, segLen + 1, hw * 2);
+        ctx.drawImage(segImg, sx, -visHw, segLen + 1, visHw * 2);
       }
       ctx.restore();
       ctx.restore();
@@ -1299,10 +1300,13 @@
     }
     ctx.globalAlpha = 1;
 
-    // 2. Mosty (rysowane pod platformami wysp, by ładnie się wtapiały; obracane po wektorze)
+    // 2. Mosty (w Topielisku rysowane POD wyspami, bo biegną od środka do środka; w Bastionie/Kancelarii NAD krawędzią)
     const brStyle = s.biomeId === "amber_plague_mire" ? "wood" : s.biomeId === "eternal_frost_bastion" ? "ice" : "brass";
-    for (const br of topo.bridges) {
-      _drawBridgePlanks(ctx, br, pal.bridgeFill, pal.bridgeRail, pal.accent, brStyle, bridgeImg);
+    const drawBridgesOver = s.biomeId === "eternal_frost_bastion" || s.biomeId === "golden_chancery_of_time";
+    if (!drawBridgesOver) {
+      for (const br of topo.bridges) {
+        _drawBridgePlanks(ctx, br, pal.bridgeFill, pal.bridgeRail, pal.accent, brStyle, bridgeImg);
+      }
     }
 
     // 3. Płyty / Wyspy / Pierścień Zegara
@@ -1398,6 +1402,13 @@
         ctx.beginPath();
         ctx.ellipse(el.x, el.y, el.rx - 4, el.ry - 4, 0, 0, Math.PI * 2);
         ctx.stroke();
+      }
+    }
+
+    // 3B. Mosty nad krawędziami płyt/pierścieni (Bastion Szronu i Złota Kancelaria — brak linii obrysu tnącej wejście!)
+    if (drawBridgesOver) {
+      for (const br of topo.bridges) {
+        _drawBridgePlanks(ctx, br, pal.bridgeFill, pal.bridgeRail, pal.accent, brStyle, bridgeImg);
       }
     }
 

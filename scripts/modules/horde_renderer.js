@@ -29,6 +29,7 @@
     || (typeof require === "function" ? require("./horde_predator_ai.js") : null);
   const HordeAct2Biomes = (root && root.Game && root.Game.Act2Biomes)
     || (typeof require === "function" ? require("./horde_act2_biomes.js") : null);
+  const getAct2Biomes = () => (root && root.Game && root.Game.Act2Biomes) || HordeAct2Biomes;
 
   const {
     CANVAS_W, CANVAS_H, CAMERA_ZOOM, WORLD_W, WORLD_H, FLOOR_MIN_Y,
@@ -276,15 +277,16 @@
         }
       }
       // Akt II: pre-dekoduj modułowe klocki PNG (ready: true), bossów Aktu II oraz warianty alt przeszkód
-      if (HordeAct2Biomes) {
-        const kitMap = HordeAct2Biomes.ACT2_MODULAR_KIT || {};
+      const act2Pre = getAct2Biomes();
+      if (act2Pre) {
+        const kitMap = act2Pre.ACT2_MODULAR_KIT || {};
         for (const kit of Object.values(kitMap)) {
           if (!kit) continue;
           for (const entry of Object.values(kit)) {
             if (entry && entry.ready && entry.src) warmDecode(entry.src);
           }
         }
-        (HordeAct2Biomes.ACT2_BIOMES || []).forEach((b) => {
+        (act2Pre.ACT2_BIOMES || []).forEach((b) => {
           if (b.bg) this.getImg(b.bg);
           if (b.boss) {
             if (b.boss.idleSheet) warmDecode(b.boss.idleSheet);
@@ -434,9 +436,11 @@
       ctx.scale(CAMERA_ZOOM, CAMERA_ZOOM);
       ctx.translate(-this.camX, -this.camY);
 
-      this.drawBg(ctx, biome);
-      if (HordeAct2Biomes && eng.act2State) {
-        HordeAct2Biomes.drawFloorTopology(this, ctx, eng, eng.time);
+      const act2Mod = getAct2Biomes();
+      if (act2Mod && eng.act2State) {
+        act2Mod.drawFloorTopology(this, ctx, eng, eng.time);
+      } else {
+        this.drawBg(ctx, biome);
       }
 
       this.drawMapModVisuals(ctx, eng, eng.time);
@@ -492,8 +496,8 @@
         else if (r.kind === "exit_portal") this.drawExitPortal(ctx, r.d, eng.time, eng);
       }
 
-      if (HordeAct2Biomes && eng.act2State) {
-        HordeAct2Biomes.drawForegroundProps(this, ctx, eng, eng.time);
+      if (act2Mod && eng.act2State) {
+        act2Mod.drawForegroundProps(this, ctx, eng, eng.time);
       }
       this.drawTotems(ctx, eng, eng.time);
       this.drawShadowClones(ctx, eng, eng.time);
@@ -4878,6 +4882,47 @@
       ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
       ctx.lineWidth = 1.6;
       ctx.stroke();
+
+      // Act II Topology silhouette on minimap (islands, plateaus, clock ring & bridges)
+      const act2Mini = getAct2Biomes();
+      if (act2Mini && eng.act2State) {
+        const topo = act2Mini.getTopology(eng.act2State.biomeId);
+        if (topo) {
+          const sxScale = iw / mapW;
+          const syScale = ih / mapH;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(ix, iy, iw, ih);
+          ctx.clip();
+          // Bridges
+          ctx.strokeStyle = "rgba(250, 204, 21, 0.42)";
+          ctx.lineCap = "round";
+          for (const br of (topo.bridges || [])) {
+            ctx.lineWidth = Math.max(3, br.halfW * 2 * Math.min(sxScale, syScale));
+            ctx.beginPath();
+            ctx.moveTo(toMiniX(br.x1), toMiniY(br.y1));
+            ctx.lineTo(toMiniX(br.x2), toMiniY(br.y2));
+            ctx.stroke();
+          }
+          // Walkable platforms (rects, rings, ellipses)
+          ctx.fillStyle = "rgba(148, 163, 184, 0.24)";
+          for (const r of (topo.rects || [])) {
+            ctx.fillRect(toMiniX(r.x1), toMiniY(r.y1), (r.x2 - r.x1) * sxScale, (r.y2 - r.y1) * syScale);
+          }
+          for (const rg of (topo.rings || [])) {
+            ctx.beginPath();
+            ctx.ellipse(toMiniX(rg.x), toMiniY(rg.y), rg.outerRx * sxScale, rg.outerRy * syScale, 0, 0, Math.PI * 2);
+            ctx.ellipse(toMiniX(rg.x), toMiniY(rg.y), rg.innerRx * sxScale, rg.innerRy * syScale, 0, 0, Math.PI * 2, true);
+            ctx.fill("evenodd");
+          }
+          for (const el of (topo.ellipses || [])) {
+            ctx.beginPath();
+            ctx.ellipse(toMiniX(el.x), toMiniY(el.y), el.rx * sxScale, el.ry * syScale, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
 
       // Camera viewport indicator
       const viewW = CANVAS_W / CAMERA_ZOOM;

@@ -7668,6 +7668,12 @@ test("Audit transitions: inHideout stays true while paused in Hideout, false on 
     seen.add(id);
   }
   assert.deepEqual(dupes, [], `index.html must not contain duplicate DOM IDs, found: ${dupes.join(", ")}`);
+  // Verify critical browser script load order (horde_act2_biomes MUST load before horde_renderer, horde_app, and horde_game!)
+  const idxAct2 = html.indexOf("scripts/modules/horde_act2_biomes.js");
+  const idxRend = html.indexOf("scripts/modules/horde_renderer.js");
+  const idxApp = html.indexOf("scripts/modules/horde_app.js");
+  const idxGame = html.indexOf("scripts/horde_game.js");
+  assert.ok(idxAct2 > 0 && idxRend > idxAct2 && idxApp > idxAct2 && idxGame > idxAct2, "index.html must load horde_act2_biomes.js BEFORE horde_renderer.js, horde_app.js, and horde_game.js");
 
   const eng = new H.HordeEngine({ rng: makeRng(9810), startInHideout: true, skipInitialLoad: true });
   assert.equal(eng.inHideout, true, "Hideout start must set inHideout = true");
