@@ -355,8 +355,8 @@
         frameW: 192,
         frameH: 224,
         fps: 10,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Animowany Totem wrogów (6x2: Rząd 0 Tarcza/Lód, Rząd 1 Burza/Klątwa)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Animowany Totem wrogów 1152x448, 6x2: Rząd 0 Tarcza/Lód, Rząd 1 Burza/Klątwa)"
       },
       cage_exit_chevron_sheet: {
         batch: "C",
@@ -369,8 +369,8 @@
         frameW: 192,
         frameH: 192,
         fps: 12,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Animowane strzałki otwartej bramy wyjściowej Klatki Jarvana (6x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Animowane strzałki otwartej bramy wyjściowej Klatki Jarvana 1152x192, 6x1)"
       },
       commander_banner_sheet: {
         batch: "C",
@@ -383,8 +383,8 @@
         frameW: 192,
         frameH: 224,
         fps: 10,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Sztandar i emblematy wsparcia Dowódcy (6x3)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Sztandar i emblematy wsparcia Dowódcy 1152x672, 6x3: Furia / Bastion / Szał)"
       },
       commander_aura_sheet: {
         batch: "C",
@@ -397,8 +397,106 @@
         frameW: 256,
         frameH: 256,
         fps: 10,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Obrotowa aura wsparcia Dowódcy pod stopami hordy 1536x256, 6x1)"
+      },
+      mana_singularity_sheet: {
+        batch: "P3",
+        targetSrc: "img/vfx/v3/mana_singularity_sheet.png",
+        fallbackSrc: "img/vfx/v3/arcane_nova_sheet.png",
+        cols: 6,
+        rows: 1,
+        fallbackCols: 6,
+        fallbackRows: 1,
+        frameW: 256,
+        frameH: 256,
+        fps: 10,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Kryształ Rezonansu / Osobliwość Many 1536x256, 6x1)"
+      },
+      frost_totem_sheet: {
+        batch: "P3",
+        targetSrc: "img/vfx/v3/frost_totem_sheet.png",
+        fallbackSrc: "img/props/storm_obelisk.png",
+        cols: 6,
+        rows: 1,
+        fallbackCols: 1,
+        fallbackRows: 1,
+        frameW: 192,
+        frameH: 256,
+        fps: 10,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Sojuszniczy Lodowy Totem Strażniczy 1152x256, 6x1)"
+      },
+      storm_cyclone_sheet: {
+        batch: "P3",
+        targetSrc: "img/vfx/v3/storm_cyclone_sheet.png",
+        fallbackSrc: "img/vfx/v3/portal_vortex_sheet.png",
+        cols: 6,
+        rows: 1,
+        fallbackCols: 8,
+        fallbackRows: 1,
+        frameW: 256,
+        frameH: 256,
+        fps: 14,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Wirujący Cyklon Burzy z błyskawicami 1536x256, 6x1)"
+      },
+      blood_lance_sheet: {
+        batch: "P3",
+        targetSrc: "img/vfx/v3/blood_lance_sheet.png",
+        fallbackSrc: "img/vfx/v3/fire_wave_sheet.png",
+        cols: 6,
+        rows: 1,
+        fallbackCols: 6,
+        fallbackRows: 1,
+        frameW: 256,
+        frameH: 128,
+        fps: 14,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Przebijająca Włócznia Krwi 1536x128, 6x1)"
+      },
+      runic_mine_sheet: {
+        batch: "P3",
+        targetSrc: "img/vfx/v3/runic_mine_sheet.png",
+        fallbackSrc: "img/vfx/v3/telegraph_sigil_sheet.png",
+        cols: 6,
+        rows: 1,
+        fallbackCols: 6,
+        fallbackRows: 1,
+        frameW: 192,
+        frameH: 192,
+        fps: 10,
         needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Aura wsparcia Dowódcy pod stopami hordy (6x1)"
+        note: "TODO(NANO_BANANA_SWAP): Uzbrojona Runiczna Mina na podłodze (1152x192, 6x1)"
+      },
+      reticle_cursor_free_sheet: {
+        batch: "V096",
+        targetSrc: "img/vfx/v3/reticle_cursor_free_sheet.png",
+        fallbackSrc: "img/vfx/v3/reticle_cursor_free_sheet.png",
+        cols: 6,
+        rows: 1,
+        fallbackCols: 6,
+        fallbackRows: 1,
+        frameW: 128,
+        frameH: 128,
+        fps: 12,
+        needsNanoBanana: false,
+        note: "v0.9.6 High-Vis Celownik Kursora [C] z grubą obsydianową obwódką (768x128, 6x1)"
+      },
+      reticle_cursor_lock_sheet: {
+        batch: "V096",
+        targetSrc: "img/vfx/v3/reticle_cursor_lock_sheet.png",
+        fallbackSrc: "img/vfx/v3/reticle_cursor_lock_sheet.png",
+        cols: 6,
+        rows: 1,
+        fallbackCols: 6,
+        fallbackRows: 1,
+        frameW: 128,
+        frameH: 128,
+        fps: 12,
+        needsNanoBanana: false,
+        note: "v0.9.6 High-Vis Celownik Magnetycznego Locka [C] (768x128, 6x1)"
       }
     },
     obstacles: {
@@ -3794,7 +3892,7 @@
       uniquePassive: {
         id: "thc_mocarz_burst",
         name: "Mocarz (Co 5s)",
-        desc: "Bohater pali co 5 sekund mocarza dającego na 1 sekundę +100% do szybkości ataku i +100% Szansy na Krytyk!",
+        desc: "Bohater pali co 5 sekund mocarza dającego na 1.5 sekundy +45% do szybkości ataku i +40% Szansy na Krytyk!",
         triggerType: "periodic_burst",
         params: {
           intervalSec: 5.0,

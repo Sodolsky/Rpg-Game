@@ -30,6 +30,55 @@
 
   const MAGNET_RADIUS = 48;
 
+  const CURSOR_COLORS = {
+    lime: { label: "Limonka", primary: "#bef264", line: "rgba(190, 242, 100, 0.72)", ring: "#bef264" },
+    gold: { label: "Złoto", primary: "#fde047", line: "rgba(253, 224, 71, 0.72)", ring: "#fde047" },
+    cyan: { label: "Cyjan", primary: "#22d3ee", line: "rgba(34, 211, 238, 0.72)", ring: "#22d3ee" },
+    magenta: { label: "Magenta", primary: "#f472b6", line: "rgba(244, 114, 182, 0.74)", ring: "#f472b6" }
+  };
+
+  const CURSOR_SIZES = {
+    normal: { label: "Normalny", freePx: 50, lockPx: 68, mousePx: 26 },
+    large: { label: "Duży", freePx: 64, lockPx: 84, mousePx: 32 },
+    xl: { label: "XL", freePx: 78, lockPx: 100, mousePx: 38 }
+  };
+
+  let _freeReticleImg = null;
+  let _lockReticleImg = null;
+  function ensureReticleSprites() {
+    if (typeof Image === "undefined") return;
+    if (!_freeReticleImg) {
+      _freeReticleImg = new Image();
+      _freeReticleImg.src = "img/vfx/v3/reticle_cursor_free_sheet.png";
+    }
+    if (!_lockReticleImg) {
+      _lockReticleImg = new Image();
+      _lockReticleImg.src = "img/vfx/v3/reticle_cursor_lock_sheet.png";
+    }
+  }
+
+  function worldToScreen(engine, wx, wy) {
+    if (!engine || engine.state === "hideout") {
+      return { x: wx, y: wy };
+    }
+    return {
+      x: (wx - (engine.cameraX || 0)) * CAMERA_ZOOM,
+      y: (wy - (engine.cameraY || 0)) * CAMERA_ZOOM
+    };
+  }
+
+  function getCursorVisualConfig(engine) {
+    const raw = (engine && engine.cursorSettings) || {};
+    const colorKey = CURSOR_COLORS[raw.color] ? raw.color : "lime";
+    const sizeKey = CURSOR_SIZES[raw.size] ? raw.size : "normal";
+    return {
+      colorKey,
+      sizeKey,
+      palette: CURSOR_COLORS[colorKey],
+      dims: CURSOR_SIZES[sizeKey]
+    };
+  }
+
   function normalizeAimMode(mode) {
     return mode === "cursor" ? "cursor" : "auto";
   }
@@ -268,109 +317,198 @@
     };
   }
 
+  function drawHighVisCrosshair(ctx, x, y, radius, primaryColor) {
+    // Ultra-crisp dual-stroke crosshair (obsidian black outline + vivid inner color + white core)
+    const r = Math.max(8, radius);
+    const gap = Math.max(4, r * 0.34);
+    ctx.save();
+    ctx.lineCap = "round";
+
+    // 1. Thick obsidian outer stroke for 100% contrast on bright effects
+    ctx.strokeStyle = "#05050b";
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(x - r, y); ctx.lineTo(x - gap, y);
+    ctx.moveTo(x + gap, y); ctx.lineTo(x + r, y);
+    ctx.moveTo(x, y - r); ctx.lineTo(x, y - gap);
+    ctx.moveTo(x, y + gap); ctx.lineTo(x, y + r);
+    ctx.stroke();
+
+    // 2. Vivid inner High-Vis stroke
+    ctx.strokeStyle = primaryColor;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    // 3. Center obsidian + white diamond pip
+    ctx.fillStyle = "#05050b";
+    ctx.beginPath();
+    ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Drawn in crisp SCREEN-SPACE (1:1 pixels, immune to CAMERA_ZOOM, 0 shadowBlur, 0 ctx.filter!)
   function drawCursorReticle(ctx, engine, time = 0) {
     if (!ctx || !isCursorAimActive(engine)) return;
     const aim = getAimContext(engine, null);
     if (!aim || !aim.isCursor) return;
 
+    ensureReticleSprites();
+    const cfg = getCursorVisualConfig(engine);
+    const { palette, dims, colorKey } = cfg;
     const hero = engine.hero;
     const t = Number.isFinite(time) ? time : 0;
     const locked = aim.target;
-    const rx = locked ? locked.x : aim.cursorX;
-    const ry = locked ? (locked.y - (locked.size || 64) * 0.36) : aim.cursorY;
+
+    const aimWx = locked ? locked.x : aim.cursorX;
+    const aimWy = locked ? (locked.y - (locked.size || 64) * 0.36) : aim.cursorY;
+    const targetSc = worldToScreen(engine, aimWx, aimWy);
+    const mouseSc = engine.aimState && engine.aimState.pointerScreen
+      ? engine.aimState.pointerScreen
+      : worldToScreen(engine, aim.cursorX, aim.cursorY);
 
     ctx.save();
 
-    // Subtle directional line from hero chest toward cursor aim point (zero shadowBlur!)
+    // 1. Dual-layer high-contrast directional guide line from hero chest toward aim point
     if (hero) {
-      const hx = hero.x;
-      const hy = hero.y - 38;
-      const d = dist(hx, hy, rx, ry);
-      if (d > 48) {
-        const ux = (rx - hx) / d;
-        const uy = (ry - hy) / d;
-        const x1 = hx + ux * 36;
-        const y1 = hy + uy * 36;
-        const x2 = rx - ux * (locked ? 28 : 18);
-        const y2 = ry - uy * (locked ? 28 : 18);
-        ctx.strokeStyle = locked ? "rgba(251, 113, 133, 0.28)" : "rgba(56, 189, 248, 0.24)";
-        ctx.lineWidth = locked ? 2 : 1.5;
-        ctx.setLineDash([7, 7]);
-        ctx.lineDashOffset = -t * 36;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-        ctx.setLineDash([]);
+      const heroSc = worldToScreen(engine, hero.x, hero.y - 38);
+      const d = dist(heroSc.x, heroSc.y, targetSc.x, targetSc.y);
+      if (d > 46) {
+        const ux = (targetSc.x - heroSc.x) / d;
+        const uy = (targetSc.y - heroSc.y) / d;
+        const x1 = heroSc.x + ux * 32;
+        const y1 = heroSc.y + uy * 32;
+        const endPad = locked ? dims.lockPx * 0.44 : dims.freePx * 0.44;
+        const x2 = targetSc.x - ux * endPad;
+        const y2 = targetSc.y - uy * endPad;
+
+        if (dist(x1, y1, x2, y2) > 12) {
+          ctx.setLineDash([9, 8]);
+          ctx.lineDashOffset = -t * 48;
+          // Dark obsidian underlay so the guide line stays visible over bright VFX
+          ctx.strokeStyle = "rgba(5, 5, 11, 0.62)";
+          ctx.lineWidth = locked ? 4.8 : 4.0;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          // Bright High-Vis inner guide line
+          ctx.strokeStyle = locked ? "rgba(253, 224, 71, 0.78)" : palette.line;
+          ctx.lineWidth = locked ? 2.4 : 2.0;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Crisp directional chevron near hero so aiming direction is unmistakable
+          const chX = heroSc.x + ux * 52;
+          const chY = heroSc.y + uy * 52;
+          const ang = Math.atan2(uy, ux);
+          ctx.save();
+          ctx.translate(chX, chY);
+          ctx.rotate(ang);
+          ctx.beginPath();
+          ctx.moveTo(8, 0);
+          ctx.lineTo(-5, -6);
+          ctx.lineTo(-2, 0);
+          ctx.lineTo(-5, 6);
+          ctx.closePath();
+          ctx.fillStyle = locked ? "#fde047" : palette.primary;
+          ctx.strokeStyle = "#05050b";
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.fill();
+          ctx.restore();
+        }
       }
     }
 
+    const frameIdx = Math.floor(t * 12) % 6;
+
     if (locked) {
-      // Rotating crimson-gold magnetic lock (#fb7185 / #facc15) around hovered enemy!
-      const baseR = clamp((locked.size || 64) * 0.34, 22, 54);
-      const pulse = 1 + Math.sin(t * 7.5) * 0.06;
-      const r = baseR * pulse;
+      // 2A. Magnetic Lock Reticle on Target (large animated High-Vis PNG sprite!)
+      const enemyScale = clamp((locked.size || 64) / 64, 0.92, 1.45);
+      const drawSize = Math.round(dims.lockPx * enemyScale);
+      const lockReady = Boolean(_lockReticleImg && _lockReticleImg.complete && _lockReticleImg.naturalWidth >= 768);
 
-      ctx.save();
-      ctx.translate(rx, ry);
-      ctx.rotate(t * 1.9);
+      if (lockReady) {
+        ctx.drawImage(
+          _lockReticleImg,
+          frameIdx * 128, 0, 128, 128,
+          Math.round(targetSc.x - drawSize * 0.5),
+          Math.round(targetSc.y - drawSize * 0.5),
+          drawSize,
+          drawSize
+        );
+      } else {
+        drawHighVisCrosshair(ctx, targetSc.x, targetSc.y, drawSize * 0.38, "#fde047");
+      }
 
-      ctx.strokeStyle = "#fb7185";
-      ctx.lineWidth = 2.6;
-      for (let i = 0; i < 4; i++) {
-        const a0 = (i * Math.PI) / 2 - 0.36;
-        const a1 = (i * Math.PI) / 2 + 0.36;
+      // Optional color ring accent if user picked a non-default High-Vis color
+      if (colorKey !== "lime" && colorKey !== "gold") {
+        ctx.strokeStyle = "#05050b";
+        ctx.lineWidth = 4.2;
         ctx.beginPath();
-        ctx.arc(0, 0, r, a0, a1);
+        ctx.arc(targetSc.x, targetSc.y, drawSize * 0.48, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = palette.ring;
+        ctx.lineWidth = 2.0;
         ctx.stroke();
       }
 
-      // Inner counter-rotating golden diamond ticks
-      ctx.rotate(-t * 3.4);
-      ctx.strokeStyle = "#facc15";
-      ctx.lineWidth = 2.0;
-      const ir = r * 0.62;
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2 + Math.PI / 4;
-        const c = Math.cos(a);
-        const s = Math.sin(a);
+      // 2B. Dual Indicator: subtle tether + crisp crosshair at REAL mouse position so player never loses mouse!
+      const mouseDist = dist(mouseSc.x, mouseSc.y, targetSc.x, targetSc.y);
+      if (mouseDist > 12) {
+        ctx.strokeStyle = "rgba(5, 5, 11, 0.65)";
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.moveTo(c * (ir - 4), s * (ir - 4));
-        ctx.lineTo(c * (ir + 7), s * (ir + 7));
+        ctx.moveTo(mouseSc.x, mouseSc.y);
+        ctx.lineTo(targetSc.x, targetSc.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = palette.line;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(mouseSc.x, mouseSc.y);
+        ctx.lineTo(targetSc.x, targetSc.y);
         ctx.stroke();
       }
-      ctx.restore();
-
-      // Sharp center pip
-      ctx.fillStyle = "#facc15";
-      ctx.fillRect(rx - 2, ry - 2, 4, 4);
+      drawHighVisCrosshair(ctx, mouseSc.x, mouseSc.y, dims.mousePx * 0.48, palette.primary);
     } else {
-      // Crisp cyan tactical corner brackets (#38bdf8) at cursorWorld
-      const half = 13 + Math.sin(t * 5.0) * 1.4;
-      const arm = 6;
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = "square";
+      // 3. Free Cursor Reticle at exact screen mouse coordinates (animated 6-frame High-Vis PNG sprite!)
+      const drawSize = dims.freePx;
+      const freeReady = Boolean(_freeReticleImg && _freeReticleImg.complete && _freeReticleImg.naturalWidth >= 768);
 
-      const corners = [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1]
-      ];
-      ctx.beginPath();
-      for (const [sx, sy] of corners) {
-        const cx = rx + sx * half;
-        const cy = ry + sy * half;
-        ctx.moveTo(cx - sx * arm, cy);
-        ctx.lineTo(cx, cy);
-        ctx.lineTo(cx, cy - sy * arm);
+      // Subtle high-contrast ring matching user's chosen High-Vis color
+      if (colorKey !== "lime") {
+        ctx.strokeStyle = "#05050b";
+        ctx.lineWidth = 5.0;
+        ctx.beginPath();
+        ctx.arc(mouseSc.x, mouseSc.y, drawSize * 0.44, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = palette.ring;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
       }
-      ctx.stroke();
 
-      // Tiny inner crosshair dot
-      ctx.fillStyle = "#e0f2fe";
-      ctx.fillRect(rx - 1.5, ry - 1.5, 3, 3);
+      if (freeReady) {
+        ctx.drawImage(
+          _freeReticleImg,
+          frameIdx * 128, 0, 128, 128,
+          Math.round(mouseSc.x - drawSize * 0.5),
+          Math.round(mouseSc.y - drawSize * 0.5),
+          drawSize,
+          drawSize
+        );
+      } else {
+        drawHighVisCrosshair(ctx, mouseSc.x, mouseSc.y, drawSize * 0.42, palette.primary);
+      }
     }
 
     ctx.restore();
@@ -378,9 +516,13 @@
 
   return {
     MAGNET_RADIUS,
+    CURSOR_COLORS,
+    CURSOR_SIZES,
     normalizeAimMode,
     createAimState,
     ensureAimState,
+    getCursorVisualConfig,
+    worldToScreen,
     updatePointerFromClient,
     setPointerScreen,
     isCursorAimActive,

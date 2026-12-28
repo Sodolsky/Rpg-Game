@@ -133,8 +133,8 @@
 
 ---
 
-## PARTIA 7 — 👉 NASTĘPNY KROK: Grafiki Nano Banana 3 (Ostatnie 12 `V070` + Nowe Zaklęcia, Supporty, Drapieżcy & Herby Keystonów!)
-*Po resecie quoty Nano Banana 3 (`~04:04 CET`) — realizowane seriami:*
-1. **Domknięcie 100% `V070_SWAP_LIST` (12 arkuszy):** `forge_cagesmith_sheet.png` (100% wrogów!) + 11 arkuszy VFX (`meteor_crater`, `acid_geyser`, `solar_pylon`, `solar_beam`, `frost_gale`, `volatile_blood_orb`, `eclipse_brazier`, `enemy_totem`, `cage_exit_chevron`, `commander_banner`, `commander_aura`).
-2. **Dedykowane VFX & Ikony dla 4 Nowych Zaklęć + 12 Nowych Wsparć:** `mana_singularity_sheet`, `frost_totem_sheet`, `blood_lance_sheet`, `storm_cyclone_sheet`, `runic_mine_sheet` + spójny arkusz ikon nowych Klejnotów (`4×4` lub `4×1` + `6×2`).
-3. **Drapieżcy Apex & Herby Keystonów Drzewka:** `apex_bloodhound_sheet.png`, `phantom_interceptor_sheet.png` + dedykowane medale dla najważniejszych Keystonów (tam gdzie istniejące ikony nie wystarczają).
+## PARTIA 7 — ✅ 98% UKOŃCZONA (Runda 1 + Runda 2: 100% `V070` 49/49 + 4/5 VFX Zaklęć Partii 3!)
+*Zrealizowane seriami z Nano Banana 3 (czyste przezroczyste RGBA PNG, wpięte na żywo):*
+1. **✅ 100% `V070_ASSETS` (49 / 49 DONE!):** `forge_cagesmith_sheet.png` + wszystkie 11 arkuszy VFX (`meteor_crater`, `acid_geyser`, `solar_pylon`, `solar_beam`, `frost_gale`, `volatile_blood_orb`, `eclipse_brazier`, `enemy_totem` `6×2`, `cage_exit_chevron`, `commander_banner` `6×3`, `commander_aura`).
+2. **✅ 100% Drapieżców Apex:** `apex_bloodhound_sheet.png`, `phantom_interceptor_sheet.png`.
+3. **✅ 4/5 Dedykowanych VFX Zaklęć Partii 3:** `mana_singularity_sheet.png`, `frost_totem_sheet.png`, `storm_cyclone_sheet.png`, `blood_lance_sheet.png` (pozostał tylko 1 arkusz `runic_mine_sheet.png` — w kolejnej turze po resecie quoty NB3).

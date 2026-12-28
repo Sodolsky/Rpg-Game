@@ -671,24 +671,29 @@
   }
 
   // 60 FPS Canvas Rendering — ZERO ctx.shadowBlur / ZERO ctx.filter!
-  // TODO(NANO_BANANA_SWAP): swap V055 fallbacks for dedicated Partia 7 sheets (mana_singularity_sheet, frost_totem_sheet, storm_cyclone_sheet, runic_mine_sheet)
+  // Uses dedicated Partia 7 NB3 sprite sheets (frost_totem_sheet, storm_cyclone_sheet, mana_singularity_sheet, runic_mine_sheet)
   function drawFloor(renderer, ctx, eng, time) {
     if (!renderer || !ctx || !eng) return;
-    const sigMeta = ContentCatalog?.V055_ASSETS?.vfx?.telegraph_sigil;
     const novaMeta = ContentCatalog?.V055_ASSETS?.vfx?.arcane_nova;
     ctx.save();
     for (const m of (eng.runicMines || [])) {
       const armed = m.armTimer <= 0;
       const pulse = 1 + Math.sin(time * (armed ? 10 : 4) + m.id) * 0.08;
-      const fIdx = Math.floor(time * 10 + m.id) % (sigMeta?.cols || 6);
-      if (sigMeta) renderer.drawV055Sheet(ctx, sigMeta, fIdx, m.x, m.y, 92 * pulse, 52 * pulse, { anchorY: 0.5, additive: true, alpha: armed ? 0.85 : 0.45 });
-      const mg = ctx.createRadialGradient(m.x, m.y - 6, 2, m.x, m.y - 6, 26 * pulse);
+      const fIdx = Math.floor(time * 10 + m.id) % 6;
+      if (typeof renderer.drawV070Sheet === "function") {
+        renderer.drawV070Sheet(ctx, "vfx", "runic_mine_sheet", fIdx, m.x, m.y, 88 * pulse, 52 * pulse, {
+          anchorY: 0.5,
+          additive: true,
+          alpha: armed ? 0.88 : 0.45
+        });
+      }
+      const mg = ctx.createRadialGradient(m.x, m.y - 4, 2, m.x, m.y - 4, 24 * pulse);
       mg.addColorStop(0, armed ? "#fef08a" : "#94a3b8");
       mg.addColorStop(0.55, m.color || "#fb923c");
       mg.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = mg;
       ctx.beginPath();
-      ctx.arc(m.x, m.y - 6, 26 * pulse, 0, Math.PI * 2);
+      ctx.arc(m.x, m.y - 4, 24 * pulse, 0, Math.PI * 2);
       ctx.fill();
     }
     for (const wc of (eng.waveCascades || [])) {
@@ -701,86 +706,70 @@
   function drawForeground(renderer, ctx, eng, time) {
     if (!renderer || !ctx || !eng) return;
     const frostMeta = ContentCatalog?.V055_ASSETS?.vfx?.frost_nova;
-    const portalMeta = ContentCatalog?.V055_ASSETS?.vfx?.portal_vortex;
-    const lightMeta = ContentCatalog?.V055_ASSETS?.vfx?.lightning_burst;
-    const obeliskSrc = ContentCatalog?.V055_ASSETS?.props?.storm_obelisk?.src;
-    const obeliskImg = obeliskSrc && typeof renderer.getImg === "function" ? renderer.getImg(obeliskSrc) : null;
+    const canV070 = typeof renderer.drawV070Sheet === "function";
     ctx.save();
 
-    // 1. Frost Guard Totems (TODO(NANO_BANANA_SWAP): frost_totem_sheet.png)
+    // 1. Allied Frost Guard Totems (dedicated 6x1 NB3 sheet: frost_totem_sheet.png)
     for (const t of (eng.playerTotems || [])) {
-      const bob = Math.sin(time * 5 + t.id) * 4;
+      const bob = Math.sin(time * 5 + t.id) * 2.5;
       const lifeRatio = clamp(t.life / Math.max(0.1, t.maxLife), 0, 1);
       if (frostMeta) {
-        renderer.drawV055Sheet(ctx, frostMeta, Math.floor(time * 9 + t.id) % (frostMeta.cols || 6), t.x, t.y + 4, 118, 56, { anchorY: 0.5, additive: true, alpha: 0.42 });
+        renderer.drawV055Sheet(ctx, frostMeta, Math.floor(time * 9 + t.id) % (frostMeta.cols || 6), t.x, t.y + 4, 114, 52, { anchorY: 0.5, additive: true, alpha: 0.36 });
       }
-      if (obeliskImg && obeliskImg.complete && obeliskImg.naturalWidth > 0) {
-        ctx.drawImage(obeliskImg, t.x - 28, t.y - 82 + bob, 56, 84);
+      if (canV070) {
+        const tf = Math.floor(time * 10 + t.id) % 6;
+        renderer.drawV070Sheet(ctx, "vfx", "frost_totem_sheet", tf, t.x, t.y + 6 + bob, 78, 104, {
+          anchorY: 0.92,
+          alpha: 0.98
+        });
       }
-      const cg = ctx.createRadialGradient(t.x, t.y - 44 + bob, 4, t.x, t.y - 44 + bob, 36);
-      cg.addColorStop(0, "rgba(224,242,254,0.92)");
-      cg.addColorStop(0.45, "rgba(103,232,249,0.52)");
-      cg.addColorStop(1, "rgba(56,189,248,0)");
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.arc(t.x, t.y - 44 + bob, 36, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
       ctx.fillStyle = "rgba(15,23,42,0.75)";
-      ctx.fillRect(t.x - 22, t.y - 94, 44, 5);
+      ctx.fillRect(t.x - 22, t.y - 98, 44, 5);
       ctx.fillStyle = "#67e8f9";
-      ctx.fillRect(t.x - 22, t.y - 94, 44 * lifeRatio, 5);
+      ctx.fillRect(t.x - 22, t.y - 98, 44 * lifeRatio, 5);
     }
 
-    // 2. Storm Cyclones (TODO(NANO_BANANA_SWAP): storm_cyclone_sheet.png)
+    // 2. Storm Cyclones (dedicated 6x1 NB3 sheet: storm_cyclone_sheet.png)
     for (const c of (eng.stormCyclones || [])) {
       const lifeRatio = clamp(c.life / Math.max(0.1, c.maxLife), 0, 1);
       const col = c.absorbed.length > 0 ? (ELEMENT_META[c.absorbed[c.absorbed.length - 1]]?.color || "#818cf8") : "#818cf8";
       const rx = c.radius || 120;
-      if (portalMeta) {
-        renderer.drawV055Sheet(ctx, portalMeta, Math.floor(time * 18 + c.id) % (portalMeta.cols || 8), c.x, c.y - 10, rx * 1.45, rx * 1.25, { anchorY: 0.5, additive: true, alpha: Math.min(0.88, lifeRatio * 1.4) });
+      const alpha = Math.min(0.95, lifeRatio * 1.45);
+      if (canV070) {
+        const cf = Math.floor(time * 14 + c.id) % 6;
+        renderer.drawV070Sheet(ctx, "vfx", "storm_cyclone_sheet", cf, c.x, c.y + 12, rx * 1.48, rx * 1.48, {
+          anchorY: 0.86,
+          additive: true,
+          alpha
+        });
       }
-      if (lightMeta) {
-        renderer.drawV055Sheet(ctx, lightMeta, Math.floor(time * 16 + c.id) % (lightMeta.cols || 6), c.x, c.y - 34, rx * 1.25, rx * 1.25, { anchorY: 0.5, additive: true, alpha: 0.65 });
+      if (c.absorbed.length > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const tg = ctx.createRadialGradient(c.x, c.y - 26, 6, c.x, c.y - 26, rx * 0.65);
+        tg.addColorStop(0, "rgba(255,255,255,0.45)");
+        tg.addColorStop(0.5, col);
+        tg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.globalAlpha = 0.42;
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y - 26, rx * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const tg = ctx.createRadialGradient(c.x, c.y - 26, 6, c.x, c.y - 26, rx * 0.78);
-      tg.addColorStop(0, "rgba(255,255,255,0.75)");
-      tg.addColorStop(0.45, col);
-      tg.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.globalAlpha = 0.55;
-      ctx.fillStyle = tg;
-      ctx.beginPath();
-      ctx.arc(c.x, c.y - 26, rx * 0.78, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
     }
 
-    // 3. Mana Resonance Crystals (TODO(NANO_BANANA_SWAP): mana_singularity_sheet.png)
+    // 3. Mana Resonance Crystals (dedicated 6x1 NB3 sheet: mana_singularity_sheet.png — ZERO bare geometry!)
     for (const cr of (eng.manaCrystals || [])) {
-      const bob = Math.sin(time * 6.5 + cr.id) * 6;
-      const g = ctx.createRadialGradient(cr.x, cr.y - 24 + bob, 3, cr.x, cr.y - 24 + bob, 32);
-      g.addColorStop(0, "#e0f2fe");
-      g.addColorStop(0.45, "rgba(56,189,248,0.85)");
-      g.addColorStop(1, "rgba(56,189,248,0)");
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(cr.x, cr.y - 24 + bob, 32, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#bae6fd";
-      ctx.beginPath();
-      ctx.moveTo(cr.x, cr.y - 42 + bob);
-      ctx.lineTo(cr.x + 11, cr.y - 24 + bob);
-      ctx.lineTo(cr.x, cr.y - 6 + bob);
-      ctx.lineTo(cr.x - 11, cr.y - 24 + bob);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      const bob = Math.sin(time * 6.5 + cr.id) * 5;
+      if (canV070) {
+        const mf = Math.floor(time * 10 + cr.id) % 6;
+        renderer.drawV070Sheet(ctx, "vfx", "mana_singularity_sheet", mf, cr.x, cr.y - 24 + bob, 84, 84, {
+          anchorY: 0.5,
+          additive: true,
+          alpha: 0.96
+        });
+      }
     }
     ctx.restore();
   }

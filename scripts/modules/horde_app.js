@@ -166,8 +166,84 @@
         pop.classList.add("hidden");
         return;
       }
+      this.toggleCursorPopover(false);
       this.renderAudioMixer(pop);
       pop.classList.remove("hidden");
+    }
+
+    toggleCursorPopover(forceState = null) {
+      let pop = document.querySelector("#cursor-config-popover");
+      if (!pop) {
+        pop = document.createElement("div");
+        pop.id = "cursor-config-popover";
+        pop.className = "audio-mixer-popover cursor-config-popover hidden";
+        document.body.appendChild(pop);
+      }
+      const nextOpen = forceState !== null ? forceState : pop.classList.contains("hidden");
+      if (!nextOpen) {
+        pop.classList.add("hidden");
+        return;
+      }
+      this.toggleAudioMixer(false);
+      this.renderCursorPopover(pop);
+      pop.classList.remove("hidden");
+    }
+
+    renderCursorPopover(pop) {
+      const cfg = (HordeAim && HordeAim.getCursorVisualConfig)
+        ? HordeAim.getCursorVisualConfig(this.engine)
+        : { colorKey: "lime", sizeKey: "normal" };
+      const colors = [
+        { k: "lime", label: "Limonka", hex: "#bef264" },
+        { k: "gold", label: "Złoto", hex: "#fde047" },
+        { k: "cyan", label: "Cyjan", hex: "#22d3ee" },
+        { k: "magenta", label: "Magenta", hex: "#f472b6" }
+      ];
+      const sizes = [
+        { k: "normal", label: "Normalny" },
+        { k: "large", label: "Duży" },
+        { k: "xl", label: "XL" }
+      ];
+      pop.innerHTML = `
+        <div class="mixer-head">
+          <strong>${this.ico("target", { size: 14, color: "#bef264" })} Celownik High-Vis [C]</strong>
+          <button type="button" class="mixer-close" id="cursor-pop-close">${this.ico("close", { size: 13 })}</button>
+        </div>
+        <div class="cursor-pop-section">
+          <div class="cursor-pop-lbl">Kolor (wysoki kontrast)</div>
+          <div class="cursor-pop-grid">
+            ${colors.map((c) => `
+              <button type="button" class="cursor-opt-btn ${cfg.colorKey === c.k ? "active" : ""}" data-cur-color="${c.k}">
+                <span class="cursor-swatch" style="background:${c.hex}"></span>${c.label}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+        <div class="cursor-pop-section">
+          <div class="cursor-pop-lbl">Rozmiar celownika</div>
+          <div class="cursor-pop-grid cursor-pop-sizes">
+            ${sizes.map((s) => `
+              <button type="button" class="cursor-opt-btn ${cfg.sizeKey === s.k ? "active" : ""}" data-cur-size="${s.k}">${s.label}</button>
+            `).join("")}
+          </div>
+        </div>
+        <div class="cursor-pop-hint">LPM na przycisku [C] przełącza Auto / Kursor.</div>
+      `;
+      pop.querySelector("#cursor-pop-close")?.addEventListener("click", () => this.toggleCursorPopover(false));
+      pop.querySelectorAll("[data-cur-color]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.engine.setCursorSettings({ color: btn.dataset.curColor });
+          this.renderCursorPopover(pop);
+          this.updateHud();
+        });
+      });
+      pop.querySelectorAll("[data-cur-size]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.engine.setCursorSettings({ size: btn.dataset.curSize });
+          this.renderCursorPopover(pop);
+          this.updateHud();
+        });
+      });
     }
 
     renderAudioMixer(pop) {
@@ -1072,20 +1148,26 @@
         const overUi = Boolean(
           this.openModal
           || !this.engine.hasChosenStarter
-          || (targetEl && typeof targetEl.closest === "function" && targetEl.closest(".hud-top, .hud-bottom, .hideout-dock, .modal-card, .center-card, #audio-mixer-popover"))
+          || (targetEl && typeof targetEl.closest === "function" && targetEl.closest(".hud-top, .hud-bottom, .hideout-dock, .modal-card, .center-card, #audio-mixer-popover, #cursor-config-popover"))
         );
         HordeAim.updatePointerFromClient(this.engine, this.canvas, e.clientX, e.clientY, overUi);
-        this.canvas.style.cursor = (this.engine.isCursorAimActive() && !overUi) ? "none" : "";
+        const hideNative = Boolean(this.engine.isCursorAimActive() && !overUi);
+        this.canvas.style.cursor = hideNative ? "none" : "";
+        this.canvas.classList.toggle("is-cursor-aim-canvas", hideNative);
       });
       document.addEventListener("pointerleave", () => {
         if (this.engine.aimState) this.engine.aimState.overUi = true;
-        if (this.canvas) this.canvas.style.cursor = "";
+        if (this.canvas) {
+          this.canvas.style.cursor = "";
+          this.canvas.classList.remove("is-cursor-aim-canvas");
+        }
       });
 
       this.canvas.addEventListener("click", (e) => {
         if (!this.engine.hasChosenStarter) return;
         if (typeof window !== "undefined") window.AudioEngine?.unlock?.();
         this.toggleAudioMixer(false);
+        this.toggleCursorPopover(false);
         const rect = this.canvas.getBoundingClientRect();
         const sx = ((e.clientX - rect.left) / rect.width) * CANVAS_W;
         const sy = ((e.clientY - rect.top) / rect.height) * CANVAS_H;
@@ -1102,6 +1184,10 @@
         const pop = document.querySelector("#audio-mixer-popover");
         if (pop && !pop.classList.contains("hidden") && !pop.contains(e.target) && !e.target.closest("#btn-mute")) {
           this.toggleAudioMixer(false);
+        }
+        const cpop = document.querySelector("#cursor-config-popover");
+        if (cpop && !cpop.classList.contains("hidden") && !cpop.contains(e.target) && !e.target.closest("#btn-aim-mode")) {
+          this.toggleCursorPopover(false);
         }
       });
 
@@ -1134,12 +1220,17 @@
         const mode = this.engine.toggleAimMode();
         this.showToast(
           mode === "cursor"
-            ? "Tryb celowania: KURSOR [C] (magnes 48px)"
+            ? "Tryb celowania: KURSOR High-Vis [C] (PPM na [C] = kolor/rozmiar)"
             : "Tryb celowania: AUTO [C]",
           "target",
-          mode === "cursor" ? "#38bdf8" : "#facc15"
+          mode === "cursor" ? "#bef264" : "#facc15"
         );
         this.updateHud();
+      });
+      document.querySelector("#btn-aim-mode")?.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.toggleCursorPopover();
       });
       document.querySelector("#btn-gear")?.addEventListener("click", () => this.toggleModal("gear"));
       document.querySelector("#btn-spells")?.addEventListener("click", () => this.toggleModal("spells"));
@@ -2237,7 +2328,10 @@
       });
       box.querySelectorAll("[data-open-modal]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          this.openModal = btn.dataset.openModal;
+          const nextModal = btn.dataset.openModal;
+          if (this.openModal === "talents" && nextModal !== "talents" && HordeSkillTreeUI) HordeSkillTreeUI.unmount();
+          this.openModal = nextModal;
+          document.querySelector("#modal-content")?.classList.toggle("is-skill-tree", nextModal === "talents");
           this.renderActiveModal();
         });
       });
@@ -5088,17 +5182,19 @@
       const aimBtn = document.querySelector("#btn-aim-mode");
       if (aimBtn) {
         const isCursor = eng.aimMode === "cursor";
+        const curCfg = (HordeAim && HordeAim.getCursorVisualConfig) ? HordeAim.getCursorVisualConfig(eng) : { palette: { primary: "#bef264" } };
         aimBtn.classList.toggle("is-cursor-aim", isCursor);
         setHtml("#btn-aim-mode", isCursor
-          ? `${this.ico("target", { size: 13, color: "#38bdf8" })}<span>Kursor</span><kbd>C</kbd>`
+          ? `${this.ico("target", { size: 13, color: curCfg.palette.primary })}<span>Kursor</span><kbd>C</kbd>`
           : `${this.ico("sparkle", { size: 13, color: "#fef08a" })}<span>Auto</span><kbd>C</kbd>`);
         aimBtn.title = isCursor
-          ? "Tryb celowania: KURSOR [C] (magnes 48px na wrogów) — kliknij lub wciśnij C, aby przełączyć na Auto"
-          : "Tryb celowania: AUTO [C] (najbliższy wróg) — kliknij lub wciśnij C, aby celować Kursorem";
+          ? "Tryb celowania: KURSOR High-Vis [C] • LPM: Auto/Kursor • PPM: Kolor i rozmiar celownika"
+          : "Tryb celowania: AUTO [C] • LPM: przełącz na Kursor High-Vis • PPM: Kolor i rozmiar celownika";
       }
       if (this.canvas) {
         const showCustomCursor = Boolean(eng.isCursorAimActive && eng.isCursorAimActive() && !this.openModal && eng.hasChosenStarter);
         this.canvas.style.cursor = showCustomCursor ? "none" : "";
+        this.canvas.classList.toggle("is-cursor-aim-canvas", showCustomCursor);
       }
 
       const speedBtn = document.querySelector("#btn-gamespeed");

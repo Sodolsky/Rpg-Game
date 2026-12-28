@@ -10699,12 +10699,19 @@ body.is-hideout .levelup-hud-banner {
   50% { box-shadow: 0 0 18px rgba(250, 204, 21, 0.62); }
 }
 
+.modal-backdrop:has(.modal-skill-tree) {
+  padding: 10px;
+  justify-content: safe center;
+  align-items: safe center;
+}
+
 .modal-content.is-skill-tree,
 .modal-content:has(.modal-skill-tree) {
-  width: min(97vw, 1380px);
-  max-width: none;
-  height: min(93vh, 840px);
-  max-height: 93vh;
+  width: min(calc(100vw - 20px), 1380px);
+  max-width: 100%;
+  min-width: 0;
+  height: min(calc(100dvh - 20px), 860px);
+  max-height: 100%;
   padding: 0;
   overflow: hidden;
   background: transparent;
@@ -10717,26 +10724,27 @@ body.is-hideout .levelup-hud-banner {
   height: 100%;
   max-width: none;
   max-height: none;
+  min-width: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: linear-gradient(180deg, #12101d 0%, #090810 100%);
-  border: 2px solid rgba(202, 158, 72, 0.68);
+  border: 2px solid rgba(202, 158, 72, 0.72);
   border-radius: 14px;
-  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(254, 240, 138, 0.22);
+  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(254, 240, 138, 0.24);
 }
 
 .st-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(210px, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
-  background-color: #171222;
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  border-bottom: 1px solid rgba(202, 158, 72, 0.45);
+  gap: 8px 12px;
+  padding: 9px 14px;
+  min-width: 0;
+  background: linear-gradient(180deg, #1c1629 0%, #110e1b 100%);
+  border-bottom: 2px solid rgba(202, 158, 72, 0.55);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.65);
   flex-shrink: 0;
 }
 
@@ -10744,8 +10752,8 @@ body.is-hideout .levelup-hud-banner {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .st-title-wrap {
@@ -10807,9 +10815,10 @@ body.is-hideout .levelup-hud-banner {
 }
 
 .st-search-wrap {
-  flex: 1 1 260px;
-  min-width: 240px;
-  max-width: 380px;
+  min-width: 0;
+  width: 100%;
+  max-width: 420px;
+  justify-self: center;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -10876,8 +10885,7 @@ body.is-hideout .levelup-hud-banner {
 
 .st-chips-row {
   display: flex;
-  flex-wrap: nowrap;
-  overflow: hidden;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -10945,12 +10953,23 @@ body.is-hideout .levelup-hud-banner {
 .st-jump-bar {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
   padding: 6px 12px;
-  background: rgba(10, 12, 22, 0.92);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
-  overflow-x: auto;
+  background: rgba(10, 12, 22, 0.94);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
   flex-shrink: 0;
+  min-width: 0;
+}
+
+.st-jump-pills {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(202, 158, 72, 0.45) transparent;
 }
 
 .st-jump-lbl {
@@ -10958,6 +10977,8 @@ body.is-hideout .levelup-hud-banner {
   font-weight: 700;
   color: #94a3b8;
   margin-right: 3px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .st-jump-btn {
@@ -10972,6 +10993,7 @@ body.is-hideout .levelup-hud-banner {
   font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
+  flex-shrink: 0;
   white-space: nowrap;
   transition: border-color 0.14s ease, transform 0.14s ease, background 0.14s ease;
 }
@@ -11000,10 +11022,11 @@ body.is-hideout .levelup-hud-banner {
 }
 
 .st-zoom-ctrls {
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(148, 163, 184, 0.24);
   flex-shrink: 0;
 }
 
@@ -11057,13 +11080,15 @@ body.is-hideout .levelup-hud-banner {
   position: absolute;
   left: 12px;
   bottom: 10px;
+  max-width: calc(100% - 24px);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 5px 7px;
   padding: 5px 10px;
   border-radius: 7px;
-  background: rgba(8, 10, 18, 0.82);
-  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(8, 10, 18, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.28);
   font-size: 0.7rem;
   color: #cbd5e1;
   pointer-events: none;
@@ -11074,7 +11099,7 @@ body.is-hideout .levelup-hud-banner {
 }
 
 .st-inspector {
-  width: 310px;
+  width: clamp(255px, 24vw, 310px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -11083,6 +11108,95 @@ body.is-hideout .levelup-hud-banner {
   background: linear-gradient(180deg, #131120 0%, #0b0a14 100%);
   border-left: 1px solid rgba(202, 158, 72, 0.38);
   overflow-y: auto;
+}
+
+@media (max-width: 1180px) {
+  .st-header {
+    grid-template-columns: 1fr auto;
+    padding: 8px 12px;
+  }
+  .st-search-wrap {
+    grid-column: 1 / -1;
+    order: 3;
+    max-width: none;
+    justify-self: stretch;
+  }
+}
+
+#game-canvas.is-cursor-aim-canvas {
+  cursor: none !important;
+}
+
+.cursor-config-popover {
+  right: 116px;
+  width: 248px;
+}
+
+.cursor-pop-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.cursor-pop-lbl {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cursor-pop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.cursor-pop-sizes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cursor-opt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.82);
+  color: #e2e8f0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.cursor-opt-btn:hover {
+  border-color: #facc15;
+  color: #fef08a;
+}
+
+.cursor-opt-btn.active {
+  border-color: #bef264;
+  background: rgba(54, 83, 20, 0.72);
+  color: #ecfccb;
+}
+
+.cursor-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid #05050b;
+  flex-shrink: 0;
+}
+
+.cursor-pop-hint {
+  margin-top: 8px;
+  font-size: 0.67rem;
+  color: #94a3b8;
+  line-height: 1.35;
 }
 
 .skill-btn.skill-guard {

@@ -98,6 +98,7 @@
       this.bestDps = 0;
       this.autoSellCommon = true;
       this.aimMode = "auto"; // "auto" | "cursor" (persisted in localStorage)
+      this.cursorSettings = { color: "lime", size: "normal" }; // High-Vis reticle presets (persisted in localStorage)
       this.aimState = HordeAim ? HordeAim.createAimState() : { pointerScreen: null, pointerOverCanvas: false, overUi: false, cursorWorld: null, hoveredEnemyId: null, hoverRadius: 48 };
       this.clearedTiers = {};
       this.breachesCleared = 0;
@@ -222,6 +223,9 @@
       this.spawnRifts = [];
       this.arenaProps = [];
       this.aftershocks = [];
+      this.shadowClones = [];
+      this.arrowRains = [];
+      this.queuedChainJumps = [];
       this.showTacticalMap = false;
       this.mapModState = {
         meteorTimer: 3.5,
@@ -669,6 +673,9 @@
       this.spawnRifts = [];
       this.arenaProps = [];
       this.aftershocks = [];
+      this.shadowClones = [];
+      this.arrowRains = [];
+      this.queuedChainJumps = [];
       this.enemies = [];
       this.totems = [];
       this.activeCages = [];
@@ -712,7 +719,12 @@
       this.hero.maxHp = st.maxHp;
       this.hero.mana = st.maxMana;
       this.hero.maxMana = st.maxMana;
-      this.hero.barrier = Math.round(st.maxHp * 0.05);
+      this.hero.barrier = Math.min(this.getHeroBarrierCap(st), Math.round(st.maxHp * 0.05));
+      if (this._treeMigrationRefunded > 0) {
+        const refPts = this._treeMigrationRefunded;
+        this._treeMigrationRefunded = 0;
+        this.emit("toast", { text: `🌳 Drzewko 2.0: zwrócono za darmo +${refPts} pkt umiejętności!`, color: "#4ade80" });
+      }
       this.hero.lifeFlask = 100;
       this.hero.lifeFlaskCd = 0;
       this.hero.lifeFlaskHotTimer = 0;
@@ -1011,6 +1023,8 @@
           this.updateOrbitals(dt, dummySt);
           this.updateSkyMeteors(dt, dummySt);
           this.updateBeams(dt);
+          this.updateAftershocks(dt, dummySt);
+          if (HordeSkillTreeCombat) HordeSkillTreeCombat.tickHeroTreeTimers(this, dt, dummySt);
           this.updateProjectiles(dt, dummySt);
           this.updatePoisonClouds(dt, dummySt);
           this.updatePendingSpellEchoes(dt, dummySt);
@@ -1026,13 +1040,21 @@
             this._tickUniqueCombatEffects(dt, st);
           }
           this.hero.atkCd = Math.max(0, this.hero.atkCd - dt);
+          this.enemies = this.dummyCombatTimer > 0 ? dummies : [];
           this.updateOrbitals(dt, st);
+          this.updateBeams(dt);
+          this.updateAftershocks(dt, st);
+          if (HordeSkillTreeCombat) HordeSkillTreeCombat.tickHeroTreeTimers(this, dt, st);
           this.updateProjectiles(dt, st);
           this.updatePoisonClouds(dt, st);
           this.updatePendingSpellEchoes(dt, st);
           this.updateGravityVortexes(dt, st);
           this.updateCursedZones(dt, st);
           if (HordeSpellEntities) HordeSpellEntities.updateAll(this, dt, st);
+          for (const d of dummies) {
+            if (d.hp < d.maxHp * 0.5) d.hp = d.maxHp;
+          }
+          this.enemies = [];
         }
       } else if (this.dummyCombatTimer > 0) {
         this._tickUniqueCombatEffects(dt, st);
@@ -2029,6 +2051,18 @@
       return this.setAimMode(this.aimMode === "cursor" ? "auto" : "cursor");
     }
 
+    setCursorSettings(patch = {}) {
+      const cur = this.cursorSettings || { color: "lime", size: "normal" };
+      const validColors = ["lime", "gold", "cyan", "magenta"];
+      const validSizes = ["normal", "large", "xl"];
+      const nextColor = validColors.includes(patch.color) ? patch.color : cur.color;
+      const nextSize = validSizes.includes(patch.size) ? patch.size : cur.size;
+      this.cursorSettings = { color: nextColor, size: nextSize };
+      this.save();
+      this.emit("state_changed");
+      return this.cursorSettings;
+    }
+
     isCursorAimActive() {
       return Boolean(HordeAim && HordeAim.isCursorAimActive(this));
     }
@@ -2110,6 +2144,7 @@
 
     getHeroBarrierCap(st = null, extraPct = 0) {
       const s = st || this.getHeroStats();
+      if (s && s.keystones && s.keystones.glass_god_pact) return 0;
       const maxHp = (this.hero && this.hero.maxHp) || s.maxHp || 130;
       const pct = clamp(0.35 + (s.maxBarrierPct || 0) + (extraPct || 0), 0.35, 0.70);
       return Math.round(maxHp * pct);
@@ -2156,7 +2191,9 @@
       const spellClassMul = weaponClass === "staff" ? 1.30 : 1.0;
       const bowMoveBonus = weaponClass === "bow" ? 0.10 : 0;
       const daggerMoveBonus = weaponClass === "daggers" ? 0.08 : 0; // v0.8.0 Rekompensata braku tarczy (Zwinność Zabójcy)
-      const evasionPct = clamp((weaponClass === "daggers" ? 0.15 : 0) + (ts.evasionFlat || 0) / 100, 0, 0.45);
+      const rawEvasionPct = clamp((weaponClass === "daggers" ? 0.15 : 0) + (ts.evasionFlat || 0) / 100, 0, 0.45);
+      const evasionPct = ks.iron_fortress ? 0 : rawEvasionPct;
+      const ironFortressEvasionArmor = ks.iron_fortress ? Math.round(rawEvasionPct * 320) : 0;
       // Breakthroughs & Pacts
       const pactHpMul = (this.hasBreakthrough("blood_pact") ? 0.75 : 1.0) * (this.hasBreakthrough("juggernaut_oath") ? 1.45 : 1.0);
       const pactDmgMul = this.hasBreakthrough("blood_pact") ? 1.38 : 1.0;
@@ -2198,8 +2235,9 @@
           manaCostRedPct: clamp(ts.manaCostRedPct || 0, 0, 50),
           manaFlaskBuffActive: false
         };
-      const maxMana = manaStats.maxMana;
-      const archmageSpellFlat = ks.archmage_reservoir ? (maxMana * 0.10) : 0;
+      const maxMana = ks.blood_covenant ? 0 : manaStats.maxMana;
+      const effManaRegen = ks.blood_covenant ? 0 : manaStats.manaRegen;
+      const archmageSpellFlat = (ks.archmage_reservoir && !ks.blood_covenant) ? (maxMana * 0.10) : 0;
       const baseAtk = (12 + (this.level - 1) * 1.8 + gearAtk) * (1 + (this.bonuses.atkPct + (ts.atkPct || 0)) / 100);
       const baseSpell = (12 + (this.level - 1) * 2.0 + gearSpell + archmageSpellFlat) * (1 + (this.bonuses.spellPct + (ts.spellPct || 0)) / 100) * spellClassMul * pactSpellMul;
 
@@ -2208,19 +2246,27 @@
       const hasMisiekSprint = (this.hero.misiekSprintTimer || 0) > 0 && this._hasEquippedUnique("buty_miska_z_nadarzyna");
       const counterDmgMul = this.hero.counterBuff > 0 ? (1 + (this.hero.counterDmgBonus !== undefined ? this.hero.counterDmgBonus : 0.35)) : 1.0;
       const momentumCharge = ks.destroyer_momentum ? clamp(this.hero.momentumCharge || 0, 0, 1) : 0;
-      const momentumDmgMul = 1 + momentumCharge * 0.25;
-      const alchemistDmgMul = (ks.alchemist_rush && (this.hero.alchemistRushTimer || 0) > 0) ? 1.15 : 1.0;
+      const momentumDmgMul = 1 + momentumCharge * 0.30;
+      const alchemistDmgMul = (ks.alchemist_rush && (this.hero.alchemistRushTimer || 0) > 0) ? 1.22 : 1.0;
       const dmgMult = counterDmgMul * (1 + frenzy * 0.06) * pactDmgMul * shrineFrenzyMul * momentumDmgMul * alchemistDmgMul;
       const baseAps = 1.50 * (wc.attackSpeedMul || 1.0);
+      const cycloneApsMul = (weaponClass === "sword" && ks.sword_cyclone) ? 2.2 : 1.0;
       const aps = Math.max(0.45, baseAps
-        * Math.max(0.45, 1 + (this.bonuses.apsPct + (ts.apsPct || 0)) / 100 + frenzy * 0.08 + (this.hasBreakthrough("daggers_blood_tempo") ? 0.12 : 0) + (hasThcMocarz ? 1.0 : 0))
+        * Math.max(0.45, 1 + (this.bonuses.apsPct + (ts.apsPct || 0)) / 100 + frenzy * 0.08 + (this.hasBreakthrough("daggers_blood_tempo") ? 0.12 : 0) + (hasThcMocarz ? 0.45 : 0))
+        * cycloneApsMul
         * (this.hero.speedBuff > 0 ? 1.35 : 1.0)
         * ((this.hero.hasteCrystalBuff || 0) > 0 ? 1.25 : 1.0)
         * shrineFrenzyMul);
       const bowUniqueMove = (wpn?.uniqueId === "skeletal_sovereign_bow" && this.hero.isMoving) ? 0.18 : 0;
+      const ricochetWindMove = (weaponClass === "bow" && ks.bow_ricochet) ? Math.min(0.24, (this.hero.ricochetWindStacks || 0) * 0.03) : 0;
+      const alchemistMoveAdd = (ks.alchemist_rush && (this.hero.alchemistRushTimer || 0) > 0) ? 0.14 : 0;
+      const cycloneSlowPen = (weaponClass === "sword" && ks.sword_cyclone && (this.hero.cycloneContactTimer || 0) > 0) ? 0.15 : 0;
+      const supernovaSlowPen = (weaponClass === "staff" && ks.staff_supernova && (this.hero.supernovaChannelSlow || 0) > 0) ? 0.15 : 0;
       const moveBonus = bowMoveBonus
         + daggerMoveBonus
         + bowUniqueMove
+        + ricochetWindMove
+        + alchemistMoveAdd
         + (hasMisiekSprint ? 0.22 : 0)
         + (gearMove / 100)
         + ((ts.movePct || 0) / 100)
@@ -2229,28 +2275,36 @@
         + ((this.hero.critSpeedBuff || 0) > 0 ? 0.10 : 0)
         + ((this.hero.hasteCrystalBuff || 0) > 0 ? 0.28 : 0)
         + frenzy * 0.04
+        - cycloneSlowPen
+        - supernovaSlowPen
         - (this.hasBreakthrough("juggernaut_oath") ? 0.12 : 0);
-      const chillMul = this.hero.chillTimer > 0 ? 0.72 : 1.0;
+      const chillMul = (this.hero.chillTimer > 0 && !ks.hammer_anvil) ? 0.72 : 1.0;
       const speedFlaskMoveMul = this.hero.speedBuff > 0 ? (1.38 + ((this.hero.speedBurstTimer || 0) > 0 ? 0.14 : 0)) : 1.0;
       const moveSpeed = 335 * Math.max(0.55, 1 + this.bonuses.movePct / 100 + moveBonus) * speedFlaskMoveMul * chillMul;
       const wcCritBonus = Math.min(8, wc.damageScale?.critBonus || 0);
       const wcCritDmg = wc.damageScale?.critDmgBonus || 0;
       const torchCrit = this.hero.inTorchLight ? 8 : 0;
       const counterCritAdd = this.hero.counterBuff > 0 ? (this.hero.counterCritBonus !== undefined ? this.hero.counterCritBonus : 12) : 0;
-      const thcCritAdd = hasThcMocarz ? 100 : 0;
+      const thcCritAdd = hasThcMocarz ? 40 : 0;
       const glassGodCrit = Boolean(ks.glass_god_pact);
-      const critCap = (hasThcMocarz || glassGodCrit) ? 1.0 : 0.85;
-      const critChance = glassGodCrit
-        ? 1.0
-        : clamp((5 + gearCrit + wcCritBonus + this.bonuses.critFlat + (ts.critFlat || 0) + pactCritFlat + torchCrit + counterCritAdd + thcCritAdd) / 100, 0.05, critCap);
+      const noCritDoctrine = Boolean(ks.unyielding_blow || (weaponClass === "warhammer" && ks.hammer_anvil));
+      const critCap = glassGodCrit ? 1.0 : 0.85;
+      const critChance = noCritDoctrine
+        ? 0
+        : (glassGodCrit
+          ? 1.0
+          : clamp((5 + gearCrit + wcCritBonus + this.bonuses.critFlat + (ts.critFlat || 0) + pactCritFlat + torchCrit + counterCritAdd + thcCritAdd) / 100, 0.05, critCap));
       const critMult = 1.65 + (this.bonuses.critDmgPct + (ts.critDmgPct || 0) + wcCritDmg + pactCritDmg) / 100;
       const sunderPenalty = this.hero.sunderTimer > 0 ? 0.14 : 0;
-      const pactArmorMod = (this.hasBreakthrough("juggernaut_oath") ? 0.20 : 0) - (this.hasBreakthrough("arcane_frenzy") ? 0.25 : 0) + ((this.hero.shrineBastionTimer || 0) > 0 ? 0.22 : 0);
-      const gearArmorRating = Math.round((gearArmor + (ts.armorFlat || 0)) * (1 + (ts.armorPct || 0) / 100));
+      const anvilDrBonus = (weaponClass === "warhammer" && ks.hammer_anvil) ? Math.min(0.25, (this.hero.anvilStacks || 0) * 0.05) : 0;
+      const pactArmorMod = (this.hasBreakthrough("juggernaut_oath") ? 0.20 : 0) - (this.hasBreakthrough("arcane_frenzy") ? 0.25 : 0) + ((this.hero.shrineBastionTimer || 0) > 0 ? 0.22 : 0) + anvilDrBonus;
+      const gearArmorRating = Math.round((gearArmor + (ts.armorFlat || 0) + ironFortressEvasionArmor) * (1 + (ts.armorPct || 0) / 100));
       const mapMLvl = Math.max(1, this.currentMonsterLevel || this.getMapMonsterLevel(this.tier || 1, this.difficulty || "normal"));
-      const armorDR = clamp(gearArmorRating / (gearArmorRating + 140 + 7.5 * mapMLvl), 0, 0.65);
-      const dmgReduction = clamp(armorDR + pactArmorMod - sunderPenalty, -0.25, 0.74);
-      const leech = clamp((gearLeech + this.bonuses.leechPct + (ts.leechPct || 0) + pactLeech) / 100, 0, 0.28);
+      const armorCap = ks.iron_fortress ? 0.78 : 0.65;
+      const armorDR = clamp(gearArmorRating / (gearArmorRating + 140 + 7.5 * mapMLvl), 0, armorCap);
+      const dmgReduction = clamp(armorDR + pactArmorMod - sunderPenalty, -0.25, ks.iron_fortress ? 0.82 : 0.74);
+      const leechMul = (ks.alchemist_rush ? 0.40 : 1.0) * ((weaponClass === "warhammer" && ks.hammer_thunder_wrath) ? 0.50 : 1.0);
+      const leech = clamp(((gearLeech + this.bonuses.leechPct + (ts.leechPct || 0) + pactLeech) / 100) * leechMul, 0, 0.28);
 
       const baseReach = weaponClass === "bow" ? 600
         : weaponClass === "staff" ? 560
@@ -2259,9 +2313,10 @@
         : 188;
       const reach = weaponClass === "sword" ? Math.round(baseReach * (1 + (ts.swordReachPct || 0) / 100)) : baseReach;
       const reactionDmgMul = (this.hasBreakthrough("staff_overload_surge") ? 1.35 : 1.0) * (1 + (ts.reactionDmgPct || 0) / 100);
-      const reactionIcdMul = ks.cataclysm_master ? 0.75 : 1.0;
-      const maxBarrierPct = clamp(ts.maxBarrierPct || 0, 0, 0.35);
+      const reactionIcdMul = ks.cataclysm_master ? 0.70 : 1.0;
+      const maxBarrierPct = ks.glass_god_pact ? 0 : clamp(ts.maxBarrierPct || 0, 0, 0.35);
       const maxOrbitals = (ts.extraOrbitals || 0) > 0 ? 20 : 12;
+      const momentumStandPenalty = (ks.destroyer_momentum && (this.hero.standStillTimer || 0) > 0.6) ? 1.20 : 1.0;
 
       return {
         weaponClass,
@@ -2289,10 +2344,11 @@
         reactionDmgMul,
         reactionIcdMul,
         dmgTakenMul: (this.hasBreakthrough("glass_cannon") ? 1.30 : 1.0)
-          * (glassGodCrit ? 5.0 : 1.0)
+          * (glassGodCrit ? 3.0 : 1.0)
+          * momentumStandPenalty
           * (weaponClass === "warhammer" ? 0.74 : weaponClass === "sword" ? 0.80 : weaponClass === "daggers" ? 0.86 : 1.0),
         aoeMult: 1 + (this.bonuses.aoePct + (ts.aoePct || 0)) / 100,
-        manaRegen: manaStats.manaRegen,
+        manaRegen: effManaRegen,
         manaLeechPct: manaStats.manaLeechPct,
         manaOnKill: manaStats.manaOnKill,
         manaCostRedPct: manaStats.manaCostRedPct,
@@ -2377,6 +2433,9 @@
       this.spawnRifts = [];
       this.arenaProps = [];
       this.aftershocks = [];
+      this.shadowClones = [];
+      this.arrowRains = [];
+      this.queuedChainJumps = [];
       this.enemies = [];
       this.totems = [];
       this.activeCages = [];
@@ -2485,7 +2544,12 @@
       this.hero.hp = st.maxHp;
       this.hero.maxMana = st.maxMana;
       this.hero.mana = st.maxMana;
-      this.hero.barrier = Math.round(st.maxHp * 0.05);
+      this.hero.barrier = Math.min(this.getHeroBarrierCap(st), Math.round(st.maxHp * 0.05));
+      if (this._treeMigrationRefunded > 0) {
+        const refPts = this._treeMigrationRefunded;
+        this._treeMigrationRefunded = 0;
+        this.emit("toast", { text: `🌳 Drzewko 2.0: zwrócono za darmo +${refPts} pkt umiejętności!`, color: "#4ade80" });
+      }
       this.hero.guardCd = 0;
       this.hero.guardMaxCd = st.guardMaxCd;
       this.hero.guardActive = 0;
@@ -3005,7 +3069,7 @@
       const prevStepX = this.hero.x;
       const prevStepY = this.hero.y;
       this.updateHeroMovementAndAttack(dt, st);
-      if (HordeSkillTreeCombat) HordeSkillTreeCombat.tickHeroTreeTimers(this, dt);
+      if (HordeSkillTreeCombat) HordeSkillTreeCombat.tickHeroTreeTimers(this, dt, st);
       if (HordePredatorAI) HordePredatorAI.updateHeroMotionTracker(this, dt);
       const stepDelta = Math.hypot(this.hero.x - prevStepX, this.hero.y - prevStepY);
       if (stepDelta > 0.5) {
@@ -3337,7 +3401,7 @@
           this.hero.thcCycleTimer = (this.hero.thcCycleTimer || 0) + dt;
           if (this.hero.thcCycleTimer >= 5.0 - 1e-5) {
             this.hero.thcCycleTimer = 0;
-            this.hero.thcBuffTimer = 1.0;
+            this.hero.thcBuffTimer = 1.5;
             this.spawnBurst(this.hero.x, this.hero.y - 36, "#22c55e", 16);
             this.spawnBurst(this.hero.x, this.hero.y - 46, "#4ade80", 10);
             for (let i = 0; i < 8; i++) {
@@ -3814,6 +3878,10 @@
             }
           }
           this.damageTotemsInArea(a.x, a.y, a.radius, a.dmg);
+          if (a.triggerStormChain && HordeSkillTreeCombat) {
+            const chainDmg = Math.max(4, Math.round((st.attackDmg || 12) * 0.62));
+            HordeSkillTreeCombat.queueSequentialChainLightning(this, a.x, a.y, 4 + (st.extraChains || 0), chainDmg, st);
+          }
         }
       }
     }
@@ -4180,62 +4248,133 @@
       if (wClass === "staff") {
         this.setHeroAnim("cast_arcane", 0.34);
         this.playSound("staff");
-        const extraBounces = (this.hasBreakthrough("staff_prismatic_split") ? 2 : 0) + (st.extraStaffBounces || 0);
-        const projCfg = {
-          angle: aimAng,
-          speed: 560,
-          dmg: Math.round(st.spellPower * (isHeavy ? 1.54 : 1.14)),
-          color: isHeavy ? "#fde047" : "#a78bfa",
-          radius: isHeavy ? 14 : 10,
-          element: "arcane",
-          aoeRadius: (isHeavy ? 124 : 80) * st.aoeMult,
-          applyShock: false,
-          bounces: bounces + 1 + extraBounces,
-          isBasic: true
-        };
-        if (HordeSkillTreeCombat) HordeSkillTreeCombat.applyStaffPrismToProj(this, st, projCfg);
-        this.spawnHeroProjectile(effectiveTarget, projCfg);
-        if (this.hasBreakthrough("staff_prismatic_split") && this.rng() < 0.24) {
-          this.spawnHeroProjectile(effectiveTarget, { ...projCfg, dmg: Math.round(projCfg.dmg * 0.72), color: "#38bdf8" });
+        const ks = st.keystones || {};
+        // v0.9.6 STYL 1: WIĄZKA SUPERNOWEJ — zastępuje pociski grubym przebijającym promieniem + wybuchem Supernowej co 1.2s!
+        if (ks.staff_supernova && HordeSkillTreeCombat) {
+          const beamRes = HordeSkillTreeCombat.performStaffSupernovaBeam(this, st, aimAng, effectiveTarget);
+          if (beamRes && beamRes.anyCrit) anyCrit = true;
+        } else {
+          const extraBounces = (this.hasBreakthrough("staff_prismatic_split") ? 2 : 0) + (st.extraStaffBounces || 0);
+          // Trade-Off Chóru Echa: -50% obrażeń podstawowego pocisku kostura!
+          const choirBasicMul = ks.staff_archmage_choir ? 0.50 : 1.0;
+          const projCfg = {
+            angle: aimAng,
+            speed: 560,
+            dmg: Math.max(2, Math.round(st.spellPower * (isHeavy ? 1.54 : 1.14) * choirBasicMul)),
+            color: isHeavy ? "#fde047" : "#a78bfa",
+            radius: isHeavy ? 14 : 10,
+            element: "arcane",
+            aoeRadius: (isHeavy ? 124 : 80) * st.aoeMult,
+            applyShock: false,
+            bounces: bounces + 1 + extraBounces,
+            isBasic: true
+          };
+          if (HordeSkillTreeCombat) HordeSkillTreeCombat.applyStaffPrismToProj(this, st, projCfg);
+          this.spawnHeroProjectile(effectiveTarget, projCfg);
+          if (this.hasBreakthrough("staff_prismatic_split") && this.rng() < 0.24) {
+            this.spawnHeroProjectile(effectiveTarget, { ...projCfg, dmg: Math.round(projCfg.dmg * 0.72), color: "#38bdf8" });
+          }
         }
-        if (HordeSkillTreeCombat) HordeSkillTreeCombat.onStaffSupernova(this, st, isHeavy, effectiveTarget);
       } else if (wClass === "bow") {
         this.setHeroAnim("attack_bow", 0.30);
         this.playSound("bow");
         const baseAng = aimAng;
         const ks = st.keystones || {};
-        // Bow Class Passive (windrunner_volley): every 4th shot (3rd with Burza Grotów!) fires a piercing volley (+extraArrows on EVERY shot & volley!)
-        const volleyEvery = ks.bow_arrowstorm ? 3 : 4;
-        const isVolley = this.hero.attackCount % volleyEvery === 0;
-        const frostRain = this.hasBreakthrough("bow_frost_rain");
-        const baseArrows = isVolley
-          ? ((frostRain ? 7 : 5) + (ks.bow_arrowstorm ? 2 : 0))
-          : 1;
-        const arrowCount = Math.min(13, baseArrows + (st.extraArrows || 0));
-        const ballistaMul = ks.bow_ballista ? 1.45 : 1.0;
-        const dmgPerArrow = Math.round(st.attackDmg * (isVolley ? 0.92 : 1.08) * ballistaMul);
-        const bonusPierce = (this.hasBreakthrough("bow_ricochet_wind") ? 2 : 0) + (st.extraPierce || 0);
         const isBoneSpikeShot = (this.equipment.weapon?.uniqueId === "skeletal_sovereign_bow") && (this.hero.attackCount % 3 === 0);
-        const isCataclysmArrow = Boolean(ks.bow_cataclysm_volley && (isVolley || this.hero.attackCount % 4 === 0));
-        for (let i = 0; i < arrowCount; i++) {
-          const spread = arrowCount === 1 ? 0 : ((i / (arrowCount - 1)) - 0.5) * (isVolley ? (frostRain ? 0.56 : 0.48) : Math.min(0.28, 0.14 * (arrowCount - 1)));
+
+        if (ks.bow_ballista) {
+          // v0.9.6 STYL 1: BALISTA OBLĘŻNICZA — 1 gigantyczny przebijający bełt (220% + 18% za każdą dodatkową strzałę)!
+          const extraArr = st.extraArrows || 0;
+          const ballistaDmg = Math.max(4, Math.round(st.attackDmg * (2.20 + 0.18 * extraArr)));
           this.spawnHeroProjectile(effectiveTarget, {
-            angle: baseAng + spread,
-            speed: ks.bow_ballista ? 900 : 750,
-            dmg: dmgPerArrow,
-            color: isCataclysmArrow ? "#fb923c" : ks.bow_ballista ? "#facc15" : (frostRain && isVolley ? "#67e8f9" : isVolley ? "#bef264" : "#a3e635"),
-            radius: ks.bow_ballista ? 13 : 10,
-            element: frostRain && isVolley ? "cold" : "physical",
+            angle: baseAng,
+            speed: 980,
+            dmg: ballistaDmg,
+            color: "#facc15",
+            radius: 26,
+            element: "physical",
             pierce: true,
-            maxHits: (isVolley ? 5 : 4) + bonusPierce,
-            bounces,
-            sprite: "img/projectiles/arrow01.png",
-            applyChill: Boolean(frostRain && isVolley),
+            maxHits: 24,
+            bounces: 0,
+            knockback: 52,
+            spriteKey: "bow_ballista_bolt",
             applyBleed: Boolean(isBoneSpikeShot),
             boneSpikeOnHit: isBoneSpikeShot,
-            bowCataclysm: isCataclysmArrow,
             isBasic: true
           });
+        } else if (ks.bow_ricochet) {
+          // v0.9.6 STYL 3: ŁUK RYKOSZETU — strzały nie przebijają, lecz rykoszetują pinballowo 4+ razy!
+          const volleyEvery = 4;
+          const isVolley = this.hero.attackCount % volleyEvery === 0;
+          const frostRain = this.hasBreakthrough("bow_frost_rain");
+          const baseArrows = isVolley ? (frostRain ? 7 : 5) : 1;
+          const arrowCount = Math.min(11, baseArrows + (st.extraArrows || 0));
+          const dmgPerArrow = Math.max(2, Math.round(st.attackDmg * (isVolley ? 0.90 : 1.05)));
+          const ricochetBounces = 4 + (st.extraPierce || 0) + (st.extraChains || 0) + bounces;
+          for (let i = 0; i < arrowCount; i++) {
+            const spread = arrowCount === 1 ? 0 : ((i / (arrowCount - 1)) - 0.5) * (isVolley ? 0.48 : Math.min(0.28, 0.14 * (arrowCount - 1)));
+            this.spawnHeroProjectile(effectiveTarget, {
+              angle: baseAng + spread,
+              speed: 820,
+              dmg: dmgPerArrow,
+              color: "#bef264",
+              radius: 11,
+              element: frostRain && isVolley ? "cold" : "physical",
+              pierce: false,
+              maxHits: 1,
+              bounces: ricochetBounces,
+              isRicochetArrow: true,
+              spriteKey: "bow_ricochet_arrow",
+              sprite: "img/projectiles/arrow01.png",
+              applyChill: Boolean(frostRain && isVolley),
+              applyBleed: Boolean(isBoneSpikeShot),
+              boneSpikeOnHit: isBoneSpikeShot,
+              isBasic: true
+            });
+          }
+        } else {
+          // Standardowy Łuk LUB STYL 2: DESZCZ STRZAŁ (bow_arrow_rain)
+          const volleyEvery = ks.bow_arrowstorm ? 3 : 4;
+          const isVolley = this.hero.attackCount % volleyEvery === 0;
+          const frostRain = this.hasBreakthrough("bow_frost_rain");
+          const baseArrows = isVolley
+            ? ((frostRain ? 7 : 5) + (ks.bow_arrowstorm ? 2 : 0))
+            : 1;
+          const arrowCount = Math.min(13, baseArrows + (st.extraArrows || 0));
+          const rainBasicMul = ks.bow_arrow_rain ? 0.80 : 1.0;
+          const dmgPerArrow = Math.max(2, Math.round(st.attackDmg * (isVolley ? 0.92 : 1.08) * rainBasicMul));
+          const bonusPierce = (this.hasBreakthrough("bow_ricochet_wind") ? 2 : 0) + (st.extraPierce || 0);
+          const isCataclysmArrow = Boolean(ks.bow_cataclysm_volley && (isVolley || this.hero.attackCount % 4 === 0));
+          for (let i = 0; i < arrowCount; i++) {
+            const spread = arrowCount === 1 ? 0 : ((i / (arrowCount - 1)) - 0.5) * (isVolley ? (frostRain ? 0.56 : 0.48) : Math.min(0.28, 0.14 * (arrowCount - 1)));
+            this.spawnHeroProjectile(effectiveTarget, {
+              angle: baseAng + spread,
+              speed: 750,
+              dmg: dmgPerArrow,
+              color: isCataclysmArrow ? "#fb923c" : ks.bow_arrow_rain ? "#a3e635" : (frostRain && isVolley ? "#67e8f9" : isVolley ? "#bef264" : "#a3e635"),
+              radius: 10,
+              element: frostRain && isVolley ? "cold" : "physical",
+              pierce: !ks.bow_arrow_rain,
+              maxHits: ks.bow_arrow_rain ? 1 : ((isVolley ? 5 : 4) + bonusPierce),
+              bounces,
+              sprite: "img/projectiles/arrow01.png",
+              applyChill: Boolean(frostRain && isVolley),
+              applyBleed: Boolean(isBoneSpikeShot),
+              boneSpikeOnHit: isBoneSpikeShot,
+              bowCataclysm: isCataclysmArrow,
+              isBasic: true
+            });
+          }
+          // STYL 2: DESZCZ STRZAŁ — co 2. strzał przywołuje Deszcz Strzał z nieba w punkt celu/kursora!
+          if (ks.bow_arrow_rain && HordeSkillTreeCombat && (this.hero.attackCount % 2 === 0 || isVolley)) {
+            const rainX = (effectiveTarget && Number.isFinite(effectiveTarget.x))
+              ? effectiveTarget.x
+              : clamp(this.hero.x + aimCos * 260, ARENA_BOX.minX + 40, ARENA_BOX.maxX - 40);
+            const rainY = (effectiveTarget && Number.isFinite(effectiveTarget.y))
+              ? effectiveTarget.y
+              : clamp(this.hero.y + aimSin * 200, ARENA_BOX.minY + 40, ARENA_BOX.maxY - 40);
+            HordeSkillTreeCombat.queueArrowRain(this, rainX, rainY, st);
+          }
         }
       } else if (wClass === "daggers") {
         this.setHeroAnim("attack_daggers", 0.26);
@@ -4260,6 +4399,9 @@
 
         const phantomCrit = this.hasBreakthrough("daggers_phantom_bleed") && (this.hero.shadowStepBuff || 0) > 0;
         const stabsPerAttack = 2 + (st.extraDaggerStabs || 0);
+        // Trade-Offy Stylów Sztyletów: Legion Cieni -25% bazowego ciosu, Toksyczna Plaga -40% bezpośredniego ciosu (cała moc w Jadzie!), Wachlarz -25% w zwarciu (<110px)
+        const cloneSelfMul = ks.daggers_shadow_clone ? 0.75 : 1.0;
+        const toxicSelfMul = ks.daggers_toxic_plague ? 0.60 : 1.0;
         let hitTargets = 0;
         const hitEnemiesList = [];
         for (const e of [...this.enemies]) {
@@ -4278,15 +4420,17 @@
           if (inCone && hitTargets < 9) {
             hitTargets++;
             hitEnemiesList.push(e);
+            const fanMeleeMul = (ks.daggers_fan && dist(this.hero.x, this.hero.y, e.x, e.y) < 110) ? 0.75 : 1.0;
+            const daggerDmg = Math.max(2, Math.round(st.attackDmg * (isHeavy ? 0.66 : 0.56) * cloneSelfMul * toxicSelfMul * fanMeleeMul));
             for (let s = 0; s < stabsPerAttack; s++) {
               if (e.hp <= 0) break;
-              const res = this.damageEnemy(e, Math.round(st.attackDmg * (isHeavy ? 0.66 : 0.56)), {
+              const res = this.damageEnemy(e, daggerDmg, {
                 element: "physical",
                 source: "basic",
                 isBasic: true,
                 forceCrit: phantomCrit,
                 applyBleed: Boolean(phantomCrit),
-                applyPoison: Boolean(ks.daggers_toxic_slaughter && s === 0)
+                applyPoison: Boolean((ks.daggers_toxic_plague || ks.daggers_toxic_slaughter) && s === 0)
               }, st);
               if (phantomCrit && e.hp > 0) {
                 e.bleedStacks = Math.min(3 + (ks.unyielding_blow ? 1 : 0), (e.bleedStacks || 0) + 1);
@@ -4327,20 +4471,20 @@
           y: slamY,
           radius: 18,
           maxRadius: slamRadius,
-          color: thunderCard && isHeavy ? "#fde047" : isMomentum ? "#f97316" : isHeavy ? "#fde047" : "#f59e0b",
+          color: thunderCard ? "#fde047" : isMomentum ? "#f97316" : isHeavy ? "#fde047" : "#f59e0b",
           enchantColor: activeEnchant ? activeEnchant.color : null,
           enchantAccent: activeEnchant ? activeEnchant.accent : null,
           enchantElement: activeEnchant ? activeEnchant.element : null,
           life: 0.34,
           maxLife: 0.34
         });
-        this.spawnBurst(slamX, slamY, activeEnchant ? activeEnchant.color : (isMomentum ? "#f97316" : "#f59e0b"), isMomentum ? 15 : isHeavy ? 11 : 7);
+        this.spawnBurst(slamX, slamY, activeEnchant ? activeEnchant.color : (thunderCard ? "#fde047" : isMomentum ? "#f97316" : "#f59e0b"), isMomentum ? 15 : isHeavy ? 11 : 7);
         this.triggerShake(isMomentum ? 0.20 : isHeavy ? 0.15 : 0.10, isMomentum ? 6 : isHeavy ? 5 : 3);
         if (isMomentum || isHeavy) this.hitstopTimer = Math.max(this.hitstopTimer || 0, 0.032);
         if (isMomentum) this.addFloatingText(slamX, slamY - 82, "⚡ FURIA MŁOTA!", "#fb923c", 18, 0.9);
 
         let hits = 0;
-        const anvilMul = ks.hammer_anvil ? (1 + (this.hero.anvilStacks || 0) * 0.15) : 1.0;
+        const anvilMul = ks.hammer_anvil ? (1 + (this.hero.anvilStacks || 0) * 0.12) : 1.0;
         const dmgMult = (isUniqueCharged ? 2.0 : isMomentum ? 1.75 : isHeavy ? 1.55 : 1.32) * anvilMul;
         for (const e of [...this.enemies]) {
           if (dist(slamX, slamY, e.x, e.y) <= slamRadius && hits < 15) {
@@ -4350,7 +4494,7 @@
               source: "basic",
               isBasic: true,
               isHammer: true,
-              applyShock: Boolean(thunderCard && (isHeavy || isMomentum)),
+              applyShock: Boolean(ks.hammer_thunder_wrath || (thunderCard && (isHeavy || isMomentum))),
               shockAmp: ks.hammer_thunder_wrath ? 0.30 : 0.25,
               applySunder: isUniqueCharged ? 3 : isMomentum ? 2 : (isHeavy ? 1 : 0),
               applyStun: isUniqueCharged ? 1.25 : isMomentum ? 1.15 : (isHeavy ? 0.95 : 0)
@@ -4376,98 +4520,106 @@
           this.aftershocks.push({ x: slamX, y: slamY, radius: slamRadius * 0.95, dmg: Math.round(st.attackDmg * dmgMult * 0.85), timer: isUniqueCharged ? 0.72 : 0.45 });
         }
         if (HordeSkillTreeCombat) {
-          HordeSkillTreeCombat.onHammerBasicAttack(this, st, isHeavy, isMomentum, slamX, slamY, slamRadius, dmgMult);
+          HordeSkillTreeCombat.onHammerBasicAttack(this, st, isHeavy, isMomentum, slamX, slamY, slamRadius, dmgMult, aimAng);
         }
         this.damageTotemsInArea(slamX, slamY, slamRadius, st.attackDmg * dmgMult);
         this._checkMeleeBarrels(slamX, slamY, slamRadius, st);
       } else {
-        // Classic Sword: Wide Cleave (+ Szerokie Cięcie + Klinga Horyzontu + Krwawy Młyn!)
-        this.setHeroAnim(isHeavy ? "thrust" : "slash", 0.32);
-        this.playSound("sword");
+        // Classic Sword OR v0.9.6 STYL 1: WIR OSTRZY (CYCLONE 360°!)
         const ks = st.keystones || {};
-        const crimsonArc = this.hasBreakthrough("sword_crimson_arc");
-        const reachMul = (crimsonArc ? 1.35 : 1.0) * (1 + (st.swordReachPct || 0) / 100);
-        const cleaveRange = Math.round((isHeavy ? 225 : 200) * reachMul);
-        const slashCx = useDirectionalMelee ? (this.hero.x + aimCos * 60) : (this.hero.x + this.hero.facing * 56);
-        const slashCy = useDirectionalMelee ? (this.hero.y - 40 + aimSin * 46) : (this.hero.y - 42);
-        this.particles.push({
-          kind: "slash",
-          x: slashCx,
-          y: slashCy,
-          facing: this.hero.facing,
-          angle: useDirectionalMelee ? aimAng : 0,
-          radius: Math.round((isHeavy ? 96 : 78) * Math.min(1.55, reachMul)),
-          color: crimsonArc ? "#fb7185" : activeEnchant ? activeEnchant.color : isHeavy ? "#fde047" : "#f8fafc",
-          enchantColor: activeEnchant ? activeEnchant.color : null,
-          enchantAccent: activeEnchant ? activeEnchant.accent : null,
-          life: 0.22,
-          maxLife: 0.22
-        });
-
-        let hits = 0;
-        const maxTargets = (crimsonArc ? 17 : 14) + (ks.sword_horizon ? 6 : 0);
-        const bleedChance = Math.max(crimsonArc ? 0.30 : 0, ks.sword_bloodmill ? 0.45 : 0);
-        const swordDmgMul = isHeavy ? 1.50 : 1.15;
-        const backReach = isHeavy ? -125 : -78;
-        const lateralHalf = Math.round((crimsonArc ? 152 : 134) * (1 + (st.swordReachPct || 0) / 140));
-        for (const e of [...this.enemies]) {
-          let inCleave = false;
-          if (useDirectionalMelee) {
-            const relX = e.x - this.hero.x;
-            const relY = e.y - this.hero.y;
-            const fwd = relX * aimCos + relY * aimSin;
-            const lat = Math.abs(-relX * aimSin + relY * aimCos);
-            inCleave = fwd >= backReach * 0.7 && fwd <= cleaveRange && lat <= lateralHalf;
-          } else {
-            const dx = (e.x - this.hero.x) * this.hero.facing;
-            const dy = Math.abs(e.y - this.hero.y);
-            inCleave = dx >= backReach && dx <= cleaveRange && dy <= lateralHalf;
-          }
-          if (inCleave && hits < maxTargets) {
-            hits++;
-            const res = this.damageEnemy(e, Math.round(st.attackDmg * swordDmgMul), {
-              element: "physical",
-              source: "basic",
-              isBasic: true,
-              applyBleed: bleedChance > 0 && this.rng() < bleedChance
-            }, st);
-            e.vx += (useDirectionalMelee ? aimCos : this.hero.facing) * (isHeavy ? 105 : 55);
-            if (res.crit) anyCrit = true;
-          }
-        }
-        if (HordeSkillTreeCombat) {
-          HordeSkillTreeCombat.onSwordBasicAttack(this, st, isHeavy, aimAng, effectiveTarget, slashCx, slashCy);
-        }
-        const swordTotemX = useDirectionalMelee ? (this.hero.x + aimCos * 75) : (this.hero.x + this.hero.facing * 75);
-        const swordTotemY = useDirectionalMelee ? (this.hero.y + aimSin * 60) : this.hero.y;
-        this.damageTotemsInArea(swordTotemX, swordTotemY, cleaveRange * 0.72, st.attackDmg * swordDmgMul);
-        this._checkMeleeBarrels(swordTotemX, swordTotemY, cleaveRange * 0.78, st);
-
-        // World Unique: Klinga Tadka z Firmy (tadek_overtime_wave) — every 4th Sword swing!
-        if (this.equipment.weapon?.uniqueId === "miecz_tadka_z_firmy" && (this.hero.attackCount % 4 === 0)) {
-          const waveTarget = effectiveTarget || { x: this.hero.x + aimCos * 200, y: this.hero.y + aimSin * 200 };
-          const waveAng = aimAng;
-          const waveDmg = Math.max(4, Math.round(st.attackDmg * 1.35));
-          this.spawnHeroProjectile(waveTarget, {
-            angle: waveAng,
-            speed: 640,
-            maxDist: 380,
-            life: 0.75,
-            dmg: waveDmg,
-            color: "#fb923c",
-            radius: 34,
-            element: "fire",
-            pierce: true,
-            maxHits: 24,
-            applyBurn: true,
-            isOvertimeWave: true,
-            source: "tadek_wave"
+        if (ks.sword_cyclone && HordeSkillTreeCombat) {
+          this.setHeroAnim("slash", 0.22);
+          const cycRes = HordeSkillTreeCombat.performSwordCycloneTick(this, st);
+          if (cycRes && cycRes.anyCrit) anyCrit = true;
+        } else {
+          this.setHeroAnim(isHeavy ? "thrust" : "slash", 0.32);
+          this.playSound("sword");
+          const crimsonArc = this.hasBreakthrough("sword_crimson_arc");
+          const reachMul = (crimsonArc ? 1.35 : 1.0) * (1 + (st.swordReachPct || 0) / 100);
+          const cleaveRange = Math.round((isHeavy ? 225 : 200) * reachMul);
+          const slashCx = useDirectionalMelee ? (this.hero.x + aimCos * 60) : (this.hero.x + this.hero.facing * 56);
+          const slashCy = useDirectionalMelee ? (this.hero.y - 40 + aimSin * 46) : (this.hero.y - 42);
+          this.particles.push({
+            kind: "slash",
+            x: slashCx,
+            y: slashCy,
+            facing: this.hero.facing,
+            angle: useDirectionalMelee ? aimAng : 0,
+            radius: Math.round((isHeavy ? 96 : 78) * Math.min(1.55, reachMul)),
+            color: crimsonArc ? "#fb7185" : activeEnchant ? activeEnchant.color : isHeavy ? "#fde047" : "#f8fafc",
+            enchantColor: activeEnchant ? activeEnchant.color : null,
+            enchantAccent: activeEnchant ? activeEnchant.accent : null,
+            life: 0.22,
+            maxLife: 0.22
           });
-          const barrierAdd = Math.round((this.hero.maxHp || st.maxHp) * 0.10);
-          this.hero.barrier = Math.min(this.getHeroBarrierCap(st), (this.hero.barrier || 0) + barrierAdd);
-          this.spawnVfxSprite("fire_wave", slashCx, slashCy + 6, { radius: 135, life: 0.45 });
-          this.spawnBurst(slashCx, slashCy + 6, "#fb923c", 10);
-          this.addFloatingText(this.hero.x, this.hero.y - 118, "🔥 NADGODZINY! +10% BARIERY", "#fb923c", 17, 1.0);
+
+          let hits = 0;
+          const maxTargets = (crimsonArc ? 17 : 14) + (ks.sword_horizon ? 6 : 0);
+          const bleedChance = Math.max(crimsonArc ? 0.30 : 0, ks.sword_bloodmill ? 0.45 : 0);
+          const swordDmgMul = isHeavy ? 1.50 : 1.15;
+          const backReach = isHeavy ? -125 : -78;
+          const lateralHalf = Math.round((crimsonArc ? 152 : 134) * (1 + (st.swordReachPct || 0) / 140));
+          for (const e of [...this.enemies]) {
+            let inCleave = false;
+            if (useDirectionalMelee) {
+              const relX = e.x - this.hero.x;
+              const relY = e.y - this.hero.y;
+              const fwd = relX * aimCos + relY * aimSin;
+              const lat = Math.abs(-relX * aimSin + relY * aimCos);
+              inCleave = fwd >= backReach * 0.7 && fwd <= cleaveRange && lat <= lateralHalf;
+            } else {
+              const dx = (e.x - this.hero.x) * this.hero.facing;
+              const dy = Math.abs(e.y - this.hero.y);
+              inCleave = dx >= backReach && dx <= cleaveRange && dy <= lateralHalf;
+            }
+            if (inCleave && hits < maxTargets) {
+              hits++;
+              // Trade-Off Klingi Horyzontu: -25% obrażeń z bliska (<120px), ale Fala leci na KAŻDYM cięciu!
+              const horizonCloseMul = (ks.sword_horizon && dist(this.hero.x, this.hero.y, e.x, e.y) < 120) ? 0.75 : 1.0;
+              const res = this.damageEnemy(e, Math.max(2, Math.round(st.attackDmg * swordDmgMul * horizonCloseMul)), {
+                element: "physical",
+                source: "basic",
+                isBasic: true,
+                applyBleed: bleedChance > 0 && this.rng() < bleedChance
+              }, st);
+              e.vx += (useDirectionalMelee ? aimCos : this.hero.facing) * (isHeavy ? 105 : 55);
+              if (res.crit) anyCrit = true;
+            }
+          }
+          if (HordeSkillTreeCombat) {
+            HordeSkillTreeCombat.onSwordBasicAttack(this, st, isHeavy, aimAng, effectiveTarget, slashCx, slashCy);
+          }
+          const swordTotemX = useDirectionalMelee ? (this.hero.x + aimCos * 75) : (this.hero.x + this.hero.facing * 75);
+          const swordTotemY = useDirectionalMelee ? (this.hero.y + aimSin * 60) : this.hero.y;
+          this.damageTotemsInArea(swordTotemX, swordTotemY, cleaveRange * 0.72, st.attackDmg * swordDmgMul);
+          this._checkMeleeBarrels(swordTotemX, swordTotemY, cleaveRange * 0.78, st);
+
+          // World Unique: Klinga Tadka z Firmy (tadek_overtime_wave) — every 4th Sword swing!
+          if (this.equipment.weapon?.uniqueId === "miecz_tadka_z_firmy" && (this.hero.attackCount % 4 === 0)) {
+            const waveTarget = effectiveTarget || { x: this.hero.x + aimCos * 200, y: this.hero.y + aimSin * 200 };
+            const waveAng = aimAng;
+            const waveDmg = Math.max(4, Math.round(st.attackDmg * 1.35));
+            this.spawnHeroProjectile(waveTarget, {
+              angle: waveAng,
+              speed: 640,
+              maxDist: 380,
+              life: 0.75,
+              dmg: waveDmg,
+              color: "#fb923c",
+              radius: 34,
+              element: "fire",
+              pierce: true,
+              maxHits: 24,
+              applyBurn: true,
+              isOvertimeWave: true,
+              source: "tadek_wave"
+            });
+            const barrierAdd = Math.round((this.hero.maxHp || st.maxHp) * 0.10);
+            this.hero.barrier = Math.min(this.getHeroBarrierCap(st), (this.hero.barrier || 0) + barrierAdd);
+            this.spawnVfxSprite("fire_wave", slashCx, slashCy + 6, { radius: 135, life: 0.45 });
+            this.spawnBurst(slashCx, slashCy + 6, "#fb923c", 10);
+            this.addFloatingText(this.hero.x, this.hero.y - 118, "🔥 NADGODZINY! +10% BARIERY", "#fb923c", 17, 1.0);
+          }
         }
       }
 
@@ -4721,7 +4873,8 @@
         slot.maxCd = fullCd;
         slot.cd = fullCd;
         if (hasBloodSacrifice) {
-          const sacHp = Math.min(Math.max(0, Math.floor(this.hero.hp - 1)), Math.max(0, Math.round(this.hero.hp * 0.06)));
+          const sacPct = (st.keystones && st.keystones.blood_covenant) ? 0.07 : 0.06;
+          const sacHp = Math.min(Math.max(0, Math.floor(this.hero.hp - 1)), Math.max(0, Math.round(this.hero.hp * sacPct)));
           if (sacHp > 0) this.hero.hp = Math.max(1, this.hero.hp - sacHp);
           this.particles.push({ kind: "blood_sigil", x: this.hero.x, y: this.hero.y - 20, radius: 22, maxRadius: 86, color: "#e11d48", life: 0.42, maxLife: 0.42 });
           this.spawnBurst(this.hero.x, this.hero.y - 34, "#e11d48", 12);
@@ -4755,7 +4908,8 @@
         });
       }
 
-      const preForkRaw = Math.max(2, Math.round((st.spellPower * spell.scale * mult + (manaOverloadFlat || 0)) * (manaSingularityMul || 1)));
+      // v0.9.6 Rebalans: manaOverloadFlat dodawane PO manaSingularityMul (koniec z wykładniczym iloczynem!)
+      const preForkRaw = Math.max(2, Math.round(st.spellPower * spell.scale * mult * (manaSingularityMul || 1) + (manaOverloadFlat || 0)));
       const rawDmg = forkSpec ? Math.max(2, Math.round(preForkRaw * 0.85)) : preForkRaw;
       const forkCfg = forkSpec ? {
         count: forkSpec.count,
@@ -5851,8 +6005,8 @@
         HordeSkillTreeCombat.onSpellCastComplete(this, st, aimTarget);
       }
 
-      // Staff Class Passive (arcane_echo): 25% chance (50% with Chór Arcymaga!) to immediately echo every spell cast (at 72% power, 0 mana)!
-      const staffEchoChance = (st.keystones && st.keystones.staff_archmage_choir) ? 0.50 : 0.25;
+      // Staff Class Passive (arcane_echo): 25% chance (60% with Chór Echa!) to immediately echo every spell cast (at 72% power, 0 mana)!
+      const staffEchoChance = (st.keystones && st.keystones.staff_archmage_choir) ? 0.60 : 0.25;
       if (!castOpts.isEcho && st.weaponClass === "staff" && this.rng() < staffEchoChance) {
         this.addFloatingText(this.hero.x, this.hero.y - 122, "✨ ECHO MAGII!", "#c084fc", 17, 0.9);
         this.tryCastSpellSlot(slot, st, this.pickTarget(), { isEcho: true, forceFreeCast: true });
@@ -6267,7 +6421,12 @@
         maxHits: cfg.maxHits || (cfg.pierce ? 99 : 1),
         bouncesLeft: cfg.bounces || 0,
         chainOnHit: cfg.chainOnHit || 0,
-        homingTier: cfg.homingTier || 0,
+        homingTier: cfg.homingTier || (cfg.homing ? 2 : 0),
+        knockback: cfg.knockback || 0,
+        spriteKey: cfg.spriteKey || null,
+        prismTriadDischarge: Boolean(cfg.prismTriadDischarge),
+        prismIdx: Number.isInteger(cfg.prismIdx) ? cfg.prismIdx : null,
+        isRicochetArrow: Boolean(cfg.isRicochetArrow),
         isBloodLance: Boolean(cfg.isBloodLance),
         bloodLanceRampStep: cfg.bloodLanceRampStep || 0,
         bloodLanceRampCap: cfg.bloodLanceRampCap || 1.2,
@@ -7550,15 +7709,22 @@
           return `Cecha Sprzętu «Błyskawiczny Impuls»${it.length ? ` (${it.join(", ")})` : ""} • impuls piorunów co 4. cios bronią`;
         },
         arena_barrel: () => "Interaktywna Beczka Prochu na arenie (zdetonowana atakiem lub zaklęciem)",
+        self_detonate: () => "Samodetonacja Sapera (wróg wybuchowy na arenie)",
         map_meteor: () => "Afiks Mapy «Deszcz Meteorów» — spadające meteory ranią również potwory",
+        map_lightning: () => "Afiks Mapy «Przewodniki Burzy» — wyładowania piorunów na arenie",
+        cage_shatter_aoe: () => "Arena / Zdarzenie — wybuch żywiołu po rozbiciu ściany Klatki Jarvana",
+        blood_verdict: () => {
+          const ch = this._findChainsWithSupport("eff_blood_verdict");
+          return `Klejnot Wsparcia «Krwawy Osąd»${ch.length ? ` z: ${ch.join(", ")}` : ""} • detonuje ≥2 stosy Krwawienia i leczy HP`;
+        },
         storm_obelisk: () => "Zdarzenie na mapie «Obelisk Burzy» — wyładowania piorunów po przejęciu",
         bone_spike: () => {
           const it = this._findEquippedByPredicate((x) => x.uniqueId === "skeletal_sovereign_bow");
           return `Unikat Bossa «Taniec Strzał»${it.length ? ` (${it.join(", ")})` : ""} • kościane kolce AoE za trafionym celem`;
         },
         orbital_unique: () => {
-          const it = this._findEquippedByPredicate((x) => x.uniqueId);
-          return `Moc Unikatu Bossa${it.length ? ` (${it.join(", ")})` : ""} • krążące żywiołowe orbity`;
+          const it = this._findEquippedByPredicate((x) => x.uniqueId === "orbital_lichwala_staff" || x.uniqueId);
+          return `Unikat Bossa «Wiązka z Orbity»${it.length ? ` (${it.join(", ")})` : ""} • orbitalne wiązki świetlne`;
         },
         warhammer_aftershock: () => {
           const wpn = this.equipment?.weapon;
@@ -7580,6 +7746,24 @@
           const it = this._findEquippedByPredicate((x) => x.uniqueId === "zbroja_twojego_taty_prime");
           return `Unikat «Twardy jak Tata»${it.length ? ` (${it.join(", ")})` : ""} • fala odrzutu poniżej 45% Życia`;
         },
+        ks_sword_cyclone: () => "Drzewko Umiejętności • Styl Miecza «Wir Ostrzy (Cyclone)» — ciągły wir stali 360° w biegu",
+        ks_sword_riposte: () => "Drzewko Umiejętności • Styl Miecza «Sąd Riposty» — złota fala 360° po Idealnej Paradzie",
+        ks_sword_horizon: () => "Drzewko Umiejętności • Styl Miecza «Klinga Horyzontu» — przebijająca Fala Ostrza",
+        ks_bow_ballista: () => "Drzewko Umiejętności • Styl Łuku «Balista Oblężnicza» — ciężki przebijający Bełt Balisty",
+        ks_bow_arrow_rain: () => "Drzewko Umiejętności • Styl Łuku «Deszcz Strzał» — artyleryjska salwa strzał z nieba",
+        ks_bow_ricochet: () => "Drzewko Umiejętności • Styl Łuku «Łuk Rykoszetu» — strzały odbijające się między celami",
+        ks_bow_cataclysm: () => "Drzewko Umiejętności • Kamień Milowy Łuku «Salwa Kataklizmu» — wybuchowa detonacja salwy",
+        ks_daggers_shadow_clone: () => "Drzewko Umiejętności • Styl Sztyletów «Legion Cieni» — fizyczne Widmowe Klony Cienia",
+        ks_daggers_phantom: () => "Drzewko Umiejętności • Styl Sztyletów «Cios Widma» — powtórzone cięcie widmowego cienia",
+        ks_daggers_toxic_plague: () => "Drzewko Umiejętności • Styl Sztyletów «Toksyczna Plaga» — detonacja i rozlew stosów Jadu",
+        ks_daggers_fan: () => "Drzewko Umiejętności • Styl Sztyletów «Taniec Wachlarza» — wachlarz i pierścień rzuconych sztyletów",
+        ks_hammer_aftershock: () => "Drzewko Umiejętności • Młot «Sejsmiczne Echo / Kataklizm Tektoniczny» — wstrząsy wtórne",
+        ks_hammer_thunder: () => "Drzewko Umiejętności • Styl Młota «Młot Burzy (Gniew Pioruna)» — łańcuchy błyskawic między mobami",
+        ks_hammer_anvil: () => "Drzewko Umiejętności • Styl Młota «Kowadło Kolosa» — fala odwetu 360° przy pełnych stosach",
+        ks_staff_prism: () => "Drzewko Umiejętności • Styl Kostura «Pryzmat Konwergencji» — wyładowanie triady żywiołów",
+        ks_staff_supernova: () => "Drzewko Umiejętności • Styl Kostura «Wiązka Supernowej» — promień kanałowy i wybuch Supernowej",
+        ks_staff_choir: () => "Drzewko Umiejętności • Styl Kostura «Chór Echa» — samonaprowadzające Iskry Tajemne po zaklęciu",
+        ks_alchemist_wave: () => "Drzewko Umiejętności • Kamień Milowy «Alchemik Pędu» — fala alchemiczna po wypiciu mikstury",
         reaction_frost_shatter: () => "Reakcja Żywiołów: Wyziębienie + Trafienie Krytyczne → lodowa detonacja (+110% ATK)",
         reaction_hellfire_burst: () => "Reakcja Żywiołów: Podpalenie + Porażenie → eksplozja Piekieł AoE",
         reaction_acid_detonation: () => "Reakcja Żywiołów: Trucizna + Ogień → kwasowa detonacja AoE",
@@ -7680,22 +7864,46 @@
         power_frost_nova: { label: "Moc: Lodowa Nowa 360°", color: "#38bdf8" },
         power_chain_lightning: { label: "Moc: Łańcuch Piorunów ×4", color: "#fde047" },
         power_fire_wave: { label: "Moc: Fala Ognia 360°", color: "#fb923c" },
-        power_corpse_boom: { label: "Moc: Wybuch Zwłok 5.5%–9% HP", color: "#c084fc" },
+        power_corpse_boom: { label: "Moc: Wybuch Zwłok 4.5%–7% HP", color: "#c084fc" },
         power_volley: { label: "Moc: Salwa +2 Pociski", color: "#67e8f9" },
         power_orbit_blades: { label: "Moc: Krążące Ostrza ×3", color: "#f43f5e" },
         power_blood_nova: { label: "Moc: Krwawa Fala Pędu", color: "#fb7185" }
       };
+      const keystoneSubMeta = {
+        ks_sword_cyclone: { label: "Wir Ostrzy / Cyclone (Styl Miecza)", color: "#e2e8f0" },
+        ks_sword_riposte: { label: "Sąd Riposty (Styl Miecza)", color: "#facc15" },
+        ks_sword_horizon: { label: "Klinga Horyzontu (Styl Miecza)", color: "#38bdf8" },
+        ks_bow_ballista: { label: "Balista Oblężnicza (Styl Łuku)", color: "#facc15" },
+        ks_bow_arrow_rain: { label: "Deszcz Strzał (Styl Łuku)", color: "#a3e635" },
+        ks_bow_ricochet: { label: "Łuk Rykoszetu (Styl Łuku)", color: "#38bdf8" },
+        ks_bow_cataclysm: { label: "Salwa Kataklizmu (Keystone Łuku)", color: "#fb923c" },
+        ks_daggers_shadow_clone: { label: "Legion Cieni — Klony (Styl Sztyletów)", color: "#c084fc" },
+        ks_daggers_phantom: { label: "Cios Widma (Styl Sztyletów)", color: "#a855f7" },
+        ks_daggers_toxic_plague: { label: "Toksyczna Plaga (Styl Sztyletów)", color: "#4ade80" },
+        ks_daggers_fan: { label: "Taniec Wachlarza (Styl Sztyletów)", color: "#fb7185" },
+        ks_hammer_aftershock: { label: "Wstrząsy Wtórne Młota (Drzewko)", color: "#fb923c" },
+        ks_hammer_thunder: { label: "Młot Burzy — Łańcuch Piorunów (Styl Młota)", color: "#fde047" },
+        ks_hammer_anvil: { label: "Kowadło Kolosa (Styl Młota)", color: "#f59e0b" },
+        ks_staff_prism: { label: "Pryzmat Konwergencji (Styl Kostura)", color: "#38bdf8" },
+        ks_staff_supernova: { label: "Wiązka Supernowej (Styl Kostura)", color: "#c084fc" },
+        ks_staff_choir: { label: "Chór Echa (Styl Kostura)", color: "#a78bfa" },
+        ks_alchemist_wave: { label: "Fala Alchemiczna (Alchemik Pędu)", color: "#4ade80" }
+      };
       const explosionSubMeta = {
         ice_boom: { label: "Wybuch Lodu (Klejnot Wsparcia)", color: "#67e8f9" },
         blood_boom: { label: "Krwawa Eksplozja (Klejnot Wsparcia)", color: "#f43f5e" },
+        blood_verdict: { label: "Krwawy Osąd (Klejnot Wsparcia)", color: "#e11d48" },
         death_detonation: { label: "Wybuch Śmierci (Cecha Sprzętu)", color: "#fb923c" },
         venom_bloom: { label: "Rozkwit Jadu (Cecha Sprzętu)", color: "#4ade80" },
         trait_nova: { label: "Błyskawiczny Impuls (Cecha Sprzętu)", color: "#fde047" },
         arena_barrel: { label: "Beczka Prochu (Arena)", color: "#f97316" },
+        self_detonate: { label: "Samodetonacja Sapera (Arena)", color: "#fb923c" },
+        cage_shatter_aoe: { label: "Rozbicie Klatki (Fala Wybuchu)", color: "#f97316" },
         map_meteor: { label: "Deszcz Meteorów (Afiks Mapy)", color: "#fb7185" },
+        map_lightning: { label: "Przewodniki Burzy (Afiks Mapy)", color: "#38bdf8" },
         storm_obelisk: { label: "Obelisk Burzy (Zdarzenie)", color: "#38bdf8" },
         bone_spike: { label: "Kościany Kolec (Unikat Bossa)", color: "#e11d48" },
-        orbital_unique: { label: "Orbity Unikatu Bossa", color: "#c084fc" },
+        orbital_unique: { label: "Wiązka z Orbity (Unikat Bossa)", color: "#c084fc" },
         warhammer_aftershock: { label: "Wstrząs Młota (Pasywka Broni)", color: "#f59e0b" },
         tadek_wave: { label: "Nadgodziny na Fali (Unikat)", color: "#fb923c" },
         obszczymur_aura: { label: "Aura Zgrozy (Unikat)", color: "#4ade80" },
@@ -7743,6 +7951,13 @@
         key = "guard_shield";
         label = "Odrzut Tarczą [SPACJA]";
         color = "#facc15";
+      } else if (keystoneSubMeta[src]) {
+        key = "skill_tree_keystones";
+        label = "Drzewko Umiejętności (Style i Keystony)";
+        color = "#facc15";
+        subKey = src;
+        subLabel = keystoneSubMeta[src].label;
+        subColor = keystoneSubMeta[src].color;
       } else if (src.startsWith("power_")) {
         key = "item_powers";
         label = "Moce Przedmiotów (Build)";
@@ -7994,49 +8209,75 @@
         const totalBounces = 1 + (this.hasTrait("ricochet_barrage") ? 2 : 0) + extraBounces;
         const splitFactor = this.hasBreakthrough("staff_prismatic_split") ? (1 + 0.24 * 0.72) : 1;
         const elemMul = 1 + (s.elemDmgPct || 0) / 100;
-        wpnNormalRaw = Math.round(s.spellPower * 1.14 * elemMul);
-        wpnSpecialRaw = Math.round(s.spellPower * 1.54 * elemMul);
-        const supernovaAdd = ks.staff_supernova ? Math.round(s.spellPower * 1.45 * elemMul) : 0;
-        const avgPerShot = (wpnNormalRaw * 2 + wpnSpecialRaw + supernovaAdd) / 3 * critExpected * splitFactor;
-        wpnDpsSingle = Math.round(avgPerShot * aps);
-        wpnDpsAoe = Math.round((avgPerShot * (1 + Math.min(5, totalBounces) * 0.82) + (supernovaAdd * 2.5 / 3) * critExpected) * aps);
-        wpnSpecialLabel = ks.staff_supernova ? "Co 3. strzał: 1.54× Magii + Supernowa 190px!" : "Co 3. strzał (1.54× Magii + obszar)";
+        if (ks.staff_supernova) {
+          wpnNormalRaw = Math.round(s.spellPower * 1.15 * elemMul);
+          wpnSpecialRaw = Math.round(s.spellPower * 1.50 * elemMul);
+          const beamDps = wpnNormalRaw * critExpected * aps;
+          const novaDps = (wpnSpecialRaw * critExpected) / 1.2;
+          wpnDpsSingle = Math.round(beamDps + novaDps);
+          wpnDpsAoe = Math.round(beamDps * 3.2 + novaDps * 4.0);
+          wpnSpecialLabel = "Wiązka Supernowej (620px) + Wybuch 185px co 1.2s!";
+        } else {
+          const choirMul = ks.staff_archmage_choir ? 0.50 : 1.0;
+          const prismDirectMul = ks.staff_prism ? 0.80 : 1.0;
+          wpnNormalRaw = Math.round(s.spellPower * 1.14 * elemMul * choirMul * prismDirectMul);
+          wpnSpecialRaw = Math.round(s.spellPower * 1.54 * elemMul * choirMul * prismDirectMul);
+          const prismDischargeAdd = ks.staff_prism ? Math.round(s.spellPower * 1.15 * elemMul / 3) : 0;
+          const avgPerShot = ((wpnNormalRaw * 2 + wpnSpecialRaw) / 3 + prismDischargeAdd) * critExpected * splitFactor;
+          wpnDpsSingle = Math.round(avgPerShot * aps);
+          wpnDpsAoe = Math.round((avgPerShot * (1 + Math.min(5, totalBounces) * 0.82) + prismDischargeAdd * 2.5 * critExpected) * aps);
+          wpnSpecialLabel = ks.staff_prism ? "Co 3. strzał: Wyładowanie Pryzmatu 170px!" : "Co 3. strzał (1.54× Magii + obszar)";
+        }
         wpnNotes.push(`+${Math.round(30)}% Magii i +20% reg. Many (Pasywka Kostura)`);
-        wpnNotes.push(`Odbicia pocisku: +${totalBounces} celów • ${ks.staff_archmage_choir ? "50% (Chór Arcymaga!)" : "25%"} szansa na Echo Zaklęcia (0 Many)`);
+        wpnNotes.push(`Odbicia pocisku: +${totalBounces} celów • ${ks.staff_archmage_choir ? "60% (Chór Echa!)" : "25%"} szansa na Echo Zaklęcia (0 Many)`);
         if (ks.staff_prism) {
-          wpnNotes.push("Keystone: Pryzmat Konwergencji (Ogień/Mróz/Błyskawica +35% Reakcji)");
+          wpnNotes.push("Styl: Pryzmat Konwergencji (triada Ogień/Mróz/Błyskawica + Wyładowanie +50% Reakcji)");
           addStatusSource("burn", "Kostur (Pryzmat Konwergencji)");
           addStatusSource("chill", "Kostur (Pryzmat Konwergencji)");
           addStatusSource("shock", "Kostur (Pryzmat Konwergencji)");
         }
-        if (ks.staff_supernova) wpnNotes.push("Keystone: Rdzeń Supernowej (co 3. strzał 145% Mocy Zaklęć AoE)");
+        if (ks.staff_supernova) wpnNotes.push("Styl: Wiązka Supernowej (przebijający promień + Supernowa 185px co 1.2s)");
+        if (ks.staff_archmage_choir) wpnNotes.push("Styl: Chór Echa (60% Echo Zaklęcia + 2 Iskry Tajemne, -50% bazowego ataku)");
       } else if (wClass === "bow") {
         const frostRain = this.hasBreakthrough("bow_frost_rain");
         const extraArrows = s.extraArrows || 0;
-        const volleyEvery = ks.bow_arrowstorm ? 3 : 4;
-        const normalArrows = 1 + extraArrows;
-        const volleyArrows = (frostRain ? 7 : 5) + (ks.bow_arrowstorm ? 2 : 0) + extraArrows;
-        const ballistaMul = ks.bow_ballista ? 1.45 : 1.0;
-        wpnNormalRaw = Math.round(s.attackDmg * 1.08 * ballistaMul);
-        wpnSpecialRaw = Math.round(s.attackDmg * 0.92 * ballistaMul);
-        const singleNormalHits = normalArrows > 1 ? (1 + (normalArrows - 1) * 0.45) : 1;
-        const singleVolleyHits = Math.min(3.4, 1.65 + (volleyArrows - 5) * 0.25);
-        const cataclysmSingle = ks.bow_cataclysm_volley ? (s.attackDmg * 1.10 * critExpected) : 0;
-        const cataclysmAoe = ks.bow_cataclysm_volley ? (s.attackDmg * 1.10 * 3.4 * critExpected) : 0;
-        const avgSingleCycle = (wpnNormalRaw * singleNormalHits * (volleyEvery - 1) + wpnSpecialRaw * singleVolleyHits) / volleyEvery * critExpected + cataclysmSingle / volleyEvery;
-        const avgAoeCycle = (wpnNormalRaw * normalArrows * 2.5 * (volleyEvery - 1) + wpnSpecialRaw * volleyArrows * 2.1) / volleyEvery * critExpected + cataclysmAoe / volleyEvery;
-        wpnDpsSingle = Math.round(avgSingleCycle * aps);
-        wpnDpsAoe = Math.round(avgAoeCycle * aps);
-        wpnSpecialLabel = `Co ${volleyEvery}. strzał: Salwa ${volleyArrows} przebijających strzał`;
+        if (ks.bow_ballista) {
+          wpnNormalRaw = Math.round(s.attackDmg * (2.20 + 0.18 * extraArrows));
+          wpnSpecialRaw = wpnNormalRaw;
+          wpnDpsSingle = Math.round(wpnNormalRaw * critExpected * aps);
+          wpnDpsAoe = Math.round(wpnNormalRaw * 3.8 * critExpected * aps);
+          wpnSpecialLabel = "Bełt Balisty (220% +18%/strzałę, 24 przebicia)";
+          wpnNotes.push("Styl: Balista Oblężnicza (1 gigantyczny bełt, +30% Boss/Elity, -25% szybkości ataku)");
+        } else {
+          const volleyEvery = ks.bow_arrowstorm ? 3 : 4;
+          const normalArrows = 1 + extraArrows;
+          const volleyArrows = (frostRain ? 7 : 5) + (ks.bow_arrowstorm ? 2 : 0) + extraArrows;
+          const rainBasicMul = ks.bow_arrow_rain ? 0.80 : 1.0;
+          wpnNormalRaw = Math.round(s.attackDmg * 1.08 * rainBasicMul);
+          wpnSpecialRaw = Math.round(s.attackDmg * 0.92 * rainBasicMul);
+          const singleNormalHits = normalArrows > 1 ? (1 + (normalArrows - 1) * 0.45) : 1;
+          const singleVolleyHits = Math.min(3.4, 1.65 + (volleyArrows - 5) * 0.25);
+          const rainSingle = ks.bow_arrow_rain ? (s.attackDmg * 1.55 * 0.5 * critExpected) : 0;
+          const rainAoe = ks.bow_arrow_rain ? (s.attackDmg * 1.55 * 0.5 * 4.2 * critExpected) : 0;
+          const ricochetAoeMul = ks.bow_ricochet ? 4.2 : 2.5;
+          const avgSingleCycle = (wpnNormalRaw * singleNormalHits * (volleyEvery - 1) + wpnSpecialRaw * singleVolleyHits) / volleyEvery * critExpected + rainSingle;
+          const avgAoeCycle = (wpnNormalRaw * normalArrows * ricochetAoeMul * (volleyEvery - 1) + wpnSpecialRaw * volleyArrows * 2.1) / volleyEvery * critExpected + rainAoe;
+          wpnDpsSingle = Math.round(avgSingleCycle * aps);
+          wpnDpsAoe = Math.round(avgAoeCycle * aps);
+          wpnSpecialLabel = ks.bow_arrow_rain
+            ? "Co 2. strzał: Deszcz Strzał z nieba 190px!"
+            : ks.bow_ricochet
+              ? "Pinballowy Rykoszet 4+ odbić + stosy Wiatru"
+              : `Co ${volleyEvery}. strzał: Salwa ${volleyArrows} przebijających strzał`;
+          if (ks.bow_arrow_rain) {
+            wpnNotes.push("Styl: Deszcz Strzał (artyleria 190px + Podpalenie & Mróz, strzały nie przebijają)");
+            addStatusSource("burn", "Łuk (Deszcz Strzał)");
+            addStatusSource("chill", "Łuk (Deszcz Strzał)");
+          }
+          if (ks.bow_ricochet) wpnNotes.push("Styl: Łuk Rykoszetu (4+ odbicia pinballowe, +4% APS/odbicie, -18% w solo Bossa)");
+        }
         wpnNotes.push("+10% szybkości biegu pod uniki WASD");
         if (extraArrows > 0) wpnNotes.push(`Drzewko: +${extraArrows} Dodatkowa Strzała na każdy strzał i Salwę!`);
-        if (ks.bow_ballista) wpnNotes.push("Keystone: Strzała Balisty (+45% obr., +4 przebicia, +20% Boss/Elity, -15% szybk. ataku)");
-        if (ks.bow_arrowstorm) wpnNotes.push("Keystone: Burza Grotów (Salwa co 3. strzał, +2 strzały, +20% szybk. ataku)");
-        if (ks.bow_cataclysm_volley) {
-          wpnNotes.push("Keystone: Salwa Kataklizmu (wybuch 110% Ataku + Podpalenie i Porażenie)");
-          addStatusSource("burn", "Łuk (Salwa Kataklizmu)");
-          addStatusSource("shock", "Łuk (Salwa Kataklizmu)");
-        }
         if (frostRain) {
           wpnNotes.push("Przełom: Lodowy Deszcz (+2 strzały, gwarantowany Mróz!)");
           addStatusSource("chill", "Łuk (Lodowy Deszcz)");
@@ -8045,35 +8286,40 @@
           addStatusSource("bleed", "Unikat: Łuk Kościanego Władcy (Krwawienie)");
         }
       } else if (wClass === "daggers") {
-        // v0.8.0 Rebalanced Daggers + v0.9.5 Partia 5 (+1 Dodatkowe Pchnięcie, Cios Widma, Toksyczna Rzeź, Wachlarz Sztyletów!)
+        // v0.9.6 Daggers + 3 Exclusive Styles (Legion Cieni, Taniec Wachlarza, Toksyczna Plaga)
         const stabs = 2 + (s.extraDaggerStabs || 0);
-        const toxicBonusMul = ks.daggers_toxic_slaughter ? 1.30 : 1.0;
-        wpnNormalRaw = Math.round(s.attackDmg * 0.56 * toxicBonusMul) * stabs;
-        wpnSpecialRaw = Math.round(s.attackDmg * 0.66 * toxicBonusMul) * stabs;
+        const cloneMul = ks.daggers_shadow_clone ? 0.75 : 1.0;
+        const toxicSelfMul = ks.daggers_toxic_plague ? 0.60 * 1.25 : 1.0;
+        wpnNormalRaw = Math.round(s.attackDmg * 0.56 * cloneMul * toxicSelfMul) * stabs;
+        wpnSpecialRaw = Math.round(s.attackDmg * 0.66 * cloneMul * toxicSelfMul) * stabs;
         const frenzyFactor = 1 + Math.min(5, Math.round(critChance * 10)) * 0.05;
-        const phantomAddSingle = ks.daggers_phantom ? (s.attackDmg * 0.65 * Math.min(1, critChance * stabs * 0.75 + 0.15) * critExpected) : 0;
-        const fanSingle = ks.daggers_fan ? (s.attackDmg * 0.80 * 1.4 / 3 * critExpected) : 0;
-        const fanAoe = ks.daggers_fan ? (s.attackDmg * 0.80 * 5 * 2.2 / 3 * critExpected) : 0;
+        const shadowClonesDps = ks.daggers_shadow_clone ? (s.attackDmg * 0.55 * 2 * 1.6 * critExpected / 0.65) : 0;
+        const fanSingle = ks.daggers_fan ? (s.attackDmg * 0.42 * 2.2 * critExpected) : 0;
+        const fanAoe = ks.daggers_fan ? (s.attackDmg * 0.42 * 5 * 2.4 * critExpected + s.attackDmg * 0.48 * 12 / 3 * critExpected) : 0;
         const avgCycle = (wpnNormalRaw * 2 + wpnSpecialRaw) / 3 * critExpected * frenzyFactor;
-        wpnDpsSingle = Math.round((avgCycle + phantomAddSingle + fanSingle) * aps);
-        wpnDpsAoe = Math.round((avgCycle * 3.0 + phantomAddSingle * 3.0 + fanAoe) * aps);
-        wpnSpecialLabel = `${stabs}× pchnięcie na atak + Szał na Krytyk`;
+        wpnDpsSingle = Math.round((avgCycle + fanSingle) * aps + shadowClonesDps);
+        wpnDpsAoe = Math.round((avgCycle * 3.0 + fanAoe) * aps + shadowClonesDps * 2.0);
+        wpnSpecialLabel = ks.daggers_shadow_clone
+          ? "Do 2 fizycznych Klonów Cienia szarżujących co 0.65s"
+          : ks.daggers_fan
+            ? "Wachlarz 5 sztyletów co atak + Pierścień 12 co 3."
+            : `${stabs}× pchnięcie na atak + Szał na Krytyk`;
         wpnNotes.push(`Każdy atak to ${stabs} błyskawiczne ciosy${s.extraDaggerStabs > 0 ? " (Trzecie Ostrze!)" : ""}`);
         wpnNotes.push(`+${Math.round((s.evasionPct || 0.15) * 100)}% Unik obrażeń & +8% Bieg • Krok Cienia [SPACJA]`);
-        if (ks.daggers_phantom) wpnNotes.push("Keystone: Cios Widma (cień powtarza cięcie za 65% obr. na Kryt / Krok Cienia)");
-        if (ks.daggers_toxic_slaughter) {
-          wpnNotes.push("Keystone: Toksyczna Rzeź (Trucizna co atak, +30% obr. w zatrutych/krwawiących, chmura jadu)");
-          addStatusSource("poison", "Sztylety (Toksyczna Rzeź)");
+        if (ks.daggers_shadow_clone) wpnNotes.push("Styl: Legion Cieni (max 2 fizyczne klony, -25% własnego ciosu)");
+        if (ks.daggers_toxic_plague) {
+          wpnNotes.push("Styl: Toksyczna Plaga (max 9 stosów Trucizny, 100% transfer po śmierci, -40% bezpośredniego ciosu)");
+          addStatusSource("poison", "Sztylety (Toksyczna Plaga)");
         }
         if (ks.daggers_fan) {
-          wpnNotes.push("Keystone: Wachlarz Sztyletów (co 3. atak 5 przebijających sztyletów + Krwawienie)");
-          addStatusSource("bleed", "Sztylety (Wachlarz Sztyletów)");
+          wpnNotes.push("Styl: Taniec Wachlarza (5 sztyletów co atak + Pierścień 12 co 3., -25% w zwarciu)");
+          addStatusSource("bleed", "Sztylety (Taniec Wachlarza)");
         }
         if (this.hasBreakthrough("daggers_phantom_bleed")) {
           addStatusSource("bleed", "Sztylety (Przełom: Krwawy Krok Cienia)");
         }
         if (this._hasEquippedUnique("kastety_thc")) {
-          wpnNotes.push("Unikat: Kastety THC — co 5s Mocarz (+100% Szybkości Ataku i 100% Krytyk na 1s)");
+          wpnNotes.push("Unikat: Kastety THC — co 5s Mocarz (+45% Szybkości Ataku i +40% Krytyk na 1.5s)");
         }
       } else if (wClass === "warhammer") {
         const aftershock = this.hasBreakthrough("warhammer_seismic_aftershock");
@@ -8082,49 +8328,60 @@
         const elemMul = ks.hammer_thunder_wrath ? (1 + (s.elemDmgPct || 0) / 100) : 1.0;
         wpnNormalRaw = Math.round(s.attackDmg * 1.32 * elemMul);
         wpnSpecialRaw = Math.round(s.attackDmg * 1.75 * elemMul);
-        const aftershockMul = (aftershock ? 1.28 : 1.0) + treeAftershocks * 0.24;
-        const thunderBoltSingle = ks.hammer_thunder_wrath ? (s.attackDmg * 0.75 * elemMul / 3 * critExpected) : 0;
-        const thunderBoltAoe = ks.hammer_thunder_wrath ? (s.attackDmg * 0.75 * elemMul * 4 / 3 * critExpected) : 0;
-        const anvilAvgMul = ks.hammer_anvil ? 1.15 : 1.0;
+        const tectonicMul = ks.hammer_tectonic ? 1.85 : 1.0;
+        const aftershockMul = ((aftershock ? 1.28 : 1.0) + treeAftershocks * 0.24) * tectonicMul;
+        const thunderBoltSingle = ks.hammer_thunder_wrath ? (s.attackDmg * 0.68 * elemMul * critExpected) : 0;
+        const thunderBoltAoe = ks.hammer_thunder_wrath ? (s.attackDmg * 0.68 * elemMul * 5 * critExpected) : 0;
+        const anvilAvgMul = ks.hammer_anvil ? 1.24 : 1.0;
         const avgCycle = (wpnNormalRaw * 2 + Math.round(s.attackDmg * 1.55 * elemMul) + wpnSpecialRaw * 0.5) / 3.5 * critExpected * aftershockMul * anvilAvgMul;
         wpnDpsSingle = Math.round((avgCycle + thunderBoltSingle) * aps);
         wpnDpsAoe = Math.round((avgCycle * 3.8 + thunderBoltAoe) * aps);
-        wpnSpecialLabel = treeAftershocks > 0
-          ? `Co 3. cios / Pęd Kolosa + ${treeAftershocks}× Wstrząs Wtórny!`
-          : "Co 3. cios / Pęd Kolosa: Fala uderzeniowa + Rozbicie Pancerza";
+        wpnSpecialLabel = ks.hammer_thunder_wrath
+          ? "Każdy cios: sekwencyjny Łańcuch 5+ Piorunów!"
+          : ks.hammer_tectonic
+            ? "Kaskada 3 rosnących Kraterów w linii przed Tobą!"
+            : "Co 3. cios / Pęd Kolosa: Fala uderzeniowa + Rozbicie Pancerza";
         wpnNotes.push("+20% Max HP na stałe • Co 3. cios: ogłuszająca fala uderzeniowa 360°");
         if (aftershock || treeAftershocks > 0) wpnNotes.push(`Wstrząsy Wtórne: +${treeAftershocks + (aftershock ? 1 : 0)} wstrząs(y) po ciężkich ciosach`);
         if (thunder) {
-          wpnNotes.push(ks.hammer_thunder_wrath ? "Keystone: Gniew Pioruna (Błyskawice + Porażenie +30% + łańcuch 4 piorunów!)" : "Przełom: Piorunujący Młot (Porażenie +25% DMG!)");
-          addStatusSource("shock", ks.hammer_thunder_wrath ? "Młot (Gniew Pioruna)" : "Młot (Piorunujący Młot)");
+          wpnNotes.push(ks.hammer_thunder_wrath ? "Styl: Młot Burzy (100% Błyskawice + sekwencyjny łańcuch 5+ piorunów na KAŻDY cios!)" : "Przełom: Piorunujący Młot (Porażenie +25% DMG!)");
+          addStatusSource("shock", ks.hammer_thunder_wrath ? "Młot (Młot Burzy)" : "Młot (Piorunujący Młot)");
         }
-        if (ks.hammer_anvil) wpnNotes.push("Keystone: Kowadło Odwetu (+15% obr./stos do 3, fala 180% Ataku + 12% Bariery)");
+        if (ks.hammer_tectonic) wpnNotes.push("Styl: Kataklizm Tektoniczny (3 rosnące kratery w linii, -20% szybkości ataku)");
+        if (ks.hammer_anvil) wpnNotes.push("Styl: Kowadło Kolossa (0% Kryt, +12% obr./stos do 5, fala 240% Ataku + 18% Bariery)");
         addStatusSource("sunder", "Młot (co 3. cios / Pęd Kolosa — Rozbicie Pancerza)");
       } else {
-        // Sword (v0.9.5 synced with performBasicAttack + Szerokie Cięcie + 3 Keystones!)
+        // Sword (v0.9.6: Wir Ostrzy Cyclone, Sąd Riposty, Klinga Horyzontu)
         const crimsonArc = this.hasBreakthrough("sword_crimson_arc");
-        const bloodmillMul = ks.sword_bloodmill ? 1.24 : 1.0;
-        wpnNormalRaw = Math.round(s.attackDmg * 1.15 * bloodmillMul);
-        wpnSpecialRaw = Math.round(s.attackDmg * 1.50 * bloodmillMul);
-        const horizonWaveSingle = ks.sword_horizon ? (s.attackDmg * 1.25 / 3 * critExpected) : 0;
-        const horizonWaveAoe = ks.sword_horizon ? (s.attackDmg * 1.25 * 3.6 / 3 * critExpected) : 0;
-        const riposteDps = ks.sword_riposte ? (s.attackDmg * 2.60 * critMult / Math.max(3.5, s.guardMaxCd || 7.0)) : 0;
-        const avgCycle = (wpnNormalRaw * 2 + wpnSpecialRaw) / 3 * critExpected;
-        const cleaveAoeMult = (crimsonArc ? 3.5 : 2.9) * (1 + (s.swordReachPct || 0) / 120) + (ks.sword_horizon ? 0.6 : 0);
-        wpnDpsSingle = Math.round((avgCycle + horizonWaveSingle) * aps + riposteDps);
-        wpnDpsAoe = Math.round((avgCycle * cleaveAoeMult + horizonWaveAoe) * aps + riposteDps * 3.5);
-        wpnSpecialLabel = "Co 3. cięcie (1.50×) + Parada Tarczą";
+        if (ks.sword_cyclone) {
+          wpnNormalRaw = Math.round(s.attackDmg * 0.56);
+          wpnSpecialRaw = Math.round(s.attackDmg * 1.45);
+          const spinTickDps = (wpnNormalRaw + wpnSpecialRaw * 0.10) * critExpected * aps;
+          wpnDpsSingle = Math.round(spinTickDps);
+          wpnDpsAoe = Math.round(spinTickDps * 4.5);
+          wpnSpecialLabel = "Wir Ostrzy 360° w biegu + Rozbłysk co 10. trafienie!";
+          wpnNotes.push("Styl: Wir Ostrzy (Cyclone 360° w ruchu, ×2.2 szybkości, 40% Krwawienie, -20% biegu)");
+          addStatusSource("bleed", "Miecz (Wir Ostrzy 40%)");
+        } else {
+          const bloodmillMul = ks.sword_bloodmill ? 1.24 : 1.0;
+          wpnNormalRaw = Math.round(s.attackDmg * 1.15 * bloodmillMul);
+          wpnSpecialRaw = Math.round(s.attackDmg * 1.50 * bloodmillMul);
+          const horizonWaveSingle = ks.sword_horizon ? (s.attackDmg * 1.12 * critExpected) : 0;
+          const horizonWaveAoe = ks.sword_horizon ? (s.attackDmg * 1.12 * 3.8 * critExpected) : 0;
+          const riposteDps = ks.sword_riposte ? (s.attackDmg * 3.20 * critMult / Math.max(3.0, s.guardMaxCd || 7.0)) : 0;
+          const avgCycle = (wpnNormalRaw * 2 + wpnSpecialRaw) / 3 * critExpected;
+          const cleaveAoeMult = (crimsonArc ? 3.5 : 2.9) * (1 + (s.swordReachPct || 0) / 120) + (ks.sword_horizon ? 0.6 : 0);
+          wpnDpsSingle = Math.round((avgCycle + horizonWaveSingle) * aps + riposteDps);
+          wpnDpsAoe = Math.round((avgCycle * cleaveAoeMult + horizonWaveAoe) * aps + riposteDps * 3.5);
+          wpnSpecialLabel = ks.sword_horizon ? "Każde cięcie: Przebijająca Fala Ostrza 480px!" : "Co 3. cięcie (1.50×) + Parada Tarczą";
+          if (ks.sword_riposte) {
+            wpnNotes.push("Styl: Sąd Riposty (Idealna Parada → fala 320% Ataku 100% Kryt + -50% CD Parady przy ≥3 celach)");
+            addStatusSource("bleed", "Miecz (Sąd Riposty)");
+          }
+          if (ks.sword_horizon) wpnNotes.push("Styl: Klinga Horyzontu (Fala Ostrza na KAŻDYM cięciu, -25% obrażeń z bliska)");
+        }
         wpnNotes.push(`Parada / Tarcza [SPACJA] co ${(s.guardMaxCd || 7.0).toFixed(1)}s + Bariera przy paradzie`);
         if ((s.swordReachPct || 0) > 0) wpnNotes.push(`Drzewko: +${Math.round(s.swordReachPct)}% Zasięgu Cięcia Miecza`);
-        if (ks.sword_riposte) {
-          wpnNotes.push("Keystone: Sąd Riposty (Idealna Parada → fala 260% Ataku, 100% Kryt + Krwawienie)");
-          addStatusSource("bleed", "Miecz (Sąd Riposty)");
-        }
-        if (ks.sword_horizon) wpnNotes.push("Keystone: Klinga Horyzontu (co 3. cięcie Fala Ostrza 125% Ataku, +6 celów)");
-        if (ks.sword_bloodmill) {
-          wpnNotes.push("Keystone: Krwawy Młyn (45% Krwawienie, +28% obr. w krwawiących, +2.5% Kradzieży Życia)");
-          addStatusSource("bleed", "Miecz (Krwawy Młyn 45%)");
-        }
         if (crimsonArc) {
           wpnNotes.push("Przełom: Szkarłatny Łuk (+35% zasięgu, 30% Krwawienie)");
           addStatusSource("bleed", "Miecz (Przełom: Szkarłatny Łuk 30%)");
@@ -8409,13 +8666,14 @@
           const frenzy = this.hero?.frenzyStacks || 0;
           const apsBracket = 1 + (this.bonuses?.apsPct || 0) / 100 + frenzy * 0.08 + (this.hasBreakthrough("daggers_blood_tempo") ? 0.12 : 0);
           const mocarzActiveNow = (this.hero?.thcBuffTimer || 0) > 0;
-          const mocarzApsMul = mocarzActiveNow ? 1.0 : ((apsBracket + 1.0) / Math.max(0.5, apsBracket));
-          const mocarzGainRatio = mocarzActiveNow ? 0 : Math.max(0, (mocarzApsMul * (critMult / Math.max(1, critExpected)) - 1) * 0.20);
+          const mocarzApsMul = mocarzActiveNow ? 1.0 : ((apsBracket + 0.45) / Math.max(0.5, apsBracket));
+          const boostedCritExp = 1 + Math.min(1.0, critChance + 0.40) * (critMult - 1);
+          const mocarzGainRatio = mocarzActiveNow ? 0 : Math.max(0, (mocarzApsMul * (boostedCritExp / Math.max(1, critExpected)) - 1) * 0.30);
           uHit = wpnNormalRaw;
           uCrit = Math.round(wpnNormalRaw * critMult);
           uDpsSingle = Math.round(wpnDpsSingle * mocarzGainRatio);
           uDpsAoe = Math.round(wpnDpsAoe * mocarzGainRatio);
-          uCadence = "Co 5.0s na 1.0s (20% czasu)";
+          uCadence = "Co 5.0s na 1.5s (30% czasu)";
           uDetail = `${it.uniquePassive.desc} (+${Math.round(mocarzGainRatio * 100)}% średniego DPS broni)`;
           uColor = "#4ade80";
         } else if (uid === "miecz_tadka_z_firmy") {
@@ -8917,7 +9175,7 @@
       const bossHpScale = (1 + bossD * 0.075) * Math.pow(1.038, bossD);
       const bossHp = Math.round(2700 * bossHpScale * (diff.hpMul || 1) * modMobHp * (hasGemSeal ? 1.35 : 1.0));
       const bossArmor = Math.min(0.45, 0.16 + modMobArmorAdd * 0.5);
-      const effBossArmor = Math.max(-0.20, bossArmor - (hasSunder ? 0.16 : 0) - (hasCursedGround ? 0.20 : 0) - (ks.unyielding_blow ? 0.18 : 0));
+      const effBossArmor = Math.max(-0.20, bossArmor - (hasSunder ? 0.16 : 0) - (hasCursedGround ? 0.20 : 0) - (ks.unyielding_blow ? 0.25 : 0));
       const bossTreeMul = (1 + (s.bossDmgPct || 0) / 100) * (ks.titan_slayer ? (1 / 0.92) : 1.0);
       const effBossDps = Math.max(1, Math.round(totalDpsSingle * bossTreeMul * (1 - effBossArmor)));
       const estBossTtk = Math.round((bossHp / effBossDps) * 10) / 10;
@@ -9065,18 +9323,35 @@
       let dmg = (Number.isFinite(rawDmg) ? rawDmg : 0) * (isCrit ? effCritMult : 1);
       const ks = s.keystones || {};
 
-      // v0.9.5 Partia 5 Skill Tree damage modifiers (elemDmgPct for non-spell hits, bossDmgPct, sword_bloodmill, daggers_toxic_slaughter, cataclysm_master)
+      // v0.9.6 Skill Tree damage modifiers & Style Trade-Offs
       if ((s.elemDmgPct || 0) > 0 && opts.source !== "spell" && !opts.isDot && HordeSkillTreeCombat && HordeSkillTreeCombat.ELEMENTAL_SET.has(opts.element)) {
         dmg *= (1 + s.elemDmgPct / 100);
       }
       if ((s.bossDmgPct || 0) > 0 && (enemy.rarity === "boss" || enemy.rarity === "rare" || (enemy.isDummy && (enemy.mode === "boss" || enemy.mode === "armored")))) {
         dmg *= (1 + s.bossDmgPct / 100);
       }
+      // Trade-Off Pogromcy Tytanów: -15% w zwykłe moby!
+      if (ks.titan_slayer && !enemy.isDummy && enemy.rarity === "normal") {
+        dmg *= 0.85;
+      }
+      // Trade-Off Mistrza Kataklizmu: -20% bezpośrednich obrażeń fizycznych / krwi!
+      if (ks.cataclysm_master && !opts.isReaction && !opts.isDot && (opts.element === "physical" || opts.element === "blood")) {
+        dmg *= 0.80;
+      }
+      // Trade-Off Pryzmatu Konwergencji: -20% bezpośrednich obrażeń poza Reakcjami (Kostur)!
+      if (ks.staff_prism && s.weaponClass === "staff" && !opts.isReaction && !opts.isDot) {
+        dmg *= 0.80;
+      }
+      // Trade-Off Łuku Rykoszetu: -18% w izolowanego Bossa bez innych celów w 320px!
+      if (ks.bow_ricochet && s.weaponClass === "bow" && enemy.rarity === "boss" && opts.isBasic) {
+        const hasNearby = (this.enemies || []).some((o) => o && o.id !== enemy.id && o.hp > 0 && dist(enemy.x, enemy.y, o.x, o.y) <= 320);
+        if (!hasNearby) dmg *= 0.82;
+      }
       if (ks.sword_bloodmill && s.weaponClass === "sword" && opts.isBasic && (enemy.bleedTimer || 0) > 0) {
         dmg *= 1.28;
       }
-      if (ks.daggers_toxic_slaughter && s.weaponClass === "daggers" && opts.isBasic && (((enemy.poisonStacks || 0) > 0 && (enemy.poisonTimer || 0) > 0) || (enemy.bleedTimer || 0) > 0)) {
-        dmg *= 1.30;
+      if ((ks.daggers_toxic_plague || ks.daggers_toxic_slaughter) && s.weaponClass === "daggers" && opts.isBasic && (((enemy.poisonStacks || 0) > 0 && (enemy.poisonTimer || 0) > 0) || (enemy.bleedTimer || 0) > 0)) {
+        dmg *= 1.25;
       }
 
       // Delivery: Wiązka Skupiona (del_focused_beam) +25..45% vs Bosses & Champions!
@@ -9084,7 +9359,7 @@
         dmg *= (1 + opts.bossBonusMul);
       }
 
-      // Active status count (Katalizator Żywiołów + Mistrz Kataklizmu!)
+      // Active status count (Katalizator Żywiołów max 4 statusy + Mistrz Kataklizmu!)
       const activeStatusCnt = !opts.isDot
         ? (((enemy.burnTimer || 0) > 0 ? 1 : 0) +
           ((enemy.chillTimer || 0) > 0 ? 1 : 0) +
@@ -9094,9 +9369,9 @@
           ((enemy.sunderStacks || 0) > 0 && (enemy.sunderTimer || 0) > 0 ? 1 : 0) +
           ((enemy.cursedGroundTimer || 0) > 0 ? 1 : 0))
         : 0;
-      // Effect: Katalizator Żywiołów (eff_elemental_catalyst) +10..30% MORE dmg per active status on target!
+      // Effect: Katalizator Żywiołów (eff_elemental_catalyst) — v0.9.6: cap max 4 statusy (+15%/status → max +60% MORE!)
       if ((opts.catalystPerStatus || 0) > 0 && activeStatusCnt > 0) {
-        dmg *= (1 + opts.catalystPerStatus * activeStatusCnt);
+        dmg *= (1 + opts.catalystPerStatus * Math.min(4, activeStatusCnt));
       }
       if (ks.cataclysm_master && activeStatusCnt >= 2) {
         dmg *= 1.18;
@@ -9142,10 +9417,10 @@
         dmg *= 1.30;
       }
 
-      // Status: Sunder (-8% armor per stack, up to -24%) + Cursed Ground (-20% armor) + Niezłomny Cios (-18% armor pen) + Commander Armor Aura
+      // Status: Sunder (-8% armor per stack, up to -24%) + Cursed Ground (-20% armor) + Niezłomny Cios (-25% armor pen) + Commander Armor Aura
       const sunderReduction = Math.min(0.24, (enemy.sunderStacks || 0) * 0.08);
       const curseArmorRed = (enemy.cursedGroundTimer || 0) > 0 ? 0.20 : 0;
-      const unyieldingPen = ks.unyielding_blow ? 0.18 : 0;
+      const unyieldingPen = ks.unyielding_blow ? 0.25 : 0;
       const cmdArmorBonus = (enemy._commanderBuff && enemy._commanderBuff.armorAdd) || 0;
       const effArmor = clamp(baseArmor + cmdArmorBonus - sunderReduction - curseArmorRed - unyieldingPen, -0.35, 0.70);
       dmg = Math.max(1, Math.round(dmg * (1 - effArmor)));
@@ -9215,7 +9490,7 @@
         const basePoisonAdd = typeof opts.applyPoison === "number" ? Math.max(1, Math.round(opts.applyPoison)) : 1;
         const isAlchPlague = (opts.alchemistPlagueTier || 0) > 0;
         const poisonAdd = isAlchPlague ? basePoisonAdd * 2 : basePoisonAdd;
-        const maxPoisonStacks = Math.max(isAlchPlague ? 7 : 5, ks.daggers_toxic_slaughter ? 7 : 5) + extraDotStack;
+        const maxPoisonStacks = Math.max(isAlchPlague ? 7 : 5, ks.daggers_toxic_plague ? 9 : ks.daggers_toxic_slaughter ? 7 : 5) + extraDotStack;
         const dotBoost = (1 + (opts.alchemistDotBonus || 0)) * treeDotMul;
         enemy.poisonStacks = Math.min(maxPoisonStacks, (enemy.poisonStacks || 0) + poisonAdd);
         enemy.poisonTimer = 4.5;
@@ -9235,8 +9510,9 @@
         }
       }
 
-      // Status: Bleed (from Sword, Daggers, Bow Heavy, blood_lance, or blood_edge trait)
-      const shouldBleed = opts.applyBleed || (opts.isBasic && this.hasTrait("blood_edge") && this.rng() < 0.35);
+      // Status: Bleed (from Sword, Daggers, Bow Heavy, blood_lance, or blood_edge trait; Trade-Off Młota Burzy: brak Krwawienia z Młota!)
+      const blockBleedThunder = Boolean(ks.hammer_thunder_wrath && s.weaponClass === "warhammer" && opts.isBasic);
+      const shouldBleed = !blockBleedThunder && (opts.applyBleed || (opts.isBasic && this.hasTrait("blood_edge") && this.rng() < 0.35));
       if (shouldBleed) {
         const bleedMul = (this.hasTrait("blood_edge") ? 1.25 : 1.0) * treeDotMul;
         const bleedAdd = Math.max(1, Number(opts.bleedStacksAdd) || 1);
@@ -9433,10 +9709,10 @@
         this.emit("elemental_reaction", { id, x: enemy.x, y: enemy.y, color });
       };
 
-      // 1. Kruszenie Mrozu (Chill + Crit or Warhammer) — v0.7.1: 0.72x ATK, 110px, 4.2s CD, consumes Chill!
+      // 1. Kruszenie Mrozu (Chill + Crit or Warhammer) — v0.9.6: skraca Mróz o 30% zamiast kasować!
       if ((enemy.chillTimer || 0) > 0 && (isCrit || opts.isHammer) && canTrigger("frost_shatter", 4.2)) {
         enemy.reactionCooldowns.frost_shatter = now;
-        enemy.chillTimer = 0;
+        enemy.chillTimer = (enemy.chillTimer || 0) * 0.70;
         const rDmg = Math.round(st.attackDmg * 0.72 * rMul);
         triggerFx("frost_shatter", "❄️ KRUSZENIE MROZU!", "#67e8f9", 110);
         for (const o of [...this.enemies]) {
@@ -9447,11 +9723,11 @@
         return triggered;
       }
 
-      // 2. Rozbłysk Piekieł (Burn + Shock) — v0.7.1: 0.78x Spell + capped 3% Max HP, 120px, 4.8s CD, consumes Burn+Shock!
+      // 2. Rozbłysk Piekieł (Burn + Shock) — v0.9.6: skraca Podpalenie i Porażenie o 30% zamiast kasować!
       if ((enemy.burnTimer || 0) > 0 && (enemy.shockTimer || 0) > 0 && canTrigger("hellfire_burst", 4.8)) {
         enemy.reactionCooldowns.hellfire_burst = now;
-        enemy.burnTimer = 0;
-        enemy.shockTimer = 0;
+        enemy.burnTimer = (enemy.burnTimer || 0) * 0.70;
+        enemy.shockTimer = (enemy.shockTimer || 0) * 0.70;
         const rDmg = Math.round((st.spellPower * 0.78 + Math.min(enemy.maxHp * 0.03, st.spellPower * 0.90)) * rMul);
         triggerFx("hellfire_burst", "🔥 ROZBŁYSK PIEKIEŁ!", "#fb923c", 120);
         for (const o of [...this.enemies]) {
@@ -9463,12 +9739,12 @@
         return triggered;
       }
 
-      // 3. Kwasowy Wybuch (Poison >= 3 + Burn) — v0.7.1: 0.18x ATK * stacks, 115px, 4.5s CD, consumes Burn & half Poison!
+      // 3. Kwasowy Wybuch (Poison >= 3 + Burn) — v0.9.6: skraca Podpalenie o 30% i zostawia 70% stosów Trucizny!
       if ((enemy.poisonStacks || 0) >= 3 && (enemy.burnTimer || 0) > 0 && canTrigger("acid_detonation", 4.5)) {
         enemy.reactionCooldowns.acid_detonation = now;
         const stacks = enemy.poisonStacks;
-        enemy.burnTimer = 0;
-        enemy.poisonStacks = Math.floor(stacks / 2);
+        enemy.burnTimer = (enemy.burnTimer || 0) * 0.70;
+        enemy.poisonStacks = Math.max(1, Math.floor(stacks * 0.70));
         const rDmg = Math.round(st.attackDmg * 0.18 * stacks * rMul);
         triggerFx("acid_detonation", "☣️ KWASOWY WYBUCH!", "#4ade80", 115);
         for (const o of [...this.enemies]) {
@@ -9482,11 +9758,10 @@
         return triggered;
       }
 
-      // 4. Otwarta Żyła (Bleed + Sunder) — v0.7.1: 0.72x ATK + 2% HP heal, 4.5s CD, consumes 1 Sunder stack!
+      // 4. Otwarta Żyła (Bleed + Sunder) — v0.9.6: skraca Krwawienie o 30%, nie kasuje Sunder!
       if ((enemy.bleedTimer || 0) > 0 && (enemy.sunderStacks || 0) > 0 && canTrigger("open_vein", 4.5)) {
         enemy.reactionCooldowns.open_vein = now;
-        enemy.sunderStacks = Math.max(0, (enemy.sunderStacks || 0) - 1);
-        enemy.bleedTimer = (enemy.bleedTimer || 0) * 0.4;
+        enemy.bleedTimer = (enemy.bleedTimer || 0) * 0.70;
         enemy.bleedAmpTimer = 3.0;
         const rDmg = Math.round(st.attackDmg * 0.72 * rMul);
         triggerFx("open_vein", "🩸 OTWARTA ŻYŁA!", "#e11d48", 95);
@@ -9495,10 +9770,10 @@
         return triggered;
       }
 
-      // 5. Burza Krwi (Shock + Bleed) — v0.7.1: 0.55x ATK x3, 155px, 4.6s CD, consumes Shock!
+      // 5. Burza Krwi (Shock + Bleed) — v0.9.6: skraca Porażenie o 30% zamiast kasować!
       if ((enemy.shockTimer || 0) > 0 && (enemy.bleedTimer || 0) > 0 && canTrigger("blood_storm", 4.6)) {
         enemy.reactionCooldowns.blood_storm = now;
-        enemy.shockTimer = 0;
+        enemy.shockTimer = (enemy.shockTimer || 0) * 0.70;
         const rDmg = Math.round(st.attackDmg * 0.55 * rMul);
         triggerFx("blood_storm", "⚡ BURZA KRWI!", "#f43f5e", 155);
         const chained = this.enemies.filter((o) => o.id !== enemy.id && dist(enemy.x, enemy.y, o.x, o.y) <= 155).slice(0, 3);
@@ -9509,10 +9784,10 @@
         return triggered;
       }
 
-      // 6. Mroźne Okowy (Chill + Bleed) — v0.7.1: 0.65s stun + 1.1s bind, 5.2s CD, consumes Chill!
+      // 6. Mroźne Okowy (Chill + Bleed) — v0.9.6: skraca Mróz o 30% zamiast kasować!
       if ((enemy.chillTimer || 0) > 0 && (enemy.bleedTimer || 0) > 0 && canTrigger("frozen_chains", 5.2)) {
         enemy.reactionCooldowns.frozen_chains = now;
-        enemy.chillTimer = 0;
+        enemy.chillTimer = (enemy.chillTimer || 0) * 0.70;
         enemy.frozenChainTimer = 1.1;
         if (!enemy.isDummy && enemy.rarity !== "boss") enemy.stunTimer = Math.max(enemy.stunTimer || 0, 0.65);
         triggerFx("frozen_chains", "⛓️ MROŹNE OKOWY!", "#38bdf8", 105);
@@ -13669,6 +13944,17 @@
                   p.lastHitY = e.y - (e.size || 60) * 0.35;
                 }
                 this.damageEnemy(e, hitDmg, p.opts || {}, st);
+                // Balista Oblężnicza: potężny odrzut nie-bossów wzdłuż toru lotu bełtu!
+                if (p.knockback > 0 && !e.isDummy && e.rarity !== "boss") {
+                  const pSpd = Math.hypot(p.vx, p.vy) || 1;
+                  e.vx = (e.vx || 0) + (p.vx / pSpd) * p.knockback;
+                  e.vy = (e.vy || 0) + (p.vy / pSpd) * (p.knockback * 0.65);
+                }
+                // Pryzmat Konwergencji (Kostur): 3. strzał triady odpala Wyładowanie Pryzmatu AoE!
+                if (p.prismTriadDischarge && HordeSkillTreeCombat && !p._prismDischarged) {
+                  p._prismDischarged = true;
+                  HordeSkillTreeCombat.onStaffPrismDischarge(this, e.x, e.y, st);
+                }
                 // Delivery: Rozszczepienie (del_fork) — splits into 2-3 ±32° glowing splinters on first impact!
                 if (p.forkConfig && !p.isForkSplinter && !p._hasForked) {
                   p._hasForked = true;
@@ -13774,9 +14060,10 @@
                   this.damageTotemsInArea(p.x, p.y, splashRad, Math.round(p.dmg * 0.68));
                   this.damageCageSegmentsInArea(p.x, p.y, splashRad, 1);
                 }
-                // Trait: Rykoszet Łowcy (bounce projectile to nearest unhit enemy!)
+                // Trait: Rykoszet Łowcy & Keystone: Łuk Rykoszetu (pinballowe odbicia!)
                 if ((p.bouncesLeft || 0) > 0 && !p.pierce) {
-                  let next = null, bestD = 230;
+                  const maxBounceRange = p.isRicochetArrow ? 360 : 230;
+                  let next = null, bestD = maxBounceRange;
                   for (const cand of this.enemies) {
                     if (p.hitIds.has(cand.id)) continue;
                     const dd = dist(p.x, p.y, cand.x, cand.y - cand.size * 0.36);
@@ -13785,7 +14072,19 @@
                   if (next) {
                     p.bouncesLeft--;
                     p._hasBounced = true;
-                    p.dmg = Math.max(1, Math.round(p.dmg * 0.82));
+                    p.dmg = Math.max(1, Math.round(p.dmg * (p.isRicochetArrow ? 0.90 : 0.82)));
+                    if (p.isRicochetArrow && HordeSkillTreeCombat) {
+                      HordeSkillTreeCombat.onBowRicochetHit(this, st);
+                      this.lightningBolts.push({
+                        x1: p.x,
+                        y1: p.y,
+                        x2: next.x,
+                        y2: next.y - (next.size || 60) * 0.36,
+                        color: "#bef264",
+                        life: 0.16,
+                        maxLife: 0.16
+                      });
+                    }
                     const spd = Math.hypot(p.vx, p.vy) || 540;
                     const ang = Math.atan2((next.y - next.size * 0.36) - p.y, next.x - p.x);
                     p.vx = Math.cos(ang) * spd;
@@ -14340,6 +14639,7 @@
           xpToNext: this.xpToNext,
           skillPoints: this.skillPoints || 0,
           allocatedNodes: HordeSkillTree ? HordeSkillTree.normalizeAllocatedNodes(this.allocatedNodes) : (this.allocatedNodes || ["start"]),
+          skillTreeVersion: this.skillTreeVersion || (HordeSkillTree ? HordeSkillTree.TREE_VERSION : "v0.9.6"),
           gold: this.gold,
           ignisEmbers: this.ignisEmbers || 0,
           runeEssence: this.runeEssence || 0,
@@ -14350,6 +14650,7 @@
           bestDps: this.bestDps,
           autoSellCommon: this.autoSellCommon,
           aimMode: this.aimMode || "auto",
+          cursorSettings: this.cursorSettings || { color: "lime", size: "normal" },
           clearedTiers: this.clearedTiers,
           breachesCleared: this.breachesCleared,
           nextGemUid: this.nextGemUid,
@@ -14395,8 +14696,18 @@
         if (Number.isFinite(d.xp)) this.xp = this.level >= MAX_PLAYER_LEVEL ? 0 : Math.max(0, d.xp);
         this.xpToNext = this.level >= MAX_PLAYER_LEVEL ? 0 : (Number.isFinite(d.xpToNext) && d.xpToNext > 0 ? d.xpToNext : getXpToNextLevel(this.level));
         if (Number.isFinite(d.skillPoints)) this.skillPoints = Math.max(0, Math.round(d.skillPoints));
+        this.skillTreeVersion = HordeSkillTree ? HordeSkillTree.TREE_VERSION : "v0.9.6";
         if (Array.isArray(d.allocatedNodes)) {
-          this.allocatedNodes = HordeSkillTree ? HordeSkillTree.normalizeAllocatedNodes(d.allocatedNodes) : ["start"];
+          if (HordeSkillTree && typeof HordeSkillTree.migrateAllocatedNodes === "function") {
+            const mig = HordeSkillTree.migrateAllocatedNodes(d.allocatedNodes, d.skillTreeVersion);
+            this.allocatedNodes = mig.allocatedNodes;
+            if (mig.migrated && mig.refundedPoints > 0) {
+              this.skillPoints = (this.skillPoints || 0) + mig.refundedPoints;
+              this._treeMigrationRefunded = mig.refundedPoints;
+            }
+          } else {
+            this.allocatedNodes = HordeSkillTree ? HordeSkillTree.normalizeAllocatedNodes(d.allocatedNodes) : ["start"];
+          }
         } else {
           this.allocatedNodes = HordeSkillTree ? HordeSkillTree.createInitialAllocatedNodes() : ["start"];
           if (this.level > 1 && this.skillPoints === 0 && !Number.isFinite(d.skillPoints)) {
@@ -14414,6 +14725,14 @@
         if (Number.isFinite(d.bestDps)) this.bestDps = d.bestDps;
         if (typeof d.autoSellCommon === "boolean") this.autoSellCommon = d.autoSellCommon;
         if (d.aimMode === "cursor" || d.aimMode === "auto") this.aimMode = d.aimMode;
+        if (d.cursorSettings && typeof d.cursorSettings === "object") {
+          const vc = ["lime", "gold", "cyan", "magenta"];
+          const vs = ["normal", "large", "xl"];
+          this.cursorSettings = {
+            color: vc.includes(d.cursorSettings.color) ? d.cursorSettings.color : "lime",
+            size: vs.includes(d.cursorSettings.size) ? d.cursorSettings.size : "normal"
+          };
+        }
         if (d.clearedTiers && typeof d.clearedTiers === "object") this.clearedTiers = d.clearedTiers;
         if (Number.isFinite(d.breachesCleared)) this.breachesCleared = d.breachesCleared;
         if (Number.isFinite(d.nextGemUid)) this.nextGemUid = Math.max(1, d.nextGemUid);

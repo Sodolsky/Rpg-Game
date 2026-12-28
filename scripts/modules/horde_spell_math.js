@@ -406,8 +406,8 @@
         }
         case "eff_mana_overload": {
           const moPct = (0.10 + t * 0.02) * dupScale;
-          const moPer = (2.6 + t * 0.45) * qMul;
-          manaOverloadPct = Math.min(0.35, manaOverloadPct + moPct);
+          const moPer = (1.30 + t * 0.25) * qMul;
+          manaOverloadPct = Math.min(0.32, manaOverloadPct + moPct);
           manaOverloadPerMana = Math.max(manaOverloadPerMana, moPer);
           break;
         }
@@ -436,7 +436,7 @@
           critAmpMult += ((20 + t * 10) / 100) * qMul * dupScale;
           break;
         case "eff_elemental_catalyst":
-          catalystPerStatus = Math.min(0.55, catalystPerStatus + ((10 + (t - 1) * 5) / 100) * qMul * dupScale);
+          catalystPerStatus = Math.min(0.15, catalystPerStatus + ((6 + (t - 1) * 2.2) / 100) * qMul * dupScale);
           catalystReactionIcdMul = Math.min(catalystReactionIcdMul, 0.70);
           break;
       }
@@ -501,12 +501,12 @@
     const totalManaOverloadCost = manaOverloadCost + (treeMods.archmageOverloadCost || 0);
     const manaOverloadFlat = (manaOverloadCost > 0 ? Math.round(manaOverloadCost * manaOverloadPerMana) : 0)
       + (treeMods.archmageOverloadFlat || 0);
-    const manaSingularityPerMana = 0.07 + Math.min(4, skillTier - 1) * 0.005; // 7.0%..9.0% / 1 Mana
+    const manaSingularityPerMana = 0.030 + Math.min(4, skillTier - 1) * 0.004; // 3.0%..4.6% / 1 Mana (cap 2.2x)
     const manaSingularityBurn = (spell.id === "mana_singularity" && !hasBloodSacrifice)
       ? Math.max(0, Math.round(Math.max(0, refCurMana - totalManaOverloadCost) * 0.12))
       : 0;
     const manaSingularityMul = spell.id === "mana_singularity"
-      ? (1 + manaSingularityBurn * manaSingularityPerMana)
+      ? Math.min(2.2, 1 + manaSingularityBurn * manaSingularityPerMana)
       : 1.0;
 
     const totalCastMana = hasBloodSacrifice ? 0 : (manaCost + totalManaOverloadCost + manaSingularityBurn);
@@ -643,7 +643,7 @@
     const moveUptime = 0.65;
     const movingDmgFactor = r.moveDmgBonus > 1 ? (1 + (r.moveDmgBonus - 1) * moveUptime) : 1;
     const staffEchoFactor = s.weaponClass === "staff"
-      ? (s.keystones && s.keystones.staff_archmage_choir ? 1.36 : 1.18)
+      ? (s.keystones && s.keystones.staff_archmage_choir ? 1.43 : 1.18)
       : 1.0;
     const echoSupportFactor = r.echoMult > 0 ? (1 + r.echoMult) : 1.0;
 
@@ -653,9 +653,9 @@
     const effCritMult = (s.critMult || 1.75) + r.critAmpMult + critAmpStacks * 0.06;
     const critExpected = 1 + effCritChance * (effCritMult - 1);
 
-    // Base Hit including Przeciążenie Many (eff_mana_overload) & Wybuch Many (mana_singularity)!
+    // Base Hit including Przeciążenie Many (eff_mana_overload) & Wybuch Many (mana_singularity, bez wykładniczego mnożenia flat!)
     const baseSpellRaw = s.spellPower * spell.scale * r.mult * movingDmgFactor;
-    const rawBase = Math.max(2, Math.round((baseSpellRaw + r.manaOverloadFlat) * r.manaSingularityMul));
+    const rawBase = Math.max(2, Math.round(baseSpellRaw * r.manaSingularityMul + r.manaOverloadFlat));
     const shieldAmt = r.shieldPct > 0 ? Math.round(s.maxHp * Math.min(0.18, r.shieldPct)) : 0;
 
     // Statuses applied by this chain (works for BOTH damaging spells AND heal!)
@@ -703,9 +703,9 @@
       if (r.leechBonus > 0 || spell.element === "blood") m.push(`Kradzież +${Math.round((r.leechBonus + (spell.element === "blood" ? 0.04 : 0)) * 100)}%`);
       if (shieldAmt > 0) m.push(`Bariera +${shieldAmt}`);
       if (r.goldBonus > 0) m.push(`Złoto +${Math.round(r.goldBonus * 100)}%`);
-      if (s.weaponClass === "staff") m.push(s.keystones && s.keystones.staff_archmage_choir ? "Chór Arcymaga (50% Echo Kostura)" : "Echo Kostura (+18% DPS)");
-      if (r.monolithActive) m.push("Monolit Jednego Zaklęcia (+65% DMG, -25% CD, +25% AoE)");
-      if (r.bloodCovenantActive) m.push("Przymierze Krwi (0 Many, 6% HP, +32% DMG)");
+      if (s.weaponClass === "staff") m.push(s.keystones && s.keystones.staff_archmage_choir ? "Chór Echa (60% Echo Kostura)" : "Echo Kostura (+18% DPS)");
+      if (r.monolithActive) m.push("Monolit Jednego Zaklęcia (+70% DMG, -25% CD, +25% AoE)");
+      if (r.bloodCovenantActive) m.push("Przymierze Krwi (0 Many, 7% HP, +35% DMG)");
       if (r.archmageOverloadFlat > 0) m.push(`Przeciążenie Arcymaga (-${r.archmageOverloadCost} Many → +${r.archmageOverloadFlat} DMG)`);
       if (s.keystones && s.keystones.glass_god_pact) m.push("Pakt Szklanego Boga (100% Kryt!)");
       if (r.hasKorisRing) m.push("Rezonans Korisa (-1.2s CD / 6s)");

@@ -80,12 +80,12 @@
   };
 
   const QUICK_SEARCH_CHIPS = [
+    { label: "Cyclone", q: "cyclone" },
+    { label: "Piorun", q: "piorun" },
+    { label: "Klon", q: "klon" },
+    { label: "Supernowa", q: "supernowa" },
     { label: "Kryt", q: "kryt" },
-    { label: "Mana", q: "mana" },
-    { label: "Parada", q: "parada" },
-    { label: "Krwaw.", q: "krwawienie" },
-    { label: "Salwa", q: "salwa" },
-    { label: "Szklany", q: "szklanego" }
+    { label: "Mana", q: "mana" }
   ];
 
   const SECTOR_JUMP_ORDER = [
@@ -123,19 +123,22 @@
     for (const r of kwRules) {
       html = html.replace(r.re, `<strong class="st-kw ${r.cls}">$1</strong>`);
     }
+    html = html.replace(/\b(ZYSK:)/g, '<strong class="st-kw st-kw-poison">$1</strong>');
+    html = html.replace(/\b(KOSZT:)/g, '<strong class="st-kw st-kw-blood">$1</strong>');
+    html = html.replace(/\b(STYL [A-ZĄĆĘŁŃÓŚŹŻ]+ \(1 z 3\)|PAKT ZASOBÓW|DOKTRYNA KRYTYKA)/g, '<strong class="st-kw st-kw-gold">$1</strong>');
     return html;
   }
 
   function getSectorAnchor(sectorId) {
-    if (!sectorId || sectorId === "core") return { x: 0, y: 0, zoom: 0.72 };
+    if (!sectorId || sectorId === "core") return { x: 0, y: 0, zoom: 0.48 };
     const nodes = (CATALOG.list || []).filter((n) => n.sector === sectorId);
-    if (!nodes.length) return { x: 0, y: 0, zoom: 0.72 };
+    if (!nodes.length) return { x: 0, y: 0, zoom: 0.48 };
     let sx = 0, sy = 0;
     for (const n of nodes) { sx += n.x; sy += n.y; }
     return {
       x: Math.round(sx / nodes.length),
       y: Math.round(sy / nodes.length),
-      zoom: 0.86
+      zoom: 0.62
     };
   }
 
@@ -148,6 +151,9 @@
     const isAllocated = allocatedSet.has(nodeId);
     const isStart = nodeId === CATALOG.startId;
     const inactiveWeapon = Boolean(node.weaponClass && node.weaponClass !== activeWeapon);
+    const exclusiveConflict = (!isAllocated && Tree.getExclusiveConflict)
+      ? Tree.getExclusiveConflict(allocatedSet, nodeId)
+      : null;
 
     let action = "start";
     let path = [];
@@ -172,6 +178,10 @@
         if (!canExecute) reason = `Wymagane ${goldCost} złota (masz ${engine.gold || 0}).`;
         simulatedNodes = Array.from(allocatedSet).filter((id) => id !== nodeId);
       }
+    } else if (exclusiveConflict) {
+      action = "blocked";
+      const grpLbl = (CATALOG.exclusiveGroups && CATALOG.exclusiveGroups[exclusiveConflict.exclusiveGroup]) || "Styl";
+      reason = `Wyklucza się z aktywnym: «${exclusiveConflict.name}» (${grpLbl}). Cofnij go najpierw!`;
     } else {
       const sp = Tree.findShortestPath(engine.allocatedNodes, nodeId);
       action = "allocate";
@@ -269,8 +279,8 @@
         camY: 0,
         targetCamX: 0,
         targetCamY: 0,
-        zoom: 0.62,
-        targetZoom: 0.62,
+        zoom: 0.46,
+        targetZoom: 0.46,
         searchQuery: "",
         selectedId: "start"
       };
@@ -324,18 +334,18 @@
 
     box.innerHTML = `
       <div class="modal-card modal-skill-tree" id="skill-tree-modal">
-        <div class="st-header" style="background-image:url('${BAR_FRAME_URL}')">
+        <div class="st-header">
           <div class="st-header-left">
             <div class="st-title-wrap">
               <span class="st-title-icon">🌳</span>
               <div>
                 <h2 class="st-title">Wielkie Drzewko Run</h2>
-                <div class="st-subtitle">150 Węzłów • <span id="st-weapon-badge">${escHtml(WEAPON_LABELS[activeWeapon] || activeWeapon)}</span></div>
+                <div class="st-subtitle">${(CATALOG.list || []).length} Węzłów • <span id="st-weapon-badge">${escHtml(WEAPON_LABELS[activeWeapon] || activeWeapon)}</span></div>
               </div>
             </div>
             <div class="st-counters">
               <span class="st-pill st-pill-sp" id="st-sp-count">Pkt: <strong>${eng.skillPoints || 0}</strong></span>
-              <span class="st-pill" id="st-alloc-count">Węzły: <strong>${activeBonus.allocatedCount}</strong>/149</span>
+              <span class="st-pill" id="st-alloc-count">Węzły: <strong>${activeBonus.allocatedCount}</strong>/${Math.max(1, (CATALOG.list || []).length - 1)}</span>
               <span class="st-pill st-pill-ks" id="st-ks-count">Keystony: <strong>${activeBonus.activeKeystoneList.length}</strong></span>
             </div>
           </div>
@@ -343,7 +353,7 @@
           <div class="st-search-wrap">
             <div class="st-search-box">
               <span class="st-search-ico">🔍</span>
-              <input type="text" id="st-search-input" class="st-search-input" value="${escHtml(view.searchQuery)}" placeholder="Szukaj: kryt, mana, parada, salwa, szklanego..." autocomplete="off" />
+              <input type="text" id="st-search-input" class="st-search-input" value="${escHtml(view.searchQuery)}" placeholder="Szukaj: kryt, mana, parada, salwa, cyclone..." autocomplete="off" />
               <span class="st-search-count" id="st-search-count"></span>
               <button type="button" id="st-search-clear" class="st-search-clear" title="Wyczyść wyszukiwanie">✕</button>
             </div>
@@ -362,8 +372,10 @@
         </div>
 
         <div class="st-jump-bar" id="st-jump-bar">
-          <span class="st-jump-lbl">Skrzydła:</span>
-          ${jumpBtnsHtml}
+          <div class="st-jump-pills">
+            <span class="st-jump-lbl">Skrzydła:</span>
+            ${jumpBtnsHtml}
+          </div>
           <div class="st-zoom-ctrls">
             <button type="button" class="st-mini-btn" id="st-zoom-out" title="Oddal">−</button>
             <span class="st-zoom-val" id="st-zoom-val">${Math.round(view.zoom * 100)}%</span>
@@ -422,7 +434,7 @@
       const alEl = box.querySelector("#st-alloc-count");
       const ksEl = box.querySelector("#st-ks-count");
       if (spEl) spEl.innerHTML = `Pkt: <strong>${eng.skillPoints || 0}</strong>`;
-      if (alEl) alEl.innerHTML = `Węzły: <strong>${tb.allocatedCount}</strong>/149`;
+      if (alEl) alEl.innerHTML = `Węzły: <strong>${tb.allocatedCount}</strong>/${Math.max(1, (CATALOG.list || []).length - 1)}`;
       if (ksEl) ksEl.innerHTML = `Keystony: <strong>${tb.activeKeystoneList.length}</strong>`;
 
       const cost = eng.getSkillRespecCost(tb.allocatedCount);
@@ -546,7 +558,7 @@
               <span>${escHtml(k.name)}</span>
             </button>`
           ).join("")
-        : `<div class="st-ks-empty">Brak aktywnych Kamieni Milowych. Wybierz jeden z 27 potężnych Keystonów na obrzeżach Drzewka!</div>`;
+        : `<div class="st-ks-empty">Brak aktywnych Kamieni Milowych. Wybierz 1 z 3 Stylów swojej broni lub Keystone uniwersalny na krańcach konstelacji!</div>`;
 
       inspectorEl.innerHTML = `
         ${bodyHtml}
@@ -693,36 +705,55 @@
       ctx.scale(view.zoom, view.zoom);
       ctx.translate(-view.camX, -view.camY);
 
-      // 2. Koncentryczne kręgi konstelacji + nazwy 11 sektorów na obwodzie
+      // 2. Organiczna mapa 3 Wielkich Magistral + Obwodnicy Środkowej + bezkolizyjne etykiety konstelacji
       ctx.save();
-      const ringRadii = [195, 420, 650, 880];
-      for (let i = 0; i < ringRadii.length; i++) {
-        ctx.strokeStyle = i === 0 ? "rgba(250, 204, 21, 0.10)" : "rgba(148, 163, 184, 0.07)";
-        ctx.lineWidth = i === 0 ? 2 : 1.4;
+      // Subtelny pierścień Obwodnicy Środkowej (r = 390) + Serca Run (r = 125)
+      const guideRings = [125, 390, 825];
+      for (let i = 0; i < guideRings.length; i++) {
+        ctx.strokeStyle = i === 1 ? "rgba(250, 204, 21, 0.11)" : "rgba(148, 163, 184, 0.055)";
+        ctx.lineWidth = i === 1 ? 2.2 : 1.3;
         ctx.beginPath();
-        ctx.arc(0, 0, ringRadii[i], 0, Math.PI * 2);
+        ctx.arc(0, 0, guideRings[i], 0, Math.PI * 2);
         ctx.stroke();
       }
-      const spokeStep = (Math.PI * 2) / 11;
-      for (const sec of Object.values(CATALOG.sectors)) {
-        if (sec.spoke < 0) continue;
-        const ang = -Math.PI / 2 + sec.spoke * spokeStep;
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.055)";
-        ctx.lineWidth = 1.5;
+      // 3 promienie Wielkich Magistral (Szlak Stali -150°, Szlak Cienia -30°, Szlak Eteru +90°)
+      const mainHighways = [
+        { deg: -150, col: "rgba(245, 158, 11, 0.14)" },
+        { deg: -30, col: "rgba(251, 113, 133, 0.14)" },
+        { deg: 90, col: "rgba(56, 189, 248, 0.14)" }
+      ];
+      for (const mh of mainHighways) {
+        const a = (mh.deg * Math.PI) / 180;
+        ctx.strokeStyle = mh.col;
+        ctx.lineWidth = 3.0;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(ang) * 70, Math.sin(ang) * 70);
-        ctx.lineTo(Math.cos(ang) * 980, Math.sin(ang) * 980);
+        ctx.moveTo(Math.cos(a) * 56, Math.sin(a) * 56);
+        ctx.lineTo(Math.cos(a) * 420, Math.sin(a) * 420);
         ctx.stroke();
-
-        const lx = Math.cos(ang) * 995;
-        const ly = Math.sin(ang) * 995;
+      }
+      // Bezkolizyjne etykiety wszystkich konstelacji (z CATALOG.sectorLabelAnchors, >=150px od węzłów!)
+      const anchors = CATALOG.sectorLabelAnchors || {};
+      for (const sec of Object.values(CATALOG.sectors)) {
+        const anc = anchors[sec.id];
+        if (!anc) continue;
+        const lx = anc.x;
+        const ly = anc.y;
+        const align = anc.align || "center";
         ctx.font = "700 22px Cinzel, Georgia, serif";
-        ctx.textAlign = "center";
+        ctx.textAlign = align;
         ctx.textBaseline = "middle";
+        const titleTxt = sec.name.toUpperCase();
+        const tw = ctx.measureText(titleTxt).width;
         const isInactiveSec = sec.weaponClass && sec.weaponClass !== curWeapon;
-        ctx.globalAlpha = isInactiveSec ? 0.35 : 0.82;
+        const boxX = align === "left" ? lx - 12 : (align === "right" ? lx - tw - 12 : lx - tw * 0.5 - 12);
+        ctx.globalAlpha = isInactiveSec ? 0.42 : 0.92;
+        ctx.fillStyle = "rgba(8, 10, 18, 0.82)";
+        ctx.fillRect(boxX, ly - 17, tw + 24, 34);
+        ctx.strokeStyle = isInactiveSec ? "rgba(148, 163, 184, 0.24)" : (sec.color || "#facc15");
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(boxX, ly - 17, tw + 24, 34);
         ctx.fillStyle = sec.color || "#facc15";
-        ctx.fillText(sec.name.toUpperCase(), lx, ly);
+        ctx.fillText(titleTxt, lx, ly + 1);
       }
       ctx.restore();
 
@@ -788,9 +819,10 @@
         const isMatch = hasSearch && searchMatchSet.has(n.id);
         const isDimmed = hasSearch && !isMatch && !isHover;
         const isInactiveWep = Boolean(n.weaponClass && n.weaponClass !== curWeapon);
+        const isLockedExclusive = Boolean(!owned && n.exclusiveGroup && Tree.getExclusiveConflict && Tree.getExclusiveConflict(allocSet, n.id));
 
         ctx.save();
-        ctx.globalAlpha = isDimmed ? 0.22 : (isInactiveWep && !owned && !isHover ? 0.52 : 1.0);
+        ctx.globalAlpha = isDimmed ? 0.22 : (isLockedExclusive && !isHover ? 0.36 : (isInactiveWep && !owned && !isHover ? 0.52 : 1.0));
 
         // Poświata radialna za aktywnym / podglądanym / wyszukanym węzłem (0 shadowBlur!)
         if (owned || onPath || isHover || isMatch) {
@@ -857,17 +889,17 @@
           ctx.stroke();
         }
 
-        // Ostry glif w centrum gniazda
-        const glyph = ICON_GLYPHS[n.icon] || "✦";
+        // Ostry glif w centrum gniazda (lub kłódka jeśli wykluczony styl)
+        const glyph = isLockedExclusive ? "🔒" : (ICON_GLYPHS[n.icon] || "✦");
         ctx.font = `700 ${Math.round(rad * 0.92)}px Inter, system-ui, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = owned ? "#fef08a" : (onPath ? "#7dd3fc" : (n.color || "#cbd5e1"));
+        ctx.fillStyle = isLockedExclusive ? "#fb7185" : (owned ? "#fef08a" : (onPath ? "#7dd3fc" : (n.color || "#cbd5e1")));
         ctx.fillText(glyph, n.x, n.y + 1);
 
-        // Czytelne podpisy pod Keystonami (zawsze od zoom >= 0.48) i Wybitnymi (od zoom >= 0.82)
-        const showLabel = (n.type === "keystone" && view.zoom >= 0.48)
-          || (n.type === "notable" && view.zoom >= 0.82)
+        // Czytelne podpisy pod Keystonami (zawsze od zoom >= 0.36) i Wybitnymi (od zoom >= 0.72)
+        const showLabel = (n.type === "keystone" && view.zoom >= 0.36)
+          || (n.type === "notable" && view.zoom >= 0.72)
           || isHover
           || isMatch;
         if (showLabel && n.id !== "start") {
@@ -1007,8 +1039,8 @@
         if (Math.hypot(dx, dy) > 6) dragMoved = true;
         if (dragMoved) {
           hideHoverTooltip();
-          view.targetCamX = clamp(dragCamStartX - dx / view.zoom, -1100, 1100);
-          view.targetCamY = clamp(dragCamStartY - dy / view.zoom, -1100, 1100);
+          view.targetCamX = clamp(dragCamStartX - dx / view.zoom, -1950, 1950);
+          view.targetCamY = clamp(dragCamStartY - dy / view.zoom, -1950, 1950);
           view.camX = view.targetCamX;
           view.camY = view.targetCamY;
           return;
@@ -1068,12 +1100,12 @@
       const sy = e.clientY - rect.top;
       const before = screenToWorld(sx, sy);
       const factor = e.deltaY < 0 ? 1.14 : 0.88;
-      const nextZoom = clamp(view.targetZoom * factor, 0.34, 1.85);
+      const nextZoom = clamp(view.targetZoom * factor, 0.24, 1.85);
       view.targetZoom = nextZoom;
       view.zoom = nextZoom;
       const after = screenToWorld(sx, sy);
-      view.targetCamX = clamp(view.camX + (before.x - after.x), -1100, 1100);
-      view.targetCamY = clamp(view.camY + (before.y - after.y), -1100, 1100);
+      view.targetCamX = clamp(view.camX + (before.x - after.x), -1950, 1950);
+      view.targetCamY = clamp(view.camY + (before.y - after.y), -1950, 1950);
       view.camX = view.targetCamX;
       view.camY = view.targetCamY;
     };
@@ -1133,10 +1165,10 @@
     });
 
     box.querySelector("#st-zoom-in")?.addEventListener("click", () => {
-      view.targetZoom = clamp(view.targetZoom * 1.22, 0.34, 1.85);
+      view.targetZoom = clamp(view.targetZoom * 1.22, 0.24, 1.85);
     });
     box.querySelector("#st-zoom-out")?.addEventListener("click", () => {
-      view.targetZoom = clamp(view.targetZoom * 0.82, 0.34, 1.85);
+      view.targetZoom = clamp(view.targetZoom * 0.82, 0.24, 1.85);
     });
     box.querySelector("#st-zoom-center")?.addEventListener("click", () => {
       view.targetCamX = 0;

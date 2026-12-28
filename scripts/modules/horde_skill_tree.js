@@ -23,6 +23,8 @@
   const ADJ = CATALOG.adjacency || {};
   const LIST = CATALOG.list || [];
   const SECTORS = CATALOG.sectors || {};
+  const EXCLUSIVE_GROUPS = CATALOG.exclusiveGroups || {};
+  const TREE_VERSION = CATALOG.version || "v0.9.6";
   const START_ID = CATALOG.startId || "start";
   const FREE_RESPEC_MAX_LEVEL = 14;
 
@@ -110,9 +112,39 @@
     return getConnectedComponent(set).size === set.size;
   }
 
+  function getExclusiveConflict(allocatedInput, nodeId) {
+    const node = NODES[nodeId];
+    if (!node) return null;
+    const set = allocatedInput instanceof Set ? allocatedInput : toAllocatedSet(allocatedInput);
+    for (const id of set) {
+      if (id === nodeId) continue;
+      const other = NODES[id];
+      if (!other) continue;
+      if (node.exclusiveGroup && other.exclusiveGroup && other.exclusiveGroup === node.exclusiveGroup) {
+        return other;
+      }
+      if ((node.conflictsWith && node.conflictsWith.includes(id)) || (other.conflictsWith && other.conflictsWith.includes(nodeId))) {
+        return other;
+      }
+    }
+    return null;
+  }
+
   function normalizeAllocatedNodes(raw) {
     const set = toAllocatedSet(raw);
-    const connected = getConnectedComponent(set);
+    const seenGroups = new Set();
+    const filtered = new Set([START_ID]);
+    for (const id of set) {
+      if (id === START_ID) continue;
+      const n = NODES[id];
+      if (!n) continue;
+      if (n.exclusiveGroup) {
+        if (seenGroups.has(n.exclusiveGroup)) continue;
+        seenGroups.add(n.exclusiveGroup);
+      }
+      filtered.add(id);
+    }
+    const connected = getConnectedComponent(filtered);
     const out = [START_ID];
     for (const id of connected) {
       if (id !== START_ID) out.push(id);
@@ -120,10 +152,33 @@
     return out;
   }
 
+  function migrateAllocatedNodes(rawNodes, savedTreeVersion) {
+    if (savedTreeVersion === TREE_VERSION) {
+      return { migrated: false, refundedPoints: 0, allocatedNodes: normalizeAllocatedNodes(rawNodes) };
+    }
+    const prevCount = Array.isArray(rawNodes)
+      ? rawNodes.filter((id) => id && id !== START_ID).length
+      : 0;
+    return {
+      migrated: prevCount > 0,
+      refundedPoints: prevCount,
+      allocatedNodes: createInitialAllocatedNodes()
+    };
+  }
+
   function canAllocateNode(allocatedInput, nodeId, availablePoints = 1) {
     if (!NODES[nodeId]) return { ok: false, reason: "Nieznany węzeł drzewka." };
     const set = toAllocatedSet(allocatedInput);
     if (set.has(nodeId)) return { ok: false, reason: "Ten węzeł jest już odblokowany." };
+    const conflict = getExclusiveConflict(set, nodeId);
+    if (conflict) {
+      const grpName = EXCLUSIVE_GROUPS[conflict.exclusiveGroup] || "Wykluczający się Styl";
+      return {
+        ok: false,
+        conflictNode: conflict,
+        reason: `Wyklucza się z aktywnym: «${conflict.name}» (${grpName}). Cofnij go najpierw, by zmienić styl!`
+      };
+    }
     if ((Number(availablePoints) || 0) < 1) return { ok: false, reason: "Brak wolnych Punktów Umiejętności." };
     const nbrs = ADJ[nodeId] || [];
     const adjacent = nbrs.some((n) => set.has(n));
@@ -148,6 +203,17 @@
     if (!NODES[targetId]) return { ok: false, path: [], cost: 0, reason: "Nieznany węzeł docelowy." };
     const set = toAllocatedSet(allocatedInput);
     if (set.has(targetId)) return { ok: true, path: [], cost: 0, reason: null };
+    const targetConflict = getExclusiveConflict(set, targetId);
+    if (targetConflict) {
+      const grpName = EXCLUSIVE_GROUPS[targetConflict.exclusiveGroup] || "Wykluczający się Styl";
+      return {
+        ok: false,
+        path: [],
+        cost: 0,
+        conflictNode: targetConflict,
+        reason: `Wyklucza się z aktywnym: «${targetConflict.name}» (${grpName}). Cofnij go najpierw, by zmienić styl!`
+      };
+    }
 
     const parent = {};
     const visited = new Set(set);
@@ -162,6 +228,7 @@
       for (let i = 0; i < nbrs.length; i++) {
         const v = nbrs[i];
         if (!visited.has(v)) {
+          if (getExclusiveConflict(set, v)) continue; // Nie prowadź ścieżki przez zablokowany styl!
           visited.add(v);
           parent[v] = u;
           if (v === targetId) {
@@ -450,13 +517,17 @@
     ADJ,
     LIST,
     SECTORS,
+    EXCLUSIVE_GROUPS,
+    TREE_VERSION,
     START_ID,
     FREE_RESPEC_MAX_LEVEL,
     EMPTY_STATS,
     createInitialAllocatedNodes,
     toAllocatedSet,
     isGraphConnected,
+    getExclusiveConflict,
     normalizeAllocatedNodes,
+    migrateAllocatedNodes,
     canAllocateNode,
     canDeallocateNode,
     findShortestPath,

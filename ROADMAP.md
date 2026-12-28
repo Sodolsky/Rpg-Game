@@ -557,19 +557,42 @@
   5. `#hud-wave-label` (`horde.css` + `horde_app.js`): poprawiony `line-height: 24px` (idealne wyśrodkowanie w pionie), `display: block; text-overflow: ellipsis` oraz skrócony napis `"Kryjówka • Portal [M]"` — mieści się w całości bez ucinania ani wielokropka.
 - **Weryfikacja:** `node -c` OK, `npm test` — **10/10 PASS (0 fail)**.
 
+### 2026-12-27 — `v0.9.5` Partia 7 (Runda 2 — 100% `V070_ASSETS` 49/49 ✅ + 4/5 Dedykowanych VFX Zaklęć Partii 3!) — ROLA B + C
+- **Wygenerowano z Nano Banana 3, obrobiono do czystych RGBA PNG i wpięto na żywo 8 kolejnych arkuszy VFX (`img/vfx/v3/`):**
+  - **Domknięcie 100% `V070` (`49/49 DONE`!):** `enemy_totem_sheet.png` (`1152×448`, `6×2`: Rząd 0 Mróz/Tarcza + Rząd 1 Burza/Klątwa), `cage_exit_chevron_sheet.png` (`1152×192`, `6×1`), `commander_banner_sheet.png` (`1152×672`, `6×3`: Furia / Bastion / Szał + dynamiczny wybór rzędu w `HordeRenderer.drawCommanderAuras`), `commander_aura_sheet.png` (`1536×256`, `6×1`, płynny bezszwowy obrót `15°/klatka × 6 = 90°`).
+  - **4/5 Dedykowanych VFX Zaklęć Partii 3 (ZERO procedury/geometrii!):** `mana_singularity_sheet.png` (`1536×256`), `frost_totem_sheet.png` (`1152×256`), `storm_cyclone_sheet.png` (`1536×256`), `blood_lance_sheet.png` (`1536×128`) — podpięte na żywo w `scripts/content_catalog.js`, `scripts/modules/horde_spell_entities.js` i `scripts/modules/horde_renderer.js`.
+- **Stan limitu Nano Banana 3:** po wygenerowaniu 9 grafik quota wyczerpała się na ostatnim arkuszu `runic_mine_sheet.png` (`429 RESOURCE_EXHAUSTED`, bezpieczny fallback `telegraph_sigil_sheet.png` działa bez 404).
+- **Weryfikacja:** `node -c` OK na wszystkich zmienionych plikach, `npm test` — **10/10 PASS (0 fail)**.
+
+### 2026-12-28 — `v0.9.6` („Drzewko 2.0 PoE, 15 Ekskluzywnych Stylów Broni, High-Vis Celownik `[C]`, Kill Log 100% & Rebalans”) — ROLA A + B + C + E
+- **Etap 1 — Kill Log 100% + High-Vis Celownik `[C]` + Responsywny UI Drzewka `[T]`:**
+  - `scripts/horde_game.js`: pełne mapowanie wszystkich źródeł obrażeń w `recordDamage` i `_resolveSourceOrigin` (nowa kategoria `skill_tree_keystones` + `ks_*`, `cage_shatter_aoe`, `blood_verdict`, `map_lightning`, `self_detonate` — 0 surowych kluczy i 0 `"Źródło techniczne:"`), plus zapis `cursorSettings` (`color`, `size`) i `setCursorSettings()`.
+  - `img/vfx/v3/reticle_cursor_free_sheet.png` + `reticle_cursor_lock_sheet.png` (6×1 PNG), `scripts/content_catalog.js`, `scripts/modules/horde_aim.js`, `scripts/modules/horde_renderer.js`, `scripts/modules/horde_app.js`, `horde.css`: celownik screen-space 1:1 (0 `shadowBlur`/`ctx.filter`), podwójny znacznik locka + linia prowadząca, `cursor: none` nad Canvasem, popover PPM na `#btn-aim-mode` (4 kolory × 3 rozmiary) i responsywny modal Drzewka (`safe center`, `calc(100vw - 20px)`, CSS Grid `.st-header`, bezkolizyjne etykiety skrzydeł).
+- **Etap 2 — Drzewko 2.0 PoE (`horde_skill_tree_data.js`, `horde_skill_tree.js`, `horde_skill_tree_ui.js`):**
+  - Nowa topologia **221 węzłów / 234 symetrycznych krawędzi** (`minDist = 105.0px`, 100% BFS): 3 Główne Szlaki (*Stali / Cienia / Eteru*) + Obwodnica Środkowa + 5 Komnat Broni + 6 Konstelacji Uniwersalnych; twardy budżet (Poz. 17 = maks. **1 Keystone**, `dist >= 12`, najtańsza para = `17 pkt`).
+  - Egzekucja `exclusiveGroup` + `conflictsWith` (1 z 3 Stylów na broń, `resource_pact`, `crit_doctrine`), ikona `🔒` na Canvasie i czerwona blokada w Inspektorze, formatowanie **ZYSK / KOSZT** oraz automatyczna darmowa migracja zapisów `v0.9.5 → v0.9.6` (`migrateAllocatedNodes`, toast zwrotu punktów).
+- **Etap 3 — 15 Game-Changing Stylów Broni + 11 Keystonów Uniwersalnych + Rebalans (`horde_skill_tree_combat.js`, `horde_spell_math.js`, `horde_game.js`, `content_catalog.js`):**
+  - Wszystkie 15 ekskluzywnych Stylów: *Wir Ostrzy (Cyclone 360°)*, *Sąd Riposty*, *Klinga Horyzontu*, *Młot Burzy (sekwencyjny Chain Lightning na każdy cios)*, *Kataklizm Tektoniczny (3 kratery w linii)*, *Kowadło Kolossa (5 stosów → fala 360°)*, *Legion Cieni (`shadowClones` — max 2 fizyczne klony)*, *Toksyczna Plaga (9 stosów + 100% transfer)*, *Taniec Wachlarza (5 sztyletów + pierścień 12 co 3. atak)*, *Balista Oblężnicza*, *Deszcz Strzał (`arrowRains`)*, *Łuk Rykoszetu*, *Pryzmat Konwergencji*, *Wiązka Supernowej (przebijający laser + wybuch co 1.2s)*, *Chór Echa (60% Echo + 2 iskry)*.
+  - 11 Keystonów Uniwersalnych z trade-offami (*Pakt Szklanego Boga* = `3×` obr. + `0` Bariery, *Żelazna Twierdza* cap `78%`, *Niezłomny Cios* `25%` pen.) + rebalans strukturalny (cap 4 statusów na `eff_elemental_catalyst`, addytywne `eff_mana_overload + manaSingularityMul <= 2.2×`, Reakcje skracają timery o `30%` zamiast zerowania, `blood`/`poison` poza `ELEMENTAL_SET`, *Kastety THC* `+45% APS / +40% Kryt` na `1.5s`), 100% zsynchronizowane w `computeBuildDpsReport` i Kryjówce (`stepHideout`).
+- **Etap 4 — Dedykowane VFX Stylów Broni (`horde_renderer.js`, `0× ctx.shadowBlur`, `0× ctx.filter`):**
+  - `drawShadowClones`, `drawArrowRains`, wir Cyclone 360° w `drawHero`, 3-warstwowy laser `isSupernovaBeam`, rozgałęzione grube pioruny `b.thick`, pociski (`sword_horizon_wave`, `bow_ballista_bolt`, `dagger_fan_blade`, `staff_prism_bolt`) oraz rozbłyski (`cyclone_burst`, `riposte_judgment`, `anvil_burst`, `supernova_core`, `toxic_burst`).
+- **Etap 5 — Weryfikacja E2E & Balans (`GAME_VERSION = "v0.9.6"`, `index.html`, `docs/PLAN_V0_9_6.md`, `AGENTS.md`):**
+  - `node -c` OK na wszystkich zmienionych plikach, `npm test` — **10/10 pakietów PASS (`83/83` subtesty w `tests/horde_game.test.cjs`)**, `node tests/balance_sim.cjs` — exit 0 (`0 NaN`, wyrównane 5 broni, `T20 mLvl 96` grywalne).
+  - **Live Browser QA (`1280×720`):** `#hud-version = v0.9.6`, **0 błędów konsoli**, **255/255 HTTP 200**, czysty układ Drzewka 2.0 (`221` węzłów, brak nakładania i ucinania), działająca blokada `🔒` (`ks_sword_cyclone` vs `ks_sword_horizon`) oraz zweryfikowane na żywo VFX Wiru Ostrzy Cyclone 360° i 2 fizycznych Klonów Cienia na 3× Manekinach AoE.
+
 ---
 
 ## 4. TODO(NANO_BANANA_SWAP) — Lista Assetów do Podmiany po Resecie Quoty
 
 > [!NOTE]
-> **Status (2026-12-27, Partia 7 Runda 1):** Wygenerowano i wpięto na żywo łącznie **45 / 49 pozycji z `V070_ASSETS`** (+ 3 ramki UI Drzewka + 5 bonusowych wariantów przeszkód + 7 ikon slotów Hazardu)! Ukończono w **100%**: **WSZYSTKICH WROGÓW GRY (w tym `forge_cagesmith`, `apex_bloodhound`, `phantom_interceptor`), wszystkie 5 UI, 2 waluty Kuźni, 5 kafelków podłogi, 5 zestawów przeszkód, 5 Klatek Jarvana oraz 7/11 VFX afiksów**. Do wygenerowania w **Partii 7 (Runda 2 — po resecie quoty o `22:52 CET`)** pozostały tylko **4 ostatnie VFX `V070`** (`enemy_totem`, `cage_exit_chevron`, `commander_banner`, `commander_aura`) + opcjonalne dedykowane VFX/ikony 4 nowych zaklęć i 12 wsparć Partii 3 (wszystkie mają bezpieczne fallbacki PNG, `0` błędów 404).
+> **Status (2026-12-27, Partia 7 Runda 2):** Wygenerowano i wpięto na żywo **100% (49 / 49) oryginalnych pozycji `V070_ASSETS` + 4 / 5 dedykowanych VFX Zaklęć Partii 3 = 53 / 54 arkuszy!** Do wygenerowania po kolejnym resecie quoty pozostał już **TYLKO 1 arkusz VFX (`runic_mine_sheet.png`)** (+ opcjonalny upgrade wierszy 3–4 `hero_run_6f.png` oraz ewentualne dedykowane ikony nowych klejnotów).
 
 ### Pozostały wpis z `ContentCatalog.NANO_BANANA_SWAP_LIST` (`V055_ASSETS` — 1 pozycja opcjonalna)
 | Grupa | Klucz | Plik na dysku (`src`) | Siatka / Uwaga |
 |---|---|---|---|
 | `hero` | `run6f` | `img/player/v3/hero_run_6f.png` | `6×5` (`280×280`) — opcjonalny upgrade wierszy 3–4 (Młot Dwuręczny, Kostur); wiersze 0–2 już wygenerowane z NB3 ✅ |
 
-### Status listy `ContentCatalog.V070_SWAP_LIST` (`4` pozostałe + `45` wygenerowanych ✅)
+### Status listy `ContentCatalog.V070_SWAP_LIST` (`1` pozostały z Partii 3 + `53` wygenerowanych ✅)
 | Partia | Grupa | Klucz | Docelowy plik (`targetSrc`) | Status / Fallback | Opis / Wymiary |
 |---|---|---|---|---|---|
 | **E** | `ui` | `ignis_ember` | `img/ui/v3/ignis_ember.png` | **✅ DONE (NB3)** | Ikona waluty Kuźni Ignisa — Żar Ignisa (`128×128`) |
@@ -591,10 +614,15 @@
 | **B** | `vfx` | `frost_gale_sheet` | `img/vfx/v3/frost_gale_sheet.png` | **✅ DONE (NB3)** | Szerokie pędzące wstęgi Lodowej Wichury (`6×1`, `256×160`) |
 | **B** | `vfx` | `volatile_blood_orb_sheet` | `img/vfx/v3/volatile_blood_orb_sheet.png` | **✅ DONE (NB3)** | Pęczniejąca kula Wybuchowej Krwi (`6×1`, `256×256`) |
 | **B** | `vfx` | `eclipse_brazier_sheet` | `img/vfx/v3/eclipse_brazier_sheet.png` | **✅ DONE (NB3)** | Płonący kandelabr Krwawego Zaćmienia (`6×1`, `192×224`) |
-| **B** | `vfx` | `enemy_totem_sheet` | `img/vfx/v3/enemy_totem_sheet.png` | `TODO` (`storm_obelisk.png`) | Animowany Totem wrogów (`6×2`, `192×224`) |
-| **C** | `vfx` | `cage_exit_chevron_sheet` | `img/vfx/v3/cage_exit_chevron_sheet.png` | `TODO` (`telegraph_sigil_sheet.png`) | Animowane strzałki otwartej bramy wyjściowej Klatki Jarvana (`6×1`, `192×192`) |
-| **C** | `vfx` | `commander_banner_sheet` | `img/vfx/v3/commander_banner_sheet.png` | `TODO` (`torch_flame_sheet.png`) | Sztandar i emblematy wsparcia Dowódcy (`6×3`, `192×224`) |
-| **C** | `vfx` | `commander_aura_sheet` | `img/vfx/v3/commander_aura_sheet.png` | `TODO` (`arcane_nova_sheet.png`) | Aura wsparcia Dowódcy pod stopami hordy (`6×1`, `256×256`) |
+| **B** | `vfx` | `enemy_totem_sheet` | `img/vfx/v3/enemy_totem_sheet.png` | **✅ DONE (NB3)** | Animowany Totem wrogów (`6×2`, `192×224`: Mróz + Burza) |
+| **C** | `vfx` | `cage_exit_chevron_sheet` | `img/vfx/v3/cage_exit_chevron_sheet.png` | **✅ DONE (NB3)** | Animowane strzałki otwartej bramy wyjściowej Klatki Jarvana (`6×1`, `192×192`) |
+| **C** | `vfx` | `commander_banner_sheet` | `img/vfx/v3/commander_banner_sheet.png` | **✅ DONE (NB3)** | Sztandar i emblematy wsparcia Dowódcy (`6×3`, `192×224`: Furia / Bastion / Szał) |
+| **C** | `vfx` | `commander_aura_sheet` | `img/vfx/v3/commander_aura_sheet.png` | **✅ DONE (NB3)** | Obrotowa aura wsparcia Dowódcy pod stopami hordy (`6×1`, `256×256`) |
+| **P3** | `vfx` | `mana_singularity_sheet` | `img/vfx/v3/mana_singularity_sheet.png` | **✅ DONE (NB3)** | Kryształ Rezonansu / Osobliwość Many (`6×1`, `256×256`) |
+| **P3** | `vfx` | `frost_totem_sheet` | `img/vfx/v3/frost_totem_sheet.png` | **✅ DONE (NB3)** | Sojuszniczy Lodowy Totem Strażniczy (`6×1`, `192×256`) |
+| **P3** | `vfx` | `storm_cyclone_sheet` | `img/vfx/v3/storm_cyclone_sheet.png` | **✅ DONE (NB3)** | Wirujący Cyklon Burzy z błyskawicami (`6×1`, `256×256`) |
+| **P3** | `vfx` | `blood_lance_sheet` | `img/vfx/v3/blood_lance_sheet.png` | **✅ DONE (NB3)** | Przebijająca Włócznia Krwi (`6×1`, `256×128`) |
+| **P3** | `vfx` | `runic_mine_sheet` | `img/vfx/v3/runic_mine_sheet.png` | `TODO` (`telegraph_sigil_sheet.png`) | Uzbrojona Runiczna Mina na podłodze (`6×1`, `192×192`) |
 | **C** | `obstacles` | `throne_of_bones` | `img/props/v3/obstacle_throne_sheet.png` | **✅ DONE (NB3)** *(+ `obstacle_throne_alt.png`)* | Kościana kolumna i sarkofag przeszkody — Biom 1 (`192×224`) |
 | **C** | `obstacles` | `burning_abyss` | `img/props/v3/obstacle_abyss_sheet.png` | **✅ DONE (NB3)** *(+ `obstacle_abyss_brazier.png`)* | Bazaltowy monolit i koksownik przeszkody — Biom 2 (`192×224`) |
 | **C** | `obstacles` | `shadow_cathedral` | `img/props/v3/obstacle_cathedral_sheet.png` | **✅ DONE (NB3)** *(+ `obstacle_cathedral_alt.png`)* | Gotycki filar i ołtarz relikwiarza — Biom 3 (`192×224`) |
