@@ -1,231 +1,817 @@
-# Master Priorytet Generowania Grafik i Audio (`docs/ASSET_PROMPTS_TODO.md`)
+# Master Katalog i Prompty Generowania Grafik & Audio (`docs/ASSET_PROMPTS_TODO.md`)
 
 > [!IMPORTANT]
-> **Jedna wspólna kolejka priorytetów dla Ciebie i Agenta AI (Nano Banana 3 + zewnętrzne generatory).**
-> - **Status Nano Banana 3 (2026-12-28):** Quota wyczerpana (`429 RESOURCE_EXHAUSTED`, automatyczny reset ok. **`2026-12-30 21:12 CET`**).
-> - **Stan w grze dziś:** Wszystkie 3 nowe lokacje Aktu II (`scripts/modules/horde_act2_biomes.js`) oraz ciągła **Wiązka Supernowej** działają już w 100% grywalnie na czystych placeholderach 60 FPS (`0 shadowBlur`, `0 404`).
-> - Po wygenerowaniu dowolnego pliku z poniższej listy wystarczy zapisać go pod dokładną ścieżką docelową i odhaczyć `[x]` (oraz w `scripts/modules/horde_act2_biomes.js` → `ACT2_ASSET_SWAP_LIST` / `scripts/content_catalog.js` → `V070_ASSETS` zmienić `needsNanoBanana: false`).
+> **Pełna kolejka produkcyjna pod duże limity generowania (`v0.9.7+` + Akt II „Spadek po Lichwale”).**
+> - **Status (2026-12-28):** Pełne limity generowania dostępne! Dokument jest w **100% dopasowany do rzeczywistego silnika renderującego** (`HordeRenderer` w `scripts/modules/horde_renderer.js` oraz `ACT2_MODULAR_KIT` w `scripts/modules/horde_act2_biomes.js`).
+> - **Dlaczego poprzedni boss i moby miały 1 klatkę?** Stara skrócona wersja tego pliku prosiła o pojedynczy obrazek `512×512` / `256×256`. W rzeczywistym gameplayu silnik animuje:
+>   - **Każdego Bossa** z **3 oddzielnych pasków poziomych**: `idle` (`4×1`), `attack` (`3×1`) oraz `special` (`3×1`) — dokładnie tak jak Bossowie Aktu I (`img/enemies/sheets/boss_ignis_*_sheet.png`).
+>   - **Każdego Moba** z **1 paska poziomego `3×1` (`768×256`)**: Klatka 1 = Krok A / Idle, Klatka 2 = Krok B (pętla biegu `1↔2`), Klatka 3 = Atak / Strzał / **dla Turlacza (`roller`): wyśrodkowana zwinięta kula obracana w locie przez `ctx.rotate()`!**
+> - **Prolog Wideo:** `[x] img/cutscenes/intro_piotrek.mp4` — **GOTOWE I WPIĘTE** w `scripts/modules/horde_story.js`!
 
 ---
 
-## Zasady Spójności Stylu (wspólne dla wszystkich grafik)
-- **Styl gry:** *Dark Fantasy Gothic Pixel-Art / Hand-Painted 2.5D Action-ARPG* (klimat Diablo II / Path of Exile, wysoki kontrast, bogate złoto, obsydian, żywe kolory żywiołów).
+## 1. Kontrakt Techniczny Silnika (Przeczytaj Przed Generowaniem!)
+
+| Typ Assetu | Dokładne Wymiary & Siatka | Tło | Kierunek / Kotwica | Jak silnik (`HordeRenderer`) to animuje? |
+|---|---|---|---|---|
+| **Boss — Idle** (`*_idle_sheet.png`) | **`1536×384 px` (`4×1`)** — 4 równe kwadraty `384×384` w 1 poziomym rzędzie | **Transparent PNG (RGBA)** | **Patrzy w LEWO (`facesLeft: true`)**, stopy wyrównane przy dolnej krawędzi komórki | Pętla `6 FPS` (`frame = Math.floor(time * 6) % 4`). Silnik sam odbija lustrzanie w prawo. |
+| **Boss — Attack** (`*_attack_sheet.png`) | **`1152×384 px` (`3×1`)** — 3 równe kwadraty `384×384` w 1 poziomym rzędzie | **Transparent PNG (RGBA)** | **Patrzy w LEWO (`facesLeft: true`)**, identyczna skala i kotwica stóp jak `idle` | Odtwarzane liniowo przez `0.56s`: Klatka 1 = zamach, Klatka 2 = cios/wyrzut, Klatka 3 = powrót. |
+| **Boss — Special** (`*_special_sheet.png`) | **`1152×384 px` (`3×1`)** — 3 równe kwadraty `384×384` w 1 poziomym rzędzie | **Transparent PNG (RGBA)** | **Patrzy w LEWO (`facesLeft: true`)**, identyczna skala jak `idle` | Odtwarzane liniowo przez `0.85s` podczas super-ataku Fazy 2/3 Bossa. |
+| **Mob (`*_sheet.png`)** | **`768×256 px` (`3×1`)** — 3 równe kwadraty `256×256` w 1 poziomym rzędzie | **Transparent PNG (RGBA)** | **Patrzy w LEWO (`facesLeft: true`)**, stopy wyrównane w K1 i K2 | K1+K2: pętla marszu (`6.5 FPS`), K3: atak/szarża/czar. **Dla roli `roller`: K3 to symetryczna kula na samym środku `256×256`!** |
+| **VFX Addytywne (`*_sheet.png`)** | **`1536×256`**, **`1536×128`** lub **`1152×192`** (**`6×1`**, 6 równych klatek) | **Czysta czerń `#000000`** | Wyśrodkowane identycznie w każdej z 6 komórek (wiązki: poziomo lewo→prawo) | Silnik rysuje z `globalCompositeOperation = "lighter"`, więc `#000000` znika w 100%! |
+| **Kafelki Terenu** | **`512×512 px`** (kwadrat 1:1, bezszwowy *seamless tile*) | Pełne krycie (bez ramki) | Widok top-down 2.5D (~45°) | Kafelkowane w nieskończoność przez `_fillTiledRect`. |
+| **Mosty Modułowe** | **`512×256 px`** (poziomy segment 2:1, bezszwowy lewo↔prawo) | **Transparent PNG (RGBA)** | Idealnie poziomy (oś X), poręcze na górnej i dolnej krawędzi | Obracane i powtarzane 1:1 po wektorze kolizji każdego mostu (`ACT2_MODULAR_KIT`). |
+| **Przeszkody / Klatki Jarvana** | Przeszkoda **`192×224 px`**, Segment Klatki **`128×160 px`** | **Transparent PNG (RGBA)** | Podstawa obiektu przy dolnej krawędzi, top-down 2.5D | Stawiane na arenie jako twarde filary i kręgi klatki Architektów Klatki. |
+| **Unikaty / Portrety / Herby** | Unikat/Portret **`256×256 px`**, Herb Moda **`384×128` (`3×1`)** | **Transparent PNG (RGBA)** | Wyśrodkowane, zero tekstu, zero ramek UI | Wyświetlane w Ekwipunku, Dymkach PoE, Oknach Dialogowych i Astrolabium `[M]`. |
+
+> [!TIP]
+> **PRO-TIP 1 — Masz już wygenerowany 1-klatkowy obrazek Bossa lub Moba, który wygląda świetnie?**
+> Nie wyrzucaj go! Wrzuć go do generatora jako **Image Reference (Character Reference)** i wklej poniższy prompt dla `idle_sheet (4×1)`, `attack_sheet (3×1)` oraz `special_sheet (3×1)` dopisując na początku:
+> `Using the attached character design with 100% consistent proportions, colors, armor, silhouette, and art style, generate a horizontal sprite sheet...`
+> Dzięki temu wszystkie 3 paski Bossa będą wyglądać jak jedna, spójna postać z tej samej gry!
+>
+> **PRO-TIP 2 — Jeśli Twój generator nie wspiera natywnego przezroczystego tła (RGBA):**
+> Zamień w prompcie `on a fully transparent background` na `on a pure flat solid bright magenta #FF00FF chroma-key background with zero cast shadows on the background` (albo `#00FF00` jeśli postać ma różowe/fioletowe akcenty) — po wrzuceniu plików do repo agent AI jednym skryptem wytnie tło bez obwódek, wyrówna stopy w każdej klatce i przytnie idealnie co do piksela!
+
+### Wspólne Zasady Stylu (obowiązują w 100% grafik)
+- **Styl:** *Dark Fantasy Gothic Hand-Painted 2.5D Action-ARPG* (klimat **Diablo II / Path of Exile**, ostre sylwetki, mocne krawędzie świetlne, bogate złoto, obsydian, wyraziste kolory żywiołów, zero rozmytego 3D i zero napisów).
 - **Bohater (ZAWSZE ten sam projekt!):** niewielka krępa sylwetka w **zielonym kapturze z ciemną peleryną**, **żółta twarz z dużymi, wyrazistymi białymi oczami bez źrenic**, ciemna skórzana tunika z pasem.
-- **Tło dla VFX additive (`6×1` / `8×1`):** idealnie jednolite, głębokie czarne tło **`#000000`** (silnik nakłada je z `globalCompositeOperation = "lighter"`, więc czerń staje się w 100% przezroczysta!).
-- **Tło dla postaci, propów, wysp, mostów i ikon:** **przezroczyste PNG (RGBA)** bez ramek, bez napisów, bez linii siatki.
-- **Tło dla panoram aren (`1920×1080`):** pełny widok **top-down 2.5D (~45°)** bez postaci i UI, ciemniejsza otchłań pod spodem, żeby platformy i mosty miały maksymalną czytelność w walce.
+- **Zero linii siatki i numerów:** w żadnym arkuszu nie może być ramek, linii dzielących komórki, cieni pod stopami ani podpisów.
 
 ---
 
-## Przegląd Kolejki Priorytetów (`P0 → P4`)
+## 2. Przegląd Pełnej Kolejki Produkcyjnej (`P0 → P5` — łącznie 88 plików)
 
-| Priorytet | Paczka | Liczba plików | Wpływ na grę (dlaczego w tej kolejności?) |
+| Priorytet | Paczka | Liczba plików | Wpływ na gameplay (dlaczego w tej kolejności?) |
 |---|---|---:|---|
-| **🔥 P0** | Dokończenie Rdzenia `v0.9.5/v0.9.6` | **3** | Zamyka ostatni brak Partii 3 (`runic_mine_sheet`) + 2 flagowe efekty walki (ciągła **Wiązka Supernowej** Disintegrate i **Wir Ostrzy** Cyclone). |
-| **🗺️ P1** | **Architektura 3 Nowych Lokacji Aktu II** | **9** | Największy skok „WOW”: zamienia placeholdery wysp, mostów, lodowych szczelin, pryzmatów, tarczy zegara i klepsydr w prawdziwy Dark Fantasy art! |
-| **👑 P2** | **3 Wielofazowi Bossowie Aktu II** | **3** | Książę Boruta, Marzanna i Arcyzegarmistrz Kronos — ikoniczne finały nowych aren. |
-| **👾 P3** | **15 Mobów + 6 Unikatów Bossów + 3 BGM** | **24** | Pełna tożsamość fauny, łupów i muzyki każdego z 3 nowych biomów. |
-| **✨ P4** | **Szlif v0.9.6 (reszta VFX Stylów + Klejnoty + Hero Run)** | **14** | Reszta arkuszy VFX z Drzewka 2.0, opcjonalne ikony bazowe klejnotów i upgrade rzędów 3–4 biegu bohatera. |
+| **🔥 P0** | Dokończenie Rdzenia Walki `v0.9.5 / v0.9.6` | **3 / 3 ✅** | **100% GOTOWE I WPIĘTE!** (`runic_mine_sheet`, ciągła **Wiązka Supernowej** Disintegrate i **Wir Ostrzy** Cyclone). |
+| **🗺️ P1** | **Areny Aktu II: Klocki Modułowe (13) + Przeszkody & Klatki Jarvana (9)** | **22 / 22 ✅** | **100% GOTOWE I WPIĘTE!** Wszystkie 3 areny Aktu II kafelkują się z modułowych klocków PNG + wszystkie propy (Bulwy, Koksowniki, Pryzmaty, Klepsydry) + przeszkody + klatki Jarvana. |
+| **👑 P2** | **3 Wielofazowi Bossowie Aktu II (3×3 paski = 9) + Boss VFX (6) + Trofea (1)** | **6 / 16** | **Boruta (3/3) + Marzanna (3/3) GOTOWE I WPIĘTE!** Do wygenerowania pozostały: Kronos (3 paski), 6 VFX faz bossów oraz 1 arkusz trofeów. |
+| **👾 P3** | **15 Animowanych Mobów Aktu II (`3×1`) + 6 Unikatów + 1 Arkusz Herbów Modów + 3 BGM** | **25** | 100% dedykowana, 3-klatkowa fauna 5 ról taktycznych na każdy biom Aktu II (zgodna z `plannedMobs` w `horde_act2_biomes.js`), 6 unikalnych łupów z bossów, herby 3 nowych afiksów map i 3 autorskie ścieżki BGM. |
+| **✨ P4** | **Szlif `v0.9.6` (10 VFX Stylów Broni + 2 Ramki Klejnotów + 2 Rzędy Hero Run)** | **14** | Wszystkie pozostałe arkusze VFX stylów Drzewka 2.0, opcjonalne kryształy klejnotów oraz rzędy 3–4 biegu bohatera (Młot Dwuręczny, Kostur). |
+| **🎭 P5** | **Fabuła & Dialogi: 8 Portretów Postaci (+ Cutscenki Wideo)** | **8** | Zastępuje tymczasowe ikony itemów w górnym oknie dialogowym (`horde_story.js`) pełnokrwistymi portretami bohaterów i bossów. |
 
 ---
 
-## 🔥 PRIORYTET P0 — Szybkie Dokończenie Rdzenia (`3 pliki`, najwyższy zwrot na 1 grafikę)
+## 🔥 PRIORYTET P0 — Dokończenie Rdzenia Walki `v0.9.5 / v0.9.6` (`3 pliki`)
 
-### [ ] P0.1 — Runiczna Mina (`img/vfx/v3/runic_mine_sheet.png`)
-- **Wymiary / Siatka:** `1152×192 px` (`6×1`, czarne tło `#000000` pod additive)
-- **Podpięcie:** `ContentCatalog.V070_ASSETS.vfx.runic_mine`
+### [x] P0.1 — Runiczna Mina (`img/vfx/v3/runic_mine_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary / Siatka:** `1152×192 px` (`6×1`, 6 kwadratów `192×192`, czarne tło `#000000` pod additive)
+- **Podpięcie:** `ContentCatalog.V070_ASSETS.vfx.runic_mine_sheet` (`scripts/modules/horde_spell_entities.js`)
 - **Prompt 1:1:**
 ```text
-Horizontal 6-frame VFX sprite sheet (6 equal square frames side by side in 1 single horizontal row, 6x1 grid, no borders, no grid lines, no text) on a pure solid pitch-black #000000 background for additive blending. Dark Fantasy Gothic 2.5D top-down isometric ARPG spell effect: an Armed Runic Mine floor trap seen at a 45-degree oval perspective. Frame 1: dormant dark-iron octagonal rune seal with faint cyan glyphs. Frame 2: cyan and molten-gold runes igniting brighter with tiny upward magic sparks. Frame 3: glowing turquoise-gold core pulsing with sharp outer arcane spikes. Frame 4: peak armed state, blazing cyan-amber circular rune ring radiating electric wisps. Frame 5: critical hot white-gold center flashing bright right before detonation. Frame 6: smooth rhythmic cooldown transition back toward frame 1. Crisp Diablo II / Path of Exile hand-painted dark fantasy pixel-art aesthetic, high contrast, perfectly centered identically in each of the 6 cells.
+Horizontal 6-frame VFX sprite sheet (6 equal 192x192 square frames side by side in 1 single horizontal row, 6x1 grid, no borders, no grid lines, no text) on a pure solid pitch-black #000000 background for additive blending. Dark Fantasy Gothic 2.5D top-down isometric ARPG spell effect: an Armed Runic Mine floor trap seen at a 45-degree oval perspective. Frame 1: dormant dark-iron octagonal rune seal with faint cyan glyphs. Frame 2: cyan and molten-gold runes igniting brighter with tiny upward magic sparks. Frame 3: glowing turquoise-gold core pulsing with sharp outer arcane spikes. Frame 4: peak armed state, blazing cyan-amber circular rune ring radiating electric wisps. Frame 5: critical hot white-gold center flashing bright right before detonation. Frame 6: smooth rhythmic cooldown transition back toward frame 1. Crisp Diablo II / Path of Exile hand-painted dark fantasy pixel-art aesthetic, high contrast, perfectly centered identically in each of the 6 cells.
 ```
 
-### [ ] P0.2 — Ciągła Wiązka Supernowej / Disintegrate (`img/vfx/v3/staff_supernova_beam_sheet.png`)
-- **Wymiary / Siatka:** `1536×128 px` (`6×1` poziomych klatek `256×128`, czarne tło `#000000` pod additive)
+### [x] P0.2 — Ciągła Wiązka Supernowej / Disintegrate (`img/vfx/v3/staff_supernova_beam_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary / Siatka:** `1536×128 px` (`6×1`, 6 poziomych klatek `256×128`, czarne tło `#000000` pod additive)
 - **Podpięcie:** `drawSupernovaChannelBeam` w `scripts/modules/horde_renderer.js`
 - **Prompt 1:1:**
 ```text
-Horizontal 6-frame seamless looping beam VFX sprite sheet (6 equal 2:1 rectangular frames side by side in 1 row, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy ARPG continuous channeling Disintegrate arcane supernova beam shooting horizontally left-to-right (Diablo 3 Wizard Disintegrate style): blazing white-gold incandescent laser core wrapped tightly in twin twisting magenta-violet plasma helixes, crackling starlight sparks and pulsing energy waves flowing smoothly rightward across all 6 frames. High contrast hand-painted dark fantasy RPG magic VFX.
+Horizontal 6-frame seamless looping beam VFX sprite sheet (6 equal 256x128 rectangular 2:1 frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy ARPG continuous channeling Disintegrate arcane supernova beam shooting straight horizontally left-to-right across the full width of each cell (Diablo 3 Wizard Disintegrate style): blazing white-gold incandescent laser core wrapped tightly in twin twisting magenta-violet plasma helixes, crackling starlight sparks and pulsing energy waves flowing smoothly rightward across all 6 frames. High contrast hand-painted dark fantasy RPG magic VFX, centered vertically in every frame.
 ```
 
-### [ ] P0.3 — Wir Ostrzy / Cyclone 360° (`img/vfx/v3/sword_cyclone_sheet.png`)
-- **Wymiary / Siatka:** `1536×256 px` (`6×1`, czarne tło `#000000` pod additive)
-- **Podpięcie:** `scripts/modules/horde_renderer.js`
+### [x] P0.3 — Wir Ostrzy / Cyclone 360° (`img/vfx/v3/sword_cyclone_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary / Siatka:** `1536×256 px` (`6×1`, 6 kwadratów `256×256`, czarne tło `#000000` pod additive)
+- **Podpięcie:** `scripts/modules/horde_renderer.js` (klasa Miecza — Styl *Wir Ostrzy*)
 - **Prompt 1:1:**
 ```text
-Horizontal 6-frame seamless looping VFX sprite sheet (6 equal square frames side by side in 1 row, no borders, no grid lines, no text) on pure solid pitch-black #000000 background. Dark Fantasy 2.5D top-down oval perspective whirlwind sword cyclone attack (Path of Exile Cyclone style): razor-sharp glowing white-silver steel crescent slash ribbons mixed with crimson blood streaks and golden sparks spinning violently 360 degrees in a wide flat elliptical vortex ring with an empty center for the hero. Each frame rotates smoothly 60 degrees clockwise for a seamless 360-degree spin loop. Crisp hand-painted dark fantasy RPG VFX, high contrast.
+Horizontal 6-frame seamless looping VFX sprite sheet (6 equal 256x256 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D top-down oval perspective whirlwind sword cyclone attack (Path of Exile Cyclone style): razor-sharp glowing white-silver steel crescent slash ribbons mixed with crimson blood streaks and golden sparks spinning violently 360 degrees in a wide flat elliptical vortex ring with an empty center for the hero. Each frame rotates smoothly 60 degrees clockwise for a seamless 360-degree spin loop. Crisp hand-painted dark fantasy RPG VFX, high contrast, perfectly centered identically in all 6 frames.
 ```
 
 ---
 
-## 🗺️ PRIORYTET P1 — Architektura i Kafelki 3 Nowych Lokacji Aktu II (`9 plików`)
+## 🗺️ PRIORYTET P1 — Modułowe Klocki, Przeszkody i Klatki 3 Lokacji Aktu II (`22 pliki`)
 
-*(Każdy plik jest już zmapowany 1:1 w `scripts/modules/horde_act2_biomes.js` → `ACT2_ASSET_SWAP_LIST`!)*
+> [!TIP]
+> **Jak działają nowe areny Aktu II (`scripts/modules/horde_act2_biomes.js` → `ACT2_MODULAR_KIT`):**
+> Każdy biom używa 3–4 kafelkowanych i obracalnych klocków terenu (zero rozjeżdżania się kolizji mostów!) + 1–2 animowanych propów interaktywnych (`6×1`) + 2 przeszkód areny (`192×224`) + 1 segmentu Klatki Jarvana (`128×160`) dla lokalnego Architekta Klatki!
 
-### Biom 6: Topielisko Zarazy (`amber_plague_mire` — 5 Okrągłych Wysp + 8 Mostów)
+### Biom 6: Topielisko Zarazy (`amber_plague_mire` — 7/7 plików ✅)
 
-#### [ ] P1.1 — Tło Otchłani Bagna (`img/biomes/act2/amber_plague_mire_bg.png`)
-- **Wymiary:** `1920×1080 px` (pełne tło 2.5D top-down, bez postaci, bez UI)
+#### [x] P1.1 — Bezszwowy Kafelek Otchłani Bagna (`img/biomes/act2/mire_abyss_tile.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `512×512 px` (seamless tile 1:1, top-down 2.5D)
 - **Prompt 1:1:**
 ```text
-Wide 16:9 top-down 2.5D isometric dark fantasy ARPG arena background (no characters, no UI, no platforms yet). Deep abyssal toxic swamp water beneath elevated islands: murky emerald-black bog liquid illuminated from below by glowing golden-amber submerged petrified tree roots, drifting bioluminescent green spore bubbles and swirling toxic lime mist wisps. High contrast Diablo II / Path of Exile hand-painted dark fantasy pixel-art aesthetic, moody dark background so bright wooden bridges and mossy islands pop cleanly on top.
+Seamless tileable 512x512 square top-down 2.5D dark fantasy ARPG liquid swamp abyss texture (no characters, no UI, no borders). Deep toxic emerald-black bog water with submerged glowing golden-amber petrified roots, faint bioluminescent lime spore bubbles, subtle cyan plasma oil slicks from a crashed UFO, and dark murky swirls. High contrast Diablo II / Path of Exile hand-painted dark fantasy game environment tile, dark value range so mossy islands and wooden bridges pop cleanly above it.
 ```
 
-#### [ ] P1.2 — Okrągła Wyspa Mchu i Bursztynu (`img/biomes/act2/mire_island_tile.png`)
-- **Wymiary:** `1024×1024 px` (transparent PNG RGBA, widok top-down 2.5D)
+#### [x] P1.2 — Okrągła Wyspa Mchu i Bursztynu (`img/biomes/act2/mire_island_tile.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `512×512 px` (transparent PNG RGBA, widok top-down 2.5D — skalowalny klocek)
 - **Prompt 1:1:**
 ```text
-Single circular elevated mossy swamp island platform seen from top-down 2.5D RPG perspective on a fully transparent background, no text, no characters. Ancient dark stone-and-mud circular bog islet covered in cracked mossy flagstones, glowing golden amber crystal veins, knotted dark tree roots clutching the rocky rim, subtle emerald lichens and shallow dark cliff edge underneath for depth. Crisp Path of Exile / Diablo II hand-painted dark fantasy game environment tile, centered, clean circular silhouette.
+Single circular elevated mossy swamp island platform seen from top-down 2.5D RPG perspective on a fully transparent background, no text, no characters, no water outside the rim. Ancient dark stone-and-peat circular bog islet covered in cracked mossy flagstones, glowing golden amber crystal veins, knotted dark willow tree roots clutching the rocky edge, subtle emerald lichens and shallow dark cliff lip underneath for 2.5D depth. Crisp Path of Exile / Diablo II hand-painted dark fantasy game environment tile, centered, clean circular silhouette.
 ```
 
-#### [ ] P1.3 — Segment Drewnianego Mostu + Kula Zarodników (`img/biomes/act2/mire_bridge_tile.png` & `img/biomes/act2/mire_spore_bulb_sheet.png`)
-- **Most (`img/biomes/act2/mire_bridge_tile.png`):** `512×256 px` (transparent PNG, poziomy segment mostu do rotacji w silniku)
+#### [x] P1.3 — Obracalny Segment Drewnianego Mostu (`img/biomes/act2/mire_bridge_segment.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `512×256 px` (transparent PNG RGBA, idealnie poziomy segment bezszwowy w osi X)
+- **Prompt 1:1:**
 ```text
-Single horizontal medieval rotten-oak suspension wooden plank bridge segment seen from top-down 2.5D RPG perspective on a fully transparent background, no text, no water. Weathered dark wooden deck planks bound with rusted iron brackets, thick mossy rope railings along top and bottom edges, tiny glowing amber lantern posts at corners. Seamless horizontal bridge tile for dark fantasy ARPG, crisp hand-painted pixel-art style.
+Single horizontal medieval rotten-oak wooden plank bridge segment seen straight top-down 2.5D RPG perspective on a fully transparent background, no text, no water, seamlessly tileable left-to-right. Weathered dark wooden deck planks bound with rusted iron brackets, thick mossy rope railings along top and bottom edges, tiny glowing amber lantern posts at corners. Crisp hand-painted dark fantasy ARPG modular bridge tile, fills full horizontal width cleanly.
 ```
-- **Kula Zarodników (`img/biomes/act2/mire_spore_bulb_sheet.png`):** `1152×192 px` (`6×1`, transparent PNG lub `#000000`)
+
+#### [x] P1.4 — Bulwa Zarodnikowa (`img/biomes/act2/mire_spore_bulb_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `1152×192 px` (`6×1`, czarne tło `#000000` pod additive lub RGBA)
+- **Gameplay:** Interaktywna pułapka na wyspach — gracz rozbija ją atakiem/pociskiem, wywołując chmurę Bursztynowej Zarazy (`190 px`, 2× Jad + Rozbicie Pancerza).
+- **Prompt 1:1:**
 ```text
-Horizontal 6-frame VFX prop sprite sheet (6 equal square frames side by side in 1 row, no borders, no text) on pure solid pitch-black #000000 background. Dark Fantasy 2.5D RPG interactive Toxic Spore Bulb mushroom sac: Frames 1-3 swollen glowing neon-lime and golden-amber fungal pod pulsing rhythmically with rising green spores; Frames 4-6 pressurized bursting spore pod erupting into a bright toxic emerald-gold cloud. High contrast hand-painted dark fantasy RPG style.
+Horizontal 6-frame animated game prop sprite sheet (6 equal 192x192 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background. Dark Fantasy 2.5D top-down RPG interactive Toxic Spore Bulb fungal sac rooted in dark moss: Frames 1-3 swollen glowing neon-lime and golden-amber mushroom pod pulsing and breathing rhythmically with rising green spores; Frames 4-6 pressurized glowing sac swelling to peak bright emerald-gold radiance with crackling spore mist vents. High contrast hand-painted Path of Exile / Diablo II dark fantasy style, identically centered in every frame.
+```
+
+#### [x] P1.5 — Przeszkoda Główna: Dębowy Pień Topieli (`img/props/v3/obstacle_mire_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `192×224 px` (transparent PNG RGBA, top-down 2.5D)
+- **Gameplay:** Osłona przed Jęzorem Boruty i ściana do Ogłuszenia Rykoszetowego Turlacza (`mire_shell_roller`).
+- **Prompt 1:1:**
+```text
+Single dark fantasy 2.5D top-down isometric ARPG arena obstacle prop on a fully transparent background, no text, no ground shadow box. Thick gnarled ancient petrified swamp oak tree stump covered in emerald moss, glowing golden-amber shelf mushrooms, twisted bog roots gripping the base, and dripping toxic slime. Solid chunky readable silhouette for combat cover, crisp Path of Exile / Diablo II hand-painted dark fantasy style, base anchored near bottom center.
+```
+
+#### [x] P1.6 — Przeszkoda Alternatywna: Omszała Kapliczka & Wrak UFO (`img/props/v3/obstacle_mire_alt.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `192×224 px` (transparent PNG RGBA, top-down 2.5D)
+- **Prompt 1:1:**
+```text
+Single dark fantasy 2.5D top-down isometric ARPG arena obstacle prop on a fully transparent background, no text, no ground shadow box. Half-sunken mossy Slavic stone swamp shrine stone fused with a jagged smoking shard of metallic alien UFO hull leaking faint glowing cyan-emerald plasma and overgrown with glowing amber fungi. Solid readable combat pillar silhouette, crisp Path of Exile / Diablo II hand-painted style, base anchored near bottom center.
+```
+
+#### [x] P1.7 — Segment Klatki Jarvana: Wierzbowe Korzenie (`img/props/v3/cage_mire_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `128×160 px` (transparent PNG RGBA, top-down 2.5D)
+- **Gameplay:** Stawiane w kręgu z bramą przez *Tkaczkę Korzeni* (`root_weaver`) — kruszą się od ciosów lub `[SPACJI]`.
+- **Prompt 1:1:**
+```text
+Single narrow vertical dark fantasy 2.5D top-down ARPG destructible cage barrier pillar on a fully transparent background, no text. Tangled thorny dark-willow swamp roots erupting upward from bog mud, bound with glowing sickly neon-green fungal veins and sharp amber thorns. Compact upright wall segment silhouette matching Diablo II / Path of Exile hand-painted dark fantasy style, anchored at bottom center.
 ```
 
 ---
 
-### Biom 7: Bastion Wiecznego Szronu (`eternal_frost_bastion` — 3 Płaskowyże + 2 Szczeliny + Pryzmaty)
+### Biom 7: Bastion Wiecznego Szronu (`eternal_frost_bastion` — 8/8 plików ✅)
 
-#### [ ] P1.4 — Tło Szczelin Lodowca (`img/biomes/act2/eternal_frost_bastion_bg.png`)
-- **Wymiary:** `1920×1080 px` (pełne tło 2.5D top-down, bez postaci, bez UI)
+#### [x] P1.8 — Bezszwowy Kafelek Szczeliny Lodowca (`img/biomes/act2/frost_chasm_tile.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `512×512 px` (seamless tile 1:1, top-down 2.5D)
 - **Prompt 1:1:**
 ```text
-Wide 16:9 top-down 2.5D isometric dark fantasy ARPG arena background (no characters, no UI). Deep bottomless arctic glacier abyss beneath frozen stone plateaus: abyssal indigo-navy glacial chasm walls lined with colossal jagged translucent sapphire-blue ice spikes, faint turquoise aurora mist drifting through the depths, subtle snow flurries. Crisp Diablo II / Path of Exile hand-painted dark fantasy environment art, deep dark value range so bright icy plateaus and blazing warm braziers stand out clearly.
+Seamless tileable 512x512 square top-down 2.5D dark fantasy ARPG glacier abyss texture (no characters, no UI, no borders). Deep bottomless arctic indigo-navy ice chasm with dark jagged sapphire crevasses, faint turquoise polar aurora mist drifting far below and crisp dark value range so bright icy plateaus and blazing orange fire braziers pop clearly above it. Hand-painted Diablo II / Path of Exile dark fantasy environment tile.
 ```
 
-#### [ ] P1.5 — Płonący Koksownik Ciepła (`img/biomes/act2/frost_brazier_sheet.png`)
-- **Wymiary:** `1152×192 px` (`6×1`, czarne tło `#000000` lub transparent PNG)
+#### [x] P1.9 — Bezszwowy Kafelek Lodowej Płyty (`img/biomes/act2/frost_plateau_tile.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `512×512 px` (seamless tile 1:1, top-down 2.5D)
 - **Prompt 1:1:**
 ```text
-Horizontal 6-frame animated game prop sprite sheet (6 equal square frames side by side in 1 row, no borders, no text) on pure solid pitch-black #000000 background. Dark Fantasy 2.5D top-down RPG ornate wrought-iron northern sanctuary fire brazier standing on clawed feet: roaring golden-orange sacred fire blazing warmly upward across 6 smooth looping frames with swirling amber embers and radiating cozy warm light against icy frost. High contrast hand-painted dark fantasy RPG style.
+Seamless tileable 512x512 square top-down 2.5D dark fantasy ARPG frozen fortress floor tile (no characters, no UI, no borders). Ancient slate-blue Nordic stone flagstones glazed with cracked translucent glacial ice, subtle carved pale-cyan frost runes and wind-swept snow drifts tucked into the stone seams. Crisp Path of Exile / Diablo II hand-painted dark fantasy environment texture.
 ```
 
-#### [ ] P1.6 — Kryształowy Pryzmat Rozszczepienia (`img/biomes/act2/frost_prism_sheet.png`)
+#### [x] P1.10 — Obracalny Segment Mostu Lodowego (`img/biomes/act2/frost_bridge_segment.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `512×256 px` (transparent PNG RGBA, idealnie poziomy segment bezszwowy w osi X)
+- **Prompt 1:1:**
+```text
+Single horizontal ancient Nordic glacial-ice and carved dark-stone bridge segment seen straight top-down 2.5D RPG perspective on a fully transparent background, no text, seamlessly tileable left-to-right. Frosted slate-blue stone slabs bridged by glowing pale-cyan crystal ribs, jagged ice-crystal parapet rails along top and bottom edges. Crisp Path of Exile hand-painted dark fantasy modular bridge tile, fills full horizontal width cleanly.
+```
+
+#### [x] P1.11 — Płonący Koksownik Ciepła (`img/biomes/act2/frost_brazier_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `1152×192 px` (`6×1`, czarne tło `#000000` pod additive lub RGBA)
+- **Gameplay:** Chroni przed *Białym Szkwałem* i *Absolutnym Zerem* Marzanny, daje `+12% Kryta` i `+15% Reg. Many`!
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame animated game prop sprite sheet (6 equal 192x192 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background. Dark Fantasy 2.5D top-down RPG ornate wrought-iron northern sanctuary fire brazier standing on clawed iron legs: roaring golden-orange sacred fire blazing warmly upward across 6 smooth seamless looping frames with swirling amber embers and radiating warm light contrast. High contrast hand-painted Path of Exile / Diablo II style, identically centered in every frame.
+```
+
+#### [x] P1.12 — Kryształowy Pryzmat Rozszczepienia (`img/biomes/act2/frost_prism_sheet.png`) — ✅ GOTOWE I WPIĘTE
 - **Wymiary:** `1152×192 px` (`6×1`, czarne tło `#000000` pod additive)
+- **Gameplay:** Pociski gracza (i Snajpera/Marzanny) trafiające w Pryzmat rozszczepiają się na 2 odłamki `±32°` (`+15% DMG`)!
 - **Prompt 1:1:**
 ```text
-Horizontal 6-frame animated game prop sprite sheet (6 equal square frames side by side in 1 row, no borders, no text) on pure solid pitch-black #000000 background. Dark Fantasy 2.5D top-down RPG levitating tall hexagonal glacier Crystal Prism obelisk: translucent razor-faceted cyan-white ice diamond slowly pulsing and refracting bright rainbow-azure light glints and frosty refraction sparks across 6 seamless looping frames. High contrast Path of Exile hand-painted dark fantasy RPG VFX.
+Horizontal 6-frame animated game prop sprite sheet (6 equal 192x192 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D top-down RPG levitating tall hexagonal glacier Crystal Prism obelisk: translucent razor-faceted cyan-white ice diamond slowly pulsing and refracting bright azure-violet prismatic light glints and frosty refraction sparks across 6 seamless looping frames. High contrast Path of Exile hand-painted dark fantasy RPG VFX, identically centered in every frame.
+```
+
+#### [x] P1.13 — Przeszkoda Główna: Zamarznięty Posąg Wojownika (`img/props/v3/obstacle_frost_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `192×224 px` (transparent PNG RGBA, top-down 2.5D)
+- **Prompt 1:1:**
+```text
+Single dark fantasy 2.5D top-down isometric ARPG arena obstacle prop on a fully transparent background, no text, no shadow box. Ancient frosted Nordic warrior monolith statue encased in thick jagged translucent glacial ice, holding a snow-crusted rune shield, with sharp icicles hanging from its shoulders. Solid chunky readable silhouette for combat cover, crisp Path of Exile / Diablo II hand-painted style, base anchored at bottom center.
+```
+
+#### [x] P1.14 — Przeszkoda Alternatywna: Runiczny Obelisk Lodowca (`img/props/v3/obstacle_frost_alt.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `192×224 px` (transparent PNG RGBA, top-down 2.5D)
+- **Prompt 1:1:**
+```text
+Single dark fantasy 2.5D top-down isometric ARPG arena obstacle prop on a fully transparent background, no text, no shadow box. Tall jagged dark-granite Nordic glacier obelisk etched with glowing ice-blue elder runes, wrapped in frozen iron chains and snowdrifts around its rocky base. Solid combat pillar silhouette, crisp Path of Exile / Diablo II hand-painted style, base anchored at bottom center.
+```
+
+#### [x] P1.15 — Segment Klatki Jarvana: Ostre Sople Lodu (`img/props/v3/cage_frost_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `128×160 px` (transparent PNG RGBA, top-down 2.5D)
+- **Gameplay:** Pierścień Ostrych Sopli stawiany przez *Rzeźbiarza Szronu* (`frost_sculptor`).
+- **Prompt 1:1:**
+```text
+Single narrow vertical dark fantasy 2.5D top-down ARPG destructible ice cage barrier pillar on a fully transparent background, no text. Cluster of razor-sharp crystalline sapphire-and-white icicle spires bursting upward from cracked glacial frost with a bright glowing cyan core. Compact upright wall segment silhouette matching Path of Exile / Diablo II hand-painted dark fantasy style, anchored at bottom center.
 ```
 
 ---
 
-### Biom 8: Złota Kancelaria Czasu (`golden_chancery_of_time` — Tarcza Zegara + 4 Ramiona + Klepsydry)
+### Biom 8: Złota Kancelaria Czasu (`golden_chancery_of_time` — 7/7 plików ✅)
 
-#### [ ] P1.7 — Tło Przepaści Kół Zębatych (`img/biomes/act2/golden_chancery_bg.png`)
-- **Wymiary:** `1920×1080 px` (pełne tło 2.5D top-down, bez postaci, bez UI)
+#### [x] P1.16 — Bezszwowy Kafelek Otchłani Kół Zębatych (`img/biomes/act2/chancery_gears_tile.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `512×512 px` (seamless tile 1:1, top-down 2.5D)
 - **Prompt 1:1:**
 ```text
-Wide 16:9 top-down 2.5D isometric dark fantasy ARPG arena background (no characters, no UI). Colossal celestial Void Clockwork abyss beneath a floating clockface sanctuary: deep velvet obsidian-violet cosmic void filled with giant slowly interlocking tarnished brass and gilded bronze clockwork gears vanishing into darkness, subtle golden astrolabe star dust and warm shafts of amber light. High contrast Path of Exile / Diablo hand-painted dark fantasy gothic art, dark depths for high combat readability.
+Seamless tileable 512x512 square top-down 2.5D dark fantasy ARPG celestial clockwork abyss texture (no characters, no UI, no borders). Deep velvet obsidian-indigo cloud void filled with interlocking tarnished brass and antique bronze clockwork gears vanishing into shadows, faint golden stardust wisps. High contrast Path of Exile dark fantasy gothic baroque style, deep dark tones for maximum combat readability.
 ```
 
-#### [ ] P1.8 — Grawerowana Tarcza Zegara (`img/biomes/act2/chancery_clockface_tile.png`)
-- **Wymiary:** `1024×1024 px` (transparent PNG RGBA, widok top-down)
+#### [x] P1.17 — Bezszwowy Kafelek Posadzki Tarczy Zegara (`img/biomes/act2/chancery_marble_tile.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `512×512 px` (seamless tile 1:1, top-down 2.5D)
 - **Prompt 1:1:**
 ```text
-Single circular celestial gilded marble clockface sanctuary arena floor seen straight top-down 2.5D on a fully transparent background, no characters, no text UI. Dark polished obsidian-marble stone inlaid with ornate filigree golden brass astrolabe rings, twelve classic Roman numerals (I to XII) engraved cleanly around the outer perimeter rim, subtle arcane hourglass motifs and weathered bronze rivets. Crisp Path of Exile hand-painted dark fantasy environment art, clean circular edge.
+Seamless tileable 512x512 square top-down 2.5D dark fantasy ARPG gilded sanctuary floor tile (no characters, no UI, no borders). Polished dark obsidian-violet marble flagstones inlaid with ornate filigree golden brass astrolabe arcs, tiny bronze rivets and subtle celestial clockwork engravings. Crisp Path of Exile hand-painted dark fantasy environment texture.
 ```
 
-#### [ ] P1.9 — Relikwiarz Klepsydry Czasu (`img/biomes/act2/chancery_hourglass_sheet.png`)
-- **Wymiary:** `1152×192 px` (`6×1`, czarne tło `#000000` pod additive)
+#### [x] P1.18 — Obracalny Mosiężny Most-Wskazówka (`img/biomes/act2/chancery_bridge_segment.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `512×256 px` (transparent PNG RGBA, idealnie poziomy segment bezszwowy w osi X)
 - **Prompt 1:1:**
 ```text
-Horizontal 6-frame animated game prop sprite sheet (6 equal square frames side by side in 1 row, no borders, no text) on pure solid pitch-black #000000 background. Dark Fantasy 2.5D top-down RPG ornate gilded-brass Relic Hourglass floating on a dark marble pedestal: luminous liquid-gold time sand streaming smoothly between crystal bulbs across frames 1-4, then flipping with a dazzling golden-white temporal shockwave ring in frames 5-6. High contrast hand-painted dark fantasy RPG VFX.
+Single horizontal ornate gilded-brass and dark-obsidian celestial clockwork bridge segment seen straight top-down 2.5D RPG perspective on a fully transparent background, no text, seamlessly tileable left-to-right. Engraved golden gear inlays along the polished obsidian deck, sculpted baroque bronze railings glowing softly with warm amber astrolabe filigree along top and bottom edges. Crisp Path of Exile dark fantasy modular bridge tile, fills full horizontal width cleanly.
+```
+
+#### [x] P1.19 — Relikwiarz Klepsydry Czasu (`img/biomes/act2/chancery_hourglass_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `1152×192 px` (`6×1`, czarne tło `#000000` pod additive lub RGBA)
+- **Gameplay:** Gracz uderza lub dotyka Klepsydry, by ją odwrócić (`-25% CD` wszystkich zaklęć i `[SPACJI]` + fala spowolnienia `250 px` na wrogów!).
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame animated game prop sprite sheet (6 equal 192x192 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background. Dark Fantasy 2.5D top-down RPG ornate gilded-brass Relic Hourglass floating above a dark obsidian marble pedestal: luminous liquid-gold time sand streaming upward against gravity between crystal bulbs across frames 1-4, then pulsing with a dazzling golden-white temporal shockwave ring in frames 5-6. High contrast hand-painted Path of Exile dark fantasy RPG VFX, identically centered in every frame.
+```
+
+#### [x] P1.20 — Przeszkoda Główna: Mosiężny Monolit-Zębatka (`img/props/v3/obstacle_chancery_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `192×224 px` (transparent PNG RGBA, top-down 2.5D)
+- **Prompt 1:1:**
+```text
+Single dark fantasy 2.5D top-down isometric ARPG arena obstacle prop on a fully transparent background, no text, no shadow box. Monumental dark-baroque obsidian pillar jammed with massive interlocking gilded-brass clockwork gears, ornate golden astrolabe rings and crimson wax seals at its base. Solid chunky readable silhouette for combat cover, crisp Path of Exile / Diablo II hand-painted style, base anchored at bottom center.
+```
+
+#### [x] P1.21 — Przeszkoda Alternatywna: Stos Zapieczętowanych Ksiąg Długu (`img/props/v3/obstacle_chancery_alt.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `192×224 px` (transparent PNG RGBA, top-down 2.5D)
+- **Prompt 1:1:**
+```text
+Single dark fantasy 2.5D top-down isometric ARPG arena obstacle prop on a fully transparent background, no text, no shadow box. Ornate gilded-brass archival lectern pedestal piled high with heavy leather-bound dark fantasy debt ledgers sealed with crimson wax ribbons and bound by glowing golden chains, faint chrono-blue sparks rising from the top. Solid combat obstacle silhouette, crisp Path of Exile hand-painted style, base anchored at bottom center.
+```
+
+#### [x] P1.22 — Segment Klatki Jarvana: Złota Kolumna Rzymskich Cyfr (`img/props/v3/cage_chancery_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary:** `128×160 px` (transparent PNG RGBA, top-down 2.5D)
+- **Gameplay:** Krąg Rzymskich Cyfr stawiany przez *Strażnika Klepsydry* (`hourglass_warden`).
+- **Prompt 1:1:**
+```text
+Single narrow vertical dark fantasy 2.5D top-down ARPG destructible arcane clockwork cage barrier pillar on a fully transparent background, no text. Tall ornate gilded-brass and obsidian clock-tower chime spire etched with glowing molten-gold Roman clock numerals and tiny spinning brass cogwheels along its shaft. Compact upright wall segment silhouette matching Path of Exile hand-painted dark fantasy style, anchored at bottom center.
 ```
 
 ---
 
-## 👑 PRIORYTET P2 — 3 Wielofazowi Bossowie Aktu II (`3 pliki`)
+## 👑 PRIORYTET P2 — 3 Wielofazowi Bossowie Aktu II (`3×3 paski = 9`) + Boss VFX (`6`) + Trofea (`1`) = `16 plików`
 
-*(Wszystkie Bossy: pojedynczy sprite high-detail `512×512 px`, transparent PNG RGBA, bez tła, bez napisów, skierowany lekko 3/4 w prawo, epicka czytelna sylwetka.)*
+> [!IMPORTANT]
+> **Każdy Boss potrzebuje 3 osobnych pasków poziomych w `img/enemies/sheets/`** (dokładnie tak jak `boss_ignis_idle_sheet.png` / `attack_sheet.png` / `special_sheet.png`):
+> 1. `*_idle_sheet.png` — **`1536×384 px` (`4×1`)**, 4 równe klatki `384×384`, **patrzy w LEWO (`facesLeft: true`)**, transparent PNG RGBA.
+> 2. `*_attack_sheet.png` — **`1152×384 px` (`3×1`)**, 3 równe klatki `384×384`, **patrzy w LEWO (`facesLeft: true`)**, transparent PNG RGBA.
+> 3. `*_special_sheet.png` — **`1152×384 px` (`3×1`)**, 3 równe klatki `384×384`, **patrzy w LEWO (`facesLeft: true`)**, transparent PNG RGBA.
+>
+> **Wskazówka spójności:** Wygeneruj najpierw `idle_sheet`, a potem załącz go jako **Reference Image** przy generowaniu `attack_sheet` i `special_sheet` — dzięki temu sylwetka, kolory i zbroja Bossa będą identyczne w każdej animacji!
 
-### [ ] P2.1 — Książę Boruta, Władca Zarodników (`img/enemies/act2/boss_boruta.png`)
+### 2A. Boss 6: Książę Boruta, Wielka Ropucha Moczaru (`amber_plague_mire`)
+*(Lore & Gameplay: Prastara kolosalna ropucha-demon z mokradeł pod Nadarzynem w poszarpanym karmazynowym polskim kontuszu, z porożem grzybów bursztynowych i połkniętym, jarzącym się na cyjanowo rdzeniem paliwowym UFO Lichwały w rozdętym brzuchu!)*
+
+#### [x] P2.1 — Boruta IDLE (`img/enemies/sheets/boss_boruta_idle_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary / Siatka:** `1536×384 px` (`4×1`, 4 kwadraty `384×384`, transparent PNG RGBA, **patrzy w LEWO**)
 - **Prompt 1:1:**
 ```text
-Single dark fantasy 2.5D ARPG final boss character sprite on a fully transparent background, no text, no shadow box. Prince Boruta, Slavic Plague Nobleman turned Fungal Demon Lord: towering skeletal aristocrat draped in a tattered crimson-and-moss Polish kontusz coat fused with glowing golden-amber shelf mushrooms and twisted bog antlers crowned with bioluminescent lime spores, wielding a massive crooked plague-amber halberd dripping toxic venom. Crisp Diablo II / Path of Exile hand-painted dark fantasy pixel-art boss sprite, dramatic silhouette, high contrast.
+Horizontal 4-frame animated 2.5D ARPG final boss IDLE/WALK sprite sheet (4 equal 384x384 square frames side by side in 1 single horizontal row, 4x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 4 frames show the exact same boss character facing LEFT in 3/4 top-down RPG perspective, feet aligned at the same baseline: Prince Boruta, Great Swamp Toad Demon Lord — a colossal bloated emerald-and-peat Slavic bog toad monster wearing a tattered royal crimson Polish noble kontusz coat and crooked rusted iron crown, glowing golden-amber shelf mushrooms sprouting from his warty back, a crackling bioluminescent cyan alien UFO fuel core glowing brightly inside his semi-translucent belly, clutching a massive moss-covered rusted halberd. Seamless 4-frame breathing and heavy waddling loop: Frame 1 heavy grounded stance, Frame 2 throat sac inflating and halberd lifting slightly, Frame 3 peak puffed throat with dripping neon-lime venom and pulsing cyan belly core, Frame 4 settling smoothly back toward frame 1. Crisp Diablo II / Path of Exile hand-painted dark fantasy boss pixel-art style, high contrast, identical scale in all 4 cells.
 ```
 
-### [ ] P2.2 — Marzanna, Królowa Bezczasowej Zimy (`img/enemies/act2/boss_marzanna.png`)
+#### [x] P2.2 — Boruta ATTACK (`img/enemies/sheets/boss_boruta_attack_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary / Siatka:** `1152×384 px` (`3×1`, 3 kwadraty `384×384`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Gameplay:** Faza 1 — *Skok-Zmiażdżenie* i *Strzał Jęzorem* (telegraf parowalny `[SPACJĄ]`).
 - **Prompt 1:1:**
 ```text
-Single dark fantasy 2.5D ARPG final boss character sprite on a fully transparent background, no text, no shadow box. Marzanna, Slavic Goddess of Eternal Winter: regal towering ice-wraith queen floating slightly above the ground in a shattered sapphire-crystal gothic gown trimmed with white frost fur, wearing a jagged crown of glacial icicles and an eerie pale porcelain mask with glowing cyan eyes, holding a towering crystalline ice scythe radiating cold mist. Crisp Path of Exile / Diablo II hand-painted dark fantasy boss sprite, dramatic silhouette, high contrast.
+Horizontal 3-frame animated 2.5D ARPG final boss ATTACK sprite sheet (3 equal 384x384 square frames side by side in 1 single horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. Same character design, colors, crimson Polish kontusz shreds, rusted crown, amber back mushrooms, glowing cyan UFO core in belly, and rusted halberd as Prince Boruta Great Swamp Toad Demon Lord, facing LEFT in 3/4 top-down RPG perspective: Frame 1 windup crouch leaning back with jaws opening wide and rusted halberd raised high overhead; Frame 2 violent forward lunging strike slamming the halberd down to the left while snapping jaws forward shooting a burst of toxic neon-lime tongue and venom sparks; Frame 3 powerful follow-through slam stance with splashing emerald bog slime before recovering. Crisp Diablo II / Path of Exile hand-painted dark fantasy boss sprite, identical proportions and baseline across all 3 cells.
 ```
 
-### [ ] P2.3 — Arcyzegarmistrz Kronos (`img/enemies/act2/boss_kronos.png`)
+#### [x] P2.3 — Boruta SPECIAL (`img/enemies/sheets/boss_boruta_special_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary / Siatka:** `1152×384 px` (`3×1`, 3 kwadraty `384×384`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Gameplay:** Faza 2 (*Wylęgarnia Bąbli Miazmy*) & Faza 3 (*Furia Plazmowego Bagna* — aktywacja rdzenia UFO).
 - **Prompt 1:1:**
 ```text
-Single dark fantasy 2.5D ARPG final boss character sprite on a fully transparent background, no text, no shadow box. Arch-Clockmaker Kronos, Celestial Time Sentinel: colossal four-armed gilded brass and obsidian-armor automaton magistrate with a glowing radiant golden astrolabe sun-clockface halo behind his hooded bronze helm, floating golden pendulum chains orbiting his shoulders, wielding twin massive ornate golden clock-hand greatswords. Crisp Path of Exile / Diablo II hand-painted dark fantasy boss sprite, dramatic silhouette, high contrast.
+Horizontal 3-frame animated 2.5D ARPG final boss SPECIAL PHASE sprite sheet (3 equal 384x384 square frames side by side in 1 single horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. Same character design as Prince Boruta Great Swamp Toad Demon Lord (crimson tattered Polish kontusz, rusted crown, amber back mushrooms, halberd), facing LEFT in 3/4 top-down RPG perspective: Frame 1 rearing up on hind legs inhaling deeply as the alien cyan UFO core in his belly flares intensely; Frame 2 maximally bloated glowing cyan-and-lime vocal sac roaring skyward, discharging arcs of toxic plasma and swelling emerald miasma bubbles from his mouth and back pores; Frame 3 explosive release pose thrusting both arms outward as blazing lime-cyan swamp plague energy erupts around him. Crisp Diablo II / Path of Exile hand-painted dark fantasy boss sprite, identical scale across all 3 cells.
 ```
 
 ---
 
-## 👾 PRIORYTET P3 — 15 Mobów + 6 Unikatów Bossów + 3 Ścieżki BGM (`24 pliki`)
+### 2B. Boss 7: Marzanna, Zamarznięta Pani Północy (`eternal_frost_bastion`)
+*(Lore & Gameplay: Prastara słowiańska bogini wiecznej zimy w słomiano-lodowej koronie i rozbitej szafirowo-kryształowej sukni z białym futrem, w upiornej porcelanowej masce z błękitnymi oczami, dzierżąca krystaliczną kosę/berło lodu.)*
 
-### 3A. 15 Mobów Aktu II (`256×256 px`, transparent PNG, spójny styl 2.5D ARPG)
-- **Topielisko Zarazy (`img/enemies/act2/`):**
-  - `[ ] mire_toad.png` — *Ropucha Zarodnikowa* (wzdęta zielono-bursztynowa ropucha z pęcherzami zarodników)
-  - `[ ] mire_leech.png` — *Pijawka Bagienna* (skrzydlaty krwiożerczy pasożyt z mackami)
-  - `[ ] mire_alchemist.png` — *Alchemik Zarazy* (garbaty mnich w masce dziobowej z zielonym kociołkiem na plecach)
-  - `[ ] mire_treant.png` — *Zgniły Drzewiec* (ciężki spróchniały golem z bursztynowym sercem w korze)
-  - `[ ] mire_wisp.png` — *Błędny Ognik Torfowy* (latająca czaszka w zielono-złotej latarni bagiennej)
-- **Bastion Wiecznego Szronu (`img/enemies/act2/`):**
-  - `[ ] frost_hound.png` — *Ogar Szronu* (szybki krystaliczny wilk z lodowymi kolcami na grzbiecie)
-  - `[ ] frost_valkyrie.png` — *Lodowa Walkiria* (uzbrojona w lodową włócznię i tarczę z szafiru)
-  - `[ ] frost_golem.png` — *Kolos Lodowcowy* (masywny golem z niebieskiego lodu i runicznych łańcuchów)
-  - `[ ] frost_banshee.png` — *Śnieżna Zjawa* (lewitująca upiorna płaczka otoczona wirującym śniegiem)
-  - `[ ] frost_archer.png` — *Strzelec Soplowy* (szkieletowy łowca w futrze z krystalicznym łukiem)
-- **Złota Kancelaria Czasu (`img/enemies/act2/`):**
-  - `[ ] clock_automaton.png` — *Zębaty Wartownik* (mosiężny rycerz-automat z halabardą i kołem zębatym na plecach)
-  - `[ ] clock_scribe.png` — *Skryba Chronologii* (lewitujący zakapturzony mag ze złotym zwojem i klepsydrą)
-  - `[ ] clock_pendulum.png` — *Wahadłowy Zabójca* (smukły mechaniczny asasyn z ostrzami-wahadłami)
-  - `[ ] clock_gargoyle.png` — *Pozłacany Gargulec* (obsydianowo-złoty posąg skrzydlaty o rubinowych oczach)
-  - `[ ] clock_wraith.png` — *Widmo Minionej Godziny* (półprzezroczysty złoto-fioletowy cień z rzymskimi cyframi)
+#### [x] P2.4 — Marzanna IDLE (`img/enemies/sheets/boss_marzanna_idle_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary / Siatka:** `1536×384 px` (`4×1`, 4 kwadraty `384×384`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 4-frame animated 2.5D ARPG final boss IDLE/HOVER sprite sheet (4 equal 384x384 square frames side by side in 1 single horizontal row, 4x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 4 frames show the exact same boss character facing LEFT in 3/4 top-down RPG perspective: Marzanna, Frozen Slavic Goddess of Eternal Winter — a regal towering ice-wraith queen levitating just above the floor in a shattered sapphire-crystal gothic gown trimmed with white arctic fur and frozen braided straw ribbons, wearing a jagged crown woven of frozen golden straw and glacial icicles over a pale porcelain mask with glowing cyan eyes, holding a towering crystalline ice scythe radiating cold mist. Seamless 4-frame hovering loop: Frame 1 serene levitation, Frame 2 rising slightly as fur trim and gown shards billow in frost wind, Frame 3 peak float with orbiting razor icicle shards gleaming around her scythe, Frame 4 drifting smoothly down toward frame 1. Crisp Path of Exile / Diablo II hand-painted dark fantasy boss sprite, identical scale in all 4 cells.
+```
 
-### 3B. 6 Unikatów Bossów Aktu II (`256×256 px`, transparent PNG, ikony ekwipunku)
-- `[ ] img/items/act2/unique_boruta_kontusz.png` — *Kontusz Zarodników Boruty* (Zbroja)
-- `[ ] img/items/act2/unique_boruta_halberd.png` — *Bursztynowy Tasak Błotny* (Broń)
-- `[ ] img/items/act2/unique_marzanna_crown.png` — *Diadem Wiecznej Zimy* (Hełm)
-- `[ ] img/items/act2/unique_marzanna_prism.png` — *Amulet Pryzmatu Marzanny* (Amulet)
-- `[ ] img/items/act2/unique_kronos_ring.png` — *Sygnet Zatrzymanej Sekundy* (Pierścień)
-- `[ ] img/items/act2/unique_kronos_blades.png` — *Wskazówki Arcyzegarmistrza* (Broń)
+#### [x] P2.5 — Marzanna ATTACK (`img/enemies/sheets/boss_marzanna_attack_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary / Siatka:** `1152×384 px` (`3×1`, 3 kwadraty `384×384`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Gameplay:** Faza 1 — *Sierp Zimy* (szerokie cięcie nakładające Mróz + Krwawienie) oraz strzały mrozu w Pryzmaty.
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG final boss ATTACK sprite sheet (3 equal 384x384 square frames side by side in 1 single horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. Same character design as Marzanna Frozen Slavic Goddess of Eternal Winter (shattered sapphire gown, white arctic fur, frozen straw-and-icicle crown, pale porcelain mask, crystalline ice scythe), facing LEFT in 3/4 top-down RPG perspective: Frame 1 graceful windup pulling her giant crystal scythe back behind her shoulder as cyan frost energy condenses on the blade; Frame 2 sweeping wide forward horizontal slash to the left leaving a razor-sharp glowing pale-blue crescent frost arc; Frame 3 poised follow-through extension pointing her free frosted claw forward releasing icy splinters. Crisp Path of Exile / Diablo II hand-painted dark fantasy boss sprite, identical proportions across all 3 cells.
+```
 
-### 3C. 3 Autorskie Zapętlone Ścieżki BGM (`img/audio/bgm/`, `.wav` — ZERO legacy audio!)
-- `[ ] img/audio/bgm/bgm_amber_plague_mire.wav` — mroczny słowiański folk-ambient (gęśle, niski bęben, bulgot bagien)
-- `[ ] img/audio/bgm/bgm_eternal_frost_bastion.wav` — epicki północny chór + kryształowe dzwonki + lodowy wiatr
-- `[ ] img/audio/bgm/bgm_golden_chancery.wav` — rytmiczne tykanie gigantycznego zegara + gotyckie organy + mosiężny gong
+#### [x] P2.6 — Marzanna SPECIAL (`img/enemies/sheets/boss_marzanna_special_sheet.png`) — ✅ GOTOWE I WPIĘTE
+- **Wymiary / Siatka:** `1152×384 px` (`3×1`, 3 kwadraty `384×384`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Gameplay:** Faza 2 (*Absolutne Zero* — gaszenie Koksowników i śmiertelna zamieć) & Faza 3 (*Lodowy Sobowtór*).
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG final boss SPECIAL PHASE sprite sheet (3 equal 384x384 square frames side by side in 1 single horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. Same character design as Marzanna Frozen Slavic Goddess of Eternal Winter (sapphire crystal gown, frozen straw-icicle crown, porcelain mask, ice scythe), facing LEFT in 3/4 top-down RPG perspective: Frame 1 levitating higher while planting her ice scythe vertically and raising her free hand toward the sky; Frame 2 channeling Absolute Zero with both arms outstretched, blinding white-cyan polar aurora vortex and spinning snowflake runes blazing behind her crown; Frame 3 dramatic cataclysm release shattering frost waves outward with crystalline wings of glacial ice flaring behind her back. Crisp Path of Exile / Diablo II hand-painted dark fantasy boss sprite, identical scale across all 3 cells.
+```
 
 ---
 
-## ✨ PRIORYTET P4 — Szlif `v0.9.6` (Reszta Arkuszy VFX Stylów Broni + Klejnoty + Hero Run)
+### 2C. Boss 8: Arcyzegarmistrz Kronos — Wielki Prezes Czasu (`golden_chancery_of_time`)
+*(Lore & Gameplay: Monumentalna barokowa istota w złoto-obsydianowej zbroi z promienistą tarczą zegara zamiast twarzy, płaszczem z pergaminowych umów z lakowymi pieczęciami i dwoma ogromnymi mieczami-wskazówkami — Godzinową i Minutową!)*
 
-*(Wszystkie mają już płynny renderer 60 FPS; generować na końcu, gdy P0–P2 są gotowe!)*
+#### [ ] P2.7 — Kronos IDLE (`img/enemies/sheets/boss_kronos_idle_sheet.png`)
+- **Wymiary / Siatka:** `1536×384 px` (`4×1`, 4 kwadraty `384×384`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 4-frame animated 2.5D ARPG final boss IDLE/HOVER sprite sheet (4 equal 384x384 square frames side by side in 1 single horizontal row, 4x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 4 frames show the exact same boss character facing LEFT in 3/4 top-down RPG perspective: Arch-Clockmaker Kronos, Grand Chairman of Time — a colossal dark-baroque gilded-brass and obsidian-plate sentinel hovering slightly above the floor, with a radiant ornate golden Roman-numeral clockface instead of a face framed by a hooded bronze collar and spinning golden astrolabe halo, a flowing royal cape stitched from glowing parchment debt contracts with crimson wax seals, wielding two massive ornate golden clock-hand greatswords (one Hour blade, one longer Minute blade). Seamless 4-frame ominous hover loop: Frame 1 poised hover with twin clock-hand swords ready, Frame 2 floating upward as golden astrolabe gears behind his shoulders turn slightly, Frame 3 peak hover with upward-drifting gold time-sand motes and glowing blue chrono-eyes on the clock dial, Frame 4 descending smoothly back toward frame 1. Crisp Path of Exile / Diablo II hand-painted dark fantasy boss sprite, identical scale in all 4 cells.
+```
 
-### 4A. Pozostałe 10 Arkuszy VFX `6×1` Stylów Broni (`img/vfx/v3/`, czarne tło `#000000`)
-- `[ ] dagger_shadow_clone_sheet.png` (`1536×256`) — Klon Cienia & Smuga Doskoku (Sztylety)
-- `[ ] bow_arrow_rain_sheet.png` (`1536×256`) — Deszcz Strzał z Nieba (Łuk)
-- `[ ] bow_ballista_bolt_sheet.png` (`1536×128`) — Bełt Balisty Oblężniczej (Łuk)
-- `[ ] hammer_storm_arc_sheet.png` (`1536×128`) — Młot Burzy: Grube Łańcuchy Błyskawic (Młot)
-- `[ ] sword_horizon_wave_sheet.png` (`1536×256`) — Fala Klingi Horyzontu (Miecz)
-- `[ ] sword_riposte_judgment_sheet.png` (`1536×256`) — Sąd Riposty 360° (Miecz)
-- `[ ] hammer_anvil_wave_sheet.png` (`1536×256`) — Kowadło Kolossa: Fala Sejsmiczna 360° (Młot)
-- `[ ] dagger_fan_blade_sheet.png` (`768×128`) — Taniec Wachlarza: Wirujący Sztylet (Sztylety)
-- `[ ] dagger_toxic_plague_sheet.png` (`1536×256`) — Toksyczna Plaga: Eksplozja Jadu (Sztylety)
-- `[ ] staff_prism_comet_sheet.png` (`1536×128`) — Pryzmat Konwergencji: Trójkolorowa Kometa (Kostur)
+#### [ ] P2.8 — Kronos ATTACK (`img/enemies/sheets/boss_kronos_attack_sheet.png`)
+- **Wymiary / Siatka:** `1152×384 px` (`3×1`, 3 kwadraty `384×384`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Gameplay:** Faza 1 — *Cięcie Sekundnika* (`180°`) i zamykające się *Nożyce Północy* (parowalne `[SPACJĄ]`).
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG final boss ATTACK sprite sheet (3 equal 384x384 square frames side by side in 1 single horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. Same character design as Arch-Clockmaker Kronos (gilded brass & obsidian armor, glowing Roman clockface head, astrolabe halo, crimson-sealed parchment cape, twin golden clock-hand greatswords), facing LEFT in 3/4 top-down RPG perspective: Frame 1 dramatic windup spreading both giant golden clock-hand swords wide apart like open scissors while golden sparks charge the blades; Frame 2 ferocious forward X-shaped scissor cross-slash to the left leaving blazing molten-gold and chrono-blue blade arcs; Frame 3 locked crossed-blades impact stance with radiating golden clockwork sparks and billowing contract cloak. Crisp Path of Exile / Diablo II hand-painted dark fantasy boss sprite, identical proportions across all 3 cells.
+```
 
-### 4B. Opcjonalne Bazowe Ikony Klejnotów (`img/icons/gems/prototype/`, `256×256`, transparent PNG)
-- `[ ] skill_crystal_frame.png` — Królewski Ośmiokątny Kryształ Zaklęcia ze złotą koroną
-- `[ ] support_orb_frame.png` — Okrągły Srebrny Kamień Runiczny Wsparcia
-
-### 4C. Upgrade Rzędów 3–4 Biegu Bohatera (`img/player/v3/hero_run_6f.png`, transparent PNG)
-- `[ ]` Rząd 3 (`1680×280`, `6×1`): Bohater w zielonym kapturze z żółtą twarzą i białymi oczami biegnący z **Młotem Dwuręcznym**
-- `[ ]` Rząd 4 (`1680×280`, `6×1`): Bohater w zielonym kapturze z żółtą twarzą i białymi oczami biegnący z **Kosturem Żywiołów**
+#### [ ] P2.9 — Kronos SPECIAL (`img/enemies/sheets/boss_kronos_special_sheet.png`)
+- **Wymiary / Siatka:** `1152×384 px` (`3×1`, 3 kwadraty `384×384`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Gameplay:** Faza 2 (*Korekta Bilansu* — cofanie czasu) & Faza 3 (*CZAS STOP!* — 10 zawieszonych złotych ostrzy-wskazówek).
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG final boss SPECIAL PHASE sprite sheet (3 equal 384x384 square frames side by side in 1 single horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. Same character design as Arch-Clockmaker Kronos (gilded brass & obsidian armor, glowing clockface head, astrolabe halo, crimson-sealed cape, twin clock-hand greatswords), facing LEFT in 3/4 top-down RPG perspective: Frame 1 crossing both clock-hand swords vertically to 12 o'clock midnight position as a huge glowing golden clock dial expands behind him; Frame 2 snapping arms wide open shouting TIME STOP, surrounding himself with a blinding golden-obsidian temporal shockwave sphere and hovering miniature golden clock-blades; Frame 3 commanding downward gesture unleashing a burst of glowing azure-and-gold temporal lightning and upward-flowing sand. Crisp Path of Exile / Diablo II hand-painted dark fantasy boss sprite, identical scale across all 3 cells.
+```
 
 ---
 
-## Jak podmienić gotowy plik w 1 minutę?
-1. Zapisz plik PNG / WAV dokładnie pod ścieżką z listy powyżej (np. `img/biomes/act2/amber_plague_mire_bg.png`).
-2. Odznacz `[x]` w tym pliku i napisz do agenta: *„podmień nowo wygenerowane assety z P0/P1”* — zaktualizujemy flagi `needsNanoBanana: false` w `scripts/modules/horde_act2_biomes.js` (`ACT2_ASSET_SWAP_LIST`) lub `scripts/content_catalog.js` (`V070_ASSETS`) i zweryfikujemy testami!
+### 2D. 6 Arkuszy VFX Faz Bossów Aktu II (`img/vfx/v3/`, `6×1`, czarne tło `#000000` pod additive)
+
+#### [ ] P2.10 — Jęzor Boruty (`img/vfx/v3/boss_boruta_tongue_sheet.png`)
+- **Wymiary / Siatka:** `1536×128 px` (`6×1`, 6 klatek `256×128`, `#000000` pod additive)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame seamless beam/whip VFX sprite sheet (6 equal 256x128 rectangular frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D ARPG boss projectile whip shooting straight horizontally left-to-right: colossal glowing crimson-and-toxic-lime demonic toad tongue whip coated in bubbling emerald venom droplets and crackling cyan UFO plasma arcs, undulating violently rightward across all 6 frames. High contrast hand-painted Path of Exile / Diablo II VFX.
+```
+
+#### [ ] P2.11 — Bąbel Miazmy Boruty (`img/vfx/v3/boss_boruta_bubble_sheet.png`)
+- **Wymiary / Siatka:** `1152×192 px` (`6×1`, 6 kwadratów `192×192`, `#000000` pod additive)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame looping VFX sprite sheet (6 equal 192x192 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D ARPG destructible floating Boss Hazard orb: a large wobbling iridescent toxic-lime and amber Miasma Plague Bubble filled with swirling neon-green gas, glowing cyan plasma specks and tiny skull-like fume wisps, pulsing and straining to burst across 6 smooth frames. High contrast hand-painted dark fantasy RPG VFX, centered in every cell.
+```
+
+#### [ ] P2.12 — Absolutne Zero Marzanny (`img/vfx/v3/boss_marzanna_blizzard_sheet.png`)
+- **Wymiary / Siatka:** `1536×256 px` (`6×1`, 6 kwadratów `256×256`, `#000000` pod additive)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame seamless looping VFX sprite sheet (6 equal 256x256 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D top-down ARPG ultimate frost storm effect: violent swirling Absolute Zero circular blizzard vortex of blinding white-cyan ice crystals, jagged sapphire frost shards, and polar aurora wind ribbons rotating 60 degrees clockwise per frame for a smooth 360-degree loop. High contrast hand-painted Path of Exile VFX, centered in every cell.
+```
+
+#### [ ] P2.13 — Złote Ostrze-Wskazówka Kronosa (`img/vfx/v3/boss_kronos_clockblade_sheet.png`)
+- **Wymiary / Siatka:** `1536×128 px` (`6×1`, 6 klatek `256×128`, `#000000` pod additive)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame looping projectile VFX sprite sheet (6 equal 256x128 rectangular frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D ARPG boss projectile flying horizontally left-to-right: ornate razor-sharp molten-gold celestial clock-hand spear-blade trailing blazing golden time-sand sparks and electric chrono-blue energy ribbons across 6 smooth frames. High contrast Path of Exile dark fantasy VFX, centered vertically.
+```
+
+#### [ ] P2.14 — Złota Zębatka Kotwicząca Kronosa (`img/vfx/v3/boss_kronos_gear_anchor_sheet.png`)
+- **Wymiary / Siatka:** `1152×192 px` (`6×1`, 6 kwadratów `192×192`, `#000000` pod additive)
+- **Gameplay:** 3 rozbijalne Zębatki Kotwiczące podczas Fazy 2 Kronosa (*Korekta Bilansu*).
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame seamless looping prop VFX sprite sheet (6 equal 192x192 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D top-down ARPG destructible boss anchor object: a glowing floating ornate gilded-brass celestial clockwork gear surrounded by a pulsing golden rune ring and upward-streaming sand sparks, rotating smoothly clockwise 60 degrees across 6 frames. High contrast hand-painted Path of Exile VFX, centered in every cell.
+```
+
+#### [ ] P2.15 — Krąg Dylatacji Czasu (`img/vfx/v3/chancery_time_zone_sheet.png`)
+- **Wymiary / Siatka:** `1536×256 px` (`6×1`, 6 kwadratów `256×256`, `#000000` pod additive)
+- **Gameplay:** Strefy Przyspieszenia (złota) i Zatrzymania (błękitno-obsydianowa) po Gongu Godziny w Biomie 8.
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame seamless looping ground zone VFX sprite sheet (6 equal 256x256 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D top-down oval perspective magical floor ring: an ornate glowing celestial clock-dial temporal aura featuring rotating golden-amber Roman numerals, delicate astrolabe arcs and swirling chrono-blue stardust particles around a soft transparent-dark center, rotating smoothly across 6 frames. High contrast Path of Exile VFX, centered in every cell.
+```
+
+---
+
+### 2E. Trofea Bossów Aktu II do Kryjówki (`1 plik`)
+
+#### [ ] P2.16 — Tarcze Trofeów Aktu II (`img/props/v3/boss_trophies_act2_sheet.png`)
+- **Wymiary / Siatka:** `480×192 px` (`3×1`, 3 równe komórki `160×192`, transparent PNG RGBA — identyczna skala jak `img/props/v3/boss_trophies_sheet.png` `800×192` dla Aktu I!)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame game prop icon sheet (3 equal 160x192 vertical rectangular frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text) on a fully transparent background. Dark Fantasy Gothic wall-mounted wooden-and-iron heraldic Boss Trophy Plaques for a hero's hideout: Frame 1 mounted rusted crown and glowing amber toad-horn trophy of Prince Boruta dripping green spores; Frame 2 mounted jagged sapphire ice-and-straw crown trophy of Marzanna radiating pale frost; Frame 3 mounted gilded-brass cracked clockface and crossed golden clock-hand trophy of Arch-Clockmaker Kronos. Crisp Diablo II / Path of Exile hand-painted dark fantasy style, consistent plaque size and centered in all 3 cells.
+```
+
+---
+
+## 👾 PRIORYTET P3 — 15 Animowanych Mobów Aktu II (`3×1`) + 6 Unikatów + Herby Modów + 3 BGM (`25 plików`)
+
+### 3A. 15 Animowanych Mobów Aktu II (`img/enemies/v3/<id>_sheet.png`)
+
+> [!IMPORTANT]
+> **Kontrakt `HordeRenderer` dla KAŻDEGO moba (`768×256 px`, `3×1`, transparent PNG RGBA, `facesLeft: true`):**
+> - **Klatka 1 (lewa, `256×256`):** Idle / Krok marszu A (patrzy w **LEWO**, 3/4 top-down)
+> - **Klatka 2 (środek, `256×256`):** Krok marszu B (przeciwna noga / wychylenie w biegu, patrzy w **LEWO**)
+> - **Klatka 3 (prawa, `256×256`):** Poza ataku / strzału / rzucania klatki / sztandaru — **UWAGA dla Turlaczy (`roller`):** Klatka 3 MUSI być **idealnie wyśrodkowaną, okrągłą, zwiniętą kulą/kołem**, bo silnik obraca ją w locie `ctx.rotate(e.rollSpinAngle)`!
+>
+> *(Wszystkie 15 ID zgadzają się 1:1 z `plannedMobs` w `scripts/modules/horde_act2_biomes.js` oraz `docs/NEW_LOCATIONS_CONCEPT.md`!)*
+
+#### Biom 6: Topielisko Zarazy (`amber_plague_mire` — 5 ról taktycznych)
+
+##### [ ] P3.1 — Błotny Pijawiec (`img/enemies/v3/mud_leecher_sheet.png`) — Rola: `pressure` (Rój / Doskok + Jad)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 3 frames face LEFT in 3/4 top-down RPG perspective: Mud Leecher — a hunched slimy amphibious swamp-dweller fiend with wet peat-emerald skin, lamprey-like glowing amber fanged maw, webbed claws dripping green poison, and dorsal bog fins. Frame 1 crouched stalking stance left foot forward; Frame 2 low rapid bounding sprint right foot forward leaning left; Frame 3 vicious forward leaping lunge with jaws wide open and glowing venom claws slashing left. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite, consistent proportions across all 3 cells.
+```
+
+##### [ ] P3.2 — Grzybny Plujec (`img/enemies/v3/spore_spitter_sheet.png`) — Rola: `specialist` (Strzelec / Grzybki-Miny)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 3 frames face LEFT in 3/4 top-down RPG perspective: Spore Spitter — a bloated walking dark-fantasy fungal monster with a huge glowing mottled amber-and-toxic-lime spotted mushroom cap head, stubby mossy root legs, and pulsing glowing green spore sacs along its belly. Frame 1 lumbering stance A swaying gently; Frame 2 waddling step B leaning forward; Frame 3 puffing up and tilting cap forward to spit a bright glowing emerald-amber toxic spore glob to the left. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite, identical scale across all 3 cells.
+```
+
+##### [ ] P3.3 — Kolczasty Toczek Bagienny (`img/enemies/v3/mire_shell_roller_sheet.png`) — Rola: `roller` (Turlacz — Klatka 3 obracana!)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG roller enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. Frames 1-2 face LEFT in 3/4 top-down RPG perspective: Mire Shell Roller — a heavy armored mossy bog armadillo-beetle with jagged dark-chitin spiked shell plated with glowing golden-amber crystals and thick clawed legs. Frame 1 heavy crouched march step A; Frame 2 forward scuttle step B tucking head down; Frame 3 MUST BE a tight perfectly centered circular spiked armored ball curled completely into a round spiky wheel (symmetrical circular silhouette centered exactly in the middle of the 256x256 cell so the game engine can spin it 360 degrees!) with glowing amber-lime spines sticking around the circumference. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite.
+```
+
+##### [ ] P3.4 — Tkaczka Korzeni (`img/enemies/v3/root_weaver_sheet.png`) — Rola: `cage_architect` (Architekt Klatki Korzeni)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG caster enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 3 frames face LEFT in 3/4 top-down RPG perspective: Root Weaver — an eerie Slavic swamp hag witch draped in rotting dark-emerald moss robes, wearing a jagged crown of twisted willow branches over a shadowed face with glowing amber eyes, clutching a gnarled thorny root staff. Frame 1 hunched gliding stance holding staff; Frame 2 creeping forward step B with flowing mossy tatters; Frame 3 dramatic spell-casting pose slamming her gnarled staff downward while raising her clawed hand glowing with bright neon-green root magic to summon a cage of roots. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite, consistent height in all 3 cells.
+```
+
+##### [ ] P3.5 — Szaman Mokradeł (`img/enemies/v3/swamp_shaman_sheet.png`) — Rola: `commander` (Dowódca z Aurą Regeneracji)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG commander enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 3 frames face LEFT in 3/4 top-down RPG perspective: Swamp Shaman — a tall imposing frog-faced bog war-priest wearing dark-iron tribal shoulder pads, stag antlers draped with amber talismans, and carrying a tall skull-and-antler banner staff with a smoking emerald censer. Frame 1 commanding march step A holding staff upright; Frame 2 heavy stride B swinging the smoking green censer; Frame 3 rallying aura cast thrusting his glowing emerald-and-gold antler banner high overhead radiating vibrant healing swamp magic. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite, identical scale across all 3 cells.
+```
+
+---
+
+#### Biom 7: Bastion Wiecznego Szronu (`eternal_frost_bastion` — 5 ról taktycznych)
+
+##### [ ] P3.6 — Szronowy Wilk Cienia (`img/enemies/v3/frost_shadow_wolf_sheet.png`) — Rola: `pressure` (Szybka Wataha + Mróz)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG beast enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 3 frames face LEFT in 3/4 top-down RPG perspective: Frost Shadow Wolf — a ferocious lean dark-navy and silver-white arctic dire wolf with razor-sharp glowing pale-cyan ice spikes bristling along its mane and spine, glowing turquoise eyes, and frosted claws. Frame 1 prowling run stride A paws extended; Frame 2 compact galloping stride B legs tucked mid-bound; Frame 3 savage pouncing bite lunge to the left with snarling frosty jaws wide open and icy mist trailing behind. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite, consistent proportions across all 3 cells.
+```
+
+##### [ ] P3.7 — Krystaliczny Snajper (`img/enemies/v3/crystal_sniper_sheet.png`) — Rola: `specialist` (Snajper odbijający o Pryzmaty)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG archer enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 3 frames face LEFT in 3/4 top-down RPG perspective: Crystal Sniper — a slender frostbitten Nordic ice-hunter wraith clad in dark indigo fur-trimmed hood and silver scale cloak, wielding a tall ornate translucent sapphire-crystal longbow. Frame 1 alert hunter stance left foot forward holding ice bow lowered; Frame 2 agile stride B gliding left; Frame 3 full-draw sniping pose aiming straight left with a blazing glowing cyan crystal ice-lance arrow nocked and flaring with bright frost energy. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite, consistent height in all 3 cells.
+```
+
+##### [ ] P3.8 — Lawinowy Toczek Yeti (`img/enemies/v3/avalanche_yeti_sheet.png`) — Rola: `roller` (Turlacz Śnieżno-Lodowy — Klatka 3 obracana!)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG roller enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. Frames 1-2 face LEFT in 3/4 top-down RPG perspective: Avalanche Yeti — a hulking brutal white-furred arctic tundra yeti beast with slate-blue horned face, frozen jagged ice plates covering its massive shoulders and fists. Frame 1 heavy lumbering knuckle-walk step A; Frame 2 hunched charging stride B tucking shoulders; Frame 3 MUST BE a dense perfectly centered circular rolling avalanche snowball-and-ice-spike sphere (symmetrical circular silhouette centered exactly in the middle of the 256x256 cell so the game engine can spin it 360 degrees!) studded with jagged blue glacial spikes and white fur tufts. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite.
+```
+
+##### [ ] P3.9 — Rzeźbiarz Szronu (`img/enemies/v3/frost_sculptor_sheet.png`) — Rola: `cage_architect` (Architekt Klatki Sopli)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG mage enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 3 frames face LEFT in 3/4 top-down RPG perspective: Frost Sculptor — an austere northern winter-mage clad in heavy deep-sapphire layered robes etched with silver frost runes, wearing a tall horned glacial mask and wielding a crystalline rune chisel-staff. Frame 1 poised hovering caster stance A; Frame 2 gliding forward step B robes sweeping back; Frame 3 conjuring cage pose raising both hands with blazing pale-cyan frost glyphs and miniature floating icicle spikes erupting around his staff. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite, consistent height in all 3 cells.
+```
+
+##### [ ] P3.10 — Jarl Lodowej Gwardii (`img/enemies/v3/ice_guard_jarl_sheet.png`) — Rola: `commander` (Dowódca z Tarczą Szronu)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG commander enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 3 frames face LEFT in 3/4 top-down RPG perspective: Ice Guard Jarl — a towering armored Nordic frost warlord in frosted dark-steel plate, white wolf-pelt mantle and winged iron helm, wielding a massive glowing glacial battleaxe and a frost-encrusted runic war-banner strapped to his back. Frame 1 imposing heavy march step A; Frame 2 armored forward stride B tilting axe; Frame 3 commanding warcry pose slamming his heavy axe and projecting a bright turquoise-white frost shield aura around himself. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite, identical scale across all 3 cells.
+```
+
+---
+
+#### Biom 8: Złota Kancelaria Czasu (`golden_chancery_of_time` — 5 ról taktycznych)
+
+##### [ ] P3.11 — Złoty Zegarkowiec (`img/enemies/v3/clockwork_spider_sheet.png`) — Rola: `pressure` (Szybki Pająk-Automat + Chrono-Skok)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG construct enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 3 frames face LEFT in 3/4 top-down RPG perspective: Clockwork Spider — a sleek razor-legged gilded-brass and dark-obsidian mechanical spider automaton with an ornate glowing golden Roman pocket-watch dial embedded on its abdomen and ruby-red optical lenses. Frame 1 poised mechanical scuttle legs alternating A; Frame 2 rapid forward skitter legs alternating B with spinning brass gears; Frame 3 coiled explosive chrono-leap lunge forward to the left flashing bright molten-gold and blue time sparks from its watch-abdomen. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite, consistent proportions across all 3 cells.
+```
+
+##### [ ] P3.12 — Skryba Długu (`img/enemies/v3/debt_scribe_sheet.png`) — Rola: `specialist` (Mag z Wekslami Wysysającymi Manę)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG mage enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 3 frames face LEFT in 3/4 top-down RPG perspective: Debt Scribe — a sinister levitating faceless dark-baroque archivist wearing a polished golden blank mask, obsidian-and-crimson velvet robes, carrying an unrolled glowing parchment ledger and a long gilded golden quill spear. Frame 1 ominous hovering stance A reading scroll; Frame 2 drifting forward hover B with parchment tails streaming right; Frame 3 casting pose pointing his blazing golden quill straight left launching a crimson-sealed glowing golden promissory note bolt. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite, consistent height in all 3 cells.
+```
+
+##### [ ] P3.13 — Mosiężne Koło Zębate (`img/enemies/v3/brass_cog_roller_sheet.png`) — Rola: `roller` (Turlacz Zębatka — Klatka 3 obracana!)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG roller construct sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. Frames 1-2 face LEFT in 3/4 top-down RPG perspective: Brass Cog Roller — a fierce dark-fantasy clockwork construct built inside a massive razor-toothed gilded-brass gear wheel with folding obsidian steel stabilizer legs and a fiery ruby furnace core at its hub. Frame 1 upright stomping walk A with legs out; Frame 2 leaning forward revving up B sparks flying from the teeth; Frame 3 MUST BE a tight perfectly centered circular razor-sharp gilded-brass saw-toothed gear wheel with legs completely retracted (symmetrical circular cogwheel silhouette centered exactly in the middle of the 256x256 cell so the game engine can spin it 360 degrees!) glowing hot orange-gold along its razor teeth. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite.
+```
+
+##### [ ] P3.14 — Strażnik Klepsydry (`img/enemies/v3/hourglass_warden_sheet.png`) — Rola: `cage_architect` (Architekt Klatki Rzymskich Cyfr)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG golem enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 3 frames face LEFT in 3/4 top-down RPG perspective: Hourglass Warden — a heavy ornate golden-brass and dark-obsidian clockwork golem whose entire torso is a glowing glass hourglass filled with luminous flowing golden time-sand, crowned with a bronze chime bell helm. Frame 1 sturdy guardian stance A; Frame 2 heavy armored step B; Frame 3 cage-summoning slam pressing both glowing golden palms forward while radiant golden Roman numerals and chrono-blue rings erupt from its hourglass chest. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite, consistent height in all 3 cells.
+```
+
+##### [ ] P3.15 — Audytor Wieczności (`img/enemies/v3/eternity_auditor_sheet.png`) — Rola: `commander` (Dowódca z Aurą Przyspieszenia Czasu)
+- **Wymiary / Siatka:** `768×256 px` (`3×1`, transparent PNG RGBA, **patrzy w LEWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame animated 2.5D ARPG commander enemy sprite sheet (3 equal 256x256 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 3 frames face LEFT in 3/4 top-down RPG perspective: Eternity Auditor — a haughty tall gilded-knight magistrate in ornate obsidian-and-gold baroque plate armor with a radiant miniature sunburst halo behind his visored helm, holding gilded scales of debt in one hand and a tall crimson-and-gold hourglass standard banner in the other. Frame 1 stately march step A; Frame 2 armored forward stride B banner billowing; Frame 3 commanding aura pose lifting the glowing hourglass standard high overhead unleashing bright molten-gold and blue time-haste energy waves. Crisp Path of Exile / Diablo II hand-painted dark fantasy sprite, identical scale across all 3 cells.
+```
+
+---
+
+### 3B. 6 Unikatów Bossów Aktu II (`img/items/act2/`, `256×256 px`, transparent PNG RGBA)
+
+*(100% zgodne z projektem i slotami w `docs/NEW_LOCATIONS_CONCEPT.md`: Fokus, Kołczan, Hełm, Buty, Miecz 1H, Amulet!)*
+
+#### [ ] P3.16 — Kociołek Szuwarowego Alchemika (`img/items/act2/unique_boruta_cauldron.png`)
+- **Slot / Boss:** Druga Ręka (Fokus dla Kostura) • Drop z **Księcia Boruty**
+- **Prompt 1:1:**
+```text
+Single dark fantasy ARPG Unique RPG inventory item icon (256x256, centered, no UI frame, no text) on a fully transparent background. Swamp Alchemist's Cauldron off-hand focus: an ornate battered dark-iron Slavic witch cauldron wrapped in gnarled mossy roots and glowing golden-amber mushrooms, brimming with bubbling neon-emerald and cyan alien plague elixir emitting glowing green skulls of vapor. Crisp Path of Exile / Diablo II hand-painted legendary item icon style, rich warm metallic highlights and intense magical contrast.
+```
+
+#### [ ] P3.17 — Kołczan z Ości Boruty (`img/items/act2/unique_boruta_quiver.png`)
+- **Slot / Boss:** Druga Ręka (Kołczan dla Łuku) • Drop z **Księcia Boruty**
+- **Prompt 1:1:**
+```text
+Single dark fantasy ARPG Unique RPG inventory item icon (256x256, centered, no UI frame, no text) on a fully transparent background. Boruta's Bog-Bone Quiver: an ancient dark-leather and curved swamp-leviathan ribcage quiver laced with tattered crimson Polish kontusz cloth, stuffed with barbed poison-dripping emerald arrows and a harpoon-tipped glowing amber arrow protruding prominently. Crisp Path of Exile / Diablo II hand-painted legendary item icon style, high contrast, clean silhouette.
+```
+
+#### [ ] P3.18 — Słomiana Korona Marzanny (`img/items/act2/unique_marzanna_crown.png`)
+- **Slot / Boss:** Hełm • Drop z **Marzanny**
+- **Prompt 1:1:**
+```text
+Single dark fantasy ARPG Unique RPG inventory item icon (256x256, centered, no UI frame, no text) on a fully transparent background. Marzanna's Frozen Straw Crown helmet: an eerie regal Slavic ritual crown woven from golden frost-rimed winter straw fused seamlessly with razor-sharp glowing sapphire glacial icicle spikes and a pale silver frost-gem centerpiece radiating icy cyan mist. Crisp Path of Exile / Diablo II hand-painted legendary item icon style, high contrast.
+```
+
+#### [ ] P3.19 — Łyżwy Jarla z Podhala (`img/items/act2/unique_marzanna_skates.png`)
+- **Slot / Boss:** Buty • Drop z **Marzanny**
+- **Prompt 1:1:**
+```text
+Single dark fantasy ARPG Unique RPG inventory item icon (256x256, centered, no UI frame, no text) on a fully transparent background. Frost Jarl's Highland Skates armored boots: a pair of heavy dark-navy Nordic steel-plated fur-trimmed greaves fitted underneath with gleaming curved razor-sharp crystalline frost-steel skate blades trailing pale-cyan ice frost and rune engravings. Crisp Path of Exile / Diablo II hand-painted legendary item icon style, dynamic angled pair, high contrast.
+```
+
+#### [ ] P3.20 — Wskazówka Minutowa Kronosa (`img/items/act2/unique_kronos_sword.png`)
+- **Slot / Boss:** Broń (Miecz 1-ręczny) • Drop z **Arcyzegarmistrza Kronosa**
+- **Prompt 1:1:**
+```text
+Single dark fantasy ARPG Unique RPG inventory item icon (256x256, centered diagonally, no UI frame, no text) on a fully transparent background. Kronos's Minute-Hand Sword: an exquisite ornate gilded-brass and dark-obsidian celestial clock-hand broadsword with a filigree Roman-numeral gear crossguard, glowing chrono-blue energy pulsing down the golden fuller, and delicate golden time-sand sparks drifting off its razor tip. Crisp Path of Exile / Diablo II hand-painted legendary weapon icon style, high contrast.
+```
+
+#### [ ] P3.21 — Złoty Weksel Wieczności (`img/items/act2/unique_kronos_promissory.png`)
+- **Slot / Boss:** Amulet • Drop z **Arcyzegarmistrza Kronosa**
+- **Prompt 1:1:**
+```text
+Single dark fantasy ARPG Unique RPG inventory item icon (256x256, centered, no UI frame, no text) on a fully transparent background. Golden Promissory Note of Eternity amulet: a small enchanted gilded-gold scroll-pendant hanging from a heavy baroque bronze chain, stamped with a glowing crimson royal wax seal and framed by a tiny spinning golden hourglass medallion radiating warm amber and chrono-blue magic. Crisp Path of Exile / Diablo II hand-painted legendary jewelry icon style, high contrast.
+```
+
+---
+
+### 3C. Herby 3 Nowych Afiksów Map Aktu II (`1 plik`)
+
+#### [ ] P3.22 — Arkusz Herbów Modów Aktu II (`img/ui/v3/map_mods_act2_emblems_sheet.png`)
+- **Wymiary / Siatka:** `384×128 px` (`3×1`, 3 kwadraty `128×128`, transparent PNG RGBA — spójny z `img/ui/v3/map_mods_emblems_sheet.png`!)
+- **Prompt 1:1:**
+```text
+Horizontal 3-frame dark fantasy RPG map modifier emblem icon sheet (3 equal 128x128 square frames side by side in 1 horizontal row, 3x1 grid, no borders, no grid lines, no text) on a fully transparent background. Ornate dark-iron and gold Path of Exile / Diablo II gothic crest emblems: Frame 1 Spore Bloom — bursting glowing neon-lime and golden-amber toxic mushroom crest; Frame 2 Frost Mirrors — crossed glowing sapphire crystal ice-prism mirrors refracting azure beams; Frame 3 Time Dilation — split gilded-gold and obsidian-blue celestial hourglass-and-gear emblem. High contrast hand-painted RPG UI emblem style, centered in every cell.
+```
+
+---
+
+### 3D. 3 Autorskie Zapętlone Ścieżki BGM (`img/audio/bgm/`, `.wav` — ZERO legacy audio!)
+
+#### [ ] P3.23 — BGM Topieliska Zarazy (`img/audio/bgm/bgm_amber_plague_mire.wav`)
+- **Prompt Audio (60–90s seamless loop, instrumental):**
+```text
+Dark Slavic fantasy folk-metal ambient game soundtrack, seamless loop, 92 BPM, D minor. Haunting distorted hurdy-gurdy drone, deep ritual shaman war drums, subtle bowed gusle melody, eerie distant swamp bubbling and rainfall textures. Atmospheric, ominous and driving combat rhythm inspired by The Witcher 3 Velen and Diablo II Act III Kurast. Strictly instrumental, no vocals.
+```
+
+#### [ ] P3.24 — BGM Bastionu Wiecznego Szronu (`img/audio/bgm/bgm_eternal_frost_bastion.wav`)
+- **Prompt Audio (60–90s seamless loop, instrumental + chór bez słów):**
+```text
+Epic Nordic dark fantasy ARPG ice-fortress battle soundtrack, seamless loop, 108 BPM, F minor. Resonant low Viking war horns, crystalline glass harp and frozen tubular bells, sweeping majestic wordless dark choir, heavy pounding timpani drums and biting arctic wind gusts. Cold, grand and heroic combat momentum inspired by Diablo II Mount Arreat and Path of Exile.
+```
+
+#### [ ] P3.25 — BGM Złotej Kancelarii Czasu (`img/audio/bgm/bgm_golden_chancery.wav`)
+- **Prompt Audio (60–90s seamless loop, instrumental):**
+```text
+Monumental dark baroque clockwork gothic metal ARPG final-act soundtrack, seamless loop, 120 BPM, C minor. Crisp heavy cathedral pendulum clock ticking driving the beat, virtuosic dark harpsichord arpeggios, towering gothic pipe organ chords, resonant brass gong strikes and dramatic orchestral strings. Urgent, grandiose and surreal timeless boss-sanctuary tension inspired by Castlevania and Path of Exile endgame. Strictly instrumental.
+```
+
+---
+
+## ✨ PRIORYTET P4 — Szlif `v0.9.6` (10 VFX Stylów Broni + 2 Ramki Klejnotów + 2 Rzędy Hero Run = `14 plików`)
+
+### 4A. 10 Arkuszy VFX `6×1` Stylów Broni Drzewka 2.0 (`img/vfx/v3/`, czarne tło `#000000` pod additive)
+
+#### [ ] P4.1 — Klon Cienia & Smuga Doskoku (`img/vfx/v3/dagger_shadow_clone_sheet.png`)
+- **Wymiary / Siatka:** `1536×256 px` (`6×1`, `#000000`)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame seamless VFX sprite sheet (6 equal 256x256 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D ARPG assassin Shadow Clone spectral burst: a ghostly hooded twin-dagger silhouette forged of violet-indigo shadow smoke and neon-magenta razor crescent slash ribbons dashing and dissolving in lethal purple energy sparks across 6 crisp action frames. High contrast Path of Exile hand-painted VFX, centered in every cell.
+```
+
+#### [ ] P4.2 — Deszcz Strzał z Nieba (`img/vfx/v3/bow_arrow_rain_sheet.png`)
+- **Wymiary / Siatka:** `1536×256 px` (`6×1`, `#000000`)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame VFX sprite sheet (6 equal 256x256 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D top-down isometric ARPG Rain of Arrows AoE impact zone: a dense volley of blazing golden-white spectral arrows plunging diagonally down into an oval glowing amber target circle on the ground, erupting into crisp impact sparks and dust shockwaves across 6 sequential frames (Frames 1-2 incoming streaks, Frames 3-4 dense impact bursts, Frames 5-6 fading glowing arrow shafts and embers). High contrast Path of Exile VFX, centered in every cell.
+```
+
+#### [ ] P4.3 — Bełt Balisty Oblężniczej (`img/vfx/v3/bow_ballista_bolt_sheet.png`)
+- **Wymiary / Siatka:** `1536×128 px` (`6×1`, `#000000`)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame looping projectile VFX sprite sheet (6 equal 256x128 rectangular frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D ARPG siege projectile flying straight horizontally left-to-right: massive armor-piercing heavy iron-and-gold Siege Ballista harpoon bolt wrapped in blazing molten-orange sonic shockwave cones and fiery embers trailing smoothly behind across 6 frames. High contrast Path of Exile VFX, centered vertically.
+```
+
+#### [ ] P4.4 — Młot Burzy: Łańcuchy Błyskawic (`img/vfx/v3/hammer_storm_arc_sheet.png`)
+- **Wymiary / Siatka:** `1536×128 px` (`6×1`, `#000000`)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame seamless lightning beam VFX sprite sheet (6 equal 256x128 rectangular frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D ARPG Storm Hammer chain-lightning arc stretching straight horizontally left-to-right across the full width of each cell: thick jagged incandescent white-gold and electric-cyan thunderbolt forks crackling violently with orbiting static sparks across 6 crisp frames. High contrast Diablo II / Path of Exile VFX, centered vertically.
+```
+
+#### [ ] P4.5 — Fala Klingi Horyzontu (`img/vfx/v3/sword_horizon_wave_sheet.png`)
+- **Wymiary / Siatka:** `1536×256 px` (`6×1`, `#000000`)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame looping projectile VFX sprite sheet (6 equal 256x256 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D ARPG flying sword-wave projectile moving horizontally left-to-right: giant curved blazing white-gold and radiant amber crescent energy slash wave with sharp glowing leading blade edge and trailing golden sword-wind ribbons surging rightward across 6 frames. High contrast Path of Exile VFX, centered in every cell.
+```
+
+#### [ ] P4.6 — Sąd Riposty 360° (`img/vfx/v3/sword_riposte_judgment_sheet.png`)
+- **Wymiary / Siatka:** `1536×256 px` (`6×1`, `#000000`)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame explosion VFX sprite sheet (6 equal 256x256 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D top-down oval perspective 360-degree Parry Counterattack nova: Frame 1 intense golden-white shield spark flash at center; Frames 2-4 expanding razor-sharp circular sunburst ring of golden judgment swords and radiant solar shockwave; Frames 5-6 dissipating sacred amber shockwave rings and floating sparks. High contrast Path of Exile VFX, centered in every cell.
+```
+
+#### [ ] P4.7 — Kowadło Kolossa: Fala Sejsmiczna 360° (`img/vfx/v3/hammer_anvil_wave_sheet.png`)
+- **Wymiary / Siatka:** `1536×256 px` (`6×1`, `#000000`)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame explosion VFX sprite sheet (6 equal 256x256 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D top-down oval perspective colossal warhammer Earthshatter slam wave: Frame 1 white-hot anvil impact core; Frames 2-4 violent expanding jagged circular fissure ring glowing with molten orange-gold magma cracks and flying fiery rock shards; Frames 5-6 subsiding glowing crater cracks and rising embers. High contrast Diablo II / Path of Exile VFX, centered in every cell.
+```
+
+#### [ ] P4.8 — Taniec Wachlarza: Wirujący Sztylet (`img/vfx/v3/dagger_fan_blade_sheet.png`)
+- **Wymiary / Siatka:** `768×128 px` (`6×1`, 6 kwadratów `128×128`, `#000000`)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame seamless spinning projectile VFX sprite sheet (6 equal 128x128 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D ARPG throwing dagger spinning 360 degrees: razor-sharp silver-and-crimson curved assassin throwing knife wrapped in a bright circular neon-violet and white motion blur ring, rotating cleanly 60 degrees clockwise per frame for a seamless spin loop. High contrast Path of Exile VFX, centered in every cell.
+```
+
+#### [ ] P4.9 — Toksyczna Plaga: Eksplozja Jadu (`img/vfx/v3/dagger_toxic_plague_sheet.png`)
+- **Wymiary / Siatka:** `1536×256 px` (`6×1`, `#000000`)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame explosion VFX sprite sheet (6 equal 256x256 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D top-down ARPG Toxic Plague poison-spread detonation: Frame 1 pressurized bright chartreuse-green venom core; Frames 2-4 erupting circular splash of glowing acid-emerald venom droplets, caustic vapor clouds and toxic lime shockwave ring; Frames 5-6 dissipating glowing green poison mist wisps. High contrast Path of Exile VFX, centered in every cell.
+```
+
+#### [ ] P4.10 — Pryzmat Konwergencji: Trójkolorowa Kometa (`img/vfx/v3/staff_prism_comet_sheet.png`)
+- **Wymiary / Siatka:** `1536×128 px` (`6×1`, `#000000`)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame looping projectile VFX sprite sheet (6 equal 256x128 rectangular frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text) on pure solid pitch-black #000000 background for additive blending. Dark Fantasy 2.5D ARPG elemental Convergence Comet flying horizontally left-to-right: blazing diamond-white prismatic star core trailing three braided elemental comet tails simultaneously — fiery solar orange, glacial frost cyan, and electric storm violet — swirling and sparkling smoothly across 6 frames. High contrast Path of Exile VFX, centered vertically.
+```
+
+---
+
+### 4B. Bazowe Ramki Klejnotów (`img/icons/gems/prototype/`, `256×256 px`, transparent PNG RGBA)
+
+#### [ ] P4.11 — Królewski Kryształ Zaklęcia (`img/icons/gems/prototype/skill_crystal_frame.png`)
+- **Wymiary:** `256×256 px` (transparent PNG RGBA)
+- **Prompt 1:1:**
+```text
+Single dark fantasy ARPG Skill Gem base socket icon (256x256, centered, no text) on a fully transparent background. Royal octagonal faceted translucent crystal spell gem set inside an ornate hand-forged dark-gold gothic crown bezel with four tiny filigree prongs, neutral bright crystalline silver-white facets ready to be tinted any elemental color. Crisp Path of Exile hand-painted RPG UI gem art, high contrast.
+```
+
+#### [ ] P4.12 — Kamień Runiczny Wsparcia (`img/icons/gems/prototype/support_orb_frame.png`)
+- **Wymiary:** `256×256 px` (transparent PNG RGBA)
+- **Prompt 1:1:**
+```text
+Single dark fantasy ARPG Support Gem base socket icon (256x256, centered, no text) on a fully transparent background. Round polished translucent runic support orb encased in a sleek engraved antique-silver gothic ring frame with subtle arcane notches, neutral bright pearlescent crystal interior ready to be color-tinted. Crisp Path of Exile hand-painted RPG UI gem art, high contrast.
+```
+
+---
+
+### 4C. Upgrade Rzędów 3–4 Biegu Bohatera (`img/player/v3/hero_run_6f.png`)
+
+*(Zapisz tymczasowo jako osobne paski `1680×280` — agent złączy je w jeden arkusz `1680×1400` z istniejącymi rzędami 0–2! **ZAWSZE ten sam bohater: zielony kaptur, ciemna peleryna, żółta twarz z dużymi białymi oczami bez źrenic!**)*
+
+#### [ ] P4.13 — Bieg Bohatera z Młotem Dwuręcznym (`img/player/v3/hero_run_row3_hammer.png`)
+- **Wymiary / Siatka:** `1680×280 px` (`6×1`, 6 kwadratów `280×280`, transparent PNG RGBA, **patrzy w PRAWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame seamless looping 2.5D ARPG hero RUN cycle sprite sheet (6 equal 280x280 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 6 frames face RIGHT in 3/4 top-down RPG perspective: stocky compact dark fantasy hero wearing a vibrant forest-green pointed hood, flowing dark forest cloak, dark-brown leather belted tunic and boots, with a distinctive bright yellow face and two big expressive pure-white glowing eyes with no pupils, carrying a heavy iron-and-gold two-handed warhammer gripped across his body. Smooth energetic 6-frame running cycle (contact, down, passing, high-point, contact opposite, passing opposite) with cape fluttering behind. Crisp Diablo II / Path of Exile hand-painted dark fantasy pixel-art sprite, identical height and baseline in all 6 cells.
+```
+
+#### [ ] P4.14 — Bieg Bohatera z Kosturem Żywiołów (`img/player/v3/hero_run_row4_staff.png`)
+- **Wymiary / Siatka:** `1680×280 px` (`6×1`, 6 kwadratów `280×280`, transparent PNG RGBA, **patrzy w PRAWO**)
+- **Prompt 1:1:**
+```text
+Horizontal 6-frame seamless looping 2.5D ARPG hero RUN cycle sprite sheet (6 equal 280x280 square frames side by side in 1 horizontal row, 6x1 grid, no borders, no grid lines, no text, no ground shadow) on a fully transparent background. All 6 frames face RIGHT in 3/4 top-down RPG perspective: exact same stocky compact dark fantasy hero wearing a vibrant forest-green pointed hood, flowing dark cloak, dark-brown leather belted tunic and boots, with a distinctive bright yellow face and two big expressive pure-white glowing eyes with no pupils, carrying a tall carved dark-wood Elemental Staff topped with a glowing cyan-and-amber arcane crystal. Smooth energetic 6-frame running cycle with cape fluttering behind and staff held ready. Crisp Diablo II / Path of Exile hand-painted dark fantasy pixel-art sprite, identical height and baseline in all 6 cells.
+```
+
+---
+
+## 🎭 PRIORYTET P5 — Fabuła, Portrety Dialogowe & Cutscenki (`8 portretów` + Wideo)
+
+### 5A. Cutscenki Wideo Kampanii (`img/cutscenes/`)
+- `[x]` `img/cutscenes/intro_piotrek.mp4` — **GOTOWE I WPIĘTE** (`scripts/modules/horde_story.js` → `CUTSCENES.intro_piotrek_chase`).
+- `[ ]` *(Opcjonalnie na później)* `img/cutscenes/act2_ufo_crash.mp4` — Cutscenka przejścia do Aktu II (płonący wrak UFO Lichwały rozbija się w Topielisku pod Starym Nadarzynem).
+- `[ ]` *(Opcjonalnie na później)* `img/cutscenes/act2_kronos_epilogue.mp4` — Epilog po pokonaniu Arcyzegarmistrza Kronosa (pękająca Tarcza Zegara i powrót do Kryjówki).
+
+### 5B. 8 Portretów Dialogowych (`img/portraits/`, `256×256 px`, transparent PNG RGBA)
+*(Zastępują tymczasowe ikony itemów w `scripts/modules/horde_story.js` → `SPEAKERS`! Styl: popiersie 3/4 w ciemnogotyckim oświetleniu dramatycznym, bez ramki UI — ramkę rysuje CSS.)*
+
+#### [ ] P5.1 — Portret: Łowca w Kapturze (`img/portraits/portrait_hero.png`)
+- **Wymiary:** `256×256 px` (transparent PNG RGBA)
+- **Prompt 1:1:**
+```text
+Dark fantasy ARPG character dialog bust portrait (256x256, shoulders-up 3/4 view, no UI frame, no text) on a fully transparent background. The Hooded Hunter protagonist: distinctive bright yellow face peeking dramatically from beneath a weathered forest-green pointed cloth hood, two large expressive glowing pure-white eyes with no pupils, dark leather collar and cloak shoulders, dramatic warm torchlight rim lighting. Crisp Diablo II / Path of Exile hand-painted dark fantasy portrait art, high contrast.
+```
+
+#### [ ] P5.2 — Portret: Kupiec Zdzisław z Nadarzyna (`img/portraits/portrait_zdzislaw.png`)
+- **Wymiary:** `256×256 px` (transparent PNG RGBA)
+- **Prompt 1:1:**
+```text
+Dark fantasy ARPG NPC character dialog bust portrait (256x256, shoulders-up 3/4 view, no UI frame, no text) on a fully transparent background. Merchant Zdzisław of Nadarzyn: shrewd jovial middle-aged Polish medieval merchant with a thick curled walrus mustache, sly grin, fur-lined burgundy noble cap tilted slightly, heavy gold rings and a bulging coin pouch slung over his dark wool coat, warm lantern rim lighting. Crisp Path of Exile / Diablo II hand-painted dark fantasy portrait art, expressive character, high contrast.
+```
+
+#### [ ] P5.3 — Portret: Kowal Ignis (`img/portraits/portrait_ignis.png`)
+- **Wymiary:** `256×256 px` (transparent PNG RGBA)
+- **Prompt 1:1:**
+```text
+Dark fantasy ARPG NPC character dialog bust portrait (256x256, shoulders-up 3/4 view, no UI frame, no text) on a fully transparent background. Blacksmith Ignis: rugged burly veteran dark-fantasy forge master with soot-streaked scarred face, fierce braided fiery-gray beard, glowing molten-orange ember reflection in his eyes, heavy leather forge apron over broad iron-pauldrons, lit dramatically from below by forge fire. Crisp Path of Exile / Diablo II hand-painted dark fantasy portrait art, high contrast.
+```
+
+#### [ ] P5.4 — Portret: Echo Piotrka Sodolskiego (`img/portraits/portrait_piotrek_echo.png`)
+- **Wymiary:** `256×256 px` (transparent PNG RGBA)
+- **Prompt 1:1:**
+```text
+Dark fantasy ARPG character dialog bust portrait (256x256, shoulders-up 3/4 view, no UI frame, no text) on a fully transparent background. Echo of Piotrek Sodolski, elusive dungeon fugitive: mischievous shadowy rogue-mage silhouette partially dissolving into glowing fiery-orange and arcane-violet portal smoke, smirking dimly beneath a high tattered dark collar with blazing amber eyes and floating arcane sparks. Crisp Path of Exile / Diablo II hand-painted dark fantasy portrait art, mysterious and dynamic.
+```
+
+#### [ ] P5.5 — Portret: Król Szkieletów (`img/portraits/portrait_skeleton_king.png`)
+- **Wymiary:** `256×256 px` (transparent PNG RGBA)
+- **Prompt 1:1:**
+```text
+Dark fantasy ARPG boss dialog bust portrait (256x256, shoulders-up 3/4 view, no UI frame, no text) on a fully transparent background. The Skeleton King, Lord of the Throne of Bones: regal menacing bleached-bone skull wearing a jagged ancient blackened-gold iron crown, burning icy-violet soul fire inside empty eye sockets, heavy rusted royal pauldrons and tattered purple burial mantle. Crisp Diablo II / Path of Exile hand-painted dark fantasy portrait art, dramatic rim lighting.
+```
+
+#### [ ] P5.6 — Portret: Książę Boruta (`img/portraits/portrait_boruta.png`)
+- **Wymiary:** `256×256 px` (transparent PNG RGBA)
+- **Prompt 1:1:**
+```text
+Dark fantasy ARPG boss dialog bust portrait (256x256, shoulders-up 3/4 view, no UI frame, no text) on a fully transparent background. Prince Boruta, Great Swamp Toad Demon Lord: menacing bloated warty emerald-peat giant toad aristocrat wearing a crooked rusted crown and high tattered crimson Polish kontusz collar, glowing golden-amber mushrooms sprouting on his shoulders, fierce glowing yellow-green slit eyes and faint cyan plasma glow from below. Crisp Diablo II / Path of Exile hand-painted dark fantasy portrait art, high contrast.
+```
+
+#### [ ] P5.7 — Portret: Marzanna (`img/portraits/portrait_marzanna.png`)
+- **Wymiary:** `256×256 px` (transparent PNG RGBA)
+- **Prompt 1:1:**
+```text
+Dark fantasy ARPG boss dialog bust portrait (256x256, shoulders-up 3/4 view, no UI frame, no text) on a fully transparent background. Marzanna, Frozen Slavic Goddess of Eternal Winter: haunting regal ice-queen wearing an eerie pale cracked porcelain mask with intense glowing cyan eyes, crowned with frozen braided golden straw and jagged glacial icicle spires, white arctic fur collar dusted with frost and pale turquoise aurora light. Crisp Path of Exile / Diablo II hand-painted dark fantasy portrait art, high contrast.
+```
+
+#### [ ] P5.8 — Portret: Arcyzegarmistrz Kronos (`img/portraits/portrait_kronos.png`)
+- **Wymiary:** `256×256 px` (transparent PNG RGBA)
+- **Prompt 1:1:**
+```text
+Dark fantasy ARPG boss dialog bust portrait (256x256, shoulders-up 3/4 view, no UI frame, no text) on a fully transparent background. Arch-Clockmaker Kronos, Grand Chairman of Time: imposing dark-baroque gilded-brass sentinel with an ornate glowing golden Roman-numeral clockface instead of a human face, hooded bronze collar, radiant spinning golden astrolabe halo behind his head and crimson wax-sealed parchment cape shoulders, illuminated by molten gold and chrono-blue light. Crisp Path of Exile / Diablo II hand-painted dark fantasy portrait art, high contrast.
+```
+
+---
+
+## 3. Jak wpiąć wygenerowane pliki w 1 minutę?
+
+1. Zapisz wygenerowane pliki pod dokładnymi ścieżkami z powyższych sekcji (albo wrzuć całą paczkę do tymczasowego folderu i napisz do agenta: *„sprawdź i podepnij nowe grafiki z folderu X”*).
+2. Jeśli któryś plik wygenerował się z jednolitym tłem (np. zielonym/różowym/białym) lub lekko przesuniętymi klatkami, **agent automatycznie wytnie tło, wyrówna stopy w każdej komórce i przytnie do idealnej siatki `3×1` / `4×1` / `6×1`**!
+3. Agent przełączy flagi w kodzie:
+   - `scripts/content_catalog.js` → `V070_ASSETS` (`needsNanoBanana: false`) + 15 mobów Aktu II w `EXPANSION_ENEMIES` + 6 unikatów w `BOSS_UNIQUES`
+   - `scripts/modules/horde_act2_biomes.js` → `ACT2_MODULAR_KIT` (`ready: true`) + docelowe `idleSheet` / `attackSheet` / `specialSheet` Bossów
+   - `scripts/modules/horde_story.js` → `SPEAKERS.*.portrait`
+4. Na koniec odpalamy `node -c scripts/horde_game.js` oraz `npm test` — 100% PASS!

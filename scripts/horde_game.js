@@ -30,6 +30,8 @@
   const HordeSpellEntities = Game.SpellEntities || (typeof require === "function" ? require("./modules/horde_spell_entities.js") : null);
   const HordePredatorAI = Game.PredatorAI || (typeof require === "function" ? require("./modules/horde_predator_ai.js") : null);
   const HordeAct2Biomes = Game.Act2Biomes || (typeof require === "function" ? require("./modules/horde_act2_biomes.js") : null);
+  const HordeSaveSlots = Game.SaveSlots || (typeof require === "function" ? require("./modules/horde_save_slots.js") : null);
+  const HordeStory = Game.Story || (typeof require === "function" ? require("./modules/horde_story.js") : null);
   const HordeRendererMod = Game.Renderer || (typeof require === "function" ? require("./modules/horde_renderer.js") : null);
   const HordeAppMod = Game.App || (typeof require === "function" ? require("./modules/horde_app.js") : null);
 
@@ -76,6 +78,16 @@
     constructor(options = {}) {
       this.rng = options.rng || Math.random;
       this.onExitPortalPrompt = typeof options.onExitPortalPrompt === "function" ? options.onExitPortalPrompt : null;
+      this.saveSlotId = (options && options.saveSlotId && HordeSaveSlots && HordeSaveSlots.isValidSlotId(options.saveSlotId))
+        ? options.saveSlotId
+        : null;
+      this.skipInitialLoad = Boolean(options && options.skipInitialLoad);
+      this.campaignName = (options && typeof options.campaignName === "string" && options.campaignName.trim())
+        ? options.campaignName.trim()
+        : "Kampania #1";
+      this.storyProgress = HordeStory
+        ? HordeStory.createDefaultStoryProgress()
+        : { chapter: 1, introWatched: false, mapTutorialDone: false, seenCutscenes: {}, seenDialogs: {}, objectiveText: "" };
       this.listeners = {};
       this.keys = {};
 
@@ -146,12 +158,13 @@
       this.vendorLocked = false;
       this.vendorRerolls = 0;
 
-      // v0.5.0 Map Device Configuration (14 rollable mods + 4 rarities + lock 1 mod + live Hideout Portal)
+      // v0.5.0 Map Device Configuration (14 rollable mods + 4 rarities + lock 1 mod + paidRarities cache + live Hideout Portal)
       this.activeMapConfig = {
         tier: 1,
         rarity: "normal",
         mods: [],
         lockedModId: null,
+        paidRarities: {},
         portalOpen: false,
         portalTier: 1,
         portalBiomeId: "throne_of_bones"
@@ -192,6 +205,7 @@
 
       // Map State
       this.state = "running"; // "hideout" | "running" | "paused" | "levelup" | "altar" | "portal_pause" | "map_complete" | "map_failed"
+      this.inHideout = Boolean(options.startInHideout);
       this.speed = 1;
       this.portals = 3;
       this.portalsLostThisMap = 0;
@@ -372,7 +386,9 @@
       this.lootFountain = [];
       this.damageWindow = [];
 
-      this.load();
+      if (!this.skipInitialLoad) {
+        this.load();
+      }
       this.syncSpellSlotRefs();
       this._ensureContracts();
       if (!Array.isArray(this.vendorStock) || this.vendorStock.length === 0) this.refreshVendorStock(false);
@@ -467,14 +483,17 @@
       };
     }
 
-    // v0.5.5 Full New Adventure Reset: wipes ALL progression (unlocked tiers/maps, gold, level, gems, stash, trophies, contracts & gear)!
-    resetNewAdventure(weaponClassId = "sword") {
-      const cls = WEAPON_CLASS_IDS.includes(weaponClassId) ? weaponClassId : "sword";
-      if (typeof localStorage !== "undefined") {
-        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    _getActiveStorageKey() {
+      if (this.saveSlotId && HordeSaveSlots && HordeSaveSlots.isValidSlotId(this.saveSlotId)) {
+        return HordeSaveSlots.getStorageKeyForSlot(this.saveSlotId);
       }
+      return STORAGE_KEY;
+    }
+
+    _resetInMemoryToDefaults(weaponClassId = "sword", keepStory = false) {
+      const cls = WEAPON_CLASS_IDS.includes(weaponClassId) ? weaponClassId : "sword";
       this.starterWeaponClass = cls;
-      this.hasChosenStarter = true;
+      this.hasChosenStarter = weaponClassId !== null;
       this.tier = 1;
       this.highestTier = 1;
       this.difficulty = "normal";
@@ -514,10 +533,17 @@
         rarity: "normal",
         mods: [],
         lockedModId: null,
+        paidRarities: {},
         portalOpen: false,
         portalTier: 1,
-        portalBiomeId: "throne_of_bones"
+        portalBiomeId: "throne_of_bones",
+        biomeOverrideId: null
       };
+      if (!keepStory) {
+        this.storyProgress = HordeStory
+          ? HordeStory.createDefaultStoryProgress()
+          : { chapter: 1, introWatched: false, mapTutorialDone: false, seenCutscenes: {}, seenDialogs: {}, objectiveText: "" };
+      }
       this.gemStash = [];
       this.gamblePityCount = 0;
       this.orbitSlotHitCd = new Map();
@@ -531,6 +557,19 @@
         { slotIdx: 3, ownerSlotId: "slot_3", unlocked: false, unlockLevel: SPELL_UNLOCK_LEVELS[3], skillUid: null, supportUids: [null, null, null], triggerUid: null, deliveryUid: null, effectUid: null, spellId: null, triggerId: null, deliveryId: null, effectId: null, supportIds: [], cd: 0, maxCd: 1, hitProcCd: 0, lastProcAt: -99 }
       ];
       this.syncSpellSlotRefs();
+      if (!keepStory && arguments[2] !== true) {
+        this._ensureContracts();
+        this.refreshVendorStock(false);
+      }
+    }
+
+    // v0.5.5 Full New Adventure Reset: wipes ALL progression (unlocked tiers/maps, gold, level, gems, stash, trophies, contracts & gear)!
+    resetNewAdventure(weaponClassId = "sword", opts = {}) {
+      const cls = WEAPON_CLASS_IDS.includes(weaponClassId) ? weaponClassId : "sword";
+      if (typeof localStorage !== "undefined") {
+        try { localStorage.removeItem(this._getActiveStorageKey()); } catch (_) {}
+      }
+      this._resetInMemoryToDefaults(weaponClassId, Boolean(opts && opts.keepStory), true);
       this._ensureContracts();
       this.refreshVendorStock(false);
       this.playSound("weapon_select");
@@ -554,7 +593,100 @@
     }
 
     selectStarterWeapon(weaponClassId) {
-      return this.resetNewAdventure(weaponClassId);
+      // Preserve intro/story state ONLY during first-time starter pick right after intro cutscene!
+      const keepStory = Boolean(!this.hasChosenStarter && this.storyProgress && this.storyProgress.introWatched);
+      return this.resetNewAdventure(weaponClassId, { keepStory });
+    }
+
+    loadFromSlot(slotId) {
+      if (!HordeSaveSlots || !HordeSaveSlots.isValidSlotId(slotId)) return false;
+      this.saveSlotId = slotId;
+      this.skipInitialLoad = false;
+      HordeSaveSlots.setActiveSlotId(slotId);
+      const slotIdx = Math.max(0, HordeSaveSlots.SLOT_IDS.indexOf(slotId));
+      this.campaignName = `Kampania #${slotIdx + 1}`;
+      // Reset purely in memory (NO save side-effects before reading the slot!)
+      this._resetInMemoryToDefaults(null, false, true);
+      const loaded = this.load();
+      this.syncSpellSlotRefs();
+      this._ensureContracts();
+      if (!Array.isArray(this.vendorStock) || this.vendorStock.length === 0) this.refreshVendorStock(false);
+      this.enterHideout(false);
+      this.emit("slot_loaded", { slotId, loaded, hasChosenStarter: this.hasChosenStarter });
+      this.emit("state_changed");
+      return loaded;
+    }
+
+    startNewCampaignInSlot(slotId, campaignName = "") {
+      if (!HordeSaveSlots || !HordeSaveSlots.isValidSlotId(slotId)) return false;
+      this.saveSlotId = slotId;
+      this.skipInitialLoad = false;
+      HordeSaveSlots.setActiveSlotId(slotId);
+      HordeSaveSlots.deleteSlot(slotId);
+      const slotIdx = Math.max(0, HordeSaveSlots.SLOT_IDS.indexOf(slotId));
+      this.campaignName = (typeof campaignName === "string" && campaignName.trim())
+        ? campaignName.trim().slice(0, 28)
+        : `Kampania #${slotIdx + 1}`;
+      this._resetInMemoryToDefaults(null, false, true);
+      this._ensureContracts();
+      this.refreshVendorStock(false);
+      this.hasChosenStarter = false;
+      this.enterHideout(false);
+      this.save();
+      this.emit("campaign_started", { slotId, campaignName: this.campaignName });
+      this.emit("state_changed");
+      return true;
+    }
+
+    markCutsceneSeen(cutsceneId) {
+      if (!cutsceneId) return;
+      if (!this.storyProgress) {
+        this.storyProgress = HordeStory ? HordeStory.createDefaultStoryProgress() : { chapter: 1, introWatched: false, mapTutorialDone: false, seenCutscenes: {}, seenDialogs: {}, objectiveText: "" };
+      }
+      this.storyProgress.seenCutscenes = this.storyProgress.seenCutscenes || {};
+      this.storyProgress.seenCutscenes[cutsceneId] = true;
+      if (cutsceneId === "intro_piotrek_chase") this.storyProgress.introWatched = true;
+      const def = HordeStory ? HordeStory.getCutscene(cutsceneId) : null;
+      if (def && def.nextObjective) this.storyProgress.objectiveText = def.nextObjective;
+      this.save();
+      this.emit("state_changed");
+    }
+
+    markDialogSeen(dialogId) {
+      if (!dialogId) return;
+      if (!this.storyProgress) {
+        this.storyProgress = HordeStory ? HordeStory.createDefaultStoryProgress() : { chapter: 1, introWatched: false, mapTutorialDone: false, seenCutscenes: {}, seenDialogs: {}, objectiveText: "" };
+      }
+      this.storyProgress.seenDialogs = this.storyProgress.seenDialogs || {};
+      this.storyProgress.seenDialogs[dialogId] = true;
+      const def = HordeStory ? HordeStory.getDialog(dialogId) : null;
+      if (def) {
+        if (Number.isFinite(def.chapter) && def.chapter > (this.storyProgress.chapter || 1)) {
+          this.storyProgress.chapter = def.chapter;
+        }
+        if (def.nextObjective) this.storyProgress.objectiveText = def.nextObjective;
+      }
+      this.save();
+      this.emit("state_changed");
+    }
+
+    setMapTutorialDone(done = true) {
+      if (!this.storyProgress) {
+        this.storyProgress = HordeStory ? HordeStory.createDefaultStoryProgress() : { chapter: 1, introWatched: false, mapTutorialDone: false, seenCutscenes: {}, seenDialogs: {}, objectiveText: "" };
+      }
+      this.storyProgress.mapTutorialDone = Boolean(done);
+      this.save();
+      this.emit("state_changed");
+    }
+
+    setStoryObjective(text, chapter = null) {
+      if (!this.storyProgress) {
+        this.storyProgress = HordeStory ? HordeStory.createDefaultStoryProgress() : { chapter: 1, introWatched: false, mapTutorialDone: false, seenCutscenes: {}, seenDialogs: {}, objectiveText: "" };
+      }
+      if (typeof text === "string" && text.trim()) this.storyProgress.objectiveText = text.trim();
+      if (Number.isFinite(chapter) && chapter >= 1) this.storyProgress.chapter = Math.round(chapter);
+      this.save();
+      this.emit("state_changed");
     }
 
     // =========================================================================
@@ -668,6 +800,7 @@
 
     enterHideout(refreshVendor = true) {
       this.state = "hideout";
+      this.inHideout = true;
       this.bossActive = false;
       this.bossDefeated = false;
       this.waveDone = false;
@@ -1277,6 +1410,45 @@
     rollMapDevice(rarityKey = "normal", chargeGold = true) {
       const rarities = (ContentCatalog && ContentCatalog.MAP_TIERS_RARITY) ? ContentCatalog.MAP_TIERS_RARITY : {};
       const rDef = rarities[rarityKey] || { id: "normal", modCount: 0, minTreasureMods: 0, goldCost: 0 };
+      if (!this.activeMapConfig.paidRarities || typeof this.activeMapConfig.paidRarities !== "object") {
+        this.activeMapConfig.paidRarities = {};
+      }
+      const paidMap = this.activeMapConfig.paidRarities;
+      const prevRarity = this.activeMapConfig.rarity || "normal";
+
+      // Zachowaj stan blokady bieżącej rzadkości w pamięci opłaconych konfiguracji
+      if (prevRarity !== "normal" && paidMap[prevRarity]) {
+        paidMap[prevRarity].lockedModId = this.activeMapConfig.lockedModId || null;
+      }
+
+      // Kliknięcie aktualnie aktywnej rzadkości nie pobiera Złota drugi raz!
+      if (chargeGold && rDef.id === prevRarity) {
+        return { ok: true, alreadyActive: true, config: this.activeMapConfig };
+      }
+
+      // Przełączenie na Zwykłą (0 modów) jest darmowe i NIE kasuje już opłaconych wyższych rzadkości!
+      if (rDef.id === "normal") {
+        this.activeMapConfig.rarity = "normal";
+        this.activeMapConfig.mods = [];
+        this.activeMapConfig.lockedModId = null;
+        this.playSound("ui_click");
+        this.save();
+        this.emit("state_changed");
+        return { ok: true, config: this.activeMapConfig };
+      }
+
+      // Jeśli gracz już wcześniej zapłacił za tę rzadkość przed wejściem do portalu — przywróć ją za 0 Złota!
+      const cachedPaid = paidMap[rDef.id];
+      if (chargeGold && cachedPaid && Array.isArray(cachedPaid.mods) && cachedPaid.mods.length > 0) {
+        this.activeMapConfig.rarity = rDef.id;
+        this.activeMapConfig.mods = cachedPaid.mods.map((m) => ({ ...m }));
+        this.activeMapConfig.lockedModId = cachedPaid.lockedModId || null;
+        this.playSound("ui_click");
+        this.save();
+        this.emit("state_changed");
+        return { ok: true, restoredPaid: true, config: this.activeMapConfig };
+      }
+
       const cost = chargeGold ? (rDef.goldCost || 0) : 0;
       if (cost > 0 && this.gold < cost) {
         return { ok: false, msg: `Potrzeba ${cost} Złota!` };
@@ -1284,7 +1456,7 @@
       if (cost > 0) this.gold -= cost;
       const allMods = (ContentCatalog && Array.isArray(ContentCatalog.MAP_MODS_V2)) ? ContentCatalog.MAP_MODS_V2 : [];
       const chosen = [];
-      const lockedId = this.activeMapConfig.lockedModId;
+      const lockedId = (!chargeGold && prevRarity === rDef.id) ? this.activeMapConfig.lockedModId : null;
       if (lockedId && rDef.modCount > 0) {
         const lockedMod = allMods.find((m) => m.id === lockedId);
         if (lockedMod) chosen.push({ ...lockedMod });
@@ -1304,7 +1476,11 @@
       }
       this.activeMapConfig.rarity = rDef.id;
       this.activeMapConfig.mods = chosen;
-      if (rDef.modCount === 0) this.activeMapConfig.lockedModId = null;
+      this.activeMapConfig.lockedModId = lockedId && chosen.some((m) => m.id === lockedId) ? lockedId : null;
+      paidMap[rDef.id] = {
+        mods: chosen.map((m) => ({ ...m })),
+        lockedModId: this.activeMapConfig.lockedModId
+      };
       this.playSound("coins");
       this.save();
       this.emit("state_changed");
@@ -1323,6 +1499,10 @@
     toggleLockMapMod(modId) {
       if (!this.activeMapConfig.mods.some((m) => m.id === modId)) return false;
       this.activeMapConfig.lockedModId = this.activeMapConfig.lockedModId === modId ? null : modId;
+      const curRar = this.activeMapConfig.rarity || "normal";
+      if (this.activeMapConfig.paidRarities && this.activeMapConfig.paidRarities[curRar]) {
+        this.activeMapConfig.paidRarities[curRar].lockedModId = this.activeMapConfig.lockedModId;
+      }
       this.save();
       this.emit("state_changed");
       return true;
@@ -2514,8 +2694,20 @@
         this.mapRarity = this.activeMapConfig.rarity || "normal";
         this.mapMods = this.activeMapConfig.mods.map((m) => ({ ...m }));
         this.riskyMap = this.mapRarity === "cursed";
+      } else {
+        this.mapMods = [];
+        this.mapRarity = "normal";
+        this.riskyMap = false;
+      }
+      // Po uruchomieniu mapy konsumujemy opłacone rzuty w Urządzeniu do Map
+      if (this.activeMapConfig && keepMods) {
+        this.activeMapConfig.paidRarities = {};
+        this.activeMapConfig.rarity = "normal";
+        this.activeMapConfig.mods = [];
+        this.activeMapConfig.lockedModId = null;
       }
       this.state = "running";
+      this.inHideout = false;
       this.portals = 3;
       this.portalsLostThisMap = 0;
       this.mapTime = 0;
@@ -2887,15 +3079,21 @@
         }
       }
 
+      const isAct2 = Boolean(HordeAct2Biomes && HordeAct2Biomes.isAct2Biome(biome.id));
       const pickClearPropPos = (propRadius) => {
-        for (let attempt = 0; attempt < 24; attempt++) {
+        for (let attempt = 0; attempt < 36; attempt++) {
           const px = clamp(ARENA_BOX.minX + 260 + this.rng() * (ARENA_BOX.maxX - ARENA_BOX.minX - 520), ARENA_BOX.minX + 160, ARENA_BOX.maxX - 160);
           const py = clamp(ARENA_BOX.minY + 120 + this.rng() * (ARENA_BOX.maxY - ARENA_BOX.minY - 240), ARENA_BOX.minY + 90, ARENA_BOX.maxY - 90);
           if (dist(px, py, HERO_START_X, HERO_START_Y) < 200) continue;
+          if (isAct2 && !HordeAct2Biomes.isPointWalkable(biome.id, px, py, propRadius + 16)) continue;
           const overlaps = props.some((existing) => dist(px, py, existing.x, existing.y) < (existing.radius + propRadius + 90));
           if (!overlaps) return { x: px, y: py };
         }
         const fallback = resolveCircleObstacles(HERO_START_X + 320, HERO_START_Y - 180, propRadius + 70, props, true);
+        if (isAct2) {
+          const safe = HordeAct2Biomes.constrainToWalkable(biome.id, fallback.x, fallback.y, propRadius + 16);
+          return { x: safe.x, y: safe.y };
+        }
         return { x: fallback.x, y: fallback.y };
       };
 
@@ -6740,8 +6938,8 @@
     spawnEnemy(archKey, rarity = "normal", x = null, y = null, extra = {}) {
       const arch = getEnemyDef(archKey);
       const s = this.scaleEnemy(arch, rarity);
-      const sx = x !== null ? x : (WORLD_W + 40 + this.rng() * 120);
-      const sy = y !== null ? clamp(y, ARENA_BOX.minY, ARENA_BOX.maxY) : (ARENA_BOX.minY + this.rng() * (ARENA_BOX.maxY - ARENA_BOX.minY));
+      let sx = x !== null ? x : (WORLD_W + 40 + this.rng() * 120);
+      let sy = y !== null ? clamp(y, ARENA_BOX.minY, ARENA_BOX.maxY) : (ARENA_BOX.minY + this.rng() * (ARENA_BOX.maxY - ARENA_BOX.minY));
       const alreadyInside = sx >= ARENA_BOX.minX && sx <= ARENA_BOX.maxX;
       const isBossRarity = rarity === "boss";
       const beh = isBossRarity ? null : (arch.behavior || null);
@@ -6750,6 +6948,11 @@
       const enemySize = extra.size || s.size;
       const enemySpeed = extra.speed || s.speed;
       const enemyRadius = clamp(Math.round((enemySize || 110) * 0.30), 26, 62);
+      if (this.act2State && HordeAct2Biomes && alreadyInside) {
+        const safeSpawn = HordeAct2Biomes.snapSpawnPoint(this.act2State.biomeId, sx, sy, enemyRadius + 6);
+        sx = safeSpawn.x;
+        sy = safeSpawn.y;
+      }
       const enemyMass = isBossRarity ? 6 : (resolvedRole === "commander" || rarity === "rare" || resolvedRole === "bruiser") ? 2.5 : 1.0;
       const isPressureFlanker = !isBossRarity && (["swarmer", "assassin", "charger", "roller", "volatile_bomber"].includes(resolvedRole) || arch.tacticalRole === "pressure");
       const isPouncer = !isBossRarity && (resolvedRole === "assassin" || resolvedRole === "swarmer" || resolvedRole === "volatile_bomber" || (resolvedRole === "melee" && enemySpeed >= 120));
@@ -7028,6 +7231,7 @@
       this.addFloatingText(bp.x, bp.y, `☠️ BOSS MAPY: ${b.name.toUpperCase()}!`, b.color, 38, 2.8);
       this.triggerShake(0.4, 8);
       this.playSound("monster");
+      this.emit("boss_spawned", { tier: this.tier, biome, boss: b });
       this.spawnRunicRift(bx, clamp(boss.y - 60, ARENA_BOX.minY + 40, ARENA_BOX.maxY - 40), [
         { archKey: b.summons, rarity: "magic" },
         { archKey: b.summons, rarity: "normal" },
@@ -7043,8 +7247,17 @@
     spawnPhysicalMapEvent(eventId) {
       const cat = (ContentCatalog && ContentCatalog.MAP_EVENTS) ? ContentCatalog.MAP_EVENTS : {};
       const def = cat[eventId] || cat.blood_ritual || { id: eventId, name: "Zdarzenie na Arenie", color: "#f43f5e", durationSec: 18 };
-      const cx = clamp(this.hero.x + (this.rng() < 0.5 ? 210 : -210), ARENA_BOX.minX + 240, ARENA_BOX.maxX - 240);
-      const cy = clamp(this.hero.y, ARENA_BOX.minY + 140, ARENA_BOX.maxY - 140);
+      const snapEventPt = (px, py, pad = 36) => {
+        const rx = clamp(px, ARENA_BOX.minX + 120, ARENA_BOX.maxX - 120);
+        const ry = clamp(py, ARENA_BOX.minY + 60, ARENA_BOX.maxY - 60);
+        if (this.act2State && HordeAct2Biomes) {
+          return HordeAct2Biomes.constrainToWalkable(this.act2State.biomeId, rx, ry, pad);
+        }
+        return { x: rx, y: ry };
+      };
+      const centerPt = snapEventPt(this.hero.x + (this.rng() < 0.5 ? 210 : -210), this.hero.y, 44);
+      const cx = centerPt.x;
+      const cy = centerPt.y;
       const bp = this.getBannerPos();
 
       if (eventId === "blood_ritual") {
@@ -7058,10 +7271,13 @@
         this.addFloatingText(bp.x, bp.y, "🩸 KRĄG RYTUAŁU KRWI — ZABIJAJ W ŚRODKU!", "#fb7185", 30, 2.5);
         this.playSound("totem_spawn");
       } else if (eventId === "storm_obelisk") {
+        const p0 = snapEventPt(cx, cy - 135, 36);
+        const p1 = snapEventPt(cx - 195, cy + 110, 36);
+        const p2 = snapEventPt(cx + 195, cy + 110, 36);
         const pylons = [
-          { x: clamp(cx, ARENA_BOX.minX + 140, ARENA_BOX.maxX - 140), y: clamp(cy - 135, ARENA_BOX.minY + 60, ARENA_BOX.maxY - 60), lit: false },
-          { x: clamp(cx - 195, ARENA_BOX.minX + 140, ARENA_BOX.maxX - 140), y: clamp(cy + 110, ARENA_BOX.minY + 60, ARENA_BOX.maxY - 60), lit: false },
-          { x: clamp(cx + 195, ARENA_BOX.minX + 140, ARENA_BOX.maxX - 140), y: clamp(cy + 110, ARENA_BOX.minY + 60, ARENA_BOX.maxY - 60), lit: false }
+          { x: p0.x, y: p0.y, lit: false },
+          { x: p1.x, y: p1.y, lit: false },
+          { x: p2.x, y: p2.y, lit: false }
         ];
         this.activeMapEvent = {
           id: "storm_obelisk", name: def.name, color: "#38bdf8",
@@ -7102,14 +7318,14 @@
         this.playSound("portal_open");
         this.triggerShake(0.32, 6);
       } else if (eventId === "twin_shrines") {
-        const leftX = clamp(cx - 210, ARENA_BOX.minX + 120, ARENA_BOX.maxX - 120);
-        const rightX = clamp(cx + 210, ARENA_BOX.minX + 120, ARENA_BOX.maxX - 120);
+        const leftPt = snapEventPt(cx - 210, cy, 38);
+        const rightPt = snapEventPt(cx + 210, cy, 38);
         this.activeMapEvent = {
           id: "twin_shrines", name: def.name, color: "#2dd4bf",
           x: cx, y: cy, timeLeft: 20.0, duration: 20.0,
           shrines: [
-            { id: "frenzy_shrine", name: "Kapliczka Furii (+28% DMG & Tempo 18s)", x: leftX, y: cy, color: "#f97316", claimed: false },
-            { id: "bastion_shrine", name: "Kapliczka Bastionu (+45% HP +22% Pancerz 18s)", x: rightX, y: cy, color: "#38bdf8", claimed: false }
+            { id: "frenzy_shrine", name: "Kapliczka Furii (+28% DMG & Tempo 18s)", x: leftPt.x, y: leftPt.y, color: "#f97316", claimed: false },
+            { id: "bastion_shrine", name: "Kapliczka Bastionu (+45% HP +22% Pancerz 18s)", x: rightPt.x, y: rightPt.y, color: "#38bdf8", claimed: false }
           ]
         };
         this.addFloatingText(bp.x, bp.y, "⛩️ BLIŹNIACZE KAPLICZKI — WYBIERZ JEDNĄ BIEGIEM!", "#2dd4bf", 30, 2.5);
@@ -7548,6 +7764,7 @@
       const ch = this.activeAltar.choices.find((c) => c.id === id) || this.activeAltar.choices[2];
       this.activeAltar = null;
       this.state = "running";
+      this.inHideout = false;
       ch.apply();
       this.playSound("totem_spawn");
       this.emit("altar_closed", ch);
@@ -10439,6 +10656,7 @@
       card.apply();
       this.pendingLevelUp = null;
       this.state = "running";
+      this.inHideout = false;
       let st = this.getHeroStats();
       this.hero.maxHp = st.maxHp;
       this.hero.hp = Math.min(st.maxHp, this.hero.hp + Math.round(st.maxHp * 0.2));
@@ -10765,9 +10983,19 @@
       return this.rng() < skillWeight ? "skill" : "support";
     }
 
+    clampDropPos(x, y) {
+      let gx = clamp(x, ARENA_BOX.minX + 20, ARENA_BOX.maxX - 20);
+      let gy = clamp(y, ARENA_BOX.minY + 15, ARENA_BOX.maxY - 10);
+      if (this.act2State && HordeAct2Biomes) {
+        const safe = HordeAct2Biomes.constrainToWalkable(this.act2State.biomeId, gx, gy, 24);
+        gx = safe.x;
+        gy = safe.y;
+      }
+      return { x: gx, y: gy };
+    }
+
     spawnGoldDrop(x, y, amount) {
-      const gx = clamp(x, ARENA_BOX.minX + 20, ARENA_BOX.maxX - 20);
-      const gy = clamp(y, ARENA_BOX.minY + 15, ARENA_BOX.maxY - 10);
+      const { x: gx, y: gy } = this.clampDropPos(x, y);
       // Coalesce nearby gold piles once 14+ drops are on screen so huge waves stay clean and 60 FPS!
       if (this.lootDrops.length >= 14) {
         for (let i = this.lootDrops.length - 1; i >= 0; i--) {
@@ -10795,8 +11023,7 @@
 
     spawnEmberDrop(x, y, amount = 1) {
       const amt = Math.max(1, Math.round(amount || 1));
-      const gx = clamp(x, ARENA_BOX.minX + 20, ARENA_BOX.maxX - 20);
-      const gy = clamp(y, ARENA_BOX.minY + 15, ARENA_BOX.maxY - 10);
+      const { x: gx, y: gy } = this.clampDropPos(x, y);
       if (this.lootDrops.length >= 12) {
         for (let i = this.lootDrops.length - 1; i >= 0; i--) {
           const d = this.lootDrops[i];
@@ -10824,8 +11051,7 @@
 
     spawnEssenceDrop(x, y, amount = 1) {
       const amt = Math.max(1, Math.round(amount || 1));
-      const gx = clamp(x, ARENA_BOX.minX + 20, ARENA_BOX.maxX - 20);
-      const gy = clamp(y, ARENA_BOX.minY + 15, ARENA_BOX.maxY - 10);
+      const { x: gx, y: gy } = this.clampDropPos(x, y);
       if (this.lootDrops.length >= 12) {
         for (let i = this.lootDrops.length - 1; i >= 0; i--) {
           const d = this.lootDrops[i];
@@ -10866,6 +11092,7 @@
       const def = isSkill ? SPELLS[id] : RUNES[id];
       const dropMLvl = this.getMapMonsterLevel(this.tier, this.difficulty);
       const tier = rollGemTierForMLvl(dropMLvl, this.rng);
+      const gemPos = this.clampDropPos(x, y);
       this.lootDrops.push({
         id: this.nextId++,
         kind: "rune",
@@ -10874,8 +11101,8 @@
         runeId: id,
         runeTier: tier,
         icon: def.icon,
-        x: clamp(x, ARENA_BOX.minX + 20, ARENA_BOX.maxX - 20),
-        y: clamp(y, ARENA_BOX.minY + 15, ARENA_BOX.maxY - 10),
+        x: gemPos.x,
+        y: gemPos.y,
         vy: -210, z: 0,
         label: isSkill ? `🔮 ZAKLĘCIE: ${def.name}` : `💎 KLEJNOT: ${def.name} [T${tier}]`,
         color: isSkill ? (def.color || "#c084fc") : "#2dd4bf",
@@ -10901,8 +11128,7 @@
         isMagicOnly,
         minRare
       });
-      const dx = clamp(x + (this.rng() - 0.5) * 45, ARENA_BOX.minX + 20, ARENA_BOX.maxX - 20);
-      const dy = clamp(y, ARENA_BOX.minY + 15, ARENA_BOX.maxY - 10);
+      const { x: dx, y: dy } = this.clampDropPos(x + (this.rng() - 0.5) * 45, y);
       const isEmp = Boolean(item.isEmpowered && !item.isUnique);
       const beamHeight = item.isUnique ? 295 : item.rarityKey === "legendary" ? 270 : isEmp ? 235 : item.rarityKey === "epic" ? 175 : item.rarityKey === "rare" ? 120 : 68;
       const prefix = item.isUnique ? "🔥 " : item.rarityKey === "legendary" ? (isEmp ? "★✦ " : "★ ") : isEmp ? "✦ " : "";
@@ -12504,11 +12730,20 @@
         }
 
         const moveTowardPoint = (tx, ty, spd) => {
-          const tdx = tx - e.x;
-          const tdy = ty - e.y;
+          let navX = tx;
+          let navY = ty;
+          let viaBridge = false;
+          if (this.act2State && HordeAct2Biomes && typeof HordeAct2Biomes.getNavigationTarget === "function") {
+            const nav = HordeAct2Biomes.getNavigationTarget(this.act2State.biomeId, e.x, e.y, tx, ty);
+            navX = nav.x;
+            navY = nav.y;
+            viaBridge = Boolean(nav.viaBridge);
+          }
+          const tdx = navX - e.x;
+          const tdy = navY - e.y;
           const directSteer = this.steerAroundObstacles(e.x, e.y, tdx, tdy, eRad, 104);
           let steer = directSteer;
-          if (!directSteer.steered) {
+          if (!directSteer.steered && !viaBridge) {
             e.flankShiftTimer = (e.flankShiftTimer || 2.5) - dt;
             if (e.flankShiftTimer <= 0) {
               e.flankShiftTimer = 2.4 + this.rng() * 2.4;
@@ -13221,6 +13456,11 @@
       const baseAng = Math.atan2((this.hero.y - 42) - sy, this.hero.x - sx);
       const groundAng = Math.atan2(this.hero.y - boss.y, this.hero.x - boss.x);
       const p2 = Boolean(boss.phase2);
+
+      if (HordeAct2Biomes && typeof HordeAct2Biomes.spawnAct2BossSignature === "function" && HordeAct2Biomes.spawnAct2BossSignature(this, boss, pattern, p2)) {
+        this.playSound("totem_spawn");
+        return;
+      }
 
       if (id === "SkeletonKing") {
         if (pattern === 0) {
@@ -14003,6 +14243,7 @@
       this.hero.invulnTimer = 2.0;
       this.hero.anim = "idle";
       this.state = "running";
+      this.inHideout = false;
       this.addFloatingText(this.hero.x, this.hero.y - 115, `🌀 POWRÓT PRZEZ PORTAL! (${this.portals} ZOST.)`, "#38bdf8", 22, 1.8);
       this.emit("portal_reentered");
       return true;
@@ -14786,14 +15027,19 @@
     }
 
     resetRun() {
-      if (typeof localStorage !== "undefined") localStorage.removeItem(STORAGE_KEY);
+      if (typeof localStorage !== "undefined") localStorage.removeItem(this._getActiveStorageKey());
       if (typeof window !== "undefined") window.location.reload();
     }
 
     save() {
       if (typeof localStorage === "undefined") return;
+      // Do not overwrite legacy save while waiting in Main Menu before a slot is selected!
+      if (this.skipInitialLoad && !this.saveSlotId) return;
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        const payload = JSON.stringify({
+          campaignName: this.campaignName || "Kampania #1",
+          savedAt: Date.now(),
+          storyProgress: HordeStory ? HordeStory.normalizeStoryProgress(this.storyProgress) : (this.storyProgress || null),
           tier: this.tier,
           highestTier: this.highestTier,
           difficulty: this.difficulty,
@@ -14838,6 +15084,10 @@
             rarity: this.activeMapConfig?.rarity || "normal",
             mods: this.activeMapConfig?.mods || [],
             lockedModId: this.activeMapConfig?.lockedModId || null,
+            paidRarities: (this.activeMapConfig?.paidRarities && typeof this.activeMapConfig.paidRarities === "object")
+              ? this.activeMapConfig.paidRarities
+              : {},
+            biomeOverrideId: this.activeMapConfig?.biomeOverrideId || null,
             portalOpen: false,
             portalTier: this.activeMapConfig?.portalTier || this.tier,
             portalBiomeId: this.activeMapConfig?.portalBiomeId || this.getBiome(this.tier).id
@@ -14846,16 +15096,27 @@
           spellSlots: this.spellSlots.map(({ unlocked, unlockLevel, skillUid, supportUids, triggerUid, deliveryUid, effectUid }) => ({
             unlocked, unlockLevel, skillUid, supportUids: Array.isArray(supportUids) ? [...supportUids] : [triggerUid || null, deliveryUid || null, effectUid || null]
           }))
-        }));
+        });
+        if (this.saveSlotId && HordeSaveSlots && HordeSaveSlots.isValidSlotId(this.saveSlotId)) {
+          HordeSaveSlots.saveSlotRaw(this.saveSlotId, payload);
+        } else {
+          localStorage.setItem(STORAGE_KEY, payload);
+        }
       } catch (_) {}
     }
 
     load() {
-      if (typeof localStorage === "undefined") return;
+      if (typeof localStorage === "undefined") return false;
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
+        const raw = (this.saveSlotId && HordeSaveSlots && HordeSaveSlots.isValidSlotId(this.saveSlotId))
+          ? HordeSaveSlots.loadSlotRaw(this.saveSlotId)
+          : localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
         const d = JSON.parse(raw);
+        if (typeof d.campaignName === "string" && d.campaignName.trim()) this.campaignName = d.campaignName.trim();
+        if (d.storyProgress && typeof d.storyProgress === "object") {
+          this.storyProgress = HordeStory ? HordeStory.normalizeStoryProgress(d.storyProgress) : { ...d.storyProgress };
+        }
         if (Number.isFinite(d.tier)) this.tier = Math.max(1, d.tier);
         if (Number.isFinite(d.highestTier)) this.highestTier = Math.max(1, d.highestTier);
         if (d.difficulty && DIFFICULTIES[d.difficulty]) this.difficulty = d.difficulty;
@@ -14927,7 +15188,14 @@
         if (d.bossTrophies && typeof d.bossTrophies === "object") this.bossTrophies = d.bossTrophies;
         if (Array.isArray(d.activeContracts)) this.activeContracts = d.activeContracts;
         if (d.activeMapConfig && typeof d.activeMapConfig === "object") {
-          this.activeMapConfig = { ...this.activeMapConfig, ...d.activeMapConfig, portalOpen: false };
+          this.activeMapConfig = {
+            ...this.activeMapConfig,
+            ...d.activeMapConfig,
+            paidRarities: (d.activeMapConfig.paidRarities && typeof d.activeMapConfig.paidRarities === "object")
+              ? d.activeMapConfig.paidRarities
+              : {},
+            portalOpen: false
+          };
         }
         if (Array.isArray(d.gemStash)) this.gemStash = d.gemStash;
         if (Array.isArray(d.spellSlots) && d.spellSlots.length === 4) {
@@ -14943,7 +15211,10 @@
           }));
         }
         this.syncSpellSlotRefs();
-      } catch (_) {}
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
   }
 
@@ -14967,6 +15238,6 @@
     BIOMES, ACT2_BIOMES: HordeAct2Biomes ? HordeAct2Biomes.ACT2_BIOMES : [], ENEMIES, EXPANSION_ENEMIES, WAVE_PLAN, SPELLS, RUNES, MAP_MODS,
     getMapMonsterLevel, getXpToNextLevel, getGemDropMLvlMul, getCurrencyMLvlScale, rollGemTierForMLvl, getItemSellValue,
     generateItem, generateBossUniqueItem, generateUniqueItemById, generateWorldUniqueItem, normalizeLegacyUniqueItem,
-    HordeAim, HordeSkillTreeData, HordeSkillTree, HordeSkillTreeCombat, HordeMana, HordeSpellMath, HordeSpellEntities, HordePredatorAI, HordeAct2Biomes, HordeEngine, HordeRenderer, HordeApp
+    HordeAim, HordeSkillTreeData, HordeSkillTree, HordeSkillTreeCombat, HordeMana, HordeSpellMath, HordeSpellEntities, HordePredatorAI, HordeAct2Biomes, HordeSaveSlots, HordeStory, HordeEngine, HordeRenderer, HordeApp
   };
 });

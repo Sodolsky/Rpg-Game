@@ -67,18 +67,22 @@
         idle: "img/enemies/animated/boss_magma_colossus_idle.png",
         attack: "img/enemies/animated/boss_magma_colossus_attack.png",
         hurt: "img/enemies/animated/boss_magma_colossus_hurt.png",
-        idleSheet: "img/enemies/sheets/boss_magma_colossus_idle_sheet.png",
+        idleSheet: "img/enemies/sheets/boss_boruta_idle_sheet.png",
         idleFrames: 4,
-        attackSheet: "img/enemies/sheets/boss_magma_colossus_attack_sheet.png",
+        attackSheet: "img/enemies/sheets/boss_boruta_attack_sheet.png",
         attackFrames: 3,
+        specialSheet: "img/enemies/sheets/boss_boruta_special_sheet.png",
+        specialFrames: 3,
         facesLeft: true,
         baseSpeed: 122,
         baseRange: 170,
         telegraphName: "JĘZOR BORUTY — Paruj [SPACJA] lub uciekaj na sąsiedni most!",
         color: "#84cc16",
         summons: "tomb_wraith",
-        isPlaceholderArt: true,
-        targetSheet: "img/enemies/v3/boss_boruta_sheet.png"
+        isPlaceholderArt: false,
+        targetIdleSheet: "img/enemies/sheets/boss_boruta_idle_sheet.png",
+        targetAttackSheet: "img/enemies/sheets/boss_boruta_attack_sheet.png",
+        targetSpecialSheet: "img/enemies/sheets/boss_boruta_special_sheet.png"
       }
     },
     {
@@ -114,18 +118,22 @@
         idle: "img/enemies/animated/boss_shadow_gargoyle_idle.png",
         attack: "img/enemies/animated/boss_shadow_gargoyle_attack.png",
         hurt: "img/enemies/animated/boss_shadow_gargoyle_hurt.png",
-        idleSheet: "img/enemies/sheets/boss_shadow_gargoyle_idle_sheet.png",
+        idleSheet: "img/enemies/sheets/boss_marzanna_idle_sheet.png",
         idleFrames: 4,
-        attackSheet: "img/enemies/sheets/boss_shadow_gargoyle_attack_sheet.png",
+        attackSheet: "img/enemies/sheets/boss_marzanna_attack_sheet.png",
         attackFrames: 3,
+        specialSheet: "img/enemies/sheets/boss_marzanna_special_sheet.png",
+        specialFrames: 3,
         facesLeft: true,
         baseSpeed: 132,
         baseRange: 160,
         telegraphName: "ABSOLUTNE ZERO — Schowaj się w cieple Koksownika!",
         color: "#7dd3fc",
         summons: "dread_lancer",
-        isPlaceholderArt: true,
-        targetSheet: "img/enemies/v3/boss_marzanna_sheet.png"
+        isPlaceholderArt: false,
+        targetIdleSheet: "img/enemies/sheets/boss_marzanna_idle_sheet.png",
+        targetAttackSheet: "img/enemies/sheets/boss_marzanna_attack_sheet.png",
+        targetSpecialSheet: "img/enemies/sheets/boss_marzanna_special_sheet.png"
       }
     },
     {
@@ -174,7 +182,9 @@
         color: "#fbbf24",
         summons: "spark_cauldron",
         isPlaceholderArt: true,
-        targetSheet: "img/enemies/v3/boss_kronos_sheet.png"
+        targetIdleSheet: "img/enemies/sheets/boss_kronos_idle_sheet.png",
+        targetAttackSheet: "img/enemies/sheets/boss_kronos_attack_sheet.png",
+        targetSpecialSheet: "img/enemies/sheets/boss_kronos_special_sheet.png"
       }
     }
   ]);
@@ -394,6 +404,164 @@
 
   function snapSpawnPoint(biomeId, x, y, pad = 34) {
     return constrainToWalkable(biomeId, x, y, pad);
+  }
+
+  // --- Bridge-aware navigation graph (0 stuck enemies/bosses across abyss & chasms, <0.01ms!) ---
+  const NAV_GRAPHS = (() => {
+    // Biom 6: 5 wysp (każda krawędź jest prostym chodzalnym mostem!)
+    const mireNodes = [
+      { x: CX, y: CY },        // 0: center
+      { x: 820, y: 540 },      // 1: nw
+      { x: 2600, y: 540 },     // 2: ne
+      { x: 820, y: 1320 },     // 3: sw
+      { x: 2600, y: 1320 }     // 4: se
+    ];
+    const mireAdj = [
+      [1, 2, 3, 4],
+      [0, 2, 3],
+      [0, 1, 4],
+      [0, 1, 4],
+      [0, 2, 3]
+    ];
+
+    // Biom 7: 8 wlotów mostów na 3 płytach lodowca
+    const frostNodes = [
+      { x: 1005, y: 590 },     // 0: west NW bridge mouth
+      { x: 1320, y: 590 },     // 1: center NW bridge mouth
+      { x: 1005, y: 1270 },    // 2: west SW bridge mouth
+      { x: 1320, y: 1270 },    // 3: center SW bridge mouth
+      { x: 2100, y: 590 },     // 4: center NE bridge mouth
+      { x: 2415, y: 590 },     // 5: east NE bridge mouth
+      { x: 2100, y: 1270 },    // 6: center SE bridge mouth
+      { x: 2415, y: 1270 }     // 7: east SE bridge mouth
+    ];
+    const frostAdj = [
+      [1, 2],
+      [0, 3, 4, 6],
+      [0, 3],
+      [1, 2, 4, 6],
+      [1, 3, 5, 6],
+      [4, 7],
+      [1, 3, 4, 7],
+      [5, 6]
+    ];
+
+    // Biom 8: Centralny Hub (0) + 12 punktów godzinowych na zewnętrznym pierścieniu (1..12)
+    const chanceryNodes = [{ x: CX, y: CY }];
+    const chanceryAdj = [[1, 4, 7, 10]]; // 12, 3, 6, 9 o'clock spokes
+    const ringRx = 980;
+    const ringRy = 525;
+    for (let i = 0; i < 12; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / 12;
+      chanceryNodes.push({ x: Math.round(CX + Math.cos(a) * ringRx), y: Math.round(CY + Math.sin(a) * ringRy) });
+      const prev = 1 + ((i + 11) % 12);
+      const next = 1 + ((i + 1) % 12);
+      const edges = [prev, next];
+      if (i % 3 === 0) edges.push(0); // mosty na 12, 3, 6, 9
+      chanceryAdj.push(edges);
+    }
+
+    return Object.freeze({
+      amber_plague_mire: { nodes: mireNodes, adj: mireAdj },
+      eternal_frost_bastion: { nodes: frostNodes, adj: frostAdj },
+      golden_chancery_of_time: { nodes: chanceryNodes, adj: chanceryAdj }
+    });
+  })();
+
+  function _isSegmentWalkable(biomeId, x1, y1, x2, y2, pad = 10) {
+    const steps = 7;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      if (!isPointWalkable(biomeId, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, pad)) return false;
+    }
+    return true;
+  }
+
+  function getNavigationTarget(biomeId, fromX, fromY, toX, toY) {
+    const graph = biomeId && NAV_GRAPHS[biomeId];
+    if (!graph) return { x: toX, y: toY, viaBridge: false };
+    // Fast path: linia prosta w całości na chodzalnym gruncie
+    if (_isSegmentWalkable(biomeId, fromX, fromY, toX, toY, 8)) {
+      return { x: toX, y: toY, viaBridge: false };
+    }
+    const nodes = graph.nodes;
+    const adj = graph.adj;
+    const n = nodes.length;
+    const bestDist = new Array(n).fill(Infinity);
+    const firstHop = new Array(n).fill(-1);
+    const visited = new Array(n).fill(false);
+
+    // Połącz punkt startowy z osiągalnymi węzłami (lub najbliższym, jeśli na samej krawędzi)
+    let anyStart = false;
+    let nearestStartIdx = 0;
+    let nearestStartD = Infinity;
+    for (let i = 0; i < n; i++) {
+      const d = dist(fromX, fromY, nodes[i].x, nodes[i].y);
+      if (d < nearestStartD) { nearestStartD = d; nearestStartIdx = i; }
+      if (_isSegmentWalkable(biomeId, fromX, fromY, nodes[i].x, nodes[i].y, 6)) {
+        bestDist[i] = d;
+        firstHop[i] = i;
+        anyStart = true;
+      }
+    }
+    if (!anyStart) {
+      bestDist[nearestStartIdx] = nearestStartD;
+      firstHop[nearestStartIdx] = nearestStartIdx;
+    }
+
+    // Mini-Dijkstra na 5..13 węzłach
+    for (let iter = 0; iter < n; iter++) {
+      let u = -1;
+      let uDist = Infinity;
+      for (let i = 0; i < n; i++) {
+        if (!visited[i] && bestDist[i] < uDist) { u = i; uDist = bestDist[i]; }
+      }
+      if (u === -1) break;
+      visited[u] = true;
+      const neighbors = adj[u];
+      for (let k = 0; k < neighbors.length; k++) {
+        const v = neighbors[k];
+        if (visited[v]) continue;
+        const cand = uDist + dist(nodes[u].x, nodes[u].y, nodes[v].x, nodes[v].y);
+        if (cand < bestDist[v]) {
+          bestDist[v] = cand;
+          firstHop[v] = firstHop[u];
+        }
+      }
+    }
+
+    // Wybierz najkrótszą ścieżkę kończącą się w węźle z linią wzroku do celu
+    let bestTotal = Infinity;
+    let chosenHop = -1;
+    let fallbackGoal = 0;
+    let fallbackGoalD = Infinity;
+    for (let i = 0; i < n; i++) {
+      const dg = dist(nodes[i].x, nodes[i].y, toX, toY);
+      if (dg < fallbackGoalD) { fallbackGoalD = dg; fallbackGoal = i; }
+      if (firstHop[i] !== -1 && _isSegmentWalkable(biomeId, nodes[i].x, nodes[i].y, toX, toY, 6)) {
+        const tot = bestDist[i] + dg;
+        if (tot < bestTotal) {
+          bestTotal = tot;
+          chosenHop = firstHop[i];
+        }
+      }
+    }
+    if (chosenHop === -1) chosenHop = firstHop[fallbackGoal] !== -1 ? firstHop[fallbackGoal] : nearestStartIdx;
+    const wp = nodes[chosenHop];
+    if (!wp) return { x: toX, y: toY, viaBridge: false };
+    // Jeśli dotarliśmy blisko pierwszego węzła, skieruj na kolejny po drodze (gładkie przejście bez szarpania)
+    if (dist(fromX, fromY, wp.x, wp.y) < 58) {
+      let bestNext = null;
+      let bestNextScore = Infinity;
+      for (const nb of adj[chosenHop]) {
+        const score = dist(nodes[nb].x, nodes[nb].y, toX, toY);
+        if (score < bestNextScore) { bestNextScore = score; bestNext = nodes[nb]; }
+      }
+      if (bestNext && _isSegmentWalkable(biomeId, fromX, fromY, bestNext.x, bestNext.y, 6)) {
+        return { x: bestNext.x, y: bestNext.y, viaBridge: true };
+      }
+    }
+    return { x: wp.x, y: wp.y, viaBridge: true };
   }
 
   // =========================================================================
@@ -740,9 +908,308 @@
   }
 
   // =========================================================================
-  // 4. RENDERER PLACEHOLDEROWY 60 FPS (ZERO ctx.shadowBlur / ZERO ctx.filter!)
+  // 3B. DEDYKOWANE WZORCE ATAKÓW SPECJALNYCH 3 BOSSÓW AKTU II
   // =========================================================================
-  function _drawBridgePlanks(ctx, br, fillCol, railCol, accentCol, style) {
+  function spawnAct2BossSignature(engine, boss, pattern, p2) {
+    if (!engine || !boss || !boss.bossData) return false;
+    const id = boss.bossData.id;
+    if (id !== "PrinceBoruta" && id !== "MarzannaNorth" && id !== "ArchWatchmakerKronos") return false;
+    const hero = engine.hero;
+    if (!hero) return false;
+    const sx = boss.x;
+    const sy = boss.y - 68;
+    const groundAng = Math.atan2(hero.y - boss.y, hero.x - boss.x);
+    const rng = typeof engine.rng === "function" ? engine.rng : Math.random;
+
+    if (id === "PrinceBoruta") {
+      if (pattern === 0) {
+        // P0: Jęzor Boruty (szeroka toksyczna linia — w Fazie 2 podwójny wachlarz z luką w środku!)
+        const angles = p2 ? [groundAng - 0.24, groundAng + 0.24] : [groundAng];
+        for (let k = 0; k < angles.length; k++) {
+          engine.hazardZones.push({
+            x: boss.x, y: boss.y,
+            shape: "lane",
+            angle: angles[k],
+            length: 470,
+            halfWidth: 38,
+            charge: 0, duration: 0.88,
+            dmg: Math.round(boss.dmg * 1.75),
+            statusOnHit: "poison",
+            vfxOnBoom: "acid_geyser",
+            playBoom: true,
+            sourceEnemy: boss,
+            hideLabel: k > 0,
+            label: "🐸 JĘZOR BORUTY!",
+            color: "#84cc16"
+          });
+        }
+        engine.addFloatingText(boss.x, boss.y - 185, "🐸 JĘZOR BORUTY!", "#a3e635", 22, 1.4);
+      } else if (pattern === 1) {
+        // P1: Skok-Zmiażdżenie + rozprysk błota/plazmy (bezpieczny na chodzalnej wyspie!)
+        const jumpSafe = constrainToWalkable("amber_plague_mire", hero.x + (hero.vx || 0) * 0.35, hero.y + (hero.vy || 0) * 0.35, 48);
+        engine.hazardZones.push({
+          x: jumpSafe.x, y: jumpSafe.y,
+          shape: "circle",
+          radius: 145, charge: 0, duration: 1.05,
+          dmg: Math.round(boss.dmg * 1.85),
+          statusOnHit: "poison",
+          vfxOnBoom: "acid_geyser",
+          playBoom: true,
+          sourceEnemy: boss,
+          label: "🐸 SKOK-ZMIAŻDŻENIE!",
+          color: "#84cc16"
+        });
+        const volleyId = `boruta_spit_${engine.nextId++}`;
+        const bolts = p2 ? 8 : 6;
+        for (let i = 0; i < bolts; i++) {
+          const ang = (i / bolts) * Math.PI * 2 + groundAng;
+          engine.projectiles.push({
+            from: "enemy", sourceEnemy: boss, volleyId, x: sx, y: sy,
+            vx: Math.cos(ang) * 320, vy: Math.sin(ang) * 320,
+            dmg: Math.round(boss.dmg * 0.88), color: p2 ? "#22d3ee" : "#84cc16",
+            radius: 12, statusOnHit: "poison", life: 3.0
+          });
+        }
+        engine.addFloatingText(boss.x, boss.y - 185, "🐸 SKOK-ZMIAŻDŻENIE!", "#84cc16", 22, 1.4);
+      } else {
+        // P2: Wylęgarnia Bąbli Miazmy & Rdzeń UFO
+        const count = p2 ? 7 : 5;
+        const volleyId = `boruta_bubbles_${engine.nextId++}`;
+        for (let i = 0; i < count; i++) {
+          const ang = groundAng + ((i / Math.max(1, count - 1)) - 0.5) * 1.9;
+          engine.projectiles.push({
+            from: "enemy", sourceEnemy: boss, volleyId, x: sx, y: sy,
+            vx: Math.cos(ang) * 185, vy: Math.sin(ang) * 185,
+            dmg: Math.round(boss.dmg * 1.05), color: i % 2 === 0 ? "#84cc16" : "#22d3ee",
+            radius: 16, statusOnHit: "poison", life: 4.0
+          });
+        }
+        engine.poisonClouds.push({
+          x: jumpClamp(hero.x, ARENA_BOX.minX + 60, ARENA_BOX.maxX - 60),
+          y: jumpClamp(hero.y, ARENA_BOX.minY + 50, ARENA_BOX.maxY - 50),
+          element: "poison", radius: 155, dps: Math.max(8, Math.round(boss.dmg * 0.35)),
+          life: 4.0, maxLife: 4.0, tick: 0, fromEnemy: true
+        });
+        engine.addFloatingText(boss.x, boss.y - 185, "☣️ BĄBLE MIAZMY!", "#22d3ee", 22, 1.4);
+      }
+      return true;
+    }
+
+    if (id === "MarzannaNorth") {
+      if (pattern === 0) {
+        // P0: Sierp Zimy (stożek mrozu + krwawienia + odłamki rozszczepiające się o Pryzmaty!)
+        engine.hazardZones.push({
+          x: boss.x, y: boss.y,
+          shape: "cone",
+          angle: groundAng,
+          halfArc: 1.12,
+          radius: 235,
+          charge: 0, duration: 0.85,
+          dmg: Math.round(boss.dmg * 1.75),
+          statusOnHit: "chill",
+          vfxOnBoom: "frost_nova",
+          playBoom: true,
+          sourceEnemy: boss,
+          label: "❄️ SIERP ZIMY!",
+          color: "#7dd3fc"
+        });
+        const count = p2 ? 7 : 5;
+        const volleyId = `marzanna_shards_${engine.nextId++}`;
+        for (let i = 0; i < count; i++) {
+          const ang = groundAng + ((i / Math.max(1, count - 1)) - 0.5) * 1.35;
+          engine.projectiles.push({
+            from: "enemy", sourceEnemy: boss, volleyId, x: sx, y: sy,
+            vx: Math.cos(ang) * 380, vy: Math.sin(ang) * 380,
+            dmg: Math.round(boss.dmg * 0.90), color: "#7dd3fc",
+            radius: 11, statusOnHit: "chill", life: 3.1
+          });
+        }
+        engine.addFloatingText(boss.x, boss.y - 185, "❄️ SIERP ZIMY!", "#bae6fd", 22, 1.4);
+      } else if (pattern === 1) {
+        // P1: Absolutne Zero — gasi Koksownik, wywołuje Biały Szkwał i pierścień zamieci!
+        const s = engine.act2State;
+        if (s && s.biomeId === "eternal_frost_bastion" && Array.isArray(s.braziers)) {
+          const litList = s.braziers.filter((br) => br.litTimer > 0);
+          if (litList.length > 1) litList[0].litTimer = 0;
+          s.squallActiveTimer = Math.max(s.squallActiveTimer || 0, 5.0);
+        }
+        engine.hazardZones.push({
+          x: boss.x, y: boss.y,
+          shape: "donut",
+          innerRadius: 110,
+          radius: 285,
+          charge: 0, duration: 1.15,
+          dmg: Math.round(boss.dmg * 1.85),
+          statusOnHit: "chill",
+          vfxOnBoom: "frost_nova",
+          playBoom: true,
+          sourceEnemy: boss,
+          label: "❄️ ABSOLUTNE ZERO — SZUKAJ KOKSOWNIKA!",
+          color: "#38bdf8"
+        });
+        engine.addFloatingText(boss.x, boss.y - 185, "❄️ ABSOLUTNE ZERO!", "#e0f2fe", 23, 1.6);
+      } else {
+        // P2: Gejzery Lodowca podążające linią za bohaterem
+        const strikes = p2 ? 6 : 4;
+        for (let k = 0; k < strikes; k++) {
+          const dur = 0.85 + k * 0.24;
+          const rawX = hero.x + (hero.vx || 0) * (k * 0.24) + (rng() - 0.5) * 90;
+          const rawY = hero.y + (hero.vy || 0) * (k * 0.24) + (rng() - 0.5) * 70;
+          const safeP = constrainToWalkable("eternal_frost_bastion", rawX, rawY, 36);
+          engine.hazardZones.push({
+            x: safeP.x, y: safeP.y,
+            shape: "circle",
+            radius: 96, charge: 0, duration: dur,
+            dmg: Math.round(boss.dmg * 1.55),
+            statusOnHit: "chill",
+            vfxOnBoom: "frost_nova",
+            playBoom: true,
+            sourceEnemy: boss,
+            hideLabel: k > 0,
+            label: "🧊 GEJZERY LODOWCA",
+            color: "#7dd3fc"
+          });
+        }
+        engine.addFloatingText(boss.x, boss.y - 185, "🧊 GEJZERY LODOWCA!", "#7dd3fc", 22, 1.4);
+      }
+      return true;
+    }
+
+    if (id === "ArchWatchmakerKronos") {
+      if (pattern === 0) {
+        // P0: Nożyce Północy (2 krzyżujące się złote linie z kieszenią w środku!)
+        const offsets = p2 ? [-0.46, 0.46, 0] : [-0.46, 0.46];
+        for (let k = 0; k < offsets.length; k++) {
+          engine.hazardZones.push({
+            x: boss.x, y: boss.y,
+            shape: "lane",
+            angle: groundAng + offsets[k],
+            length: 460,
+            halfWidth: 34,
+            charge: 0, duration: 0.92,
+            dmg: Math.round(boss.dmg * 1.80),
+            statusOnHit: "bleed",
+            vfxOnBoom: "fire_wave",
+            playBoom: true,
+            sourceEnemy: boss,
+            hideLabel: k > 0,
+            label: "✂️ NOŻYCE PÓŁNOCY!",
+            color: "#fbbf24"
+          });
+        }
+        engine.addFloatingText(boss.x, boss.y - 185, "✂️ NOŻYCE PÓŁNOCY!", "#fde047", 22, 1.4);
+      } else if (pattern === 1) {
+        // P1: Złota Wskazówka Laserowa (2 lub 4 obracające się złote wskazówki)
+        const beams = p2 ? 4 : 2;
+        const dur = 1.65;
+        for (let k = 0; k < beams; k++) {
+          const sAng = groundAng + (k * Math.PI * 2) / beams;
+          engine.enemyLasers.push({
+            sourceEnemy: boss,
+            anchorToSource: true,
+            anchorOffsetY: -68,
+            x: sx, y: sy, x1: sx, y1: sy,
+            angle: sAng,
+            startAngle: sAng,
+            endAngle: sAng + (p2 ? 1.75 : 1.45),
+            range: 520, width: 22,
+            dmg: Math.round(boss.dmg * 1.15),
+            color: "#fbbf24", element: "lightning", statusOnHit: "sunder",
+            life: dur, maxLife: dur, hitTick: 0
+          });
+        }
+        engine.addFloatingText(boss.x, boss.y - 185, "🕰️ WSKAZÓWKA KRONOSA!", "#fbbf24", 22, 1.4);
+      } else {
+        // P2: CZAS STOP! — zawieszone złote ostrza-wskazówki z bezpiecznymi lukami!
+        const blades = p2 ? 8 : 6;
+        for (let k = 0; k < blades; k++) {
+          const ang = (k / blades) * Math.PI * 2 + 0.25;
+          const origX = hero.x + Math.cos(ang) * 260;
+          const origY = hero.y + Math.sin(ang) * 190;
+          engine.hazardZones.push({
+            x: origX, y: origY,
+            shape: "lane",
+            angle: ang + Math.PI + (k % 2 === 0 ? 0.14 : -0.14),
+            length: 540,
+            halfWidth: 26,
+            charge: 0, duration: 1.38,
+            dmg: Math.round(boss.dmg * 1.75),
+            statusOnHit: "sunder",
+            vfxOnBoom: "arcane_nova",
+            playBoom: true,
+            sourceEnemy: boss,
+            hideLabel: k > 0,
+            label: "⏳ CZAS STOP — UCIEKAJ Z LINII!",
+            color: "#fde047"
+          });
+        }
+        engine.addFloatingText(boss.x, boss.y - 185, "⏳ CZAS STOP!", "#fde047", 24, 1.6);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function jumpClamp(v, lo, hi) {
+    return clamp(v, lo, hi);
+  }
+
+  // =========================================================================
+  // 4. RENDERER PLACEHOLDEROWY + MODUŁOWE KLOCKI PNG 60 FPS (0 shadowBlur / 0 filter!)
+  // =========================================================================
+  // Modułowy zestaw 3–4 powtarzalnych/obracalnych klocków PNG na każdy biom Aktu II.
+  // Gdy wygenerujesz dany klocek PNG i zapiszesz pod targetSrc, przełącz `ready: true` —
+  // silnik automatycznie zacznie go kafelkować i obracać idealnie po geometrii kolizji!
+  const ACT2_MODULAR_KIT = Object.freeze({
+    amber_plague_mire: Object.freeze({
+      abyssTile: { src: "img/biomes/act2/mire_abyss_tile.png", ready: true },
+      islandTile: { src: "img/biomes/act2/mire_island_tile.png", ready: true },
+      bridgeSegment: { src: "img/biomes/act2/mire_bridge_segment.png", ready: true },
+      propSheet: { src: "img/biomes/act2/mire_spore_bulb_sheet.png", cols: 6, ready: true }
+    }),
+    eternal_frost_bastion: Object.freeze({
+      abyssTile: { src: "img/biomes/act2/frost_chasm_tile.png", ready: true },
+      plateauTile: { src: "img/biomes/act2/frost_plateau_tile.png", ready: true },
+      bridgeSegment: { src: "img/biomes/act2/frost_bridge_segment.png", ready: true },
+      brazierSheet: { src: "img/biomes/act2/frost_brazier_sheet.png", cols: 6, ready: true },
+      prismSheet: { src: "img/biomes/act2/frost_prism_sheet.png", cols: 6, ready: true }
+    }),
+    golden_chancery_of_time: Object.freeze({
+      abyssTile: { src: "img/biomes/act2/chancery_gears_tile.png", ready: true },
+      marbleTile: { src: "img/biomes/act2/chancery_marble_tile.png", ready: true },
+      bridgeSegment: { src: "img/biomes/act2/chancery_bridge_segment.png", ready: true },
+      hourglassSheet: { src: "img/biomes/act2/chancery_hourglass_sheet.png", cols: 6, ready: true }
+    })
+  });
+
+  function _getReadyTileImg(renderer, entry) {
+    if (!entry || !entry.ready || !entry.src || !renderer) return null;
+    const getImgFn = typeof renderer.getImg === "function"
+      ? renderer.getImg
+      : (typeof renderer.getImage === "function" ? renderer.getImage : null);
+    if (!getImgFn) return null;
+    const img = getImgFn.call(renderer, entry.src);
+    return (img && img.complete && img.naturalWidth > 0) ? img : null;
+  }
+
+  function _fillTiledRect(ctx, img, x, y, w, h, tileSize = 512) {
+    if (!img) return false;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    const startX = Math.floor(x / tileSize) * tileSize;
+    const startY = Math.floor(y / tileSize) * tileSize;
+    for (let tx = startX; tx < x + w; tx += tileSize) {
+      for (let ty = startY; ty < y + h; ty += tileSize) {
+        ctx.drawImage(img, tx, ty, tileSize, tileSize);
+      }
+    }
+    ctx.restore();
+    return true;
+  }
+
+  function _drawBridgePlanks(ctx, br, fillCol, railCol, accentCol, style, segImg = null) {
     const dx = br.x2 - br.x1;
     const dy = br.y2 - br.y1;
     const len = Math.max(1, Math.hypot(dx, dy));
@@ -756,7 +1223,22 @@
     ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
     ctx.fillRect(0, -hw + 14, len, hw * 2);
 
-    // Korpus mostu
+    // Modułowy, powtarzalny i obracalny klocek PNG mostu (jeśli gotowy na dysku)
+    if (segImg) {
+      const segLen = Math.max(64, Math.round(hw * 2 * (segImg.naturalWidth / Math.max(1, segImg.naturalHeight))));
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, -hw, len, hw * 2);
+      ctx.clip();
+      for (let sx = 0; sx < len; sx += segLen) {
+        ctx.drawImage(segImg, sx, -hw, segLen + 1, hw * 2);
+      }
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
+
+    // Korpus mostu (placeholder 60 FPS)
     ctx.fillStyle = fillCol;
     ctx.fillRect(0, -hw, len, hw * 2);
 
@@ -792,14 +1274,23 @@
     const topo = getTopology(s.biomeId);
     if (!biome || !topo) return;
     const pal = biome.palette;
+    const kit = ACT2_MODULAR_KIT[s.biomeId] || null;
+    const abyssImg = kit ? _getReadyTileImg(renderer, kit.abyssTile) : null;
+    const bridgeImg = kit ? _getReadyTileImg(renderer, kit.bridgeSegment) : null;
+    const islandImg = kit ? _getReadyTileImg(renderer, kit.islandTile) : null;
+    const plateauImg = kit ? _getReadyTileImg(renderer, kit.plateauTile || kit.marbleTile) : null;
 
     ctx.save();
-    // 1. Otchłań / Przepaść pod całą areną (odróżnia niechodzalną przepaść od platform!)
-    ctx.fillStyle = pal.abyssDeep;
-    ctx.fillRect(0, 0, 3420, 1860);
+    // 1. Otchłań / Przepaść pod całą areną (kafelkowany klocek PNG lub głęboki placeholder)
+    if (abyssImg) {
+      _fillTiledRect(ctx, abyssImg, 0, 0, 3420, 1860, 512);
+    } else {
+      ctx.fillStyle = pal.abyssDeep;
+      ctx.fillRect(0, 0, 3420, 1860);
+    }
 
     // Subtelne fale otchłani (bagno / lodowa głębia / chmury czasu)
-    ctx.globalAlpha = 0.24;
+    ctx.globalAlpha = abyssImg ? 0.12 : 0.24;
     ctx.fillStyle = pal.abyssMid;
     const waveOff = Math.sin(time * 0.9) * 28;
     for (let y = 180; y < 1740; y += 150) {
@@ -809,18 +1300,22 @@
     }
     ctx.globalAlpha = 1;
 
-    // 2. Mosty (rysowane pod platformami wysp, by ładnie się wtapiały)
+    // 2. Mosty (rysowane pod platformami wysp, by ładnie się wtapiały; obracane po wektorze)
     const brStyle = s.biomeId === "amber_plague_mire" ? "wood" : s.biomeId === "eternal_frost_bastion" ? "ice" : "brass";
     for (const br of topo.bridges) {
-      _drawBridgePlanks(ctx, br, pal.bridgeFill, pal.bridgeRail, pal.accent, brStyle);
+      _drawBridgePlanks(ctx, br, pal.bridgeFill, pal.bridgeRail, pal.accent, brStyle, bridgeImg);
     }
 
     // 3. Płyty / Wyspy / Pierścień Zegara
     for (const r of topo.rects) {
       ctx.fillStyle = "rgba(0,0,0,0.45)";
       ctx.fillRect(r.x1 + 8, r.y1 + 16, r.x2 - r.x1, r.y2 - r.y1);
-      ctx.fillStyle = pal.islandFill;
-      ctx.fillRect(r.x1, r.y1, r.x2 - r.x1, r.y2 - r.y1);
+      if (plateauImg) {
+        _fillTiledRect(ctx, plateauImg, r.x1, r.y1, r.x2 - r.x1, r.y2 - r.y1, 512);
+      } else {
+        ctx.fillStyle = pal.islandFill;
+        ctx.fillRect(r.x1, r.y1, r.x2 - r.x1, r.y2 - r.y1);
+      }
       ctx.strokeStyle = pal.islandRim;
       ctx.lineWidth = 8;
       ctx.strokeRect(r.x1 + 4, r.y1 + 4, r.x2 - r.x1 - 8, r.y2 - r.y1 - 8);
@@ -832,8 +1327,15 @@
       ctx.beginPath();
       ctx.ellipse(rg.x, rg.y, rg.outerRx, rg.outerRy, 0, 0, Math.PI * 2);
       ctx.ellipse(rg.x, rg.y, rg.innerRx, rg.innerRy, 0, 0, Math.PI * 2, true);
-      ctx.fillStyle = pal.islandFill;
-      ctx.fill("evenodd");
+      if (plateauImg) {
+        ctx.clip("evenodd");
+        _fillTiledRect(ctx, plateauImg, rg.x - rg.outerRx, rg.y - rg.outerRy, rg.outerRx * 2, rg.outerRy * 2, 512);
+      } else {
+        ctx.fillStyle = pal.islandFill;
+        ctx.fill("evenodd");
+      }
+      ctx.restore();
+      ctx.save();
       ctx.strokeStyle = pal.islandRim;
       ctx.lineWidth = 9;
       ctx.beginPath();
@@ -866,22 +1368,38 @@
       ctx.ellipse(el.x, el.y + 20, el.rx + 8, el.ry + 8, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Powierzchnia wyspy z subtelnym gradientem
-      const g = ctx.createRadialGradient(el.x, el.y - 20, 30, el.x, el.y, el.rx);
-      g.addColorStop(0, pal.islandFill);
-      g.addColorStop(0.82, pal.islandFill);
-      g.addColorStop(1, pal.abyssMid);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(el.x, el.y, el.rx, el.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (islandImg) {
+        ctx.drawImage(islandImg, el.x - el.rx * 1.05, el.y - el.ry * 1.05, el.rx * 2.1, el.ry * 2.1);
+      } else if (plateauImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(el.x, el.y, el.rx, el.ry, 0, 0, Math.PI * 2);
+        ctx.clip();
+        _fillTiledRect(ctx, plateauImg, el.x - el.rx, el.y - el.ry, el.rx * 2, el.ry * 2, 512);
+        ctx.restore();
+        ctx.strokeStyle = pal.islandRim;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.ellipse(el.x, el.y, el.rx - 4, el.ry - 4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // Powierzchnia wyspy z subtelnym gradientem (placeholder)
+        const g = ctx.createRadialGradient(el.x, el.y - 20, 30, el.x, el.y, el.rx);
+        g.addColorStop(0, pal.islandFill);
+        g.addColorStop(0.82, pal.islandFill);
+        g.addColorStop(1, pal.abyssMid);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(el.x, el.y, el.rx, el.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
 
-      // Obręcz krawędziowa wyspy (kamienna / mszysta / złota)
-      ctx.strokeStyle = pal.islandRim;
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.ellipse(el.x, el.y, el.rx - 4, el.ry - 4, 0, 0, Math.PI * 2);
-      ctx.stroke();
+        // Obręcz krawędziowa wyspy (kamienna / mszysta / złota)
+        ctx.strokeStyle = pal.islandRim;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.ellipse(el.x, el.y, el.rx - 4, el.ry - 4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
     // 4. Strefy specjalne konkretnych biomów
@@ -946,121 +1464,225 @@
     ctx.restore();
   }
 
+  function _drawModularSheetFrame(ctx, img, cols, frameIdx, cx, cy, drawW, drawH, opts = null) {
+    if (!img || !img.naturalWidth || !img.naturalHeight) return false;
+    const nCols = Math.max(1, cols || 6);
+    const fi = ((frameIdx % nCols) + nCols) % nCols;
+    const fw = img.naturalWidth / nCols;
+    const fh = img.naturalHeight;
+    const syFrac = (opts && typeof opts.syFrac === "number") ? clamp(opts.syFrac, 0, 0.9) : 0;
+    const sy = fh * syFrac;
+    const sh = fh - sy;
+    const dh = drawH * (1 - syFrac);
+    const anchorY = (opts && typeof opts.anchorY === "number") ? opts.anchorY : 0.86;
+    ctx.save();
+    if (opts && typeof opts.alpha === "number") ctx.globalAlpha = opts.alpha;
+    if (opts && opts.additive) ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(img, fi * fw, sy, fw, sh, cx - drawW * 0.5, cy - drawH * anchorY + drawH * syFrac, drawW, dh);
+    ctx.restore();
+    return true;
+  }
+
   function drawForegroundProps(renderer, ctx, eng, time) {
     const s = eng && eng.act2State;
     if (!s) return;
     const vfxMap = ContentCatalog?.V055_ASSETS?.vfx || {};
+    const kit = ACT2_MODULAR_KIT[s.biomeId] || null;
     ctx.save();
 
     if (s.biomeId === "amber_plague_mire") {
+      const bulbImg = kit ? _getReadyTileImg(renderer, kit.propSheet) : null;
+      const pulseSeq = [0, 1, 2, 1];
       for (const b of s.bulbs) {
-        if (!b.active) continue;
-        const pulse = 1 + Math.sin(time * 5 + b.id) * 0.1;
-        ctx.fillStyle = "#365314";
-        ctx.beginPath();
-        ctx.ellipse(b.x, b.y, 32 * pulse, 24 * pulse, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#a3e635";
-        ctx.beginPath();
-        ctx.arc(b.x, b.y - 12, 18 * pulse, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#fef08a";
-        ctx.font = "bold 12px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("🍄 BULWA", b.x, b.y - 40);
+        const justBurst = !b.active && b.respawnTimer > 17.1;
+        if (!b.active && !bulbImg) continue;
+        const pulse = b.active ? (1 + Math.sin(time * 5 + b.id) * 0.06) : 1.0;
+        if (bulbImg) {
+          const cols = kit.propSheet.cols || 6;
+          let fi;
+          let alpha = 1.0;
+          if (b.active) {
+            fi = pulseSeq[Math.floor(time * 4.2 + b.id) % pulseSeq.length];
+          } else if (justBurst) {
+            fi = b.respawnTimer > 17.55 ? 3 : 4;
+          } else {
+            fi = 5;
+            alpha = 0.72;
+          }
+          _drawModularSheetFrame(ctx, bulbImg, cols, fi, b.x, b.y + 18, 122 * pulse, 122 * pulse, { anchorY: 0.84, alpha });
+        } else {
+          ctx.fillStyle = "#365314";
+          ctx.beginPath();
+          ctx.ellipse(b.x, b.y, 32 * pulse, 24 * pulse, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#a3e635";
+          ctx.beginPath();
+          ctx.arc(b.x, b.y - 12, 18 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (b.active) {
+          ctx.fillStyle = "#fef08a";
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("🍄 BULWA", b.x, b.y - 62);
+        }
       }
     } else if (s.biomeId === "eternal_frost_bastion") {
+      const brazierImg = kit ? _getReadyTileImg(renderer, kit.brazierSheet) : null;
+      const prismImg = kit ? _getReadyTileImg(renderer, kit.prismSheet) : null;
       for (const br of s.braziers) {
         const lit = br.litTimer > 0;
-        ctx.fillStyle = "#334155";
+        // Cień podłogowy 2.5D
+        ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
         ctx.beginPath();
-        ctx.ellipse(br.x, br.y, 28, 18, 0, 0, Math.PI * 2);
+        ctx.ellipse(br.x, br.y + 8, 36, 15, 0, 0, Math.PI * 2);
         ctx.fill();
-        if (lit && vfxMap.fire_ring && renderer && typeof renderer.drawV055Sheet === "function") {
-          const fi = Math.floor(time * 12) % (vfxMap.fire_ring.cols || 6);
-          renderer.drawV055Sheet(ctx, vfxMap.fire_ring, fi, br.x, br.y - 14, 72, 72, { anchorY: 0.5, additive: true, alpha: 0.92 });
+        if (brazierImg) {
+          const cols = kit.brazierSheet.cols || 6;
+          if (lit) {
+            const fi = Math.floor(time * 10 + br.id * 1.3) % cols;
+            _drawModularSheetFrame(ctx, brazierImg, cols, fi, br.x, br.y + 16, 114, 114, { anchorY: 0.86 });
+          } else {
+            // Wygaszony koksownik: rysuj samą żeliwną misę (dolna połowa) lekko przygaszoną
+            _drawModularSheetFrame(ctx, brazierImg, cols, 0, br.x, br.y + 16, 114, 114, { anchorY: 0.86, syFrac: 0.48, alpha: 0.78 });
+          }
         } else {
-          ctx.fillStyle = lit ? "#fb923c" : "#64748b";
+          ctx.fillStyle = "#334155";
           ctx.beginPath();
-          ctx.arc(br.x, br.y - 12, 14, 0, Math.PI * 2);
+          ctx.ellipse(br.x, br.y, 28, 18, 0, 0, Math.PI * 2);
           ctx.fill();
+          if (lit && vfxMap.fire_ring && renderer && typeof renderer.drawV055Sheet === "function") {
+            const fi = Math.floor(time * 12) % (vfxMap.fire_ring.cols || 6);
+            renderer.drawV055Sheet(ctx, vfxMap.fire_ring, fi, br.x, br.y - 14, 72, 72, { anchorY: 0.5, additive: true, alpha: 0.92 });
+          } else {
+            ctx.fillStyle = lit ? "#fb923c" : "#64748b";
+            ctx.beginPath();
+            ctx.arc(br.x, br.y - 12, 14, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
         ctx.fillStyle = lit ? "#fde047" : "#bae6fd";
         ctx.font = "bold 12px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(lit ? `🔥 CIEPŁO ${Math.ceil(br.litTimer)}s` : "🔥 ROZPAL", br.x, br.y - 42);
+        ctx.fillText(lit ? `🔥 CIEPŁO ${Math.ceil(br.litTimer)}s` : "🔥 ROZPAL", br.x, br.y - 68);
       }
       for (const pr of s.prisms) {
-        const glow = pr.cd > 0 ? "#ffffff" : "#7dd3fc";
-        ctx.fillStyle = "#0284c7";
+        const hover = Math.sin(time * 3.4 + pr.id * 1.5) * 4;
+        ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
         ctx.beginPath();
-        ctx.moveTo(pr.x, pr.y - 38);
-        ctx.lineTo(pr.x + 22, pr.y);
-        ctx.lineTo(pr.x, pr.y + 16);
-        ctx.lineTo(pr.x - 22, pr.y);
-        ctx.closePath();
+        ctx.ellipse(pr.x, pr.y + 8, 28, 12, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = glow;
-        ctx.lineWidth = 3;
-        ctx.stroke();
+        if (prismImg) {
+          const cols = kit.prismSheet.cols || 6;
+          const fi = pr.cd > 0 ? 3 : (Math.floor(time * 6 + pr.id * 1.7) % cols);
+          const sc = pr.cd > 0 ? 1.12 : 1.0;
+          _drawModularSheetFrame(ctx, prismImg, cols, fi, pr.x, pr.y + 14 + hover, 106 * sc, 106 * sc, { anchorY: 0.86 });
+        } else {
+          const glow = pr.cd > 0 ? "#ffffff" : "#7dd3fc";
+          ctx.fillStyle = "#0284c7";
+          ctx.beginPath();
+          ctx.moveTo(pr.x, pr.y - 38);
+          ctx.lineTo(pr.x + 22, pr.y);
+          ctx.lineTo(pr.x, pr.y + 16);
+          ctx.lineTo(pr.x - 22, pr.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = glow;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
         ctx.fillStyle = "#e0f2fe";
         ctx.font = "bold 11px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("💎 PRYZMAT", pr.x, pr.y - 46);
+        ctx.fillText("💎 PRYZMAT", pr.x, pr.y - 66);
       }
     } else if (s.biomeId === "golden_chancery_of_time") {
+      const hgImg = kit ? _getReadyTileImg(renderer, kit.hourglassSheet) : null;
       for (const hg of s.hourglasses) {
         const ready = hg.cd <= 0;
-        ctx.fillStyle = ready ? "#fbbf24" : "#475569";
+        const justFlipped = hg.cd > 14.5;
+        ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
         ctx.beginPath();
-        ctx.moveTo(hg.x - 22, hg.y - 34);
-        ctx.lineTo(hg.x + 22, hg.y - 34);
-        ctx.lineTo(hg.x + 6, hg.y - 4);
-        ctx.lineTo(hg.x + 22, hg.y + 24);
-        ctx.lineTo(hg.x - 22, hg.y + 24);
-        ctx.lineTo(hg.x - 6, hg.y - 4);
-        ctx.closePath();
+        ctx.ellipse(hg.x, hg.y + 10, 36, 15, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = ready ? "#fef08a" : "#94a3b8";
-        ctx.lineWidth = 3;
-        ctx.stroke();
+        if (hgImg) {
+          const cols = kit.hourglassSheet.cols || 6;
+          let fi;
+          if (justFlipped) {
+            fi = hg.cd > 15.25 ? 4 : 5;
+          } else {
+            fi = Math.floor(time * (ready ? 3.5 : 1.5) + hg.id) % 4;
+          }
+          _drawModularSheetFrame(ctx, hgImg, cols, fi, hg.x, hg.y + 18, 118, 118, {
+            anchorY: 0.86,
+            alpha: (ready || justFlipped) ? 1.0 : 0.65
+          });
+        } else {
+          ctx.fillStyle = ready ? "#fbbf24" : "#475569";
+          ctx.beginPath();
+          ctx.moveTo(hg.x - 22, hg.y - 34);
+          ctx.lineTo(hg.x + 22, hg.y - 34);
+          ctx.lineTo(hg.x + 6, hg.y - 4);
+          ctx.lineTo(hg.x + 22, hg.y + 24);
+          ctx.lineTo(hg.x - 22, hg.y + 24);
+          ctx.lineTo(hg.x - 6, hg.y - 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = ready ? "#fef08a" : "#94a3b8";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
         ctx.fillStyle = ready ? "#fde047" : "#cbd5e1";
         ctx.font = "bold 12px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(ready ? "⏳ ODWRÓĆ (-25% CD)" : `⏳ ${Math.ceil(hg.cd)}s`, hg.x, hg.y - 44);
+        ctx.fillText(ready ? "⏳ ODWRÓĆ (-25% CD)" : `⏳ ${Math.ceil(hg.cd)}s`, hg.x, hg.y - 72);
       }
     }
     ctx.restore();
   }
 
   // =========================================================================
-  // 5. PRIORYTETOWY MANIFEST PRZYSZŁYCH GRAFIK (NANO BANANA / GENERATOR)
+  // 5. PRIORYTETOWY MANIFEST PRZYSZŁYCH GRAFIK (MODUŁOWE KLOCKI 3–4/BIOM!)
   // =========================================================================
   const ACT2_ASSET_SWAP_LIST = Object.freeze([
-    // P1 — Kafelki & Architektura 3 nowych aren (największy skok wizualny!)
-    { priority: "P1", biome: "amber_plague_mire", key: "mire_abyss_bg", targetSrc: "img/backgrounds/v3/arena_6_mire.png", fallbackSrc: "img/backgrounds/v2/arena_1_throne.png", dims: "1536×864", desc: "Tło bezdennej bioluminescencyjnej topieli z wrakiem UFO w tle" },
-    { priority: "P1", biome: "amber_plague_mire", key: "mire_island_tile", targetSrc: "img/backgrounds/v3/tile_6_mire_island.png", fallbackSrc: "img/backgrounds/v2/tile_1_throne.png", dims: "512×512", desc: "Okrągła omszała wyspa z korzeniami i kamiennym rantem (RGBA)" },
-    { priority: "P1", biome: "amber_plague_mire", key: "mire_bridge_plank", targetSrc: "img/props/v3/mire_wooden_bridge.png", fallbackSrc: "img/props/stone_pillar.png", dims: "512×256", desc: "Powtarzalny segment drewnianego pomostu z latarniami i mchem (RGBA)" },
-    { priority: "P1", biome: "amber_plague_mire", key: "spore_bulb_sheet", targetSrc: "img/vfx/v3/mire_spore_bulb_sheet.png", fallbackSrc: "img/vfx/v3/acid_geyser_sheet.png", dims: "1152×192 (6×1)", desc: "Pulsująca bursztynowo-seledynowa Bulwa Zarodnikowa" },
-    { priority: "P1", biome: "eternal_frost_bastion", key: "frost_abyss_bg", targetSrc: "img/backgrounds/v3/arena_7_frost_bastion.png", fallbackSrc: "img/backgrounds/v2/arena_5_orbit.png", dims: "1536×864", desc: "Pęknięty arktyczny lodowiec z zorzą polarną i zamarzniętą głębią" },
-    { priority: "P1", biome: "eternal_frost_bastion", key: "frost_brazier_sheet", targetSrc: "img/vfx/v3/frost_brazier_sheet.png", fallbackSrc: "img/vfx/v3/eclipse_brazier_sheet.png", dims: "1152×224 (6×1)", desc: "Rozpalony Koksownik Ciepła w śnieżnej zawiei" },
-    { priority: "P1", biome: "eternal_frost_bastion", key: "frost_prism_sheet", targetSrc: "img/vfx/v3/frost_prism_sheet.png", fallbackSrc: "img/vfx/v3/solar_pylon_sheet.png", dims: "1152×224 (6×1)", desc: "Kryształowy Pryzmat rozszczepiający pociski" },
-    { priority: "P1", biome: "golden_chancery_of_time", key: "chancery_clock_bg", targetSrc: "img/backgrounds/v3/arena_8_chancery.png", fallbackSrc: "img/backgrounds/v2/arena_4_forge.png", dims: "1536×864", desc: "Obsydianowo-złota Tarcza Zegara ponad morzem chmur z kołami zębatymi" },
-    { priority: "P1", biome: "golden_chancery_of_time", key: "chancery_hourglass_sheet", targetSrc: "img/vfx/v3/chancery_hourglass_sheet.png", fallbackSrc: "img/vfx/v3/mana_singularity_sheet.png", dims: "1152×224 (6×1)", desc: "Złota Odwracalna Klepsydra Czasu z piaskiem płynącym w górę" },
-    // P2 — 3 Wielofazowi Bossowie Aktu II
-    { priority: "P2", biome: "amber_plague_mire", key: "boss_boruta", targetSrc: "img/enemies/v3/boss_boruta_sheet.png", fallbackSrc: "img/enemies/sheets/boss_magma_colossus_idle_sheet.png", dims: "1024×512 (4×2)", desc: "Książę Boruta, Wielka Ropucha Moczaru z rdzeniem UFO" },
-    { priority: "P2", biome: "eternal_frost_bastion", key: "boss_marzanna", targetSrc: "img/enemies/v3/boss_marzanna_sheet.png", fallbackSrc: "img/enemies/sheets/boss_shadow_gargoyle_idle_sheet.png", dims: "1024×512 (4×2)", desc: "Marzanna, Zamarznięta Pani Północy w słomiano-lodowej koronie" },
-    { priority: "P2", biome: "golden_chancery_of_time", key: "boss_kronos", targetSrc: "img/enemies/v3/boss_kronos_sheet.png", fallbackSrc: "img/enemies/sheets/boss_ignis_idle_sheet.png", dims: "1024×512 (4×2)", desc: "Arcyzegarmistrz Kronos z tarczą zegara i dwoma mieczami-wskazówkami" },
-    // P3 — 15 mobów Aktu II + 6 Unikatów Bossów
-    { priority: "P3", biome: "amber_plague_mire", key: "mire_roster_5", targetSrc: "img/enemies/v3/mire_*.png", fallbackSrc: "img/enemies/v2/bone_wheeler_sheet.png", dims: "5× 768×256 (3×1)", desc: "5 mobów Topieliska (Pijawiec, Plujec, Toczek, Tkaczka Korzeni, Szaman)" },
-    { priority: "P3", biome: "eternal_frost_bastion", key: "frost_roster_5", targetSrc: "img/enemies/v3/frost_*.png", fallbackSrc: "img/enemies/v2/shadow_spinner_sheet.png", dims: "5× 768×256 (3×1)", desc: "5 mobów Bastionu Szronu (Wilk, Snajper, Yeti, Rzeźbiarz, Jarl)" },
-    { priority: "P3", biome: "golden_chancery_of_time", key: "chancery_roster_5", targetSrc: "img/enemies/v3/chancery_*.png", fallbackSrc: "img/enemies/v2/iron_ripper_sheet.png", dims: "5× 768×256 (3×1)", desc: "5 mobów Kancelarii Czasu (Zegarkowiec, Skryba, Koło Zębate, Strażnik, Audytor)" }
+    // P1 — Modułowe klocki (3–4 powtarzalne i obracalne assety na każdy biom = dowolna liczba układów!)
+    // Biom 6: Topielisko Zarazy (4 klocki)
+    { priority: "P1", biome: "amber_plague_mire", key: "mire_abyss_tile", targetSrc: "img/biomes/act2/mire_abyss_tile.png", fallbackSrc: "img/backgrounds/v2/tile_1_throne.png", dims: "512×512 (seamless)", desc: "Bezszwowy kafelek głębokiej topieli bagiennej z bursztynową poświatą" },
+    { priority: "P1", biome: "amber_plague_mire", key: "mire_island_tile", targetSrc: "img/biomes/act2/mire_island_tile.png", fallbackSrc: "img/backgrounds/v2/tile_1_throne.png", dims: "512×512 (RGBA)", desc: "Okrągła omszała wyspa z korzeniami i kamiennym rantem (skalowalny/obracalny klocek)" },
+    { priority: "P1", biome: "amber_plague_mire", key: "mire_bridge_segment", targetSrc: "img/biomes/act2/mire_bridge_segment.png", fallbackSrc: "img/props/stone_pillar.png", dims: "512×256 (RGBA, seamless X)", desc: "Powtarzalny i obracalny segment drewnianego mostu z linami i latarniami" },
+    { priority: "P1", biome: "amber_plague_mire", key: "mire_spore_bulb_sheet", targetSrc: "img/biomes/act2/mire_spore_bulb_sheet.png", fallbackSrc: "img/vfx/v3/acid_geyser_sheet.png", dims: "1152×192 (6×1)", desc: "Pulsująca bursztynowo-seledynowa Bulwa Zarodnikowa" },
+    // Biom 7: Bastion Wiecznego Szronu (4 klocki + pryzmat)
+    { priority: "P1", biome: "eternal_frost_bastion", key: "frost_chasm_tile", targetSrc: "img/biomes/act2/frost_chasm_tile.png", fallbackSrc: "img/backgrounds/v2/tile_5_orbit.png", dims: "512×512 (seamless)", desc: "Bezszwowy kafelek przepaści lodowca z zorzą i szafirowymi soplami" },
+    { priority: "P1", biome: "eternal_frost_bastion", key: "frost_plateau_tile", targetSrc: "img/biomes/act2/frost_plateau_tile.png", fallbackSrc: "img/backgrounds/v2/tile_5_orbit.png", dims: "512×512 (seamless)", desc: "Bezszwowy kafelek popękanej kamienno-lodowej płyty Bastionu" },
+    { priority: "P1", biome: "eternal_frost_bastion", key: "frost_bridge_segment", targetSrc: "img/biomes/act2/frost_bridge_segment.png", fallbackSrc: "img/props/stone_pillar.png", dims: "512×256 (RGBA, seamless X)", desc: "Powtarzalny i obracalny segment lodowego mostu z runicznymi poręczami" },
+    { priority: "P1", biome: "eternal_frost_bastion", key: "frost_brazier_sheet", targetSrc: "img/biomes/act2/frost_brazier_sheet.png", fallbackSrc: "img/vfx/v3/eclipse_brazier_sheet.png", dims: "1152×192 (6×1)", desc: "Rozpalony Koksownik Ciepła w śnieżnej zawiei" },
+    { priority: "P1", biome: "eternal_frost_bastion", key: "frost_prism_sheet", targetSrc: "img/biomes/act2/frost_prism_sheet.png", fallbackSrc: "img/vfx/v3/solar_pylon_sheet.png", dims: "1152×192 (6×1)", desc: "Kryształowy Pryzmat rozszczepiający pociski" },
+    // Biom 8: Złota Kancelaria Czasu (4 klocki)
+    { priority: "P1", biome: "golden_chancery_of_time", key: "chancery_gears_tile", targetSrc: "img/biomes/act2/chancery_gears_tile.png", fallbackSrc: "img/backgrounds/v2/tile_4_forge.png", dims: "512×512 (seamless)", desc: "Bezszwowy kafelek otchłani złotych kół zębatych ponad chmurami" },
+    { priority: "P1", biome: "golden_chancery_of_time", key: "chancery_marble_tile", targetSrc: "img/biomes/act2/chancery_marble_tile.png", fallbackSrc: "img/backgrounds/v2/tile_4_forge.png", dims: "512×512 (seamless)", desc: "Bezszwowy kafelek obsydianowo-złotej posadzki Tarczy Zegara" },
+    { priority: "P1", biome: "golden_chancery_of_time", key: "chancery_bridge_segment", targetSrc: "img/biomes/act2/chancery_bridge_segment.png", fallbackSrc: "img/props/stone_pillar.png", dims: "512×256 (RGBA, seamless X)", desc: "Powtarzalny i obracalny mosiężny most-wskazówka ze złotymi barierkami" },
+    { priority: "P1", biome: "golden_chancery_of_time", key: "chancery_hourglass_sheet", targetSrc: "img/biomes/act2/chancery_hourglass_sheet.png", fallbackSrc: "img/vfx/v3/mana_singularity_sheet.png", dims: "1152×192 (6×1)", desc: "Złota Odwracalna Klepsydra Czasu z piaskiem płynącym w górę" },
+    // P2 — 3 Wielofazowi Bossowie Aktu II (każdy: 3 oddzielne paski idle 4×1 + attack 3×1 + special 3×1!)
+    { priority: "P2", biome: "amber_plague_mire", key: "boss_boruta_idle", targetSrc: "img/enemies/sheets/boss_boruta_idle_sheet.png", fallbackSrc: "img/enemies/sheets/boss_magma_colossus_idle_sheet.png", dims: "1536×384 (4×1)", desc: "Książę Boruta — Idle/Walk (4 klatki, facesLeft)" },
+    { priority: "P2", biome: "amber_plague_mire", key: "boss_boruta_attack", targetSrc: "img/enemies/sheets/boss_boruta_attack_sheet.png", fallbackSrc: "img/enemies/sheets/boss_magma_colossus_attack_sheet.png", dims: "1152×384 (3×1)", desc: "Książę Boruta — Attack / Jęzor i Halabarda (3 klatki, facesLeft)" },
+    { priority: "P2", biome: "amber_plague_mire", key: "boss_boruta_special", targetSrc: "img/enemies/sheets/boss_boruta_special_sheet.png", fallbackSrc: "img/enemies/sheets/boss_magma_colossus_attack_sheet.png", dims: "1152×384 (3×1)", desc: "Książę Boruta — Special / Bąble Miazmy i Rdzeń UFO (3 klatki, facesLeft)" },
+    { priority: "P2", biome: "eternal_frost_bastion", key: "boss_marzanna_idle", targetSrc: "img/enemies/sheets/boss_marzanna_idle_sheet.png", fallbackSrc: "img/enemies/sheets/boss_shadow_gargoyle_idle_sheet.png", dims: "1536×384 (4×1)", desc: "Marzanna — Idle/Hover (4 klatki, facesLeft)" },
+    { priority: "P2", biome: "eternal_frost_bastion", key: "boss_marzanna_attack", targetSrc: "img/enemies/sheets/boss_marzanna_attack_sheet.png", fallbackSrc: "img/enemies/sheets/boss_shadow_gargoyle_attack_sheet.png", dims: "1152×384 (3×1)", desc: "Marzanna — Attack / Sierp Zimy (3 klatki, facesLeft)" },
+    { priority: "P2", biome: "eternal_frost_bastion", key: "boss_marzanna_special", targetSrc: "img/enemies/sheets/boss_marzanna_special_sheet.png", fallbackSrc: "img/enemies/sheets/boss_shadow_gargoyle_attack_sheet.png", dims: "1152×384 (3×1)", desc: "Marzanna — Special / Absolutne Zero (3 klatki, facesLeft)" },
+    { priority: "P2", biome: "golden_chancery_of_time", key: "boss_kronos_idle", targetSrc: "img/enemies/sheets/boss_kronos_idle_sheet.png", fallbackSrc: "img/enemies/sheets/boss_ignis_idle_sheet.png", dims: "1536×384 (4×1)", desc: "Arcyzegarmistrz Kronos — Idle/Hover (4 klatki, facesLeft)" },
+    { priority: "P2", biome: "golden_chancery_of_time", key: "boss_kronos_attack", targetSrc: "img/enemies/sheets/boss_kronos_attack_sheet.png", fallbackSrc: "img/enemies/sheets/boss_ignis_attack_sheet.png", dims: "1152×384 (3×1)", desc: "Arcyzegarmistrz Kronos — Attack / Nożyce Północy (3 klatki, facesLeft)" },
+    { priority: "P2", biome: "golden_chancery_of_time", key: "boss_kronos_special", targetSrc: "img/enemies/sheets/boss_kronos_special_sheet.png", fallbackSrc: "img/enemies/sheets/boss_ignis_special_sheet.png", dims: "1152×384 (3×1)", desc: "Arcyzegarmistrz Kronos — Special / CZAS STOP! (3 klatki, facesLeft)" },
+    // P3 — 15 animowanych mobów Aktu II (768×256, 3×1, facesLeft: true)
+    { priority: "P3", biome: "amber_plague_mire", key: "mire_roster_5", targetSrc: "img/enemies/v3/{mud_leecher,spore_spitter,mire_shell_roller,root_weaver,swamp_shaman}_sheet.png", fallbackSrc: "img/enemies/v2/bone_wheeler_sheet.png", dims: "5× 768×256 (3×1)", desc: "5 mobów Topieliska (Pijawiec, Plujec, Toczek, Tkaczka Korzeni, Szaman)" },
+    { priority: "P3", biome: "eternal_frost_bastion", key: "frost_roster_5", targetSrc: "img/enemies/v3/{frost_shadow_wolf,crystal_sniper,avalanche_yeti,frost_sculptor,ice_guard_jarl}_sheet.png", fallbackSrc: "img/enemies/v2/shadow_spinner_sheet.png", dims: "5× 768×256 (3×1)", desc: "5 mobów Bastionu Szronu (Wilk, Snajper, Yeti, Rzeźbiarz, Jarl)" },
+    { priority: "P3", biome: "golden_chancery_of_time", key: "chancery_roster_5", targetSrc: "img/enemies/v3/{clockwork_spider,debt_scribe,brass_cog_roller,hourglass_warden,eternity_auditor}_sheet.png", fallbackSrc: "img/enemies/v2/iron_ripper_sheet.png", dims: "5× 768×256 (3×1)", desc: "5 mobów Kancelarii Czasu (Zegarkowiec, Skryba, Koło Zębate, Strażnik, Audytor)" }
   ]);
 
   return {
     ACT2_BIOMES,
     ACT2_BY_ID,
     TOPOLOGIES,
+    ACT2_MODULAR_KIT,
     ACT2_ASSET_SWAP_LIST,
     getBiomeById,
     isAct2Biome,
@@ -1069,6 +1691,8 @@
     isPointOnBridge,
     constrainToWalkable,
     snapSpawnPoint,
+    getNavigationTarget,
+    spawnAct2BossSignature,
     initBiomeState,
     update,
     getHeroBiomeModifiers,

@@ -7519,3 +7519,279 @@ test("Act II Blueprint Biomes (6-8): non-flat topology clamping, bridge/brazier/
     assert.equal(fakeCtx.filter, "none", `${eInst.getBiome().id} render must NEVER use ctx.filter`);
   }
 });
+
+
+test("Map Device paidRarities fix: switching from 5-mod Cursed to Normal and back NEVER charges gold twice", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(9801), startInHideout: true });
+  eng.selectStarterWeapon("sword");
+  const cursedCost = (ContentCatalog.MAP_TIERS_RARITY && ContentCatalog.MAP_TIERS_RARITY.cursed && ContentCatalog.MAP_TIERS_RARITY.cursed.goldCost) || 140;
+  eng.gold = cursedCost + 10;
+
+  // Pay once for Cursed (5 mods) -> 10g remaining (not enough to pay a second time!)
+  const r1 = eng.rollMapDevice("cursed", true);
+  assert.equal(r1.ok, true, "Rolling Cursed with exact cost + 10g must succeed");
+  const goldAfterPaid = eng.gold;
+  assert.equal(goldAfterPaid, 10, "Paying for Cursed must deduct gold once");
+  const paidModIds = eng.activeMapConfig.mods.map((m) => m.id);
+  assert.equal(paidModIds.length, 5, "Cursed map must have 5 modifiers");
+
+  // Clicking already active Cursed again must NOT charge gold
+  const rDup = eng.rollMapDevice("cursed", true);
+  assert.equal(rDup.ok, true);
+  assert.equal(rDup.alreadyActive, true, "Clicking active rarity again must be a no-op");
+  assert.equal(eng.gold, goldAfterPaid, "Gold must not change when clicking already-active rarity");
+
+  // Switch to Normal (0 mods) -> free, paid Cursed stays cached
+  const rNorm = eng.rollMapDevice("normal", true);
+  assert.equal(rNorm.ok, true);
+  assert.equal(eng.activeMapConfig.rarity, "normal");
+  assert.equal(eng.activeMapConfig.mods.length, 0);
+  assert.equal(eng.gold, goldAfterPaid, "Switching to Normal must be free");
+
+  // Switch BACK to Cursed even with only 10g left -> restores exact same 5 mods for 0g!
+  const rBack = eng.rollMapDevice("cursed", true);
+  assert.equal(rBack.ok, true, "Returning to already-paid Cursed rarity must succeed even with low gold");
+  assert.equal(rBack.restoredPaid, true, "Must restore cached paid rarity");
+  assert.equal(eng.gold, goldAfterPaid, "Returning to already-paid rarity must cost 0 gold");
+  assert.deepEqual(
+    eng.activeMapConfig.mods.map((m) => m.id),
+    paidModIds,
+    "Restored Cursed rarity must keep exact same rolled modifiers (no free reroll exploit)"
+  );
+
+  // Launching map consumes paidRarities cache so next map requires paying again
+  eng.startMap(1, true);
+  assert.equal(eng.mapMods.length, 5, "Started map must receive the 5 paid modifiers");
+  assert.equal(Object.keys(eng.activeMapConfig.paidRarities || {}).length, 0, "Starting map must consume paidRarities cache");
+});
+
+test("Campaign 3-Slot Save System (HordeSaveSlots) + Legacy Migration + Story/Cutscene/Tutorial API (HordeStory)", () => {
+  const SaveSlots = H.HordeSaveSlots;
+  const Story = H.HordeStory;
+  assert.ok(SaveSlots && Story, "HordeSaveSlots and HordeStory must be exported");
+  assert.deepEqual(SaveSlots.SLOT_IDS, ["slot_1", "slot_2", "slot_3"]);
+
+  // Mock localStorage in Node
+  const mem = new Map();
+  const mockLs = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => { mem.set(k, String(v)); },
+    removeItem: (k) => { mem.delete(k); }
+  };
+  const prevLs = global.localStorage;
+  global.localStorage = mockLs;
+  try {
+    // 1. Legacy single-save migration into slot_1
+    mockLs.setItem(SaveSlots.LEGACY_STORAGE_KEY, JSON.stringify({
+      level: 14, gold: 777, highestTier: 4, hasChosenStarter: true, starterWeaponClass: "bow"
+    }));
+    const migrated = SaveSlots.migrateLegacySaveIfNeeded();
+    assert.equal(migrated, true, "Legacy single-slot save must migrate to slot_1");
+    const slots0 = SaveSlots.listSlots();
+    assert.equal(slots0[0].occupied, true);
+    assert.equal(slots0[0].level, 14);
+    assert.equal(slots0[0].gold, 777);
+    assert.equal(slots0[1].occupied, false);
+    assert.equal(slots0[2].occupied, false);
+
+    // 2. Start independent new campaign on slot_2 without touching slot_1
+    const eng = new H.HordeEngine({ rng: makeRng(9802), startInHideout: true, skipInitialLoad: true });
+    eng.startNewCampaignInSlot("slot_2", "Pościg Barta");
+    eng.markCutsceneSeen("intro_piotrek_chase");
+    eng.selectStarterWeapon("daggers");
+    eng.markDialogSeen("hideout_arrival");
+    eng.setMapTutorialDone(true);
+    eng.gold = 321;
+    eng.save();
+
+    const slots1 = SaveSlots.listSlots();
+    assert.equal(slots1[0].gold, 777, "Slot 1 must remain intact after creating Slot 2");
+    assert.equal(slots1[1].occupied, true);
+    assert.equal(slots1[1].campaignName, "Pościg Barta");
+    assert.equal(slots1[1].gold, 321);
+    assert.equal(slots1[1].weaponClass, "daggers");
+
+    // 3. Load back slot_1 and slot_2 cleanly
+    eng.loadFromSlot("slot_1");
+    assert.equal(eng.level, 14);
+    assert.equal(eng.gold, 777);
+    eng.loadFromSlot("slot_2");
+    assert.equal(eng.campaignName, "Pościg Barta");
+    assert.equal(eng.gold, 321);
+    assert.equal(eng.storyProgress.introWatched, true);
+    assert.equal(eng.storyProgress.seenDialogs.hideout_arrival, true);
+    assert.equal(eng.storyProgress.mapTutorialDone, true);
+
+    // 4. Story catalog: intro cutscene, top dialogs & 4-step Map Device tutorial
+    const intro = Story.getCutscene("intro_piotrek_chase");
+    assert.ok(intro && Array.isArray(intro.slides) && intro.slides.length >= 3, "Intro cutscene must have storyboard slides");
+    assert.ok(Object.prototype.hasOwnProperty.call(intro, "videoSrc"), "Cutscene must expose videoSrc hook for AI-generated video");
+    assert.ok(Story.getDialog("hideout_arrival") && Story.getDialog("throne_of_bones_entry") && Story.getDialog("throne_of_bones_boss") && Story.getDialog("throne_of_bones_cleared"));
+    assert.equal(Story.MAP_DEVICE_TUTORIAL_STEPS.length, 4, "Map Device tutorial must have 4 clear steps");
+
+    // 5. Act II modular tile kit structure check
+    const Act2 = H.HordeAct2Biomes;
+    assert.ok(Act2 && Act2.ACT2_MODULAR_KIT, "Act II modular tile kit must be exported");
+    for (const id of ["amber_plague_mire", "eternal_frost_bastion", "golden_chancery_of_time"]) {
+      assert.ok(Act2.ACT2_MODULAR_KIT[id].abyssTile && Act2.ACT2_MODULAR_KIT[id].bridgeSegment, `${id} must define modular abyss & rotatable bridge segment`);
+    }
+  } finally {
+    if (prevLs === undefined) delete global.localStorage;
+    else global.localStorage = prevLs;
+  }
+});
+
+
+test("Audit transitions: inHideout stays true while paused in Hideout, false on Map, starter pick preserves intro only on first pick, and zero duplicate DOM IDs", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const idMatches = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  const seen = new Set();
+  const dupes = [];
+  for (const id of idMatches) {
+    if (seen.has(id)) dupes.push(id);
+    seen.add(id);
+  }
+  assert.deepEqual(dupes, [], `index.html must not contain duplicate DOM IDs, found: ${dupes.join(", ")}`);
+
+  const eng = new H.HordeEngine({ rng: makeRng(9810), startInHideout: true, skipInitialLoad: true });
+  assert.equal(eng.inHideout, true, "Hideout start must set inHideout = true");
+  eng.markCutsceneSeen("intro_piotrek_chase");
+  eng.hasChosenStarter = false;
+
+  // First starter weapon pick right after intro cutscene keeps introWatched = true
+  eng.selectStarterWeapon("bow");
+  assert.equal(eng.inHideout, true, "After starter pick in Hideout, inHideout must stay true");
+  assert.equal(eng.storyProgress.introWatched, true, "First starter pick must preserve introWatched");
+
+  // Pausing in Hideout (e.g. top dialog / main menu) must keep inHideout = true so renderer draws Hideout, not Map 1!
+  eng.state = "paused";
+  assert.equal(eng.inHideout, true, "Pausing inside Hideout must preserve inHideout = true");
+
+  // Entering map switches inHideout = false, and pausing on map keeps inHideout = false
+  eng.startMap(1, true);
+  assert.equal(eng.inHideout, false, "Active map must set inHideout = false");
+  eng.state = "paused";
+  assert.equal(eng.inHideout, false, "Pausing on active map must keep inHideout = false");
+
+  // Restarting via weapon rack when hasChosenStarter is already true wipes storyProgress cleanly
+  eng.markDialogSeen("hideout_arrival");
+  eng.selectStarterWeapon("sword");
+  assert.equal(Boolean(eng.storyProgress.seenDialogs.hideout_arrival), false, "Full restart via Weapon Rack must reset storyProgress");
+
+  // Full reset (resetNewAdventure(null)) must emit reset_run so UI opens Starter Weapon picker
+  let resetRunCount = 0;
+  eng.on("reset_run", () => { resetRunCount += 1; });
+  eng.resetNewAdventure(null);
+  assert.equal(resetRunCount, 1, "resetNewAdventure(null) must emit reset_run");
+  assert.equal(eng.hasChosenStarter, false);
+});
+
+test("New Graphics Batch (P0 VFX + P1 Act II Modular Kit/Obstacles/Cages + P2 Boruta & Marzanna) wiring & invariants", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const rootDir = path.join(__dirname, "..");
+  const Act2 = H.HordeAct2Biomes;
+  const Catalog = require("../scripts/content_catalog.js");
+
+  // 1. All 13 ready Act II modular kit PNGs must exist on disk (100% P1!)
+  let readyCount = 0;
+  for (const [bId, kit] of Object.entries(Act2.ACT2_MODULAR_KIT)) {
+    for (const [k, entry] of Object.entries(kit)) {
+      if (entry.ready) {
+        readyCount++;
+        assert.ok(fs.existsSync(path.join(rootDir, entry.src)), `Ready Act II kit PNG missing (${bId}.${k}): ${entry.src}`);
+      }
+    }
+  }
+  assert.equal(readyCount, 13, "All 13 Act II modular kit assets (Biomes 6-8 including mire_spore_bulb_sheet) must be ready");
+
+  // 2. Boruta & Marzanna must use their custom 4x1/3x1/3x1 sheets with isPlaceholderArt === false
+  const boruta = Act2.getBiomeById("amber_plague_mire").boss;
+  const marzanna = Act2.getBiomeById("eternal_frost_bastion").boss;
+  for (const boss of [boruta, marzanna]) {
+    assert.equal(boss.isPlaceholderArt, false, `${boss.id} must have isPlaceholderArt = false`);
+    assert.equal(boss.idleFrames, 4);
+    assert.equal(boss.attackFrames, 3);
+    assert.equal(boss.specialFrames, 3);
+    assert.equal(boss.facesLeft, true);
+    for (const p of [boss.idleSheet, boss.attackSheet, boss.specialSheet]) {
+      assert.ok(fs.existsSync(path.join(rootDir, p)), `Missing boss sheet PNG for ${boss.id}: ${p}`);
+    }
+  }
+
+  // 3. Every obstacle in Act II OBSTACLE_TEMPLATES must sit strictly on walkable Act II ground & satisfy clearances
+  const ARENA = { minX: 90, maxX: 3330, minY: 380, maxY: 1760 };
+  const HERO_START = { x: 1710, y: 1070 };
+  for (const bId of ["amber_plague_mire", "eternal_frost_bastion", "golden_chancery_of_time"]) {
+    const templates = Catalog.getObstacleTemplatesForBiome(bId);
+    assert.ok(templates.length >= 4, `Act II biome ${bId} must have >= 4 dedicated obstacle templates`);
+    for (const tmpl of templates) {
+      for (let i = 0; i < tmpl.obstacles.length; i++) {
+        const a = tmpl.obstacles[i];
+        assert.ok(fs.existsSync(path.join(rootDir, a.sprite)), `Missing Act II obstacle sprite: ${a.sprite}`);
+        assert.equal(Act2.isPointWalkable(bId, a.x, a.y, 32), true, `Obstacle (${a.x},${a.y}) in ${tmpl.id} must sit on walkable ${bId} ground`);
+        assert.ok(a.x - ARENA.minX >= 220 && ARENA.maxX - a.x >= 220 && a.y - ARENA.minY >= 220 && ARENA.maxY - a.y >= 220, `Arena edge margin violated in ${tmpl.id}`);
+        assert.ok(Math.hypot(a.x - HERO_START.x, a.y - HERO_START.y) >= 200, `Hero start clearance violated in ${tmpl.id}`);
+        for (let j = i + 1; j < tmpl.obstacles.length; j++) {
+          const b = tmpl.obstacles[j];
+          assert.ok(Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius >= 260, `Inter-obstacle clearance violated in ${tmpl.id}`);
+        }
+      }
+    }
+    // Verify spawned arena barrels/crystals land strictly on walkable Act II ground
+    const eng = new H.HordeEngine({ rng: makeRng(9900 + bId.length), skipInitialLoad: true });
+    eng.selectStarterWeapon("sword");
+    eng.setMapBiomeOverride(bId);
+    eng.startMap(1, true);
+    for (const prop of eng.arenaProps) {
+      assert.equal(Act2.isPointWalkable(bId, prop.x, prop.y, 12), true, `Spawned prop ${prop.kind} (${prop.x},${prop.y}) must be walkable in ${bId}`);
+    }
+  }
+
+  // 4. Verify drawFloorTopology & drawForegroundProps resolve tiles via HordeRenderer's getImg() method (no getImage mismatch!)
+  let fetchedSrcs = [];
+  const fakeImg = { complete: true, naturalWidth: 512, naturalHeight: 512 };
+  const fakeRenderer = {
+    getImg(src) { fetchedSrcs.push(src); return fakeImg; }
+  };
+  const noop = () => {};
+  const fakeCtx = {
+    save: noop, restore: noop, beginPath: noop, rect: noop, clip: noop, drawImage: noop,
+    fillRect: noop, strokeRect: noop, ellipse: noop, arc: noop, fill: noop, stroke: noop,
+    translate: noop, rotate: noop, moveTo: noop, lineTo: noop, closePath: noop, fillText: noop,
+    createRadialGradient: () => ({ addColorStop: noop })
+  };
+  for (const bId of ["amber_plague_mire", "eternal_frost_bastion", "golden_chancery_of_time"]) {
+    const eng = new H.HordeEngine({ rng: makeRng(9950), skipInitialLoad: true });
+    eng.selectStarterWeapon("sword");
+    eng.setMapBiomeOverride(bId);
+    eng.startMap(1, true);
+    fetchedSrcs = [];
+    Act2.drawFloorTopology(fakeRenderer, fakeCtx, eng, 1.5);
+    Act2.drawForegroundProps(fakeRenderer, fakeCtx, eng, 1.5);
+    assert.ok(fetchedSrcs.some((s) => s.includes("img/biomes/act2/")), `Act II renderer must fetch modular PNG tiles via getImg() for ${bId}`);
+
+    // 5. Verify bridge-aware navigation, walkable map events/drops & dedicated Act II Boss signatures
+    eng.spawnPhysicalMapEvent("storm_obelisk");
+    assert.ok(eng.activeMapEvent.pylons.every((p) => Act2.isPointWalkable(bId, p.x, p.y, 10)), `Storm Obelisk pylons must be walkable in ${bId}`);
+    eng.spawnPhysicalMapEvent("twin_shrines");
+    assert.ok(eng.activeMapEvent.shrines.every((s) => Act2.isPointWalkable(bId, s.x, s.y, 10)), `Twin Shrines must be walkable in ${bId}`);
+    const dropSafe = eng.clampDropPos(1162, 930);
+    assert.equal(Act2.isPointWalkable(bId, dropSafe.x, dropSafe.y, 8), true, `clampDropPos must keep loot walkable in ${bId}`);
+    eng.spawnMapBoss();
+    const boss = eng.enemies.find((e) => e.rarity === "boss");
+    assert.ok(boss && Act2.isPointWalkable(bId, boss.x, boss.y, 10), `Boss must spawn on walkable ground in ${bId}`);
+    eng.hazardZones = [];
+    eng.enemyLasers = [];
+    eng.triggerBossSignatureAttack(boss, 0);
+    eng.triggerBossSignatureAttack(boss, 1);
+    eng.triggerBossSignatureAttack(boss, 2);
+    assert.ok(eng.hazardZones.length >= 2, `Act II Boss ${boss.name} must fire dedicated hazard signatures`);
+  }
+  // Bridge navigation across chasm on Frost Bastion (west plateau -> center plateau must route via bridge mouth y=590 or y=1270)
+  const navFrost = Act2.getNavigationTarget("eternal_frost_bastion", 700, 930, 1710, 930);
+  assert.equal(navFrost.viaBridge, true, "Cross-chasm navigation in Frost Bastion must route via bridge");
+  assert.ok(Math.abs(navFrost.y - 590) < 120 || Math.abs(navFrost.y - 1270) < 120, "Frost Bastion waypoint must aim toward north or south ice bridge");
+});

@@ -604,12 +604,52 @@
   - Uporządkowano wszystkie brakujące grafiki (rdzeń `v0.9.5/v0.9.6` + cały Akt II) w czytelną ścieżkę **`P0 → P4`** z gotowymi promptami 1:1 i dokładnymi ścieżkami zgodnymi z `ACT2_ASSET_SWAP_LIST` (wszystkie placeholdery zweryfikowane na dysku — `0` błędów 404).
 - **Weryfikacja:** `node -c` OK na wszystkich zmienionych plikach, `npm test` — **10/10 pakietów PASS (`87/87` w `tests/horde_game.test.cjs`, `0` fail)**, `0× ctx.shadowBlur` / `0× ctx.filter`.
 
+### 2026-12-28 — `v0.9.7` („Menu Główne z 3 Slotami Kampanii, System Cutscenek & Górnych Dialogów, Samouczek Urządzenia Map, Naprawa Buga Opłat Rzadkości & Modułowe Klocki Aktu II”) — ROLA A + B + C
+- **1. Modułowe Klocki 3–4 Assety/Biom dla Aktu II (`scripts/modules/horde_act2_biomes.js`, `docs/ASSET_PROMPTS_TODO.md`):**
+  - Przebudowano Priorytet P1 na **modułowe, powtarzalne i obracalne klocki PNG** (`3–4` klocki na biom: bezszwowy kafelek otchłani, kafelek wyspy/posadzki, obracalny segment mostu `512×256` RGBA + animowane propy interaktywne) i dodano gotowe kafelkowanie/obracanie w `drawFloorTopology`/`_drawBridgePlanks` (`ACT2_MODULAR_KIT`, `0` 404 na placeholderach).
+- **2. Naprawa Buga Opłat Rzadkości w Urządzeniu do Map (`scripts/horde_game.js`, `scripts/modules/horde_app.js`, `horde.css`):**
+  - Dodano pamięć `activeMapConfig.paidRarities` (zapisywaną też w `localStorage` i konsumowaną dopiero po wejściu na mapę): przełączenie z opłaconej mapy (np. Przeklętej 5 modów) na Zwykłą i z powrotem przywraca dokładnie tamtą konfigurację za **0 Złota** (`✓ Opłacone (0 🪙)`), a kliknięcie już aktywnej rzadkości nie pobiera Złota drugi raz.
+- **3. System Kampanii i Fabuły: Menu Główne (3 Sloty) + Cutscenki + Górne Dialogi Freezujące Ekran + Samouczek Urządzenia Map (`scripts/modules/horde_save_slots.js`, `scripts/modules/horde_story.js`, `scripts/modules/horde_story_ui.js`, `index.html`, `horde.css`, `scripts/modules/horde_app.js`, `scripts/horde_game.js`):**
+  - **3 niezależne Sloty Zapisu Kampanii** w Menu Głównym (z automatyczną migracją dotychczasowego zapisu na Slot 1, nazwą kampanii, powtarzaniem Prologu, bezpiecznym usuwaniem slotu oraz powrotem do Menu z HUD `#btn-main-menu` i menu pauzy).
+  - **System Cutscenek (`CUTSCENES`):** gotowy odtwarzacz wideo AI (`videoSrc: "img/cutscenes/..."` MP4/WebM) + działający od razu kinowy storyboard *Prolog: Pościg za Piotrkiem Sodolskim* (ucieczka Piotrka → jego dziwna Kryjówka → trop do Krainy Szkieletów).
+  - **Górne Dialogi Freezujące Ekran (`DIALOGS`):** kuta belka dialogowa na samej górze ekranu całkowicie wstrzymująca rozgrywkę (`hideout_arrival`, `throne_of_bones_entry`, `throne_of_bones_boss`, `throne_of_bones_cleared`) + proste API (`playCutscene`, `playDialog`, `registerCutscene`, `registerDialog`) do dopisywania dalszej fabuły.
+  - **Interaktywny 4-krokowy Samouczek Urządzenia do Map `[M]`:** uruchamiany automatycznie przy pierwszym otwarciu Astrolabium w nowej kampanii i dostępny zawsze pod przyciskiem `📘 Samouczek` (z pulsującym podświetleniem sekcji).
+- **4. Pełny Audyt Przejść Dwukierunkowych (`Menu ↔ Kryjówka ↔ Cutscenka ↔ Wybór Broni ↔ Astrolabium ↔ Walka ↔ Pauza` — 10 Poprawek Regresyjnych):**
+  - Naprawiono softlock po `⚔️ Nowa Przygoda (Pełny Reset)` (`engine.on("reset_run")`), migotanie tła/HUD na `Mapa 1` podczas pauzy/dialogów w Kryjówce (`inHideout` w `horde_game.js`, `horde_renderer.js`, `horde_app.js`), niszczycielski reload aktywnego slotu przy `▶ Wznów Grę` i `🎬 Prolog` podczas walki, czyszczenie `#center-overlay` (`levelup`/`map_complete`) przy otwieraniu Menu, kolizję `z-index` z Audio Mixerem (`3000/3100/3200`), wycieki kliknięć/skrótów podczas dialogów/cutscenek (`isBlockingInput()`), brak wyjścia `[ESC]` / `← Menu Główne` na ekranie wyboru broni startowej, wyciek stanu samouczka map między slotami (`resetMapTutorialSession()`), 1-klikowy reset na Stojaku Broni (teraz 2-klikowe potwierdzenie + poprawka `keepStory`) oraz automatyczne wyciszanie BGM i fallback autoplay audio w odtwarzaczu cutscenek wideo (gotowe pod cinematica AI).
+- **Weryfikacja:** `node -c` OK na wszystkich zmienionych i nowych skryptach, `npm test` — **10/10 pakietów PASS (`90/90` w `tests/horde_game.test.cjs`, w tym test #90 weryfikujący brak duplikatów ID w `index.html`, `0` fail)**, `0× ctx.shadowBlur` / `0× ctx.filter`.
+
+### 2026-12-28 — `v0.9.7` („Wpięcie Wideo Prologu `intro_piotrek.mp4`”) — ROLA B + C
+- **Cutscenka Prologu (`img/cutscenes/intro_piotrek.mp4`, `scripts/modules/horde_story.js`):**
+  - Wykończono wygenerowane 20-sekundowe wideo prologu przez `ffmpeg` (usunięcie artefaktu `"24fps"/"23fps"` z górnego czarnego paska w ujęciu 1, płynne wyciszenie wideo+audio `0.7s` na końcu, zoptymalizowany kodek H.264 `yuv420p` + AAC `160k` + `-movflags +faststart`, `~6.8 MB`, `1280×720`, `24fps`).
+  - Umieszczono plik w `img/cutscenes/intro_piotrek.mp4` i podpięto w `CUTSCENES.intro_piotrek_chase.videoSrc` w `scripts/modules/horde_story.js`.
+- **Weryfikacja:** `node -c scripts/modules/horde_story.js`, `node -c scripts/horde_game.js` oraz `npm test` — **10/10 pakietów PASS (`0` fail)**.
+
+### 2026-12-28 — `v0.9.7` („Pełna Aktualizacja Kontraktu i Promptów Wieloklatkowych w `docs/ASSET_PROMPTS_TODO.md`”) — ROLA B + C
+- **Zaktualizowano `docs/ASSET_PROMPTS_TODO.md` (88 pozycji z kompletnymi promptami 1:1) oraz zsynchronizowano manifest w `scripts/modules/horde_act2_biomes.js`:**
+  - Dopasowano wszystkie Bossy Aktu II do rzeczywistego kontraktu `HordeRenderer` (3 oddzielne paski na bossa: `idle_sheet 1536×384 4×1`, `attack_sheet 1152×384 3×1`, `special_sheet 1152×384 3×1`, `facesLeft: true`) oraz poprawiono lore Boruty (Wielka Ropucha Moczaru z rdzeniem UFO).
+  - Dopasowano 15 mobów Aktu II do rzeczywistych ID `plannedMobs` + ról taktycznych (5 ról × 3 biomy, każdy `768×256 3×1`, `facesLeft: true`, w tym symetryczna kula w Klatce 3 dla roli `roller`).
+  - Dodano pełne prompty 1:1 dla: przeszkód i klatek Jarvana Aktu II (9), VFX faz bossów (6), tarcz trofeów (1), 6 unikatów bossów zgodnych z `NEW_LOCATIONS_CONCEPT.md`, 3 herbów afiksów map, 3 ścieżek BGM, 10 VFX stylów Drzewka 2.0, 2 ramek klejnotów, rzędów 3–4 `hero_run_6f` oraz 8 portretów dialogowych dla `horde_story.js`.
+- **Weryfikacja:** `node -c scripts/modules/horde_act2_biomes.js`, `node -c scripts/horde_game.js` oraz `npm test` — **10/10 pakietów PASS (`0` fail)**.
+
+### 2026-12-28 — `v0.9.7` („Obróbka i Wpięcie 31 Grafik Produkcyjnych: 3/3 P0 + 22/22 P1 + 6/9 P2 + Audyt i Naprawy Gameplayu Aktu II”) — ROLA A + B + C
+- **Obróbka i konwersja 31 assetów z `img/New graphics/` do dokładnych docelowych ścieżek i wymiarów PNG (`0` ciemnych obwódek, `0` czarnych pudełek, `0` linii siatki):**
+  - **P0 (3/3 ✅):** `runic_mine_sheet.png` (`1152×192 6×1`), `staff_supernova_beam_sheet.png` (`1536×128 6×1`), `sword_cyclone_sheet.png` (`1536×256 6×1`).
+  - **P1 Akt II (22/22 — 100% ✅):** wszystkie 13 modułowych klocków terenu/mostów/propów dla Biomów 6–8 (w tym **P1.4 `mire_spore_bulb_sheet.png`** z 6-klatkową animacją pulsowania/eksplozji/krateru!) + 6 przeszkód `192×224` + 3 segmenty Klatki Jarvana `128×160`.
+  - **P2 Bossowie Aktu II (6/9 ✅):** kompletne 3-paskowe animacje dla **Księcia Boruty** i **Marzanny** (`idle 1536×384 4×1`, `attack 1152×384 3×1`, `special 1152×384 3×1`, `facesLeft: true`).
+- **Audyt Gameplayu Aktu II i 5 Krytycznych Napraw Silnika (`scripts/content_catalog.js`, `scripts/modules/horde_act2_biomes.js`, `scripts/modules/horde_renderer.js`, `scripts/modules/horde_spell_entities.js`, `scripts/horde_game.js`):**
+  - **Naprawiono krytycznego buga w `_getReadyTileImg` (`horde_act2_biomes.js`):** korzysta z `renderer.getImg()` zamiast nieistniejącego `getImage()` (+ preload 13 klocków i 6 pasków bossów Aktu II).
+  - **Nawigacja przez mosty (`getNavigationTarget` w `horde_act2_biomes.js` + `moveTowardPoint` w `horde_game.js`):** mini-Dijkstra na 5/8/13-węzłowym grafie mostów eliminuje blokowanie się mobów i bossów na krawędziach wysp, przepaści lodowca i pierścienia zegara (`0%` zablokowanych melee/bossów).
+  - **100% osiągalności łupów, mobów i eventów (`clampDropPos`, `spawnEnemy`, `spawnPhysicalMapEvent`, `_spawnArenaProps`):** żaden łup, klejnot, pylon Obelisku Burzy, Kapliczka, beczka ani mob nie spawnuje się nad niechodzalną przepaścią.
+  - **Dedykowane ataki specjalne 3 Bossów Aktu II (`spawnAct2BossSignature`):** Boruta (*Jęzor Boruty*, *Skok-Zmiażdżenie*, *Bąble Miazmy*), Marzanna (*Sierp Zimy*, *Absolutne Zero* gaszące Koksownik, *Gejzery Lodowca*) oraz Kronos (*Nożyce Północy*, *Złota Wskazówka Laserowa*, *CZAS STOP!*) zamiast starego fallbacku laserów UFO Lichwały.
+  - Wpięto dedykowane 6-klatkowe arkusze `staff_supernova_beam_sheet`, `sword_cyclone_sheet`, `runic_mine_sheet`, `mire_spore_bulb_sheet`, `frost_brazier_sheet`, `frost_prism_sheet`, `chancery_hourglass_sheet`, szablony przeszkód Aktu II i zwłoki Boruty/Marzanny (`0× ctx.shadowBlur`).
+- **Weryfikacja:** `node -c` OK na wszystkich zmienionych plikach, `npm test` — **10/10 pakietów PASS (`91/91` w `tests/horde_game.test.cjs`, `0` fail)**, wielobiomowa symulacja walki 30s+ na zewnętrznych wyspach/płytach/pierścieniu: `0` niechodzalnych mobów/łupów/eventów/portali.
+
 ---
 
 ## 4. TODO(NANO_BANANA_SWAP) — Lista Assetów do Podmiany po Resecie Quoty
 
 > [!NOTE]
-> **Status (2026-12-27, Partia 7 Runda 2):** Wygenerowano i wpięto na żywo **100% (49 / 49) oryginalnych pozycji `V070_ASSETS` + 4 / 5 dedykowanych VFX Zaklęć Partii 3 = 53 / 54 arkuszy!** Do wygenerowania po kolejnym resecie quoty pozostał już **TYLKO 1 arkusz VFX (`runic_mine_sheet.png`)** (+ opcjonalny upgrade wierszy 3–4 `hero_run_6f.png` oraz ewentualne dedykowane ikony nowych klejnotów).
+> **Status (2026-12-28):** Wygenerowano i wpięto **100% (54 / 54) pozycji `V070_ASSETS` (w tym `runic_mine_sheet.png`, `staff_supernova_beam_sheet.png`, `sword_cyclone_sheet.png` oraz przeszkody i klatki Aktu II)** + **12/13 modułowych klocków Aktu II** + **Boruta i Marzanna (6/9 pasków bossów Aktu II)**! Pełną kolejkę pozostałych grafik (`P1.4`, Kronos, VFX bossów, 15 mobów Aktu II, unikaty, portrety) śledzi **`docs/ASSET_PROMPTS_TODO.md`**.
 
 ### Pozostały wpis z `ContentCatalog.NANO_BANANA_SWAP_LIST` (`V055_ASSETS` — 1 pozycja opcjonalna)
 | Grupa | Klucz | Plik na dysku (`src`) | Siatka / Uwaga |
@@ -646,7 +686,7 @@
 | **P3** | `vfx` | `frost_totem_sheet` | `img/vfx/v3/frost_totem_sheet.png` | **✅ DONE (NB3)** | Sojuszniczy Lodowy Totem Strażniczy (`6×1`, `192×256`) |
 | **P3** | `vfx` | `storm_cyclone_sheet` | `img/vfx/v3/storm_cyclone_sheet.png` | **✅ DONE (NB3)** | Wirujący Cyklon Burzy z błyskawicami (`6×1`, `256×256`) |
 | **P3** | `vfx` | `blood_lance_sheet` | `img/vfx/v3/blood_lance_sheet.png` | **✅ DONE (NB3)** | Przebijająca Włócznia Krwi (`6×1`, `256×128`) |
-| **P3** | `vfx` | `runic_mine_sheet` | `img/vfx/v3/runic_mine_sheet.png` | `TODO` (`telegraph_sigil_sheet.png`) | Uzbrojona Runiczna Mina na podłodze (`6×1`, `192×192`) |
+| **P3** | `vfx` | `runic_mine_sheet` | `img/vfx/v3/runic_mine_sheet.png` | **✅ DONE (NB3)** | Uzbrojona Runiczna Mina na podłodze (`6×1`, `192×192`) |
 | **C** | `obstacles` | `throne_of_bones` | `img/props/v3/obstacle_throne_sheet.png` | **✅ DONE (NB3)** *(+ `obstacle_throne_alt.png`)* | Kościana kolumna i sarkofag przeszkody — Biom 1 (`192×224`) |
 | **C** | `obstacles` | `burning_abyss` | `img/props/v3/obstacle_abyss_sheet.png` | **✅ DONE (NB3)** *(+ `obstacle_abyss_brazier.png`)* | Bazaltowy monolit i koksownik przeszkody — Biom 2 (`192×224`) |
 | **C** | `obstacles` | `shadow_cathedral` | `img/props/v3/obstacle_cathedral_sheet.png` | **✅ DONE (NB3)** *(+ `obstacle_cathedral_alt.png`)* | Gotycki filar i ołtarz relikwiarza — Biom 3 (`192×224`) |

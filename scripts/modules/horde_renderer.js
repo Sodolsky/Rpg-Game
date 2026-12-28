@@ -275,6 +275,29 @@
           });
         }
       }
+      // Akt II: pre-dekoduj modułowe klocki PNG (ready: true), bossów Aktu II oraz warianty alt przeszkód
+      if (HordeAct2Biomes) {
+        const kitMap = HordeAct2Biomes.ACT2_MODULAR_KIT || {};
+        for (const kit of Object.values(kitMap)) {
+          if (!kit) continue;
+          for (const entry of Object.values(kit)) {
+            if (entry && entry.ready && entry.src) warmDecode(entry.src);
+          }
+        }
+        (HordeAct2Biomes.ACT2_BIOMES || []).forEach((b) => {
+          if (b.bg) this.getImg(b.bg);
+          if (b.boss) {
+            if (b.boss.idleSheet) warmDecode(b.boss.idleSheet);
+            if (b.boss.attackSheet) warmDecode(b.boss.attackSheet);
+            if (b.boss.specialSheet) warmDecode(b.boss.specialSheet);
+          }
+        });
+      }
+      [
+        "img/props/v3/obstacle_mire_alt.png",
+        "img/props/v3/obstacle_frost_alt.png",
+        "img/props/v3/obstacle_chancery_alt.png"
+      ].forEach((s) => warmDecode(s));
       this.getImg("img/icons/ui/coins.png");
       Object.values(SPELLS).forEach((s) => this.getImg(s.icon));
       Object.values(RUNES).forEach((r) => this.getImg(r.icon));
@@ -354,8 +377,8 @@
       this._lastPerf = now;
 
       // v0.5.0 Dedicated 16:9 2.5D Interactive Hideout Sanctuary Renderer!
-      if (eng.state === "hideout") {
-        this.renderHideout(ctx, eng, vdt);
+      if (eng.state === "hideout" || (eng.state === "paused" && eng.inHideout)) {
+        this.renderHideout(ctx, eng, eng.state === "paused" ? 0 : vdt);
         return;
       }
 
@@ -2904,57 +2927,71 @@
 
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      ctx.lineCap = "round";
 
-      // 1. Zewnętrzna purpurowo-kosmiczna otoczka strumienia
-      ctx.globalAlpha = (0.34 + intensity * 0.16) * alphaMul;
-      ctx.strokeStyle = b.lowMana ? "#6366f1" : "#9333ea";
-      ctx.lineWidth = w * 2.15;
-      ctx.beginPath();
-      ctx.moveTo(b.x1, b.y1);
-      ctx.lineTo(b.x2, b.y2);
-      ctx.stroke();
-
-      // 2. Środkowa jarząca się wiązka plazmy
-      ctx.globalAlpha = (0.78 + intensity * 0.14) * alphaMul;
-      ctx.strokeStyle = b.lowMana ? "#a5b4fc" : "#e879f9";
-      ctx.lineWidth = w * 0.96;
-      ctx.beginPath();
-      ctx.moveTo(b.x1, b.y1);
-      ctx.lineTo(b.x2, b.y2);
-      ctx.stroke();
-
-      // 3. Oślepiający biało-złoty rdzeń Disintegrate
-      ctx.globalAlpha = 0.96 * alphaMul;
-      ctx.strokeStyle = "#fef9c3";
-      ctx.lineWidth = Math.max(5, w * (0.36 + intensity * 0.10));
-      ctx.beginPath();
-      ctx.moveTo(b.x1, b.y1);
-      ctx.lineTo(b.x2, b.y2);
-      ctx.stroke();
-
-      // 4. Dwie wirujące helisy energii owijające strumień (znak rozpoznawczy Disintegrate!)
-      const segs = 26;
-      for (let hIdx = 0; hIdx < 2; hIdx++) {
-        const phase = hIdx * Math.PI;
-        ctx.globalAlpha = (0.62 + intensity * 0.25) * alphaMul;
-        ctx.strokeStyle = hIdx === 0 ? "#fde047" : "#38bdf8";
-        ctx.lineWidth = 3.2 + intensity * 1.8;
-        ctx.beginPath();
-        for (let i = 0; i <= segs; i++) {
-          const t = i / segs;
-          const distAlong = t * len;
-          const amp = (w * 0.52 + intensity * 6) * Math.min(1, t * 5) * (1 - t * 0.25);
-          const wave = Math.sin(t * 22 - time * 26 + phase) * amp;
-          const px = b.x1 + ux * distAlong + nx * wave;
-          const py = b.y1 + uy * distAlong + ny * wave;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+      // 1. Główny wieloklatkowy arkusz PNG Wiązki Supernowej (1536×128, 6×1, 0 shadowBlur!)
+      const beamMeta = typeof this.getV070SheetMeta === "function"
+        ? this.getV070SheetMeta("vfx", "staff_supernova_beam_sheet")
+        : null;
+      const beamImg = (beamMeta && !beamMeta.isFallback && typeof this.getImg === "function") ? this.getImg(beamMeta.src) : null;
+      const beamReady = Boolean(beamImg && beamImg.complete && beamImg.naturalWidth > 0);
+      if (beamReady) {
+        const cols = Math.max(1, beamMeta.cols || 6);
+        const fi = Math.floor(time * (beamMeta.fps || 18)) % cols;
+        const fw = beamImg.naturalWidth / cols;
+        const fh = beamImg.naturalHeight;
+        const ang = Math.atan2(dy, dx);
+        const beamH = Math.max(68, w * (2.65 + intensity * 0.65));
+        const segLen = Math.max(150, beamH * 1.9);
+        ctx.save();
+        ctx.translate(b.x1, b.y1);
+        ctx.rotate(ang);
+        ctx.globalAlpha = (0.86 + intensity * 0.14) * alphaMul;
+        if (len <= segLen * 1.15) {
+          ctx.drawImage(beamImg, fi * fw, 0, fw, fh, 0, -beamH * 0.5, len, beamH);
+        } else {
+          // Płynne kafelkowanie z lekkim przesunięciem klatki wzdłuż wiązki
+          const steps = Math.max(2, Math.ceil(len / segLen));
+          const stepW = len / steps;
+          for (let s = 0; s < steps; s++) {
+            const sfi = (fi + s) % cols;
+            ctx.drawImage(beamImg, sfi * fw, 0, fw, fh, s * stepW - 6, -beamH * 0.5, stepW + 12, beamH);
+          }
         }
+        // Dodatkowa druga warstwa oślepiającego rdzenia przy wysokim naładowaniu
+        if (intensity > 0.25) {
+          const coreFi = (fi + 3) % cols;
+          ctx.globalAlpha = (0.38 + intensity * 0.32) * alphaMul;
+          ctx.drawImage(beamImg, coreFi * fw, 0, fw, fh, 0, -beamH * 0.30, len, beamH * 0.60);
+        }
+        ctx.restore();
+      } else {
+        ctx.lineCap = "round";
+        ctx.globalAlpha = (0.34 + intensity * 0.16) * alphaMul;
+        ctx.strokeStyle = b.lowMana ? "#6366f1" : "#9333ea";
+        ctx.lineWidth = w * 2.15;
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.lineTo(b.x2, b.y2);
+        ctx.stroke();
+
+        ctx.globalAlpha = (0.78 + intensity * 0.14) * alphaMul;
+        ctx.strokeStyle = b.lowMana ? "#a5b4fc" : "#e879f9";
+        ctx.lineWidth = w * 0.96;
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.lineTo(b.x2, b.y2);
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.96 * alphaMul;
+        ctx.strokeStyle = "#fef9c3";
+        ctx.lineWidth = Math.max(5, w * (0.36 + intensity * 0.10));
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.lineTo(b.x2, b.y2);
         ctx.stroke();
       }
 
-      // 5. Pędzące wzdłuż promienia iskry pędu
+      // 2. Pędzące wzdłuż promienia iskry pędu
       ctx.fillStyle = "#ffffff";
       for (let i = 0; i < 8; i++) {
         const t = ((time * 2.4 + i / 8) % 1);
@@ -3587,45 +3624,60 @@
       }
       ctx.restore();
 
-      // v0.9.6 STYL MIECZA: WIR OSTRZY (Cyclone 360°!) — ciągły wirujący krąg stali i karmazynu wokół bohatera (0 shadowBlur!)
+      // v0.9.6 STYL MIECZA: WIR OSTRZY (Cyclone 360°!) — wieloklatkowy arkusz PNG 6×1 (0 shadowBlur!)
       if ((h.cycloneActiveTimer || 0) > 0) {
         const cycAlpha = clamp((h.cycloneActiveTimer || 0) / 0.25, 0.2, 1.0);
         const cycRad = Math.max(105, Math.min(260, h.cycloneRadius || 165));
         const spin = h.cycloneSpinAngle || (time * 16.5);
         const cy = h.y - 26;
+        const cycMeta = typeof this.getV070SheetMeta === "function"
+          ? this.getV070SheetMeta("vfx", "sword_cyclone_sheet")
+          : null;
+        const cycImg = (cycMeta && !cycMeta.isFallback && typeof this.getImg === "function") ? this.getImg(cycMeta.src) : null;
+        const cycReady = Boolean(cycImg && cycImg.complete && cycImg.naturalWidth > 0);
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        // Soft ground steel-crimson disc
-        const cg = ctx.createRadialGradient(h.x, cy, cycRad * 0.22, h.x, cy, cycRad);
-        cg.addColorStop(0, "rgba(251, 113, 133, 0)");
-        cg.addColorStop(0.68, `rgba(251, 113, 133, ${(0.18 * cycAlpha).toFixed(3)})`);
-        cg.addColorStop(0.92, `rgba(248, 250, 252, ${(0.32 * cycAlpha).toFixed(3)})`);
-        cg.addColorStop(1, "rgba(248, 250, 252, 0)");
-        ctx.fillStyle = cg;
-        ctx.beginPath();
-        ctx.ellipse(h.x, cy, cycRad, cycRad * 0.50, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 3 sweeping high-speed blade ribbons (steel outer + crimson mid + white-hot edge)
-        ctx.lineCap = "round";
-        for (let k = 0; k < 3; k++) {
-          const a0 = spin + (k * Math.PI * 2) / 3;
-          const a1 = a0 + 1.45;
-          const rx = cycRad * (0.94 - k * 0.12);
-          const ry = rx * 0.48;
-          ctx.strokeStyle = k === 0 ? "#fb7185" : k === 1 ? "#f8fafc" : "#fef08a";
-          ctx.globalAlpha = cycAlpha * (0.82 - k * 0.14);
-          ctx.lineWidth = 10 - k * 2.2;
+        if (cycReady) {
+          const cols = Math.max(1, cycMeta.cols || 6);
+          const fi = Math.floor(time * (cycMeta.fps || 18)) % cols;
+          const fw = cycImg.naturalWidth / cols;
+          const fh = cycImg.naturalHeight;
+          const drawD = cycRad * 2.22;
+          ctx.translate(h.x, cy);
+          ctx.scale(1, 0.66); // Perspektywa 2.5D areny
+          ctx.rotate(spin * 0.55);
+          ctx.globalAlpha = 0.94 * cycAlpha;
+          ctx.drawImage(cycImg, fi * fw, 0, fw, fh, -drawD * 0.5, -drawD * 0.5, drawD, drawD);
+          // Lekka kontrująca druga warstwa dla soczystej głębi wiru ostrzy
+          const fi2 = (fi + 3) % cols;
+          ctx.rotate(1.05);
+          ctx.globalAlpha = 0.42 * cycAlpha;
+          ctx.drawImage(cycImg, fi2 * fw, 0, fw, fh, -drawD * 0.44, -drawD * 0.44, drawD * 0.88, drawD * 0.88);
+        } else {
+          // Fallback proceduralny wyłącznie przed załadowaniem arkusza
+          const cg = ctx.createRadialGradient(h.x, cy, cycRad * 0.22, h.x, cy, cycRad);
+          cg.addColorStop(0, "rgba(251, 113, 133, 0)");
+          cg.addColorStop(0.68, `rgba(251, 113, 133, ${(0.18 * cycAlpha).toFixed(3)})`);
+          cg.addColorStop(0.92, `rgba(248, 250, 252, ${(0.32 * cycAlpha).toFixed(3)})`);
+          cg.addColorStop(1, "rgba(248, 250, 252, 0)");
+          ctx.fillStyle = cg;
           ctx.beginPath();
-          ctx.ellipse(h.x, cy, rx, ry, 0, a0, a1);
-          ctx.stroke();
+          ctx.ellipse(h.x, cy, cycRad, cycRad * 0.50, 0, 0, Math.PI * 2);
+          ctx.fill();
 
-          ctx.strokeStyle = "#ffffff";
-          ctx.globalAlpha = cycAlpha * 0.90;
-          ctx.lineWidth = 2.6;
-          ctx.beginPath();
-          ctx.ellipse(h.x, cy, rx, ry, 0, a0 + 0.35, a1);
-          ctx.stroke();
+          ctx.lineCap = "round";
+          for (let k = 0; k < 3; k++) {
+            const a0 = spin + (k * Math.PI * 2) / 3;
+            const a1 = a0 + 1.45;
+            const rx = cycRad * (0.94 - k * 0.12);
+            const ry = rx * 0.48;
+            ctx.strokeStyle = k === 0 ? "#fb7185" : k === 1 ? "#f8fafc" : "#fef08a";
+            ctx.globalAlpha = cycAlpha * (0.82 - k * 0.14);
+            ctx.lineWidth = 10 - k * 2.2;
+            ctx.beginPath();
+            ctx.ellipse(h.x, cy, rx, ry, 0, a0, a1);
+            ctx.stroke();
+          }
         }
         ctx.restore();
       }
@@ -4301,8 +4353,24 @@
       ctx.globalAlpha = clamp((c.life / c.maxLife) * 1.4, 0, 1);
       ctx.translate(c.x, c.y);
       if (c.bossData) {
-        const img = this.getImg(c.bossData.hurt || c.bossData.idle);
-        if (img && img.complete && img.naturalWidth > 0) ctx.drawImage(img, -c.size / 2, -c.size + 14, c.size, c.size);
+        if (c.bossData.idleSheet && c.bossData.isPlaceholderArt === false) {
+          const strip = this.getImg(c.bossData.idleSheet);
+          if (strip && strip.complete && strip.naturalWidth > 0) {
+            const frames = Math.max(1, c.bossData.idleFrames || 4);
+            const fw = strip.naturalWidth / frames;
+            const fh = strip.naturalHeight;
+            const facesLeft = c.bossData.facesLeft !== false;
+            const shouldFlip = facesLeft ? (c.facing > 0) : (c.facing < 0);
+            if (shouldFlip) ctx.scale(-1, 1);
+            const fall = Math.min(1, pct * 2.2);
+            ctx.rotate(fall * 0.45);
+            ctx.scale(1, Math.max(0.48, 1 - fall * 0.42));
+            ctx.drawImage(strip, 0, 0, fw, fh, -c.size / 2, -c.size + 14, c.size, c.size);
+          }
+        } else {
+          const img = this.getImg(c.bossData.hurt || c.bossData.idle);
+          if (img && img.complete && img.naturalWidth > 0) ctx.drawImage(img, -c.size / 2, -c.size + 14, c.size, c.size);
+        }
       } else if (c.sprites) {
         const sp = c.sprites;
         const strip = this.getImg(sp.sheet || sp.idle);
@@ -6214,8 +6282,9 @@
         if (isBanner) {
           ctx.font = `700 ${Math.round(f.size * 0.85)}px "Cinzel", Georgia, serif`;
           const tw = ctx.measureText(cleanText).width + 32;
-          const viewW = this.engine?.state === "hideout" ? CANVAS_W : (CANVAS_W / CAMERA_ZOOM);
-          const camX = this.engine?.state === "hideout" ? 0 : (this.camX || 0);
+          const isHideoutView = this.engine?.state === "hideout" || (this.engine?.state === "paused" && this.engine?.inHideout);
+          const viewW = isHideoutView ? CANVAS_W : (CANVAS_W / CAMERA_ZOOM);
+          const camX = isHideoutView ? 0 : (this.camX || 0);
           const minX = camX + (tw * popScale) * 0.5 + 24;
           const maxX = camX + viewW - (tw * popScale) * 0.5 - 24;
           drawX = minX <= maxX ? clamp(f.x, minX, maxX) : (camX + viewW * 0.5);

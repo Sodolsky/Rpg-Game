@@ -467,8 +467,36 @@
         frameW: 192,
         frameH: 192,
         fps: 10,
-        needsNanoBanana: true,
-        note: "TODO(NANO_BANANA_SWAP): Uzbrojona Runiczna Mina na podłodze (1152x192, 6x1)"
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Uzbrojona Runiczna Mina na podłodze 1152x192, 6x1)"
+      },
+      staff_supernova_beam_sheet: {
+        batch: "P0",
+        targetSrc: "img/vfx/v3/staff_supernova_beam_sheet.png",
+        fallbackSrc: "img/vfx/v3/arcane_nova_sheet.png",
+        cols: 6,
+        rows: 1,
+        fallbackCols: 6,
+        fallbackRows: 1,
+        frameW: 256,
+        frameH: 128,
+        fps: 18,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Wiązka Supernowej Kostura — kanałowany promień plazmy 1536x128, 6x1)"
+      },
+      sword_cyclone_sheet: {
+        batch: "P0",
+        targetSrc: "img/vfx/v3/sword_cyclone_sheet.png",
+        fallbackSrc: "img/vfx/v3/storm_cyclone_sheet.png",
+        cols: 6,
+        rows: 1,
+        fallbackCols: 6,
+        fallbackRows: 1,
+        frameW: 256,
+        frameH: 256,
+        fps: 18,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Ostrze Cyklonu 360° Miecza — stalowo-karmazynowy wir 1536x256, 6x1)"
       },
       reticle_cursor_free_sheet: {
         batch: "V096",
@@ -544,6 +572,33 @@
         height: 224,
         needsNanoBanana: false,
         note: "Wygenerowane z Nano Banana 3 ✅ (Astralny monolit + lewitujące astrolabium Biom 5)"
+      },
+      amber_plague_mire: {
+        batch: "P1",
+        targetSrc: "img/props/v3/obstacle_mire_sheet.png",
+        fallbackSrc: "img/props/stone_pillar.png",
+        width: 192,
+        height: 224,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Bursztynowy pień grzybowy + omszały totem przeszkody Biom 6)"
+      },
+      eternal_frost_bastion: {
+        batch: "P1",
+        targetSrc: "img/props/v3/obstacle_frost_sheet.png",
+        fallbackSrc: "img/props/stone_pillar.png",
+        width: 192,
+        height: 224,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Szafirowy monolit szronu + zamarznięty posąg przeszkody Biom 7)"
+      },
+      golden_chancery_of_time: {
+        batch: "P1",
+        targetSrc: "img/props/v3/obstacle_chancery_sheet.png",
+        fallbackSrc: "img/props/stone_pillar.png",
+        width: 192,
+        height: 224,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Obsydianowy filar zegarowy + kolumna klepsydr przeszkody Biom 8)"
       }
     },
     cages: {
@@ -611,6 +666,45 @@
         height: 160,
         needsNanoBanana: false,
         note: "Wygenerowane z Nano Banana 3 ✅ (Pylon pola siłowego Klatki Jarvana Biom 5)"
+      },
+      amber_plague_mire: {
+        batch: "P1",
+        targetSrc: "img/props/v3/cage_mire_sheet.png",
+        fallbackSrc: "img/props/stone_pillar.png",
+        cols: 1,
+        rows: 1,
+        fallbackCols: 1,
+        fallbackRows: 1,
+        width: 128,
+        height: 160,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Splot ciernistych korzeni Klatki Jarvana Biom 6)"
+      },
+      eternal_frost_bastion: {
+        batch: "P1",
+        targetSrc: "img/props/v3/cage_frost_sheet.png",
+        fallbackSrc: "img/props/stone_pillar.png",
+        cols: 1,
+        rows: 1,
+        fallbackCols: 1,
+        fallbackRows: 1,
+        width: 128,
+        height: 160,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Kolec czarnego lodu Klatki Jarvana Biom 7)"
+      },
+      golden_chancery_of_time: {
+        batch: "P1",
+        targetSrc: "img/props/v3/cage_chancery_sheet.png",
+        fallbackSrc: "img/props/stone_pillar.png",
+        cols: 1,
+        rows: 1,
+        fallbackCols: 1,
+        fallbackRows: 1,
+        width: 128,
+        height: 160,
+        needsNanoBanana: false,
+        note: "Wygenerowane z Nano Banana 3 ✅ (Mosiężny słupek łańcuchowy Klatki Jarvana Biom 8)"
       }
     },
     enemies: {
@@ -6344,7 +6438,147 @@
       "orbit",
       ["Matryca Pylonów Orbitalnych", "Krzyż Nawigacyjny Lichwały", "Siatka Pokładu Kosmicznego", "Skrzydła Reaktora", "Tor Grawitacyjny"],
       ["img/props/v3/obstacle_orbit_sheet.png", "img/props/v3/obstacle_orbit_alt.png", "img/props/v3/cage_orbit_sheet.png"]
-    )
+    ),
+    // Akt II — szablony przeszkód dopasowane ściśle do chodzalnych wysp, płyt lodowca i pierścienia zegara
+    amber_plague_mire: [
+      {
+        id: "mire_island_sentinels",
+        name: "Strażnicze Pnie Moczaru",
+        obstacles: [
+          { x: 660, y: 615, radius: 52, name: "Bursztynowy Pień", sprite: "img/props/v3/obstacle_mire_sheet.png" },
+          { x: 2760, y: 615, radius: 52, name: "Bursztynowy Pień", sprite: "img/props/v3/obstacle_mire_sheet.png" },
+          { x: 660, y: 1265, radius: 52, name: "Omszały Totem Moczaru", sprite: "img/props/v3/obstacle_mire_alt.png" },
+          { x: 2760, y: 1265, radius: 52, name: "Omszały Totem Moczaru", sprite: "img/props/v3/obstacle_mire_alt.png" },
+          { x: 1490, y: 880, radius: 50, name: "Bursztynowy Pień", sprite: "img/props/v3/obstacle_mire_sheet.png" },
+          { x: 1930, y: 880, radius: 50, name: "Omszały Totem Moczaru", sprite: "img/props/v3/obstacle_mire_alt.png" }
+        ]
+      },
+      {
+        id: "mire_inner_totems",
+        name: "Krąg Totemów Topieliska",
+        obstacles: [
+          { x: 960, y: 615, radius: 52, name: "Omszały Totem Moczaru", sprite: "img/props/v3/obstacle_mire_alt.png" },
+          { x: 2460, y: 615, radius: 52, name: "Omszały Totem Moczaru", sprite: "img/props/v3/obstacle_mire_alt.png" },
+          { x: 960, y: 1375, radius: 52, name: "Bursztynowy Pień", sprite: "img/props/v3/obstacle_mire_sheet.png" },
+          { x: 2460, y: 1375, radius: 52, name: "Bursztynowy Pień", sprite: "img/props/v3/obstacle_mire_sheet.png" }
+        ]
+      },
+      {
+        id: "mire_diagonal_roots",
+        name: "Przekątna Korzeni Zarazy",
+        obstacles: [
+          { x: 660, y: 615, radius: 52, name: "Bursztynowy Pień", sprite: "img/props/v3/obstacle_mire_sheet.png" },
+          { x: 2460, y: 615, radius: 52, name: "Omszały Totem Moczaru", sprite: "img/props/v3/obstacle_mire_alt.png" },
+          { x: 960, y: 1375, radius: 52, name: "Omszały Totem Moczaru", sprite: "img/props/v3/obstacle_mire_alt.png" },
+          { x: 2760, y: 1265, radius: 52, name: "Bursztynowy Pień", sprite: "img/props/v3/obstacle_mire_sheet.png" },
+          { x: 1490, y: 880, radius: 50, name: "Korzenie Klatki", sprite: "img/props/v3/cage_mire_sheet.png" }
+        ]
+      },
+      {
+        id: "mire_swamp_bastion",
+        name: "Ostoja Grzybowych Pni",
+        obstacles: [
+          { x: 960, y: 615, radius: 52, name: "Bursztynowy Pień", sprite: "img/props/v3/obstacle_mire_sheet.png" },
+          { x: 2760, y: 615, radius: 52, name: "Omszały Totem Moczaru", sprite: "img/props/v3/obstacle_mire_alt.png" },
+          { x: 660, y: 1265, radius: 52, name: "Omszały Totem Moczaru", sprite: "img/props/v3/obstacle_mire_alt.png" },
+          { x: 2460, y: 1375, radius: 52, name: "Bursztynowy Pień", sprite: "img/props/v3/obstacle_mire_sheet.png" },
+          { x: 1930, y: 880, radius: 50, name: "Bursztynowy Pień", sprite: "img/props/v3/obstacle_mire_sheet.png" }
+        ]
+      }
+    ],
+    eternal_frost_bastion: [
+      {
+        id: "frost_glacier_monoliths",
+        name: "Szafirowe Monolity Lodowca",
+        obstacles: [
+          { x: 560, y: 660, radius: 52, name: "Szafirowy Monolit", sprite: "img/props/v3/obstacle_frost_sheet.png" },
+          { x: 560, y: 1280, radius: 52, name: "Zamarznięty Posąg", sprite: "img/props/v3/obstacle_frost_alt.png" },
+          { x: 1710, y: 620, radius: 52, name: "Szafirowy Monolit", sprite: "img/props/v3/obstacle_frost_sheet.png" },
+          { x: 1710, y: 1440, radius: 52, name: "Zamarznięty Posąg", sprite: "img/props/v3/obstacle_frost_alt.png" },
+          { x: 2860, y: 660, radius: 52, name: "Zamarznięty Posąg", sprite: "img/props/v3/obstacle_frost_alt.png" },
+          { x: 2860, y: 1280, radius: 52, name: "Szafirowy Monolit", sprite: "img/props/v3/obstacle_frost_sheet.png" }
+        ]
+      },
+      {
+        id: "frost_flank_statues",
+        name: "Skrzydła Posągów Północy",
+        obstacles: [
+          { x: 760, y: 930, radius: 52, name: "Zamarznięty Posąg", sprite: "img/props/v3/obstacle_frost_alt.png" },
+          { x: 560, y: 1440, radius: 52, name: "Szafirowy Monolit", sprite: "img/props/v3/obstacle_frost_sheet.png" },
+          { x: 1710, y: 620, radius: 52, name: "Zamarznięty Posąg", sprite: "img/props/v3/obstacle_frost_alt.png" },
+          { x: 2660, y: 930, radius: 52, name: "Zamarznięty Posąg", sprite: "img/props/v3/obstacle_frost_alt.png" },
+          { x: 2860, y: 1440, radius: 52, name: "Szafirowy Monolit", sprite: "img/props/v3/obstacle_frost_sheet.png" }
+        ]
+      },
+      {
+        id: "frost_ice_spires",
+        name: "Igły Czarnego Lodu",
+        obstacles: [
+          { x: 640, y: 640, radius: 52, name: "Szafirowy Monolit", sprite: "img/props/v3/obstacle_frost_sheet.png" },
+          { x: 860, y: 1120, radius: 52, name: "Kolec Lodu", sprite: "img/props/v3/cage_frost_sheet.png" },
+          { x: 1710, y: 1440, radius: 52, name: "Szafirowy Monolit", sprite: "img/props/v3/obstacle_frost_sheet.png" },
+          { x: 2560, y: 1120, radius: 52, name: "Kolec Lodu", sprite: "img/props/v3/cage_frost_sheet.png" },
+          { x: 2780, y: 640, radius: 52, name: "Zamarznięty Posąg", sprite: "img/props/v3/obstacle_frost_alt.png" }
+        ]
+      },
+      {
+        id: "frost_bastion_guard",
+        name: "Warta Bastionu Szronu",
+        obstacles: [
+          { x: 560, y: 820, radius: 52, name: "Zamarznięty Posąg", sprite: "img/props/v3/obstacle_frost_alt.png" },
+          { x: 860, y: 1440, radius: 52, name: "Szafirowy Monolit", sprite: "img/props/v3/obstacle_frost_sheet.png" },
+          { x: 1710, y: 620, radius: 52, name: "Szafirowy Monolit", sprite: "img/props/v3/obstacle_frost_sheet.png" },
+          { x: 2560, y: 1440, radius: 52, name: "Szafirowy Monolit", sprite: "img/props/v3/obstacle_frost_sheet.png" },
+          { x: 2860, y: 820, radius: 52, name: "Zamarznięty Posąg", sprite: "img/props/v3/obstacle_frost_alt.png" }
+        ]
+      }
+    ],
+    golden_chancery_of_time: [
+      {
+        id: "chancery_clock_pillars",
+        name: "Filary Czterech Kwadransów",
+        obstacles: [
+          { x: 924, y: 629, radius: 52, name: "Filar Zegarowy", sprite: "img/props/v3/obstacle_chancery_sheet.png" },
+          { x: 2496, y: 629, radius: 52, name: "Filar Zegarowy", sprite: "img/props/v3/obstacle_chancery_sheet.png" },
+          { x: 924, y: 1231, radius: 52, name: "Kolumna Klepsydr", sprite: "img/props/v3/obstacle_chancery_alt.png" },
+          { x: 2496, y: 1231, radius: 52, name: "Kolumna Klepsydr", sprite: "img/props/v3/obstacle_chancery_alt.png" },
+          { x: 1485, y: 880, radius: 50, name: "Filar Zegarowy", sprite: "img/props/v3/obstacle_chancery_sheet.png" },
+          { x: 1935, y: 880, radius: 50, name: "Kolumna Klepsydr", sprite: "img/props/v3/obstacle_chancery_alt.png" }
+        ]
+      },
+      {
+        id: "chancery_equinox_ring",
+        name: "Pierścień Równonocy",
+        obstacles: [
+          { x: 720, y: 930, radius: 52, name: "Kolumna Klepsydr", sprite: "img/props/v3/obstacle_chancery_alt.png" },
+          { x: 2700, y: 930, radius: 52, name: "Kolumna Klepsydr", sprite: "img/props/v3/obstacle_chancery_alt.png" },
+          { x: 1160, y: 1360, radius: 52, name: "Filar Zegarowy", sprite: "img/props/v3/obstacle_chancery_sheet.png" },
+          { x: 2260, y: 1360, radius: 52, name: "Filar Zegarowy", sprite: "img/props/v3/obstacle_chancery_sheet.png" }
+        ]
+      },
+      {
+        id: "chancery_pendulum_court",
+        name: "Dziedziniec Wahadeł",
+        obstacles: [
+          { x: 924, y: 629, radius: 52, name: "Kolumna Klepsydr", sprite: "img/props/v3/obstacle_chancery_alt.png" },
+          { x: 2725, y: 930, radius: 52, name: "Filar Zegarowy", sprite: "img/props/v3/obstacle_chancery_sheet.png" },
+          { x: 695, y: 930, radius: 52, name: "Filar Zegarowy", sprite: "img/props/v3/obstacle_chancery_sheet.png" },
+          { x: 2496, y: 629, radius: 52, name: "Kolumna Klepsydr", sprite: "img/props/v3/obstacle_chancery_alt.png" },
+          { x: 1160, y: 1360, radius: 50, name: "Słupek Kancelarii", sprite: "img/props/v3/cage_chancery_sheet.png" },
+          { x: 2260, y: 1360, radius: 50, name: "Słupek Kancelarii", sprite: "img/props/v3/cage_chancery_sheet.png" }
+        ]
+      },
+      {
+        id: "chancery_golden_archive",
+        name: "Archiwum Złotych Godzin",
+        obstacles: [
+          { x: 924, y: 1231, radius: 52, name: "Filar Zegarowy", sprite: "img/props/v3/obstacle_chancery_sheet.png" },
+          { x: 2496, y: 1231, radius: 52, name: "Filar Zegarowy", sprite: "img/props/v3/obstacle_chancery_sheet.png" },
+          { x: 2496, y: 629, radius: 52, name: "Kolumna Klepsydr", sprite: "img/props/v3/obstacle_chancery_alt.png" },
+          { x: 924, y: 629, radius: 52, name: "Kolumna Klepsydr", sprite: "img/props/v3/obstacle_chancery_alt.png" }
+        ]
+      }
+    ]
   };
 
   function getObstacleTemplatesForBiome(biomeId) {

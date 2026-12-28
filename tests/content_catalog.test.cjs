@@ -1175,7 +1175,18 @@ test("v0.7.0 M3 Batch C & D V070_ASSETS, 5 tactical roles per biome, and disk fa
   assert.ok(v070.vfx.cage_exit_chevron_sheet && v070.vfx.cage_exit_chevron_sheet.batch === "C");
   assert.ok(v070.vfx.commander_banner_sheet && v070.vfx.commander_banner_sheet.batch === "C");
   assert.ok(v070.vfx.commander_aura_sheet && v070.vfx.commander_aura_sheet.batch === "C");
-  assert.ok(v070.cages && Object.keys(v070.cages).length === 5, "Must define 5 biome cage sheets");
+  assert.ok(v070.cages && Object.keys(v070.cages).length >= 8, "Must define Act I + Act II biome cage sheets");
+  for (const act2Id of ["amber_plague_mire", "eternal_frost_bastion", "golden_chancery_of_time"]) {
+    assert.ok(v070.cages[act2Id] && !v070.cages[act2Id].needsNanoBanana, `Act II cage sheet must be ready for ${act2Id}`);
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, v070.cages[act2Id].targetSrc)), `Missing Act II cage PNG: ${v070.cages[act2Id].targetSrc}`);
+    assert.ok(v070.obstacles[act2Id] && !v070.obstacles[act2Id].needsNanoBanana, `Act II obstacle sheet must be ready for ${act2Id}`);
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, v070.obstacles[act2Id].targetSrc)), `Missing Act II obstacle PNG: ${v070.obstacles[act2Id].targetSrc}`);
+  }
+  for (const p0Key of ["runic_mine_sheet", "staff_supernova_beam_sheet", "sword_cyclone_sheet"]) {
+    const entry = v070.vfx[p0Key];
+    assert.ok(entry && !entry.needsNanoBanana, `P0 VFX sheet must be ready: ${p0Key}`);
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, entry.targetSrc)), `Missing P0 VFX PNG: ${entry.targetSrc}`);
+  }
 
   const expectedBatchCDEnemies = [
     "catacomb_marshal", "abyss_warchief", "blood_inquisitor", "furnace_overseer", "astral_commander",

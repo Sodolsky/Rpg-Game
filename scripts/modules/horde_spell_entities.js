@@ -682,23 +682,41 @@
     ctx.save();
     for (const m of (eng.runicMines || [])) {
       const armed = m.armTimer <= 0;
-      const pulse = 1 + Math.sin(time * (armed ? 10 : 4) + m.id) * 0.08;
-      const fIdx = Math.floor(time * 10 + m.id) % 6;
+      const pulse = 1 + Math.sin(time * (armed ? 10 : 4) + m.id) * 0.06;
+      const mineMeta = typeof renderer.getV070SheetMeta === "function"
+        ? renderer.getV070SheetMeta("vfx", "runic_mine_sheet")
+        : null;
+      const isCustomMine = Boolean(mineMeta && !mineMeta.isFallback);
+      const fIdx = isCustomMine
+        ? (armed ? (1 + (Math.floor(time * 9 + m.id) % 4)) : 0)
+        : (Math.floor(time * 10 + m.id) % 6);
       if (typeof renderer.drawV070Sheet === "function") {
-        renderer.drawV070Sheet(ctx, "vfx", "runic_mine_sheet", fIdx, m.x, m.y, 88 * pulse, 52 * pulse, {
-          anchorY: 0.5,
-          additive: true,
-          alpha: armed ? 0.88 : 0.45
-        });
+        renderer.drawV070Sheet(
+          ctx,
+          "vfx",
+          "runic_mine_sheet",
+          fIdx,
+          m.x,
+          m.y,
+          (isCustomMine ? 96 : 88) * pulse,
+          (isCustomMine ? 96 : 52) * pulse,
+          {
+            anchorY: 0.54,
+            additive: !isCustomMine,
+            alpha: armed ? 0.96 : 0.72
+          }
+        );
       }
-      const mg = ctx.createRadialGradient(m.x, m.y - 4, 2, m.x, m.y - 4, 24 * pulse);
-      mg.addColorStop(0, armed ? "#fef08a" : "#94a3b8");
-      mg.addColorStop(0.55, m.color || "#fb923c");
-      mg.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = mg;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y - 4, 24 * pulse, 0, Math.PI * 2);
-      ctx.fill();
+      if (!isCustomMine || armed) {
+        const mg = ctx.createRadialGradient(m.x, m.y - 4, 2, m.x, m.y - 4, (isCustomMine ? 20 : 24) * pulse);
+        mg.addColorStop(0, armed ? "rgba(254, 240, 138, 0.55)" : "rgba(148, 163, 184, 0.45)");
+        mg.addColorStop(0.55, isCustomMine ? "rgba(56, 189, 248, 0.22)" : (m.color || "#fb923c"));
+        mg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y - 4, (isCustomMine ? 20 : 24) * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     for (const wc of (eng.waveCascades || [])) {
       const p = clamp(1 - wc.delay / Math.max(0.05, wc.maxDelay), 0, 1);

@@ -33,6 +33,12 @@
     || (typeof require === "function" ? require("./horde_skill_tree_ui.js") : null);
   const HordeAct2Biomes = (root && root.Game && root.Game.Act2Biomes)
     || (typeof require === "function" ? require("./horde_act2_biomes.js") : null);
+  const HordeSaveSlots = (root && root.Game && root.Game.SaveSlots)
+    || (typeof require === "function" ? require("./horde_save_slots.js") : null);
+  const HordeStory = (root && root.Game && root.Game.Story)
+    || (typeof require === "function" ? require("./horde_story.js") : null);
+  const HordeStoryUI = (root && root.Game && root.Game.StoryUI)
+    || (typeof require === "function" ? require("./horde_story_ui.js") : null);
   const RendererMod = (root && root.Game && root.Game.Renderer)
     || (typeof require === "function" ? require("./horde_renderer.js") : null);
 
@@ -64,7 +70,9 @@
   class HordeApp {
     constructor() {
       const HordeEngine = (root && root.Game && root.Game.Engine) || (root && root.HordeGame && root.HordeGame.HordeEngine);
-      this.engine = new HordeEngine({ startInHideout: true });
+      const useSlotMenu = Boolean(HordeSaveSlots && HordeStoryUI);
+      if (HordeSaveSlots) HordeSaveSlots.migrateLegacySaveIfNeeded();
+      this.engine = new HordeEngine({ startInHideout: true, skipInitialLoad: useSlotMenu });
       this.canvas = document.querySelector("#game-canvas");
       this.renderer = new HordeRenderer(this.canvas, this.engine);
       this.openModal = null; // "gear" | "spells" | "maps" | "stash" | "ignis" | "vendor" | "contracts" | "weapons" | null
@@ -120,12 +128,52 @@
       }
       this.updateHud();
 
-      // v0.3.5: First-time / fresh adventure — show 1-of-5 Starter Weapon Picker & pause until chosen!
-      if (!this.engine.hasChosenStarter) {
+      if (useSlotMenu) {
+        // Główne Menu Gry z 3 Slotami Zapisu Kampanii (gra wstrzymana do wyboru slotu!)
+        HordeStoryUI.openMainMenu(this, { allowResume: false });
+      } else if (!this.engine.hasChosenStarter) {
+        // Fallback: First-time / fresh adventure — show 1-of-5 Starter Weapon Picker & pause until chosen!
         this.engine.state = "paused";
         this.showStarterWeaponOverlay();
       }
       this.startLoop();
+    }
+
+    syncAfterSlotSwitch() {
+      this._lastGold = this.engine.gold;
+      this._seenBackpackIds = new Set((this.engine.backpack || []).map((it) => it.id));
+      this._seenRuneSnap = this._snapshotRunes();
+      this._seenSpellUnlockCount = (this.engine.spellSlots || []).filter((s) => s.unlocked).length;
+      this._newGearCount = 0;
+      this._newSpellNotif = false;
+      if (this.engine._treeMigrationRefunded > 0) {
+        const refPts = this.engine._treeMigrationRefunded;
+        this.engine._treeMigrationRefunded = 0;
+        this.showToast(`🌳 Drzewko 2.0: zwrócono za darmo +${refPts} pkt umiejętności!`, "xp", "#4ade80");
+      }
+      this.updateHud();
+    }
+
+    openMainMenu(opts = {}) {
+      if (!HordeStoryUI) return false;
+      HordeStoryUI.openMainMenu(this, { allowResume: true, ...opts });
+      return true;
+    }
+
+    playCutscene(cutsceneId, onComplete = null) {
+      if (!HordeStoryUI) {
+        if (typeof onComplete === "function") onComplete();
+        return false;
+      }
+      return HordeStoryUI.playCutscene(this, cutsceneId, onComplete);
+    }
+
+    playDialog(dialogId, onComplete = null) {
+      if (!HordeStoryUI) {
+        if (typeof onComplete === "function") onComplete();
+        return false;
+      }
+      return HordeStoryUI.playDialog(this, dialogId, onComplete);
     }
 
     ico(name, opts = {}) {
@@ -1028,8 +1076,17 @@
       window.addEventListener("keydown", (e) => {
         if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
 
-        // Starter weapon hotkeys 1-5 while choosing initial weapon
+        // Menu Główne, Cutscenka i Górny Dialog Fabularny przejmują sterowanie i freezują grę!
+        if (HordeStoryUI && HordeStoryUI.handleKeyDown(this, e)) return;
+
+        // Starter weapon hotkeys 1-5 while choosing initial weapon (+ ESC back to Main Menu)
         if (!this.engine.hasChosenStarter) {
+          if (e.code === "Escape" && HordeStoryUI) {
+            e.preventDefault();
+            this.hideOverlay();
+            this.openMainMenu({ allowResume: false });
+            return;
+          }
           if (["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"].includes(e.code)) {
             const starterOrder = ["sword", "bow", "daggers", "warhammer", "staff"];
             const cls = starterOrder[Number(e.code.slice(-1)) - 1];
@@ -1095,6 +1152,8 @@
             this.renderActiveModal();
           } else if (this.openModal) {
             this.closeModals();
+          } else if (this.engine.state === "hideout" && HordeStoryUI) {
+            this.openMainMenu({ allowResume: true });
           } else if (this.engine.state === "running" || this.engine.state === "paused") {
             this.togglePause();
           }
@@ -1156,8 +1215,9 @@
         const targetEl = e.target;
         const overUi = Boolean(
           this.openModal
+          || (HordeStoryUI && HordeStoryUI.isBlockingInput())
           || !this.engine.hasChosenStarter
-          || (targetEl && typeof targetEl.closest === "function" && targetEl.closest(".hud-top, .hud-bottom, .hideout-dock, .modal-card, .center-card, #audio-mixer-popover, #cursor-config-popover"))
+          || (targetEl && typeof targetEl.closest === "function" && targetEl.closest(".hud-top, .hud-bottom, .hideout-dock, .modal-card, .center-card, #audio-mixer-popover, #cursor-config-popover, #main-menu-overlay, #cutscene-overlay, #story-dialog-overlay"))
         );
         HordeAim.updatePointerFromClient(this.engine, this.canvas, e.clientX, e.clientY, overUi);
         const hideNative = Boolean(this.engine.isCursorAimActive() && !overUi);
@@ -1174,6 +1234,7 @@
 
       this.canvas.addEventListener("click", (e) => {
         if (!this.engine.hasChosenStarter) return;
+        if (this.openModal || (HordeStoryUI && HordeStoryUI.isBlockingInput())) return;
         if (typeof window !== "undefined") window.AudioEngine?.unlock?.();
         this.toggleAudioMixer(false);
         this.toggleCursorPopover(false);
@@ -1201,23 +1262,28 @@
       });
 
       document.querySelector("#btn-guard")?.addEventListener("click", () => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
         const ok = this.engine.triggerGuard();
         this.pulseEl(document.querySelector("#btn-guard"), ok ? "just-used" : "btn-denied", 340);
       });
       document.querySelector("#btn-life")?.addEventListener("click", () => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
         const ok = this.engine.useLifeFlask();
         this.pulseEl(document.querySelector("#btn-life"), ok ? "just-used" : "btn-denied", 340);
       });
       document.querySelector("#btn-speed")?.addEventListener("click", () => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
         const ok = this.engine.useSpeedFlask();
         this.pulseEl(document.querySelector("#btn-speed"), ok ? "just-used" : "btn-denied", 340);
       });
       document.querySelector("#vital-mp-wrap")?.addEventListener("click", () => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
         const ok = this.engine.useManaFlask();
         this.pulseEl(document.querySelector("#vital-mp-wrap"), ok ? "just-used" : "btn-denied", 340);
         this.updateHud();
       });
       document.querySelector("#vital-mp-wrap")?.addEventListener("keydown", (e) => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
         if (e.code === "Enter" || e.code === "Space") {
           e.preventDefault();
           const ok = this.engine.useManaFlask();
@@ -1226,6 +1292,7 @@
         }
       });
       document.querySelector("#btn-aim-mode")?.addEventListener("click", () => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
         const mode = this.engine.toggleAimMode();
         this.showToast(
           mode === "cursor"
@@ -1251,14 +1318,21 @@
       document.querySelector("#btn-maps")?.addEventListener("click", () => this.toggleModal("maps"));
       document.querySelector("#btn-pause")?.addEventListener("click", () => this.togglePause());
       document.querySelector("#btn-gamespeed")?.addEventListener("click", () => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
         this.engine.speed = this.engine.speed === 1 ? 1.5 : 1;
         this.updateHud();
       });
       document.querySelector("#btn-mute")?.addEventListener("click", (e) => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
         e.stopPropagation();
         this.toggleAudioMixer();
       });
+      document.querySelector("#btn-main-menu")?.addEventListener("click", () => {
+        if (HordeStoryUI && (HordeStoryUI.state.activeCutscene || HordeStoryUI.state.activeDialog)) return;
+        this.openMainMenu({ allowResume: true });
+      });
       document.querySelector("#btn-mute")?.addEventListener("contextmenu", (e) => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
         e.preventDefault();
         this.engine.muted = !this.engine.muted;
         if (typeof window !== "undefined" && window.AudioEngine) {
@@ -1269,12 +1343,14 @@
       });
       // Event delegation: clicking ANY of the 4 bottom HUD spell slots opens Spells & Gems modal [L]
       document.querySelector("#hud-spell-slots")?.addEventListener("click", (e) => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
         if (e.target.closest(".hud-spell")) {
           this.toggleModal("spells");
         }
       });
       // v0.5.0 Hideout Quick-Action Dock delegation
       document.querySelector("#hideout-dock")?.addEventListener("click", (e) => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
         const modalBtn = e.target.closest("[data-hd-modal]");
         if (modalBtn) {
           const target = modalBtn.dataset.hdModal;
@@ -1328,16 +1404,36 @@
       this.engine.on("portal_reentered", () => this.hideOverlay());
       this.engine.on("map_complete", (info) => this.showMapComplete(info));
       this.engine.on("map_failed", (info) => this.showMapFailed(info));
-      this.engine.on("map_started", () => {
+      this.engine.on("map_started", (ev) => {
         this._manualPause = false;
         if (this.renderer) this.renderer.snapCamera();
         if (this.engine.hasChosenStarter) this.hideOverlay();
         this.updateHud();
+        if (HordeStoryUI && ev && ev.tier === 1 && !this.engine.currentBiomeOverrideId) {
+          HordeStoryUI.triggerStoryDialogOnce(this, "throne_of_bones_entry");
+        }
+      });
+      this.engine.on("boss_spawned", (ev) => {
+        if (HordeStoryUI && ev && ev.tier === 1 && !this.engine.currentBiomeOverrideId) {
+          HordeStoryUI.triggerStoryDialogOnce(this, "throne_of_bones_boss");
+        }
       });
       this.engine.on("starter_selected", () => {
         this._manualPause = false;
         this.hideOverlay();
         this._syncNotifications();
+        this.updateHud();
+        if (HordeStoryUI && this.engine.state === "hideout") {
+          HordeStoryUI.triggerStoryDialogOnce(this, "hideout_arrival");
+        }
+      });
+      this.engine.on("reset_run", () => {
+        this._manualPause = false;
+        this._confirmNewAdventure = false;
+        this._confirmRackClass = null;
+        this.closeModals();
+        this.engine.state = "paused";
+        this.showStarterWeaponOverlay();
         this.updateHud();
       });
       this.engine.on("gem_discovered", (ev) => this.showGemDiscoveryBanner(ev));
@@ -1346,6 +1442,9 @@
         this._manualPause = false;
         this.hideOverlay();
         this.updateHud();
+        if (HordeStoryUI && this.engine.hasChosenStarter && this.engine.clearedTiers && this.engine.clearedTiers[1] && !HordeStoryUI.isBlockingInput()) {
+          HordeStoryUI.triggerStoryDialogOnce(this, "throne_of_bones_cleared");
+        }
       });
       this.engine.on("hideout_station_interact", ({ stationId }) => {
         if (stationId === "map_device") this.toggleModal("maps");
@@ -1405,6 +1504,7 @@
 
     togglePause() {
       if (!this.engine.hasChosenStarter) return;
+      if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
       if (this.openModal) {
         this.closeModals();
         return;
@@ -1439,6 +1539,7 @@
               <button type="button" class="btn-secondary" id="ov-pause-maps">${this.ico("map", { size: 14, color: "#38bdf8" })} Mapy [M]</button>
             </div>
             <button type="button" class="btn-gold" id="ov-pause-hideout">${this.ico("portal", { size: 15, color: "#fef08a" })} Wróć do Kryjówki</button>
+            <button type="button" class="btn-secondary" id="ov-pause-menu">☰ Menu Główne / Sloty Zapisu</button>
           </div>
         </div>
       `;
@@ -1451,10 +1552,16 @@
         this.hideOverlay();
         this.engine.enterHideout(false);
       });
+      ov.querySelector("#ov-pause-menu")?.addEventListener("click", () => {
+        this._manualPause = false;
+        this.hideOverlay();
+        this.openMainMenu({ allowResume: true });
+      });
     }
 
     toggleModal(name) {
       if (!this.engine.hasChosenStarter) return;
+      if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
       if (this.openModal === name) { this.closeModals(); return; }
       if (this.openModal === "talents" && HordeSkillTreeUI) HordeSkillTreeUI.unmount();
       this.hideTooltip();
@@ -1470,6 +1577,7 @@
       this._openPickerKey = null;
       this._confirmReset = false;
       this._confirmNewAdventure = false;
+      this._confirmRackClass = null;
       this._gearFeedback = null;
       this._selectedGem = null;
       this._draggingGem = null;
@@ -1483,11 +1591,15 @@
 
     closeModals() {
       if (HordeSkillTreeUI) HordeSkillTreeUI.unmount();
+      if (HordeStoryUI && typeof HordeStoryUI.resetMapTutorialSession === "function") {
+        HordeStoryUI.resetMapTutorialSession();
+      }
       this.hideTooltip();
       this.openModal = null;
       this._openPickerKey = null;
       this._confirmReset = false;
       this._confirmNewAdventure = false;
+      this._confirmRackClass = null;
       this._lastForgedSlot = null;
       this._selectedGem = null;
       this._draggingGem = null;
@@ -1620,6 +1732,11 @@
             }).join("")}
           </div>
           <p class="starter-foot-hint">Klejnoty Zaklęć i sprzęt zdobędziesz już z pierwszych wrogów na arenie!</p>
+          ${HordeStoryUI ? `
+            <div style="margin-top:10px;display:flex;justify-content:center;">
+              <button type="button" class="btn-secondary btn-sm" id="starter-back-menu">← Menu Główne (Sloty Zapisu) [ESC]</button>
+            </div>
+          ` : ""}
         </div>
       `;
 
@@ -1629,6 +1746,10 @@
           if (typeof window !== "undefined") window.AudioEngine?.unlock?.();
           this.engine.selectStarterWeapon(cls);
         });
+      });
+      ov.querySelector("#starter-back-menu")?.addEventListener("click", () => {
+        this.hideOverlay();
+        this.openMainMenu({ allowResume: false });
       });
     }
 
@@ -3578,9 +3699,12 @@
           <div class="modal-head-title">
             <h2>${this.ico("portal", { size: 22, color: "#38bdf8" })} Urządzenie do Map</h2>
             <span class="modal-gold-badge">${this.ico("gold", { size: 16 })} <span class="gold-txt">${eng.gold} Złota</span></span>
+            <button type="button" class="btn-map-tut-trigger" id="btn-map-tutorial" title="Otwórz 4-krokowy samouczek Urządzenia do Map">📘 Samouczek</button>
           </div>
           <button type="button" class="modal-close" data-close="1" title="Zamknij (ESC)">${this.ico("close", { size: 18 })}</button>
         </div>
+
+        <div id="map-tutorial-host"></div>
 
         <div class="diff-section">
           <div class="diff-section-hdr">
@@ -3710,12 +3834,21 @@
             ` : ""}
 
             <div class="map-rarity-strip">
-              ${Object.values(rarities).map((r) => `
-                <button type="button" class="map-rar-btn ${cfg.rarity === r.id ? "active" : ""}" data-map-rar="${r.id}" style="--rcol:${r.color}">
-                  <strong>${r.shortName}</strong>
-                  <span>${r.modCount} modów • ${r.goldCost > 0 ? `${r.goldCost} 🪙` : "Darmo"}</span>
-                </button>
-              `).join("")}
+              ${Object.values(rarities).map((r) => {
+                const isAct = cfg.rarity === r.id;
+                const isPaid = Boolean(r.id !== "normal" && cfg.paidRarities && cfg.paidRarities[r.id] && Array.isArray(cfg.paidRarities[r.id].mods) && cfg.paidRarities[r.id].mods.length > 0);
+                const costTxt = isAct
+                  ? (r.id === "normal" ? "0 modów • Aktywna" : `${r.modCount} modów • ✓ Aktywna`)
+                  : isPaid
+                    ? `${r.modCount} modów • ✓ Opłacone (0 🪙)`
+                    : `${r.modCount} modów • ${r.goldCost > 0 ? `${r.goldCost} 🪙` : "Darmo"}`;
+                return `
+                  <button type="button" class="map-rar-btn ${isAct ? "active" : ""} ${isPaid ? "is-paid" : ""}" data-map-rar="${r.id}" style="--rcol:${r.color}">
+                    <strong>${r.shortName}</strong>
+                    <span>${costTxt}</span>
+                  </button>
+                `;
+              }).join("")}
             </div>
 
             <div class="map-stats-line">
@@ -3808,6 +3941,17 @@
         </div>
       `;
 
+      if (HordeStoryUI) {
+        HordeStoryUI.renderMapTutorialBanner(this, box);
+      }
+      box.querySelector("#btn-map-tutorial")?.addEventListener("click", () => {
+        if (!HordeStoryUI) return;
+        if (HordeStoryUI.state.mapTutorialOpen) {
+          HordeStoryUI.closeMapTutorial(this, box, false);
+        } else {
+          HordeStoryUI.openMapTutorial(this, box, 0);
+        }
+      });
       box.querySelector("#btn-map-dps-report")?.addEventListener("click", () => {
         this._dpsReportTab = "overview";
         this.openModal = "dps_report";
@@ -3857,7 +4001,15 @@
             this.pulseEl(e.currentTarget, "btn-denied", 340);
             const msg = box.querySelector("#map-msg");
             if (msg) msg.innerHTML = `${this.ico("warning", { size: 14, color: "#fb7185" })} <span>${res.msg}</span>`;
+          } else if (res.alreadyActive) {
+            const msg = box.querySelector("#map-msg");
+            if (msg && btn.dataset.mapRar !== "normal") {
+              msg.innerHTML = `${this.ico("sparkle", { size: 14, color: "#93c5fd" })} <span>Ta rzadkość jest już aktywna (0 🪙). Aby wylosować inne mody, użyj „Przerzuć Mody”.</span>`;
+            }
           } else {
+            if (res.restoredPaid) {
+              this.showToast("✓ Przywrócono opłaconą konfigurację mapy za 0 Złota!", "check", "#4ade80");
+            }
             this.renderMapsModal(box);
           }
         });
@@ -5242,7 +5394,9 @@
                   </div>
                 </div>
                 <p class="wr-passive">${wc.classPassive?.desc || wc.desc || ""}</p>
-                <button type="button" class="btn-secondary btn-sm" data-rack-start="${cls}">Rozpocznij Nową Przygodę tą Bronią</button>
+                <button type="button" class="${this._confirmRackClass === cls ? "btn-danger-outline confirming" : "btn-secondary"} btn-sm" data-rack-start="${cls}">
+                  ${this._confirmRackClass === cls ? "⚠️ Kliknij ponownie — Wyzeruj Slot i Zacznij!" : "Rozpocznij Nową Przygodę tą Bronią"}
+                </button>
               </div>
             `;
           }).join("")}
@@ -5250,8 +5404,15 @@
       `;
       box.querySelectorAll("[data-rack-start]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          const cls = btn.dataset.rackStart;
+          if (this._confirmRackClass !== cls) {
+            this._confirmRackClass = cls;
+            this.renderWeaponsModal(box);
+            return;
+          }
+          this._confirmRackClass = null;
           this.closeModals();
-          eng.selectStarterWeapon(btn.dataset.rackStart);
+          eng.selectStarterWeapon(cls);
         });
       });
     }
@@ -5275,7 +5436,7 @@
 
     updateHud() {
       const eng = this.engine;
-      const isHideout = eng.state === "hideout";
+      const isHideout = eng.state === "hideout" || (eng.state === "paused" && Boolean(eng.inHideout));
       document.body?.classList.toggle("is-hideout", isHideout);
       const biome = eng.getBiome();
       const plan = WAVE_PLAN[eng.waveIdx] || WAVE_PLAN[WAVE_PLAN.length - 1];
