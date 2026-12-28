@@ -132,16 +132,12 @@
 
   function normalizeAllocatedNodes(raw) {
     const set = toAllocatedSet(raw);
-    const seenGroups = new Set();
     const filtered = new Set([START_ID]);
     for (const id of set) {
       if (id === START_ID) continue;
       const n = NODES[id];
       if (!n) continue;
-      if (n.exclusiveGroup) {
-        if (seenGroups.has(n.exclusiveGroup)) continue;
-        seenGroups.add(n.exclusiveGroup);
-      }
+      if (getExclusiveConflict(filtered, id)) continue;
       filtered.add(id);
     }
     const connected = getConnectedComponent(filtered);

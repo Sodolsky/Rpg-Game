@@ -462,7 +462,7 @@
     const effCd = Math.max(MIN_SPELL_CD, cdBase * (1 - cdr) * treeMods.cdMul);
 
     const aps = Math.max(0.5, s.aps || 1.2);
-    const critPerSec = aps * clamp(s.critChance || 0.12, 0, 1.0);
+    const critPerSec = aps * clamp(Number.isFinite(s.critChance) ? s.critChance : 0.12, 0, 1.0);
     const moveUptime = 0.65;
     const hasKorisRing = Boolean(engine && typeof engine._hasEquippedUnique === "function" && engine._hasEquippedUnique("pierscien_wiecznego_korisa"));
     const moveCdrSpeed = 1 + moveCdrRateAdd;
@@ -476,7 +476,7 @@
     const hitProcBonusCps = hitProcCount > 0
       ? (1 / Math.max(2.4, hitProcMinCd + 2.6)) * (1 + hitProcBonus)
       : 0;
-    const heroSpd = Math.max(180, Number(s.speed) || 265);
+    const heroSpd = Math.max(180, Number(s.moveSpeed || s.speed) || 335);
     const stepPulseBonusCps = stepPulseDist > 0
       ? Math.min(1 / 0.65, (heroSpd * moveUptime) / Math.max(125, stepPulseDist))
       : 0;
@@ -524,7 +524,9 @@
     const healIsOffensive = spell.id === "heal" && (hasExplicitDelivery || hasOffensiveEffect || skillTier >= 5);
     const healPowerMul = 1 + Math.min(0.65, (Math.max(1, mult) - 1) * 0.45);
     const healSingleBoost = hasSingleDel ? (1 + singleDelHealBonus) : 1.0;
-    const healBarrierCapPct = clamp((shieldPct > 0 ? 0.45 : 0.35) + (s.maxBarrierPct || 0), 0.35, 0.70);
+    const healBarrierCapPct = (s.keystones && s.keystones.glass_god_pact)
+      ? 0
+      : clamp((shieldPct > 0 ? 0.45 : 0.35) + (s.maxBarrierPct || 0), 0.35, 0.70);
 
     const duplicateGemIds = Object.keys(dupCounts).filter((id) => dupCounts[id] >= 2);
 
@@ -648,8 +650,10 @@
     const echoSupportFactor = r.echoMult > 0 ? (1 + r.echoMult) : 1.0;
 
     // Effective Crit Chance & Crit Damage including Wzmocnienie Krytyczne (eff_crit_amp) + active Crit Momentum stacks!
+    const noCrit = Boolean((s.keystones && s.keystones.unyielding_blow) || (s.weaponClass === "warhammer" && s.keystones && s.keystones.hammer_anvil));
     const critAmpStacks = (engine && engine.hero && r.critAmpChance > 0) ? Math.min(5, engine.hero.critAmpStacks || 0) : (r.critAmpChance > 0 ? 2 : 0);
-    const effCritChance = clamp((s.critChance || 0.12) + r.critAmpChance + critAmpStacks * 0.02, 0, 1.0);
+    const baseCrit = Number.isFinite(s.critChance) ? s.critChance : 0.12;
+    const effCritChance = noCrit ? 0 : clamp(baseCrit + r.critAmpChance + critAmpStacks * 0.02, 0, 1.0);
     const effCritMult = (s.critMult || 1.75) + r.critAmpMult + critAmpStacks * 0.06;
     const critExpected = 1 + effCritChance * (effCritMult - 1);
 

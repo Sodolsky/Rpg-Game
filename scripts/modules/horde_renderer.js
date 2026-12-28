@@ -27,6 +27,8 @@
     || (typeof require === "function" ? require("./horde_spell_entities.js") : null);
   const HordePredatorAI = (root && root.Game && root.Game.PredatorAI)
     || (typeof require === "function" ? require("./horde_predator_ai.js") : null);
+  const HordeAct2Biomes = (root && root.Game && root.Game.Act2Biomes)
+    || (typeof require === "function" ? require("./horde_act2_biomes.js") : null);
 
   const {
     CANVAS_W, CANVAS_H, CAMERA_ZOOM, WORLD_W, WORLD_H, FLOOR_MIN_Y,
@@ -410,6 +412,9 @@
       ctx.translate(-this.camX, -this.camY);
 
       this.drawBg(ctx, biome);
+      if (HordeAct2Biomes && eng.act2State) {
+        HordeAct2Biomes.drawFloorTopology(this, ctx, eng, eng.time);
+      }
 
       this.drawMapModVisuals(ctx, eng, eng.time);
       this.drawSpawnRifts(ctx, eng.spawnRifts || [], eng.time);
@@ -464,11 +469,15 @@
         else if (r.kind === "exit_portal") this.drawExitPortal(ctx, r.d, eng.time, eng);
       }
 
+      if (HordeAct2Biomes && eng.act2State) {
+        HordeAct2Biomes.drawForegroundProps(this, ctx, eng, eng.time);
+      }
       this.drawTotems(ctx, eng, eng.time);
       this.drawShadowClones(ctx, eng, eng.time);
       if (HordeSpellEntities) HordeSpellEntities.drawForeground(this, ctx, eng, eng.time);
       this.drawOrbitals(ctx, eng, eng.time);
       this.drawBeams(ctx, eng.beams, eng.time);
+      this.drawSupernovaChannelBeam(ctx, eng, eng.time);
       this.drawEnemyLasers(ctx, eng, eng.time);
 
       for (const b of eng.lightningBolts) this.drawBolt(ctx, b);
@@ -682,6 +691,7 @@
       this.drawShadowClones(ctx, eng, time);
       this.drawOrbitals(ctx, eng, time);
       this.drawBeams(ctx, eng.beams, time);
+      this.drawSupernovaChannelBeam(ctx, eng, time);
       for (const b of eng.lightningBolts) this.drawBolt(ctx, b);
       for (const p of eng.projectiles) this.drawProj(ctx, p, time);
       this.drawArrowRains(ctx, eng, time);
@@ -2875,6 +2885,122 @@
       ctx.restore();
     }
 
+    // v0.9.6+ Ciągły strumień Disintegrate (Wiązka Supernowej Kostura — 60 FPS, 0 shadowBlur / 0 filter!)
+    drawSupernovaChannelBeam(ctx, eng, time) {
+      const b = eng && eng.hero && eng.hero.supernovaBeam;
+      if (!b || !b.active) return;
+      const dx = b.x2 - b.x1;
+      const dy = b.y2 - b.y1;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      const ux = dx / len;
+      const uy = dy / len;
+      const nx = -uy;
+      const ny = ux;
+      const pulse = 0.88 + Math.sin(time * 34) * 0.12;
+      const intensity = clamp(b.intensity || 0, 0, 1);
+      const charge = clamp(b.chargePct || 0, 0, 1);
+      const alphaMul = b.lowMana ? 0.62 : 1.0;
+      const w = (b.width || 30) * pulse;
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.lineCap = "round";
+
+      // 1. Zewnętrzna purpurowo-kosmiczna otoczka strumienia
+      ctx.globalAlpha = (0.34 + intensity * 0.16) * alphaMul;
+      ctx.strokeStyle = b.lowMana ? "#6366f1" : "#9333ea";
+      ctx.lineWidth = w * 2.15;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+
+      // 2. Środkowa jarząca się wiązka plazmy
+      ctx.globalAlpha = (0.78 + intensity * 0.14) * alphaMul;
+      ctx.strokeStyle = b.lowMana ? "#a5b4fc" : "#e879f9";
+      ctx.lineWidth = w * 0.96;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+
+      // 3. Oślepiający biało-złoty rdzeń Disintegrate
+      ctx.globalAlpha = 0.96 * alphaMul;
+      ctx.strokeStyle = "#fef9c3";
+      ctx.lineWidth = Math.max(5, w * (0.36 + intensity * 0.10));
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+
+      // 4. Dwie wirujące helisy energii owijające strumień (znak rozpoznawczy Disintegrate!)
+      const segs = 26;
+      for (let hIdx = 0; hIdx < 2; hIdx++) {
+        const phase = hIdx * Math.PI;
+        ctx.globalAlpha = (0.62 + intensity * 0.25) * alphaMul;
+        ctx.strokeStyle = hIdx === 0 ? "#fde047" : "#38bdf8";
+        ctx.lineWidth = 3.2 + intensity * 1.8;
+        ctx.beginPath();
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const distAlong = t * len;
+          const amp = (w * 0.52 + intensity * 6) * Math.min(1, t * 5) * (1 - t * 0.25);
+          const wave = Math.sin(t * 22 - time * 26 + phase) * amp;
+          const px = b.x1 + ux * distAlong + nx * wave;
+          const py = b.y1 + uy * distAlong + ny * wave;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+
+      // 5. Pędzące wzdłuż promienia iskry pędu
+      ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < 8; i++) {
+        const t = ((time * 2.4 + i / 8) % 1);
+        const distAlong = t * len;
+        const jitter = Math.sin(time * 38 + i * 2.9) * (w * 0.34);
+        const sx = b.x1 + ux * distAlong + nx * jitter;
+        const sy = b.y1 + uy * distAlong + ny * jitter;
+        ctx.globalAlpha = (1 - t * 0.45) * 0.85 * alphaMul;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.8 + intensity * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 6. Wir u wylotu Kostura (multi-frame PNG arcane_nova)
+      const vfxMap = ContentCatalog?.V055_ASSETS?.vfx || {};
+      if (vfxMap.arcane_nova) {
+        const nfIdx = Math.floor(time * 20) % (vfxMap.arcane_nova.cols || 6);
+        this.drawV055Sheet(ctx, vfxMap.arcane_nova, nfIdx, b.x1, b.y1, 78 + intensity * 24, 78 + intensity * 24, { anchorY: 0.5, additive: true, alpha: 0.9 * alphaMul });
+      }
+
+      // 7. Rozbłysk ogniskowy + pulsujący pierścień ładowania Supernowej (co 1.2s)
+      const fx = Number.isFinite(b.focalX) ? b.focalX : b.x2;
+      const fy = Number.isFinite(b.focalY) ? b.focalY : b.y2;
+      const flareR = 20 + charge * 26 + intensity * 10;
+      const fg = ctx.createRadialGradient(fx, fy, 4, fx, fy, flareR * 1.55);
+      fg.addColorStop(0, `rgba(255, 255, 255, ${(0.95 * alphaMul).toFixed(2)})`);
+      fg.addColorStop(0.4, `rgba(253, 224, 71, ${(0.70 * alphaMul).toFixed(2)})`);
+      fg.addColorStop(0.75, `rgba(192, 132, 252, ${(0.35 * alphaMul).toFixed(2)})`);
+      fg.addColorStop(1, "rgba(192, 132, 252, 0)");
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(fx, fy, flareR * 1.55, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pierścień postępu wybuchu Supernowej wokół ogniska
+      ctx.globalAlpha = (0.45 + charge * 0.5) * alphaMul;
+      ctx.strokeStyle = charge > 0.78 ? "#fef08a" : "#e879f9";
+      ctx.lineWidth = 2.5 + charge * 2.5;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 16 + charge * 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * charge);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
     heroSpec(anim, weaponClass = null, moveDirY = 0) {
       switch (anim) {
         case "attack_bow": return { src: "img/player/prototype/hero-weapons-sheet.png", cols: 5, rows: 3, row: 0 };
@@ -4208,6 +4334,8 @@
       const rarityKey = d.rarityKey || (d.kind === "gold" ? "gold" : d.kind === "rune" ? "rune" : d.kind === "ember" ? "ember" : d.kind === "essence" ? "essence" : d.item?.rarityKey || "common");
       const isGold = d.kind === "gold" || rarityKey === "gold";
       const isRune = d.kind === "rune" || rarityKey === "rune";
+      const isSkillGem = isRune && d.gemKind === "skill";
+      const isSupportGem = isRune && !isSkillGem;
       const isEmber = d.kind === "ember" || rarityKey === "ember";
       const isEssence = d.kind === "essence" || rarityKey === "essence";
       const isForgeCurrency = isEmber || isEssence;
@@ -4220,7 +4348,7 @@
       const dy = d.y - d.z;
       const heightRatio = clamp(1 - d.z / 150, 0.38, 1);
       const bob = d.z <= 1 ? Math.sin(time * 4.2 + d.id * 1.7) * (isGold ? 1.8 : 2.8) : 0;
-      const spriteSize = isGold ? 36 : (isRune || isForgeCurrency) ? 42 : 46;
+      const spriteSize = isGold ? 36 : isSkillGem ? 46 : isSupportGem ? 38 : isForgeCurrency ? 42 : 46;
       const spriteCenterY = dy - spriteSize * 0.44 + bob;
       const spriteTopY = spriteCenterY - spriteSize * 0.5;
 
@@ -4340,6 +4468,50 @@
       ctx.arc(d.x, spriteCenterY, backGlowR, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
+
+      // Distinct silhouette bezel for Skill Gems (octagonal gold-crowned crystal) vs Support Gems (round silver-teal medallion)
+      if (isSkillGem) {
+        const octR = spriteSize * 0.54;
+        const rot = Math.sin(time * 1.6 + d.id) * 0.14;
+        ctx.save();
+        ctx.translate(d.x, spriteCenterY);
+        ctx.rotate(rot);
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
+          const px = Math.cos(ang) * octR;
+          const py = Math.sin(ang) * octR;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "rgba(18, 10, 34, 0.82)";
+        ctx.fill();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.strokeStyle = d.color || "#c084fc";
+        ctx.lineWidth = 1.1;
+        ctx.scale(0.84, 0.84);
+        ctx.stroke();
+        ctx.restore();
+      } else if (isSupportGem) {
+        const orbR = spriteSize * 0.50;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(d.x, spriteCenterY, orbR, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(8, 22, 28, 0.78)";
+        ctx.fill();
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.strokeStyle = d.color || "#2dd4bf";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(d.x, spriteCenterY, orbR * 0.82, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       if (spriteImg && spriteImg.complete && spriteImg.naturalWidth > 0) {
         const aspect = spriteImg.naturalWidth / Math.max(1, spriteImg.naturalHeight);

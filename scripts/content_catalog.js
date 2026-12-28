@@ -5116,8 +5116,8 @@
     VENDOR_ITEM_SLOTS: 10,
     VENDOR_GEM_SLOTS: 2,
     VENDOR_NO_LEGENDARY: true,          // ZERO Legend u Kupca Zdzisława!
-    VENDOR_EPIC_CHANCE_MUL: 0.18,       // Epiki min. 5× rzadsze w sklepie
-    VENDOR_EMPOWERED_CHANCE_MUL: 0.18,  // Przedmioty z Poświatą / mocami min. 5× rzadsze w sklepie
+    VENDOR_EPIC_CHANCE_MUL: 3.2,        // v0.9.6+: wyraźnie wyższa szansa na Epiki u Kupca (~1 Epik na 1-2 oferty od iLvl 3+, z zachowaniem 0 Legend)
+    VENDOR_EMPOWERED_CHANCE_MUL: 0.28,  // v0.9.6+: częstsze Przedmioty z Poświatą u Kupca
     EMPOWERED_CHANCE_BASE: 0.095,       // ~1 przedmiot z poświatą co 2–3 mapy (z puli Rzadkich/Epickich/Legend)
     EMPOWERED_CHANCE_BOSS: 0.145,       // Nieco wyższa szansa z Bossa mapy
     GAMBLE_GOLD_RATIO: 0.22,            // ~4.5 losowań Hazardu za 1 ukończoną mapę
@@ -5465,6 +5465,174 @@
         itemMinRarity: null,
         empowered: false,
         label: "350 Złota + 1 Klejnot"
+      }
+    },
+    {
+      id: "bounty_perfect_parry",
+      name: "Żelazny Refleks",
+      badge: "TAKTYKA PARADY",
+      category: "tactical",
+      color: "#facc15",
+      svgIcon: "shield",
+      artIcon: "img/icons/v2/shields/shield_1.png",
+      desc: "Wykonaj 4 Idealne Parady [SPACJA] tuż przed uderzeniem przeciwnika.",
+      richDesc: `Wykonaj <span class="bkw bkw-num">4 Idealne Parady</span> <span class="bkw bkw-gold">[SPACJA]</span> tuż przed ciosem wroga.`,
+      goalType: "perfect_parries",
+      target: 4,
+      filter: null,
+      reward: {
+        gold: 400,
+        gemCount: 0,
+        itemMinRarity: "rare",
+        empowered: true,
+        label: "400 Złota + ✦ Nasycony Relikt"
+      }
+    },
+    {
+      id: "bounty_barrel_sapper",
+      name: "Saper Podziemi",
+      badge: "WYBUCHY BECZEK",
+      category: "tactical",
+      color: "#fb923c",
+      svgIcon: "fire",
+      artIcon: "img/props/explosive_barrel.png",
+      desc: "Zdetonuj 6 Wybuchowych Beczek na arenie, siejąc zamęt w szeregach hordy.",
+      richDesc: `Zdetonuj <span class="bkw bkw-num">6 Wybuchowych Beczek</span> pośród szeregów <span class="bkw bkw-fire">Hordy</span>.`,
+      goalType: "barrel_detonations",
+      target: 6,
+      filter: null,
+      reward: {
+        gold: 340,
+        gemCount: 0,
+        itemMinRarity: "rare",
+        empowered: false,
+        label: "340 Złota + Rzadki Relikt"
+      }
+    },
+    {
+      id: "bounty_cage_breaker",
+      name: "Kraty Nie Dla Mnie",
+      badge: "KLATKI JARVANA",
+      category: "tactical",
+      color: "#38bdf8",
+      svgIcon: "sunder",
+      artIcon: "img/icons/v2/warhammers/hammer_1.png",
+      desc: "Rozbij 2 Klatki Jarvana stawiane przez Architektów Klatek.",
+      richDesc: `Rozbij <span class="bkw bkw-num">2 Klatki Jarvana</span> wzniesione przez <span class="bkw bkw-ice">Architektów</span>.`,
+      goalType: "cages_broken",
+      target: 2,
+      filter: null,
+      reward: {
+        gold: 390,
+        gemCount: 1,
+        itemMinRarity: null,
+        empowered: false,
+        label: "390 Złota + 1 Klejnot"
+      }
+    },
+    {
+      id: "bounty_predator_hunter",
+      name: "Pogromca Drapieżców i Dowódców",
+      badge: "POLOWANIE APEX",
+      category: "boss",
+      color: "#f43f5e",
+      svgIcon: "skull",
+      artIcon: "img/icons/v2/daggers/dagger_3.png",
+      desc: "Zgładź 6 Drapieżców Apex lub Dowódców wspierających hordę na mapach.",
+      richDesc: `Zgładź <span class="bkw bkw-num">6 Drapieżców Apex</span> lub <span class="bkw bkw-boss">Dowódców Hordy</span> na mapach.`,
+      goalType: "predator_kills",
+      target: 6,
+      filter: null,
+      reward: {
+        gold: 480,
+        gemCount: 1,
+        itemMinRarity: "epic",
+        empowered: false,
+        label: "480 Złota + Klejnot + Epicki Relikt"
+      }
+    },
+    {
+      id: "bounty_crit_reaper",
+      name: "Żniwiarz Krytyków",
+      badge: "KRYTYKI",
+      category: "combat",
+      color: "#fde047",
+      svgIcon: "sparkle",
+      artIcon: "img/icons/v2/bows/bow_2.png",
+      desc: "Dobij 75 potworów soczystym Trafieniem Krytycznym.",
+      richDesc: `Dobij <span class="bkw bkw-num">75 potworów</span> potężnym <span class="bkw bkw-gold">Trafieniem Krytycznym</span>.`,
+      goalType: "crit_kills",
+      target: 75,
+      filter: null,
+      reward: {
+        gold: 370,
+        gemCount: 0,
+        itemMinRarity: "rare",
+        empowered: true,
+        label: "370 Złota + ✦ Nasycony Relikt"
+      }
+    },
+    {
+      id: "bounty_burn_inferno",
+      name: "Krematorium Ignisa",
+      badge: "STATUS OGNIA",
+      category: "status",
+      color: "#f97316",
+      svgIcon: "fire",
+      artIcon: "img/icons/spells/fireball.png",
+      desc: "Pokonaj 60 wrogów trawionych przez Podpalenie podczas wypraw.",
+      richDesc: `Pokonaj <span class="bkw bkw-num">60 wrogów</span> płonących od <span class="bkw bkw-fire">Podpalenia</span>.`,
+      goalType: "kills_with_status",
+      target: 60,
+      filter: { statusId: "burn" },
+      reward: {
+        gold: 320,
+        gemCount: 0,
+        itemMinRarity: "rare",
+        empowered: false,
+        label: "320 Złota + Rzadki Relikt"
+      }
+    },
+    {
+      id: "bounty_poison_plague",
+      name: "Kocioł Obszczymura",
+      badge: "STATUS JADU",
+      category: "status",
+      color: "#4ade80",
+      svgIcon: "poison",
+      artIcon: "img/icons/v2/focuses/focus_3.png",
+      desc: "Pokonaj 60 przeciwników pod wpływem śmiertelnej Trucizny.",
+      richDesc: `Pokonaj <span class="bkw bkw-num">60 wrogów</span> zatrutych <span class="bkw bkw-poison">Trucizną</span>.`,
+      goalType: "kills_with_status",
+      target: 60,
+      filter: { statusId: "poison" },
+      reward: {
+        gold: 320,
+        gemCount: 0,
+        itemMinRarity: "rare",
+        empowered: false,
+        label: "320 Złota + Rzadki Relikt"
+      }
+    },
+    {
+      id: "bounty_breach_survivor",
+      name: "Strażnik Fioletowego Wyłomu",
+      badge: "WYŁOM",
+      category: "mastery",
+      color: "#c084fc",
+      svgIcon: "portal",
+      artIcon: "img/icons/ui/spark_chaos.png",
+      desc: "Przeżyj i domknij 2 Fioletowe Wyłomy na dowolnych mapach podziemi.",
+      richDesc: `Przeżyj i ukończ <span class="bkw bkw-num">2 Fioletowe Wyłomy</span> na mapach <span class="bkw bkw-arcane">Podziemi</span>.`,
+      goalType: "breach_completed",
+      target: 2,
+      filter: null,
+      reward: {
+        gold: 540,
+        gemCount: 1,
+        itemMinRarity: "epic",
+        empowered: true,
+        label: "540 Złota + Klejnot + ✦ Nasycony Epik"
       }
     }
   ];

@@ -488,9 +488,11 @@
         const badgeCls = `st-type-badge st-type-${n.type}`;
         const statusBadge = preview.isAllocated
           ? `<span class="st-status-pill is-owned">✓ Odblokowany</span>`
-          : (preview.pointCost === 1
-            ? `<span class="st-status-pill is-reach">Dostępny (1 pkt)</span>`
-            : `<span class="st-status-pill is-path">Ścieżka: ${preview.pointCost} pkt</span>`);
+          : preview.action === "blocked"
+            ? `<span class="st-status-pill is-bad">🔒 Wykluczony</span>`
+            : (preview.pointCost === 1
+              ? `<span class="st-status-pill is-reach">Dostępny (1 pkt)</span>`
+              : `<span class="st-status-pill is-path">Ścieżka: ${preview.pointCost} pkt</span>`);
 
         const weaponWarn = preview.inactiveWeapon
           ? `<div class="st-weapon-warn">⚠ Węzeł dla klasy <strong>${escHtml(WEAPON_LABELS[n.weaponClass] || n.weaponClass)}</strong> — nieaktywny dla obecnej broni (${escHtml(WEAPON_LABELS[preview.activeWeapon] || preview.activeWeapon)}). Zwrot jest zawsze darmowy (0g)!</div>`
@@ -819,7 +821,7 @@
         const isMatch = hasSearch && searchMatchSet.has(n.id);
         const isDimmed = hasSearch && !isMatch && !isHover;
         const isInactiveWep = Boolean(n.weaponClass && n.weaponClass !== curWeapon);
-        const isLockedExclusive = Boolean(!owned && n.exclusiveGroup && Tree.getExclusiveConflict && Tree.getExclusiveConflict(allocSet, n.id));
+        const isLockedExclusive = Boolean(!owned && Tree.getExclusiveConflict && Tree.getExclusiveConflict(allocSet, n.id));
 
         ctx.save();
         ctx.globalAlpha = isDimmed ? 0.22 : (isLockedExclusive && !isHover ? 0.36 : (isInactiveWep && !owned && !isHover ? 0.52 : 1.0));
@@ -964,10 +966,12 @@
         ? "Punkt startowy"
         : preview.isAllocated
           ? "✓ Odblokowany"
-          : preview.pointCost === 1
-            ? "Dostępny (1 pkt)"
-            : `Ścieżka: ${preview.pointCost} pkt`;
-      const statusCls = preview.isAllocated ? "is-owned" : (preview.pointCost === 1 ? "is-reach" : "is-path");
+          : preview.action === "blocked"
+            ? "🔒 Wykluczony"
+            : preview.pointCost === 1
+              ? "Dostępny (1 pkt)"
+              : `Ścieżka: ${preview.pointCost} pkt`;
+      const statusCls = preview.isAllocated ? "is-owned" : preview.action === "blocked" ? "is-bad" : (preview.pointCost === 1 ? "is-reach" : "is-path");
 
       const topDeltas = preview.deltas.slice(0, 4);
       const deltasHtml = topDeltas.length > 0

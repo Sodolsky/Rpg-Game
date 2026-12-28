@@ -853,7 +853,7 @@ test("v0.5.0 Hideout Stations: Stash, Vendor + Gamble, Bounty Contracts, and Loc
   assert.ok(gamRes.item && gamRes.item.slot === "weapon");
 
   // 3. Bounty Contracts progress & claim (strictly blocked in Hideout, active on maps!)
-  assert.equal(eng.activeContracts.length, 3, "Must always have 3 active Bounty Contracts");
+  assert.equal(eng.activeContracts.length, 5, "Must always have 5 active Bounty Contracts");
   const c = eng.activeContracts[0];
   const cDef = ContentCatalog.BOUNTY_CONTRACTS.find((d) => d.id === c.id);
   assert.ok(cDef, "Contract definition must exist in ContentCatalog");
@@ -1649,7 +1649,7 @@ test("v0.6.1 Strict Vendor Zdzisław: always matches player level, ZERO Legendar
   }
 
   assert.equal(legendaryCount, 0, `Vendor MUST have 0 Legendaries across 1,000 items, got ${legendaryCount}`);
-  assert.ok(epicCount / totalItems < 0.05, `Vendor Epics must be rare (<5%), got ${(epicCount / totalItems * 100).toFixed(2)}%`);
+  assert.ok(epicCount / totalItems < 0.12, `Vendor Epics must stay controlled (<12% after v0.9.6 Epic boost), got ${(epicCount / totalItems * 100).toFixed(2)}%`);
   assert.ok(empoweredCount / totalItems < 0.05, `Vendor Empowered items must be rare (<5%), got ${(empoweredCount / totalItems * 100).toFixed(2)}%`);
   assert.ok(skillGemPriceMin >= 450, `Skill Gem at Lv 12 must be Epic-priced (>=450g), got ${skillGemPriceMin}g`);
 
@@ -3314,7 +3314,7 @@ test("v0.9.0 Partia 1 Boss Overhaul: clean boss archetype (no suicide/backward k
     const makeMockCtx = () => ({
       save() {}, restore() {}, translate() {}, rotate() {},
       scale(sx, sy) { scaleCalls.push([sx, sy]); },
-      beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+      beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {}, quadraticCurveTo() {},
       fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, setLineDash() {}, fillText() {},
       measureText(t) { return { width: String(t || "").length * 8 }; },
       createLinearGradient() { return { addColorStop() {} }; },
@@ -4447,7 +4447,7 @@ test("v0.9.0 Partia 5: Dynamic Weapon Glow Profiles (Unique/Legendary/Empowered/
     globalCompositeOperation: "source-over",
     globalAlpha: 1,
     save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
-    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {}, quadraticCurveTo() {},
     fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, setLineDash() {}, drawImage() {},
     createLinearGradient() { return { addColorStop() {} }; },
     createRadialGradient() { return { addColorStop(o, c) { gradStops.push(c); } }; }
@@ -4875,7 +4875,7 @@ test("v0.9.1 PoE Unique vs Legendary Rebalance, Legacy Save Migration, All 6 Wor
     globalCompositeOperation: "source-over",
     globalAlpha: 1,
     save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
-    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {}, quadraticCurveTo() {},
     fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, setLineDash() {}, drawImage() {},
     createLinearGradient() { return { addColorStop() {} }; },
     createRadialGradient() {
@@ -5147,7 +5147,7 @@ test("v0.9.5 Partia 1: Anti-One-Shot mLvl 120 + Armor Rating, Uncapped Forge/Gem
   bEng.clearedTiers[15] = true; // mLvl 70 -> endgame bounty rewards + minMLvl
   bEng.enterHideout();
   bEng.rollBountyContracts(true);
-  assert.equal(bEng.activeContracts.length, 3);
+  assert.equal(bEng.activeContracts.length, 5);
   assert.ok(bEng.activeContracts.every((c) => c.reward && c.reward.embers > 0 && c.reward.essence > 0 && (c.reward.gemCount === 0 || c.reward.gemTier >= 2)), "Endgame Bounties at refMLvl >= 60 must award scaled Forge currencies & T2+ gems");
   const cat = require("../scripts/content_catalog.js").BOUNTY_CONTRACTS;
   const firstContract = bEng.activeContracts[0];
@@ -5205,7 +5205,7 @@ test("v0.9.5 Partia 1: Anti-One-Shot mLvl 120 + Armor Rating, Uncapped Forge/Gem
   const badgeCtx = {
     globalCompositeOperation: "source-over", globalAlpha: 1, font: "", textAlign: "", textBaseline: "",
     save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
-    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {}, quadraticCurveTo() {},
     fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, setLineDash() {}, drawImage() {},
     fillText(txt) { drawnTexts.push(txt); },
     createLinearGradient() { return { addColorStop() {} }; },
@@ -5655,7 +5655,7 @@ test("v0.9.5 Partia 3: 4 New Active Spells (14 total) + 12 New Support Gems (39 
     eng.tryCastSpellSlot(eng.spellSlots[0], st, e1, {});
     assert.ok(eng.hero.mana < 175, `mana_singularity must burn base cost + 12% current mana, mana=${eng.hero.mana}`);
     assert.ok(e1.hp < 6000, "mana_singularity implosion must damage enemies");
-    assert.equal(eng.manaCrystals.length, 1, "mana_singularity must spawn a Resonance Crystal");
+    assert.ok(eng.manaCrystals.length >= 1 && eng.manaCrystals.length <= 2, "mana_singularity must spawn 1 Resonance Crystal (or 2 on Staff Spell Echo)");
     const manaBeforePickup = eng.hero.mana;
     eng.hero.x = eng.manaCrystals[0].x;
     eng.hero.y = eng.manaCrystals[0].y;
@@ -7074,7 +7074,7 @@ test("v0.9.6 Etap 2–4: Drzewko 2.0 (Level 17 <= 1 Keystone, Exclusive Groups, 
     fillStyle: "#fff",
     strokeStyle: "#fff",
     save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
-    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {}, quadraticCurveTo() {},
     fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, setLineDash() {}, drawImage() {},
     createLinearGradient() { return noopGrad; },
     createRadialGradient() { return noopGrad; }
@@ -7108,5 +7108,414 @@ test("v0.9.6 Etap 2–4: Drzewko 2.0 (Level 17 <= 1 Keystone, Exclusive Groups, 
   }
   for (const pk of ["cyclone_burst", "riposte_judgment", "anvil_burst", "supernova_core", "toxic_burst"]) {
     H.HordeRenderer.prototype.drawParticle.call(stubR, mockCtx, { kind: pk, x: 1300, y: 880, radius: 24, maxRadius: 180, color: "#fb7185", life: 0.2, maxLife: 0.4 }, 2.0);
+  }
+});
+
+test("v0.9.6 Polish: Vendor Lock Controls + Epic Odds, Contracts 2.0 (18 Catalog, 5 Active, Free Reroll, Trackers) & Gem Silhouettes", () => {
+  const storage = {};
+  const prevLocalStorage = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem(k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
+    setItem(k, v) { storage[k] = String(v); },
+    removeItem(k) { delete storage[k]; }
+  };
+
+  try {
+  // 1. Vendor Lock (per-offer + full shop) & persistence
+  const eng = new H.HordeEngine({ rng: makeRng(9621) });
+  eng.selectStarterWeapon("sword");
+  eng.gold = 99999;
+  const offer0Id = eng.vendorStock[0].id;
+  const offer1Id = eng.vendorStock[1].id;
+  const lockRes = eng.toggleVendorOfferLock(0);
+  assert.equal(lockRes.ok, true);
+  assert.equal(eng.vendorStock[0].locked, true);
+  eng.refreshVendorStock(false);
+  assert.equal(eng.vendorStock[0].id, offer0Id, "Locked vendor offer #0 must survive refreshVendorStock");
+  assert.notEqual(eng.vendorStock[1].id, offer1Id, "Unlocked vendor offer #1 must re-roll on refreshVendorStock");
+
+  const snapIds = eng.vendorStock.map((o) => o.id);
+  const fullLock = eng.toggleVendorLock();
+  assert.equal(fullLock.ok, true);
+  assert.equal(eng.vendorLocked, true);
+  eng.refreshVendorStock(false);
+  assert.deepEqual(eng.vendorStock.map((o) => o.id), snapIds, "Full vendor lock must preserve entire stock across refresh");
+
+  // Persistence via save/load
+  eng.save();
+  const eng2 = new H.HordeEngine({ rng: makeRng(9622) });
+  assert.equal(eng2.vendorLocked, true, "vendorLocked must persist across save/load");
+  assert.equal(eng2.vendorStock[0].id, offer0Id, "vendorStock locked offer must persist across save/load");
+  assert.equal(eng2.vendorStock[0].locked, true, "offer.locked flag must persist across save/load");
+
+  // Higher Epic+ odds across 20 vendor refreshes at refLvl 15
+  eng.toggleVendorLock(); // unlock shop
+  eng.toggleVendorOfferLock(0); // unlock offer 0
+  eng.level = 15;
+  let totalGear = 0;
+  let epicOrBetter = 0;
+  for (let i = 0; i < 20; i++) {
+    eng.refreshVendorStock(false);
+    for (const o of eng.vendorStock) {
+      if (o.kind === "item" && o.item) {
+        totalGear++;
+        if (o.item.rarityKey === "epic" || o.item.rarityKey === "legendary") epicOrBetter++;
+      }
+    }
+  }
+  assert.ok(epicOrBetter / Math.max(1, totalGear) >= 0.04, `Vendor Epic+ rate should be elevated (>=4% per item, ~0.5-0.8 Epics/screen), got ${(epicOrBetter / totalGear * 100).toFixed(1)}%`);
+
+  // 2. Contracts 2.0 (18 catalog, 5 active, 1st reroll free then paid, new trackers)
+  assert.equal(ContentCatalog.BOUNTY_CONTRACTS.length, 18);
+  assert.equal(eng.activeContracts.length, 5, "Must maintain 5 active contracts");
+  assert.equal(eng.getContractRerollCost(), 0, "First contract reroll per map must be FREE");
+  const oldId = eng.activeContracts[0].id;
+  const rr1 = eng.rerollContract(oldId);
+  assert.equal(rr1.ok, true);
+  assert.equal(rr1.cost, 0);
+  assert.notEqual(eng.activeContracts[0].id, oldId, "Reroll must replace the targeted contract");
+  assert.ok(eng.getContractRerollCost() > 0, "Second reroll must cost gold");
+
+  // Track burn/poison/predator/crit/parry contracts in active map combat
+  eng.startMap(2, false);
+  eng.activeContracts = [
+    { id: "bounty_burn_inferno", progress: 0, target: 5, claimed: false },
+    { id: "bounty_poison_plague", progress: 0, target: 5, claimed: false },
+    { id: "bounty_predator_hunter", progress: 0, target: 3, claimed: false },
+    { id: "bounty_crit_reaper", progress: 0, target: 5, claimed: false },
+    { id: "bounty_perfect_parry", progress: 0, target: 3, claimed: false }
+  ];
+  const pred = eng.spawnEnemy("apex_bloodhound", "elite", 1400, 900);
+  pred.burnTimer = 3;
+  pred.poisonTimer = 3;
+  pred.poisonStacks = 2;
+  pred.hp = 10;
+  eng.damageEnemy(pred, 500, { forceCrit: true }, eng.getHeroStats());
+  assert.equal(eng.activeContracts[0].progress, 1, "Burning kill must advance bounty_burn_inferno");
+  assert.equal(eng.activeContracts[1].progress, 1, "Poisoned kill must advance bounty_poison_plague");
+  assert.equal(eng.activeContracts[2].progress, 1, "Apex predator kill must advance bounty_predator_hunter");
+  assert.equal(eng.activeContracts[3].progress, 1, "Crit kill must advance bounty_crit_reaper");
+
+  // Perfect parry advances bounty_perfect_parry
+  eng.hero.invulnTimer = 0;
+  eng.hero.guardCd = 0;
+  eng.triggerGuard();
+  eng.damageHero(20, "physical", true, false, { x: eng.hero.x + 50, y: eng.hero.y, hp: 500, maxHp: 500, size: 60 });
+  assert.equal(eng.activeContracts[4].progress, 1, "Perfect Parry must advance bounty_perfect_parry");
+
+  // 3. Distinct Skill Gem vs Support Gem CSS + Renderer smoke check (0 shadowBlur)
+  const cssText = fs.readFileSync(path.join(__dirname, "../horde.css"), "utf8");
+  assert.ok(cssText.includes(".is-skill-gem") && cssText.includes(".is-support-gem"), "horde.css must style distinct skill vs support gem silhouettes");
+  const noopGrad = { addColorStop() {} };
+  const mockCtx = {
+    globalCompositeOperation: "source-over", globalAlpha: 1, lineWidth: 1, fillStyle: "#fff", strokeStyle: "#fff",
+    font: "12px sans-serif", textAlign: "center", textBaseline: "middle",
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, drawImage() {}, fillText() {},
+    measureText() { return { width: 40 }; },
+    createLinearGradient() { return noopGrad; }, createRadialGradient() { return noopGrad; }
+  };
+  const stubR = { engine: eng, getImg() { return null; } };
+  H.HordeRenderer.prototype.drawLoot.call(stubR, mockCtx, {
+    x: 1300, y: 900, type: "gem", gemKind: "skill", color: "#f97316", rarity: "epic", label: "Kula Ognia T3", age: 1.0, bob: 0.2
+  }, 2.0);
+  H.HordeRenderer.prototype.drawLoot.call(stubR, mockCtx, {
+    x: 1360, y: 900, type: "gem", gemKind: "delivery", color: "#38bdf8", rarity: "rare", label: "Wielostrzał T2", age: 1.0, bob: 0.4
+  }, 2.0);
+  } finally {
+    if (prevLocalStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLocalStorage;
+  }
+});
+
+test("v0.9.6 Audit Regressions: 0% Crit Keystones, Zero-Waste Spell Abort, Glass God Cap, conflictsWith & Hideout Clamping", () => {
+  const SkillTree = require("../scripts/modules/horde_skill_tree.js");
+  const SpellMath = require("../scripts/modules/horde_spell_math.js");
+  const SpellEntities = require("../scripts/modules/horde_spell_entities.js");
+
+  // Bug #1: 0% Crit Keystones (ks_unyielding_blow & ks_hammer_anvil) must NEVER crit live or in SpellMath
+  const eng = new H.HordeEngine({ rng: makeRng(9630) });
+  eng.selectStarterWeapon("sword");
+  eng.startMap(1, false);
+  eng.level = 40;
+  eng.skillPoints = 60;
+  const alloc1 = eng.allocateSkillPathTo("ks_unyielding_blow");
+  assert.equal(alloc1.ok, true, "Must allocate ks_unyielding_blow");
+  const stUnyield = eng.getHeroStats();
+  assert.equal(stUnyield.critChance, 0, "ks_unyielding_blow must set critChance = 0");
+  const target = eng.spawnEnemy("skeleton", "normal", 1400, 900);
+  target.hp = target.maxHp = 500000;
+  eng.hero.guaranteedCrits = 10;
+  for (let i = 0; i < 40; i++) {
+    const res = eng.damageEnemy(target, 100, { forceCrit: true, bonusCritChance: 0.99 }, stUnyield);
+    assert.equal(res.crit, false, "ks_unyielding_blow must block ALL crits even with forceCrit/guaranteedCrits");
+  }
+  const sm = SpellMath.computeSpellMath("fireball", 3, [{ gemId: "eff_crit_amp", tier: 4, quality: 0 }], stUnyield, 0, eng);
+  assert.equal(sm.avgHit, sm.rawHit, "SpellMath avgHit must equal rawHit (0% effCritChance) under ks_unyielding_blow");
+
+  // Bug #2: tryCastSpellSlot with no target must spend 0 Mana and 0 CD
+  const eng2 = new H.HordeEngine({ rng: makeRng(9631) });
+  eng2.selectStarterWeapon("staff");
+  eng2.startMap(1, false);
+  eng2.enemies = [];
+  eng2.totems = [];
+  eng2.aimState.mode = "auto";
+  const fb = { uid: "sk_fb", kind: "skill", gemId: "fireball", tier: 2, quality: 0, equippedChain: 0 };
+  eng2.gemStash = [fb];
+  eng2.spellSlots[0].unlocked = true;
+  eng2.spellSlots[0].skillUid = fb.uid;
+  eng2.spellSlots[0].spellId = "fireball";
+  eng2.spellSlots[0].supportUids = [null, null, null];
+  eng2.spellSlots[0].cd = 0;
+  eng2.hero.mana = eng2.hero.maxMana;
+  const manaBefore = eng2.hero.mana;
+  const okEmpty = eng2.tryCastSpellSlot(eng2.spellSlots[0], eng2.getHeroStats(), null, {});
+  assert.equal(okEmpty, false, "Non-heal spell with no target in auto mode must return false");
+  assert.equal(eng2.hero.mana, manaBefore, "Aborted spell cast must spend 0 Mana");
+  assert.equal(eng2.spellSlots[0].cd, 0, "Aborted spell cast must leave cooldown at 0");
+
+  // Bug #3: ks_glass_god_pact keeps barrier = 0 on heal & reenterThroughPortal
+  const eng3 = new H.HordeEngine({ rng: makeRng(9632) });
+  eng3.selectStarterWeapon("staff");
+  eng3.level = 45;
+  eng3.skillPoints = 60;
+  const alloc3 = eng3.allocateSkillPathTo("ks_glass_god_pact");
+  assert.equal(alloc3.ok, true, "Must allocate ks_glass_god_pact");
+  const stGlass = eng3.getHeroStats();
+  assert.equal(eng3.getHeroBarrierCap(stGlass, 0.15), 0, "Glass God Pact barrier cap must be 0");
+  const hl = { uid: "sk_hl", kind: "skill", gemId: "heal", tier: 5, quality: 0, equippedChain: 0 };
+  eng3.gemStash = [hl];
+  eng3.spellSlots[0].unlocked = true;
+  eng3.spellSlots[0].skillUid = hl.uid;
+  eng3.spellSlots[0].spellId = "heal";
+  eng3.spellSlots[0].supportUids = [null, null, null];
+  eng3.spellSlots[0].cd = 0;
+  eng3.hero.mana = eng3.hero.maxMana;
+  eng3.hero.barrier = 0;
+  eng3.tryCastSpellSlot(eng3.spellSlots[0], stGlass, null, {});
+  assert.equal(eng3.hero.barrier, 0, "T5 Heal must NOT grant barrier under ks_glass_god_pact");
+  const smHeal = SpellMath.resolveSpellChainStats({ spellId: "heal", skillTier: 5, skillQuality: 0, supports: [] }, stGlass, eng3);
+  assert.equal(smHeal.healBarrierCapPct, 0, "SpellMath healBarrierCapPct must be 0 under ks_glass_god_pact");
+
+  // Bug #8: normalizeAllocatedNodes enforces conflictsWith (ks_blood_covenant vs ks_mind_over_matter)
+  const engMix = new H.HordeEngine({ rng: makeRng(9634) });
+  engMix.selectStarterWeapon("sword");
+  engMix.skillPoints = 80;
+  assert.equal(engMix.allocateSkillPathTo("ks_blood_covenant").ok, true);
+  const momPathRes = SkillTree.findShortestPath(["start"], "ks_mind_over_matter");
+  assert.equal(momPathRes.ok, true);
+  const dirty = [...engMix.allocatedNodes, ...momPathRes.path];
+  const cleaned = SkillTree.normalizeAllocatedNodes(dirty);
+  assert.ok(!(cleaned.includes("ks_blood_covenant") && cleaned.includes("ks_mind_over_matter")), "normalizeAllocatedNodes must strip conflicting conflictsWith Keystones");
+
+  // Bug #5 & #6: storm_cyclone reads aimState.cursorWorld & clamps inside HIDEOUT_BOX in Hideout
+  const eng4 = new H.HordeEngine({ rng: makeRng(9633) });
+  eng4.selectStarterWeapon("staff");
+  eng4.enterHideout();
+  eng4.aimState.mode = "cursor";
+  eng4.aimState.cursorWorld = { x: 1100, y: 400 };
+  eng4.stormCyclones = [{
+    id: 99, x: 500, y: 400, vx: 0, vy: 0, speed: 300, radius: 120,
+    tickTimer: 1, tickInterval: 0.5, dmg: 50, color: "#38bdf8",
+    life: 5, maxLife: 5, skillT: 2, absorbed: [], maxAbsorb: 2, delivery: {}, opts: {}
+  }];
+  SpellEntities.updateAll(eng4, 0.2, eng4.getHeroStats());
+  assert.ok(eng4.stormCyclones[0].x > 510, "storm_cyclone must steer toward eng.aimState.cursorWorld");
+  assert.ok(eng4.stormCyclones[0].x <= H.HIDEOUT_BOX.maxX, "storm_cyclone in Hideout must clamp inside HIDEOUT_BOX");
+});
+
+test("Diablo 3 Continuous Disintegrate Wiązka Supernowy (ks_staff_supernova): continuous ticks, ramp, mana drain, 1.2s Supernova & Hideout dummy + 0 shadowBlur", () => {
+  const eng = new H.HordeEngine({ rng: makeRng(9701) });
+  eng.selectStarterWeapon("staff");
+  eng.level = 30;
+  eng.skillPoints = 40;
+  const alloc = eng.allocateSkillPathTo("ks_staff_supernova");
+  assert.equal(alloc.ok, true, "Must allocate ks_staff_supernova");
+
+  eng.startMap(1, false);
+  eng.enemies = [];
+  eng.hero.mana = eng.hero.maxMana;
+  eng.hero.atkCd = 5.0; // Huge weapon CD — continuous beam MUST tick anyway!
+  const target = eng.spawnEnemy("crypt_guard", "normal", eng.hero.x + 220, eng.hero.y);
+  target.maxHp = 50000;
+  target.hp = 50000;
+  target.enteredArena = true;
+  const startHp = target.hp;
+  const startMana = eng.hero.mana;
+
+  // Step 0.6s (12 frames × 0.05s, since HordeEngine.step clamps dt <= 0.05s) -> expects >=4 ticks (every 0.12s), ramp buildup & continuous mana burn
+  for (let i = 0; i < 12; i++) {
+    eng.step(0.05);
+  }
+  assert.ok(eng.hero.supernovaBeam && eng.hero.supernovaBeam.active, "Continuous beam state must stay active while channeling");
+  assert.ok((eng.hero.supernovaTickCount || 0) >= 4, `Expected >=4 continuous ticks in 0.6s regardless of atkCd, got ${eng.hero.supernovaTickCount}`);
+  assert.ok((eng.hero.supernovaRampTime || 0) >= 0.45, "Beam intensity ramp must build smoothly over time");
+  assert.ok(target.hp < startHp, "Continuous beam must deal real damage on ticks");
+  assert.ok(eng.hero.mana < startMana, "Continuous beam must drain Mana smoothly");
+
+  // Continue up to 1.35s to verify focal-point Supernova explosion triggers
+  let sawNova = false;
+  for (let i = 0; i < 18; i++) {
+    eng.step(0.05);
+    if (eng.particles.some((p) => p.kind === "supernova_core")) sawNova = true;
+  }
+  assert.equal(sawNova, true, "Continuous Wiązka Supernowej must trigger focal-point Supernova detonation every 1.2s");
+
+  // Hideout training dummy channeling works too
+  eng.enterHideout(false);
+  assert.equal(eng.hero.supernovaBeam, null, "Entering Hideout must clear stale beam");
+  const dummy = eng.hideoutDummies && eng.hideoutDummies[0];
+  assert.ok(dummy, "Hideout must have a training dummy");
+  eng.hero.x = dummy.x - 180;
+  eng.hero.y = dummy.y;
+  eng.hero.mana = eng.hero.maxMana;
+  const dummyStartHp = dummy.hp;
+  for (let i = 0; i < 10; i++) eng.step(0.05);
+  assert.ok(eng.hero.supernovaBeam && eng.hero.supernovaBeam.active, "Wiązka Supernowej must channel continuously on Hideout dummy");
+  assert.ok(dummy.hp < dummyStartHp || eng.damageWindow.length > 0, "Hideout continuous beam must deal real dummy damage");
+
+  // Renderer smoke check: 0 shadowBlur / 0 filter
+  const fakeCtx = {
+    save() {}, restore() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {},
+    arc() {}, ellipse() {}, rect() {}, fill() {}, stroke() {}, fillRect() {}, strokeRect() {},
+    translate() {}, rotate() {}, scale() {}, drawImage() {}, setLineDash() {}, fillText() {}, strokeText() {},
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, globalCompositeOperation: "source-over", shadowBlur: 0, filter: "none"
+  };
+  const mockRenderer = { getImg: () => null, drawV055Sheet: () => false, drawVfxSheet: () => false };
+  H.HordeRenderer.prototype.drawSupernovaChannelBeam.call(mockRenderer, fakeCtx, eng, eng.time);
+  assert.equal(fakeCtx.shadowBlur, 0, "drawSupernovaChannelBeam must NEVER use shadowBlur");
+  assert.equal(fakeCtx.filter, "none", "drawSupernovaChannelBeam must NEVER use ctx.filter");
+});
+
+test("Act II Blueprint Biomes (6-8): non-flat topology clamping, bridge/brazier/prism/clockwork mechanics, asset fallback integrity & 0 shadowBlur render", () => {
+  const Act2 = H.HordeAct2Biomes;
+  assert.ok(Act2, "HordeAct2Biomes must be exported");
+  assert.equal(H.BIOMES.length, 5, "Act I BIOMES length must remain 5 for backward compatibility");
+  assert.equal(Act2.ACT2_BIOMES.length, 3, "Must define 3 Act II Blueprint Biomes");
+
+  // Verify every fallback asset in ACT2_BIOMES and ACT2_ASSET_SWAP_LIST exists on disk (0 404s!)
+  const rootDir = path.join(__dirname, "..");
+  for (const b of Act2.ACT2_BIOMES) {
+    assert.ok(fs.existsSync(path.join(rootDir, b.bg)), `Act II biome ${b.id} fallback bg must exist: ${b.bg}`);
+    assert.ok(b.boss && fs.existsSync(path.join(rootDir, b.boss.idle)), `Act II biome ${b.id} fallback boss idle must exist: ${b.boss?.idle}`);
+    assert.ok(b.boss && fs.existsSync(path.join(rootDir, b.boss.idleSheet)), `Act II biome ${b.id} fallback boss idleSheet must exist: ${b.boss?.idleSheet}`);
+    assert.ok(b.isBlueprint && b.layoutTag && b.mechanicTag, `Act II biome ${b.id} must have blueprint metadata`);
+  }
+  for (const entry of Act2.ACT2_ASSET_SWAP_LIST) {
+    assert.ok(fs.existsSync(path.join(rootDir, entry.fallbackSrc)), `ACT2_ASSET_SWAP_LIST fallback must exist: ${entry.fallbackSrc}`);
+  }
+
+  // 1. BIOM 6: Topielisko Zarazy — 5 Islands + 8 Bridges + Spore Bulbs + Bridge Sprint
+  const engMire = new H.HordeEngine({ rng: makeRng(9710) });
+  engMire.selectStarterWeapon("sword");
+  engMire.setMapBiomeOverride("amber_plague_mire");
+  engMire.startMap(1, true);
+  assert.equal(engMire.getBiome().id, "amber_plague_mire", "startMap must activate selected Act II biome override");
+  assert.ok(engMire.act2State && engMire.act2State.biomeId === "amber_plague_mire", "act2State must initialize for amber_plague_mire");
+
+  // Center island walkable; deep swamp void at (1710, 420) must NOT be walkable and must clamp back onto land
+  assert.equal(Act2.isPointWalkable("amber_plague_mire", 1710, 930), true, "Center island must be walkable");
+  assert.equal(Act2.isPointWalkable("amber_plague_mire", 1710, 420), false, "Toxic abyss gap between upper islands must NOT be walkable");
+  const clampedMire = Act2.constrainToWalkable("amber_plague_mire", 1710, 420, 20);
+  assert.equal(Act2.isPointWalkable("amber_plague_mire", clampedMire.x, clampedMire.y, 0), true, "constrainToWalkable must pull abyss point back onto island/bridge");
+
+  // Bridge sprint buff (+10% speed)
+  const topBridge = Act2.TOPOLOGIES.amber_plague_mire.bridges[0];
+  engMire.hero.x = (topBridge.x1 + topBridge.x2) * 0.5;
+  engMire.hero.y = (topBridge.y1 + topBridge.y2) * 0.5;
+  assert.equal(Act2.isPointOnBridge("amber_plague_mire", engMire.hero.x, engMire.hero.y), true, "Bridge midpoint must be detected as bridge");
+  Act2.update(engMire, 0.05, engMire.getHeroStats());
+  const mireMod = Act2.getHeroBiomeModifiers(engMire);
+  assert.ok(mireMod.moveSpeedMul > 1.05, "Standing on Mire bridge must grant +10% moveSpeedMul");
+
+  // Spore Bulb detonation damages nearby enemies & applies poison
+  const bulb = engMire.act2State.bulbs[0];
+  engMire.enemies = [];
+  const mireMob = engMire.spawnEnemy("crypt_guard", "normal", bulb.x + 40, bulb.y);
+  mireMob.maxHp = 10000; mireMob.hp = 10000; mireMob.enteredArena = true;
+  Act2.onHeroAttackArea(engMire, bulb.x, bulb.y, 90, engMire.getHeroStats());
+  assert.equal(bulb.active, false, "Hitting Spore Bulb must detonate it");
+  assert.ok(mireMob.hp < 10000 && mireMob.poisonStacks >= 1, "Spore Bulb detonation must damage enemy and apply poison");
+
+  // 2. BIOM 7: Bastion Wiecznego Szronu — Glacier Crevasses + Warmth Braziers + Crystal Prisms
+  const engFrost = new H.HordeEngine({ rng: makeRng(9711) });
+  engFrost.selectStarterWeapon("bow");
+  engFrost.setMapBiomeOverride("eternal_frost_bastion");
+  engFrost.startMap(1, true);
+  assert.equal(engFrost.getBiome().id, "eternal_frost_bastion");
+  // Crevasse between West & Central glacier (x=1162, y=930 -> outside ice bridges y=590 & y=1270) is NOT walkable
+  assert.equal(Act2.isPointWalkable("eternal_frost_bastion", 1162, 930), false, "Arctic crevasse gap must NOT be walkable");
+  assert.equal(Act2.isPointWalkable("eternal_frost_bastion", 1162, 590), true, "Ice bridge over crevasse must be walkable");
+
+  // Standing by lit Warmth Brazier grants +12% crit & +15% manaRegen
+  const brazier = engFrost.act2State.braziers[0];
+  engFrost.hero.x = brazier.x + 20;
+  engFrost.hero.y = brazier.y;
+  Act2.update(engFrost, 0.05, engFrost.getHeroStats());
+  const frostMod = Act2.getHeroBiomeModifiers(engFrost);
+  assert.ok(frostMod.critAdd >= 0.12 && frostMod.manaRegenMul >= 1.15, "Warmth Brazier must grant +12% crit and +15% manaRegen");
+
+  // Crystal Prism refracts player projectile into 2 extra shards (±32°, +15% DMG)
+  const prism = engFrost.act2State.prisms[0];
+  engFrost.projectiles = [{
+    from: "hero", x: prism.x, y: prism.y, vx: 500, vy: 0, dmg: 100, radius: 10, life: 1.5, color: "#67e8f9", hitIds: new Set(), opts: {}
+  }];
+  engFrost.updateProjectiles(0.016, engFrost.getHeroStats());
+  assert.equal(engFrost.projectiles.length, 3, "Crystal Prism must refract 1 player projectile into +2 split shards (3 total)");
+  assert.ok(engFrost.projectiles[1].dmg >= 115 && engFrost.projectiles[2].dmg >= 115, "Refracted shards must deal +15% DMG");
+
+  // 3. BIOM 8: Złota Kancelaria Czasu — Clockface Hub/Ring/Spokes + Time Zones + Hourglass Flip
+  const engClock = new H.HordeEngine({ rng: makeRng(9712) });
+  engClock.selectStarterWeapon("staff");
+  engClock.setMapBiomeOverride("golden_chancery_of_time");
+  engClock.startMap(1, true);
+  assert.equal(engClock.getBiome().id, "golden_chancery_of_time");
+  // Diagonal chasm between Hub and Outer Ring (45°, r=460) is NOT walkable; 3 o'clock spoke (0°, r=460) IS walkable
+  const diagX = 1710 + Math.cos(Math.PI / 4) * 460;
+  const diagY = 930 + Math.sin(Math.PI / 4) * 460 * 0.62;
+  assert.equal(Act2.isPointWalkable("golden_chancery_of_time", diagX, diagY), false, "Void gear chasm off spokes must NOT be walkable");
+  assert.equal(Act2.isPointWalkable("golden_chancery_of_time", 1710 + 460, 930), true, "3 o'clock brass bridge spoke must be walkable");
+
+  // Trigger Gong Godziny -> spawns Golden Haste (+25% APS & -30% CD) & Obsidian Time-Stop (0.45x enemy proj)
+  engClock.act2State.gongTimer = 0.01;
+  Act2.update(engClock, 0.05, engClock.getHeroStats());
+  const hasteZone = engClock.act2State.zones.find((z) => z.kind === "haste");
+  const stopZone = engClock.act2State.zones.find((z) => z.kind === "stop");
+  assert.ok(hasteZone && stopZone, "Chancery Gong Godziny must spawn both Golden Haste and Obsidian Time-Stop zones");
+  engClock.hero.x = hasteZone.x;
+  engClock.hero.y = hasteZone.y;
+  Act2.update(engClock, 0.05, engClock.getHeroStats());
+  const clockMod = Act2.getHeroBiomeModifiers(engClock);
+  assert.ok(clockMod.apsMul >= 1.25 && clockMod.cdrBonus >= 0.30, "Golden Haste Zone must grant +25% APS and +30% CDR");
+  const enemyProj = { from: "enemy", x: stopZone.x, y: stopZone.y, vx: 200, vy: 0, life: 2, radius: 10 };
+  const spdMul = Act2.onProjectileTick(engClock, enemyProj, 0.05, engClock.getHeroStats());
+  assert.equal(spdMul, 0.45, "Obsidian Time-Stop Zone must slow enemy projectiles to 0.45x speed");
+
+  // Hourglass flip reduces active spell & guard cooldowns by 25%
+  const hg = engClock.act2State.hourglasses[0];
+  engClock.hero.guardCd = 8.0;
+  engClock.spellSlots[0].cd = 4.0;
+  Act2.onHeroAttackArea(engClock, hg.x, hg.y, 90, engClock.getHeroStats());
+  assert.ok(engClock.hero.guardCd <= 6.01 && engClock.spellSlots[0].cd <= 3.01, "Flipping Chancery Hourglass must reduce Guard & Spell cooldowns by 25%");
+
+  // Render smoke test across all 3 Act II Biomes: 0 errors, 0 shadowBlur, 0 ctx.filter
+  const fakeCtx = {
+    save() {}, restore() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {},
+    arc() {}, ellipse() {}, rect() {}, fill() {}, stroke() {}, fillRect() {}, strokeRect() {},
+    translate() {}, rotate() {}, scale() {}, drawImage() {}, setLineDash() {}, fillText() {}, strokeText() {},
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, globalCompositeOperation: "source-over", shadowBlur: 0, filter: "none"
+  };
+  const r = { getImg: () => null, drawV055Sheet: () => false, drawVfxSheet: () => false };
+  for (const eInst of [engMire, engFrost, engClock]) {
+    eInst.step(0.1);
+    Act2.drawFloorTopology(r, fakeCtx, eInst, eInst.time);
+    Act2.drawForegroundProps(r, fakeCtx, eInst, eInst.time);
+    assert.equal(fakeCtx.shadowBlur, 0, `${eInst.getBiome().id} render must NEVER use shadowBlur`);
+    assert.equal(fakeCtx.filter, "none", `${eInst.getBiome().id} render must NEVER use ctx.filter`);
   }
 });

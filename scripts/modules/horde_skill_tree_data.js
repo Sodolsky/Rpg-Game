@@ -550,7 +550,7 @@
             id: "ks_staff_supernova",
             name: "Wiązka Supernowej",
             icon: "fire",
-            desc: "STYL KOSTURA (1 z 3) • ZYSK: Zamienia kule Kostura w GRUBY, PRZEBIJAJĄCY PROMIEŃ TAJEMNY (laser ku kursorowi/celowi) oraz co 1.2s odpala na czubku wybuch SUPERNOWEJ (185px, 150% Mocy Zaklęć)! +18% AoE! • KOSZT: Spala 4 Many/s podczas strzelania i -15% Szybkości Ruchu przy aktywnym promieniu.",
+            desc: "STYL KOSTURA (1 z 3) • ZYSK: Zamienia zwykłe ataki Kostura w CIĄGŁY PRZEBIJAJĄCY STRUMIEŃ TAJEMNY (tiki co 0.12s bez czekania na cooldown broni, rozpędza się do +25% mocy w 1.5s i płynnie śledzi cel/kursor) + co 1.2s odpala w ognisku wybuch SUPERNOWEJ (185px, 150% Mocy Zaklęć)! +18% AoE! • KOSZT: Ciągłe spalanie 4 Many/s i -15% Szybkości Ruchu podczas kanałowania.",
             stats: { aoePct: 18, manaRegenPct: 12 },
             keystoneId: "staff_supernova",
             tags: ["kostur", "styl", "supernowa", "wiązka", "laser", "aoe", "mana", "keystone"]

@@ -31,6 +31,8 @@
     || (typeof require === "function" ? require("./horde_spell_math.js") : null);
   const HordeSkillTreeUI = (root && root.Game && root.Game.SkillTreeUI)
     || (typeof require === "function" ? require("./horde_skill_tree_ui.js") : null);
+  const HordeAct2Biomes = (root && root.Game && root.Game.Act2Biomes)
+    || (typeof require === "function" ? require("./horde_act2_biomes.js") : null);
   const RendererMod = (root && root.Game && root.Game.Renderer)
     || (typeof require === "function" ? require("./horde_renderer.js") : null);
 
@@ -111,6 +113,11 @@
       }
       this.hydrateStaticIcons();
       this.bindEvents();
+      if (this.engine._treeMigrationRefunded > 0) {
+        const refPts = this.engine._treeMigrationRefunded;
+        this.engine._treeMigrationRefunded = 0;
+        this.showToast(`🌳 Drzewko 2.0: zwrócono za darmo +${refPts} pkt umiejętności!`, "xp", "#4ade80");
+      }
       this.updateHud();
 
       // v0.3.5: First-time / fresh adventure — show 1-of-5 Starter Weapon Picker & pause until chosen!
@@ -1034,24 +1041,26 @@
           return;
         }
 
-        this.engine.keys[e.code] = true;
+        if (!this.openModal) {
+          this.engine.keys[e.code] = true;
+        }
 
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"].includes(e.code)) {
           e.preventDefault();
         }
-        if (e.code === "Tab") {
+        if (e.code === "Tab" && !this.openModal) {
           this.engine.toggleTacticalMap();
-        } else if (e.code === "Space") {
+        } else if (e.code === "Space" && !this.openModal) {
           if (this.engine.state === "portal_pause") {
             this.engine.reenterThroughPortal();
           } else {
             const ok = this.engine.triggerGuard();
             this.pulseEl(document.querySelector("#btn-guard"), ok ? "just-used" : "btn-denied", 340);
           }
-        } else if (e.code === "KeyH") {
+        } else if (e.code === "KeyH" && !this.openModal) {
           const ok = this.engine.useLifeFlask();
           this.pulseEl(document.querySelector("#btn-life"), ok ? "just-used" : "btn-denied", 340);
-        } else if (e.code === "KeyQ") {
+        } else if (e.code === "KeyQ" && !this.openModal) {
           const ok = this.engine.useSpeedFlask();
           this.pulseEl(document.querySelector("#btn-speed"), ok ? "just-used" : "btn-denied", 340);
         } else if (e.code === "KeyE") {
@@ -1350,6 +1359,9 @@
       });
       this.engine.on("portal_opened", ({ tier, biome }) => {
         this.showToast(`Portal otwarty: T${tier} ${biome.name}! Wejdź w krąg!`, "portal", biome.boss?.color || "#38bdf8");
+      });
+      this.engine.on("toast", (ev) => {
+        if (ev && ev.text) this.showToast(ev.text, ev.icon || "sparkle", ev.color || "#4ade80");
       });
       this.engine.on("contract_completed", ({ def }) => {
         this.showToast(`Kontrakt ukończony: ${def.name}! Odbierz w Kryjówce!`, "trophy", "#a3e635");
@@ -2607,7 +2619,7 @@
               <div class="pd-stat" title="Łączny Pancerz: ${st.armorRating} (Redukcja obrażeń: ${Math.round(st.dmgReduction * 100)}%)"><span>${this.ico("shield", { size: 13 })} Pancerz</span><strong>${st.armorRating} (${Math.round(st.dmgReduction * 100)}%)</strong></div>
               <div class="pd-stat"><span>${this.ico("target", { size: 13 })} Krytyk</span><strong>${Math.round(st.critChance * 100)}%</strong></div>
               <div class="pd-stat"><span>${this.ico("leech", { size: 13 })} Kradzież</span><strong>${Math.round(st.leech * 100)}%</strong></div>
-              <div class="pd-stat"><span>${this.ico("speed", { size: 13 })} Bieg</span><strong>${Math.round((st.moveSpeed / 288) * 100)}%</strong></div>
+              <div class="pd-stat"><span>${this.ico("speed", { size: 13 })} Bieg</span><strong>${Math.round((st.moveSpeed / 335) * 100)}%</strong></div>
               <div class="pd-stat"><span>${this.ico("clock", { size: 13 })} Szybsze Czary</span><strong>-${Math.round(st.cdrPct || 0)}%</strong></div>
               <div class="pd-stat" title="Pula Many i regeneracja na sekundę (Mikstura Many pod [R])"><span>${this.ico("mana", { size: 13 })} Mana</span><strong>${Math.round(st.maxMana || 0)} (${Number((st.manaRegen || 0).toFixed(1))}/s)</strong></div>
               <div class="pd-stat" title="Kradzież Many + Mana za zabicie wroga"><span>${this.ico("mana", { size: 13 })} Odzysk Many</span><strong>${Number(((st.manaLeechPct || 0)).toFixed(1))}% • +${Number((st.manaOnKill || 1.5).toFixed(1))}/kill</strong></div>
@@ -3088,11 +3100,13 @@
               const isSelectedSelf = selectedGemObj && selectedGemObj.uid === uid;
               const gemCatCol = gem ? (gem.kind === "skill" ? "#c084fc" : gem.kind === "trigger" ? "#fbbf24" : gem.kind === "delivery" ? "#38bdf8" : "#2dd4bf") : m.themeColor;
               const gemCol = def?.color || gemCatCol;
-              const gemTag = gem ? (gem.kind === "skill" ? "ZAKLĘCIE" : gem.kind === "trigger" ? "RYTM" : gem.kind === "delivery" ? "KSZTAŁT" : "EFEKT") : m.label;
+              const isSkillSocket = m.accepts === "skill" || (gem && gem.kind === "skill");
+              const gemShapeCls = isSkillSocket ? "is-skill-gem" : "is-support-gem";
+              const gemTag = gem ? (gem.kind === "skill" ? "★ ZAKLĘCIE" : gem.kind === "trigger" ? "⚡ RYTM" : gem.kind === "delivery" ? "📐 KSZTAŁT" : "✦ EFEKT") : (isSkillSocket ? "★ " + m.label : m.label);
 
               return `
                 <div
-                  class="poe-socket socket-dropzone ${m.themeClass} ${gem ? "is-filled" : "is-empty"} ${isJust ? "just-socketed" : ""} ${isSelectTarget ? "drop-ready click-target" : ""} ${isSelectedSelf ? "is-selected" : ""}"
+                  class="poe-socket socket-dropzone ${m.themeClass} ${gemShapeCls} ${gem ? "is-filled" : "is-empty"} ${isJust ? "just-socketed" : ""} ${isSelectTarget ? "drop-ready click-target" : ""} ${isSelectedSelf ? "is-selected" : ""}"
                   ${gem ? `draggable="true" data-socket-gem-uid="${gem.uid}" data-socket-gem-kind="${gem.kind}"` : ""}
                   data-drop-chain="${chainIdx}"
                   data-drop-slot="${m.slotKey}"
@@ -3112,7 +3126,7 @@
                   </div>
                   ${gem && def ? `
                     <div class="poe-sock-body">
-                      <div class="poe-sock-orb" style="--orb-col:${gemCol}">
+                      <div class="poe-sock-orb ${gemShapeCls}" style="--orb-col:${gemCol}">
                         <img src="${def.icon}" alt="${def.name}" draggable="false" />
                       </div>
                       <strong class="poe-sock-name" style="color:${gemCol}">${def.name}</strong>
@@ -3222,8 +3236,10 @@
                       const def = getGemDef(g);
                       if (!def) return "";
                       const tier = g.tier || 1;
-                      const catCol = g.kind === "skill" ? "#c084fc" : g.kind === "trigger" ? "#fbbf24" : g.kind === "delivery" ? "#38bdf8" : "#2dd4bf";
-                      const catShort = g.kind === "skill" ? "ZAKLĘCIE" : g.kind === "trigger" ? "RYTM" : g.kind === "delivery" ? "KSZTAŁT" : "EFEKT";
+                      const isSkillGem = g.kind === "skill";
+                      const gemShapeCls = isSkillGem ? "is-skill-gem" : "is-support-gem";
+                      const catCol = isSkillGem ? "#c084fc" : g.kind === "trigger" ? "#fbbf24" : g.kind === "delivery" ? "#38bdf8" : "#2dd4bf";
+                      const catShort = isSkillGem ? "★ ZAKLĘCIE" : g.kind === "trigger" ? "⚡ RYTM" : g.kind === "delivery" ? "📐 KSZTAŁT" : "✦ EFEKT";
                       const isSelected = selectedGemObj && selectedGemObj.uid === g.uid;
                       const fusable = canFuseGem(g);
                       const gPrev = eng.computeGemDamagePreview(g, st);
@@ -3249,7 +3265,7 @@
 
                       return `
                         <div
-                          class="gem-inst-tile ${isSelected ? "is-selected" : ""}"
+                          class="gem-inst-tile ${gemShapeCls} ${isSelected ? "is-selected" : ""}"
                           draggable="true"
                           data-gem-uid="${g.uid}"
                           data-gem-kind="${g.kind}"
@@ -3257,12 +3273,12 @@
                           style="--gcol:${def.color || catCol};--sc:${catCol}"
                         >
                           <div class="gem-inst-top">
-                            <div class="gem-inst-ico">
+                            <div class="gem-inst-ico ${gemShapeCls}" style="--orb-col:${def.color || catCol}">
                               <img src="${def.icon}" alt="${def.name}" draggable="false" />
                             </div>
                             <div class="gem-inst-info">
                               <div class="gem-inst-badges">
-                                <span class="gem-cat-mini" style="--sc:${catCol}">${catShort}</span>
+                                <span class="gem-cat-mini ${gemShapeCls}" style="--sc:${catCol}">${catShort}</span>
                                 <span class="tier-chip t${tier}" style="--rc:${def.color || catCol}">T${tier}</span>
                               </div>
                               <strong class="gem-inst-name" style="color:${def.color || catCol}">${def.name}</strong>
@@ -3610,7 +3626,7 @@
                 <span class="atlas-circle-lbl">${c.title}</span>
                 <div class="tier-bar">
                   ${tiers.map((t) => {
-                    const bm = eng.getBiome(t);
+                    const bm = eng.getBiome(t, false);
                     const tMLvl = eng.getMapMonsterLevel(t, eng.difficulty);
                     return `<button type="button" class="tier-btn ${t >= 11 ? "is-endgame-tier" : ""} ${t === selTier ? "active" : ""}" data-tier="${t}">${this.ico("map", { size: 14, color: t === selTier ? "#fef08a" : "#94a3b8" })} Mapa ${t} <small class="tier-mlvl">mLvl ${tMLvl}</small> • ${bm.name}</button>`;
                   }).join("")}
@@ -3620,7 +3636,7 @@
           }).join("")}
           ${maxT >= 21 ? (() => {
             const vTier = selTier >= 21 ? selTier : 21;
-            const vBm = eng.getBiome(vTier);
+            const vBm = eng.getBiome(vTier, false);
             const vMLvl = eng.getMapMonsterLevel(vTier, eng.difficulty);
             return `
               <div class="atlas-circle-group is-endgame-circle">
@@ -3634,6 +3650,39 @@
             `;
           })() : ""}
         </div>
+
+        ${HordeAct2Biomes && Array.isArray(HordeAct2Biomes.ACT2_BIOMES) ? `
+          <div class="act2-blueprint-section">
+            <div class="act2-blueprint-hdr">
+              <h3 class="section-title">${this.ico("portal", { size: 15, color: "#fbbf24" })} Akt II — Blueprint Nowych Lokacji <span class="act2-bp-pill">BLUEPRINT • PLACEHOLDERY</span></h3>
+              <span class="act2-blueprint-note">Wybierz arenę specjalną (mosty, szczeliny lodu lub tarcza zegara) — działa na dowolnym poziomie Mapy!</span>
+            </div>
+            <div class="act2-blueprint-grid">
+              <button type="button" class="act2-loc-card ${!cfg.biomeOverrideId ? "active" : ""}" data-act2-biome="" style="--acol:#94a3b8">
+                <div class="act2-loc-top">
+                  <strong>🏰 Akt I (Domyślna dla Mapy)</strong>
+                  <span class="act2-loc-tag">Standardowa Arena</span>
+                </div>
+                <div class="act2-loc-mech">Klasyczny biom przypisany do wybranego poziomu Mapy (${eng.getBiome(selTier, false).name}).</div>
+              </button>
+              ${HordeAct2Biomes.ACT2_BIOMES.map((b2) => {
+                const isAct = cfg.biomeOverrideId === b2.id;
+                const badgeIco = b2.id === "amber_plague_mire" ? "🍄" : b2.id === "eternal_frost_bastion" ? "❄️" : "⏳";
+                const bAccent = (b2.palette && b2.palette.accent) || b2.boss.color || "#fbbf24";
+                return `
+                  <button type="button" class="act2-loc-card ${isAct ? "active" : ""}" data-act2-biome="${b2.id}" style="--acol:${bAccent}">
+                    <div class="act2-loc-top">
+                      <strong>${badgeIco} ${b2.name}</strong>
+                      <span class="act2-loc-tag">${b2.layoutTag}</span>
+                    </div>
+                    <div class="act2-loc-mech">${b2.mechanicTag}</div>
+                    <div class="act2-loc-boss">Boss: <strong style="color:${b2.boss.color}">${b2.boss.name}</strong></div>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        ` : ""}
 
         <div class="map-preview astrolabe-preview">
           <div class="astrolabe-column">
@@ -3653,6 +3702,12 @@
           <div>
             <h3>Astrolabium • Mapa ${selTier} (mLvl ${eng.getMapMonsterLevel(selTier, eng.difficulty)}): ${biome.name} <span style="color:${selRar.color};font-size:0.8em">(${selRar.shortName || selRar.name})</span></h3>
             <p class="modal-desc">${biome.desc}. 4 soczyste fale + 2 fizyczne zdarzenia + Boss <strong>${biome.boss.name}</strong>.</p>
+            ${biome.isBlueprint ? `
+              <div class="act2-preview-banner" style="--acol:${(biome.palette && biome.palette.accent) || biome.boss.color || "#fbbf24"}">
+                <span>🗺️ <strong>Układ:</strong> ${biome.layoutTag}</span>
+                <span>⚙️ <strong>Mechanika:</strong> ${biome.mechanicTag}</span>
+              </div>
+            ` : ""}
 
             <div class="map-rarity-strip">
               ${Object.values(rarities).map((r) => `
@@ -3782,6 +3837,19 @@
           this.renderMapsModal(box);
         });
       });
+      box.querySelectorAll("[data-act2-biome]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.act2Biome || null;
+          eng.setMapBiomeOverride(id);
+          const nextB = eng.getBiome(selTier);
+          this.showToast(
+            id ? `Wybrano lokację Aktu II: ${nextB.name}` : `Przywrócono domyślny biom Aktu I: ${nextB.name}`,
+            "portal",
+            (nextB.palette && nextB.palette.accent) || (nextB.boss && nextB.boss.color) || "#fbbf24"
+          );
+          this.renderMapsModal(box);
+        });
+      });
       box.querySelectorAll("[data-map-rar]").forEach((btn) => {
         btn.addEventListener("click", (e) => {
           const res = eng.rollMapDevice(btn.dataset.mapRar, true);
@@ -3904,9 +3972,11 @@
               ${eng.gemStash.length === 0 ? `<div class="empty-msg">Nie zdobyłeś jeszcze żadnych Klejnotów — pokonaj pierwsze hordy na mapie!</div>` :
                 eng.gemStash.map((g) => {
                   const def = g.kind === "skill" ? SPELLS[g.gemId] : RUNES[g.gemId];
-                  const col = def?.color || (g.kind === "skill" ? "#38bdf8" : "#2dd4bf");
-                  const kindLabel = g.kind === "skill" ? "Zaklęcie" : "Wsparcie";
-                  return `<div class="stash-gem-pill" style="--gcol:${col}"><img src="${def?.icon || ""}" alt="" /><div class="stash-gem-meta"><strong>${def?.name || g.gemId}</strong><small>${kindLabel}</small></div><span class="stash-gem-tier">T${g.tier || 1}</span></div>`;
+                  const isSkill = g.kind === "skill";
+                  const col = def?.color || (isSkill ? "#c084fc" : "#2dd4bf");
+                  const kindLabel = isSkill ? "★ Zaklęcie" : g.kind === "trigger" ? "⚡ Rytm" : g.kind === "delivery" ? "📐 Kształt" : "✦ Wsparcie";
+                  const shapeCls = isSkill ? "is-skill-gem" : "is-support-gem";
+                  return `<div class="stash-gem-pill ${shapeCls}" style="--gcol:${col}"><div class="stash-gem-ico ${shapeCls}" style="--orb-col:${col}"><img src="${def?.icon || ""}" alt="" /></div><div class="stash-gem-meta"><strong>${def?.name || g.gemId}</strong><small>${kindLabel}</small></div><span class="stash-gem-tier">T${g.tier || 1}</span></div>`;
                 }).join("")}
             </div>
             <button type="button" class="btn-primary" id="stash-open-spells" style="margin-top:12px">💎 Otwórz Łańcuchy Zaklęć i Fuzję [L]</button>
@@ -4603,16 +4673,21 @@
       this.hideTooltip();
       const maxILvl = eng.getVendorMaxILvl ? eng.getVendorMaxILvl() : eng.getVendorReferenceLevel();
       const refLvl = eng.getVendorReferenceLevel();
-      // v0.6.1 Safety Sync: guarantee vendor stock is always strictly matched to selected iLvl and has ZERO Legendaries!
+      // v0.6.1 / v0.9.6 Safety Sync: respect full Shop Lock & per-offer locks; always strip Legendaries!
+      const hasLegendary = Array.isArray(eng.vendorStock)
+        && eng.vendorStock.some((o) => o.kind === "item" && o.item && o.item.rarityKey === "legendary");
       const staleStock = !Array.isArray(eng.vendorStock)
         || eng.vendorStock.length === 0
-        || eng.vendorStock.some((o) => o.kind === "item" && o.item && (o.item.itemLevel !== refLvl || o.item.rarityKey === "legendary"));
+        || hasLegendary
+        || (!eng.vendorLocked && eng.vendorStock.some((o) => o.kind === "item" && !o.locked && o.item && o.item.itemLevel !== refLvl));
       if (staleStock) {
-        eng.refreshVendorStock(false);
+        eng.refreshVendorStock(false, { force: hasLegendary });
       }
       const refreshCost = eng.getVendorRefreshCost();
       const gambleCost = eng.getVendorGambleCost();
       const stock = Array.isArray(eng.vendorStock) ? eng.vendorStock : [];
+      const isShopLocked = Boolean(eng.vendorLocked);
+      const lockedOffersCount = stock.filter((o) => o && o.locked && !o.sold).length;
       const itemOffers = stock.map((o, idx) => ({ o, idx })).filter((x) => x.o.kind === "item");
       const gemOffers = stock.map((o, idx) => ({ o, idx })).filter((x) => x.o.kind !== "item");
       const gambleSlots = [
@@ -4641,13 +4716,23 @@
           <button type="button" class="modal-close" data-close="1" title="Zamknij (ESC)">${this.ico("close", { size: 18 })}</button>
         </div>
 
-        <div class="vendor-toolbar">
-          <p class="modal-desc">„10 przedmiotów na <strong>iLvl ${refLvl}</strong> (bez Legend, rzadkie Epiki i <strong style="color:#67e8f9">✦ Poświata</strong>) + <strong>${gemOffers.length === 1 ? "1 Klejnot</strong> (2 od iLvl 25)" : "2 Klejnoty</strong> (cenne Zaklęcie i Wsparcie)"}!”</p>
-          <button type="button" class="btn-gold vendor-refresh-hot" id="vendor-refresh-btn" ${eng.gold < refreshCost ? "disabled" : ""} title="Szybkie odświeżenie klawiszem [R] — koszt rośnie do następnej mapy">
-            <span>🔄 Odśwież Towar</span>
-            <kbd class="vendor-keycap">R</kbd>
-            <strong class="vendor-ref-cost">${refreshCost} 🪙</strong>
-          </button>
+        <div class="vendor-toolbar ${isShopLocked ? "is-shop-locked" : ""}">
+          <p class="modal-desc">
+            ${isShopLocked
+              ? `<strong>🔒 Sklep ZABLOKOWANY!</strong> Towar nie zniknie po mapie ani po awansie — kliknij <strong>Odblokuj</strong>, aby znów odświeżać.`
+              : `„10 relikwii na <strong>iLvl ${refLvl}</strong> (zwiększona szansa na <strong style="color:#c084fc">Epiki</strong> i <strong style="color:#67e8f9">✦ Poświatę</strong>, bez Legend) + <strong>${gemOffers.length === 1 ? "1 Klejnot" : "2 Klejnoty"}</strong>! Kliknij 🔒 na karcie lub zablokuj cały sklep.”`}
+          </p>
+          <div class="vendor-toolbar-actions">
+            <button type="button" class="btn-secondary vendor-lock-btn ${isShopLocked ? "is-locked" : ""}" id="vendor-lock-btn" title="Zablokuj cały sklep, aby oferta przetrwała kolejne mapy, awanse i odświeżenia">
+              <span>${isShopLocked ? "🔒 Sklep Zablokowany" : "🔓 Zablokuj Sklep"}</span>
+              ${!isShopLocked && lockedOffersCount > 0 ? `<small class="vendor-lock-count">(${lockedOffersCount} 🔒)</small>` : ""}
+            </button>
+            <button type="button" class="btn-gold vendor-refresh-hot" id="vendor-refresh-btn" ${isShopLocked || eng.gold < refreshCost ? "disabled" : ""} title="${isShopLocked ? "Odblokuj sklep, aby odświeżyć towar" : "Szybkie odświeżenie klawiszem [R] — zablokowane karty 🔒 pozostaną na miejscu!"}">
+              <span>🔄 Odśwież Towar</span>
+              <kbd class="vendor-keycap">R</kbd>
+              <strong class="vendor-ref-cost">${refreshCost} 🪙</strong>
+            </button>
+          </div>
         </div>
 
         <div class="vendor-grid-10">
@@ -4655,10 +4740,12 @@
             const it = o.item;
             const col = it.color || "#cbd5e1";
             const isEmp = Boolean(it.isEmpowered);
+            const isLocked = Boolean(o.locked && !o.sold);
             const tooHigh = (it.reqLevel || 1) > (eng.level || 1);
             const iLvlVal = it.itemLevel || 1;
             return `
-              <div class="vendor-card vendor-item-card ${o.sold ? "is-sold" : ""} ${isEmp ? "is-empowered" : ""}" data-vendor-tt="${idx}" style="--vcol:${col}">
+              <div class="vendor-card vendor-item-card ${o.sold ? "is-sold" : ""} ${isEmp ? "is-empowered" : ""} ${isLocked ? "is-locked-offer" : ""}" data-vendor-tt="${idx}" style="--vcol:${col}">
+                ${!o.sold ? `<button type="button" class="vendor-card-lock-btn ${isLocked ? "is-locked" : ""}" data-vlock="${idx}" title="${isLocked ? "Odblokuj ten przedmiot (zniknie przy kolejnym odświeżeniu)" : "Zablokuj ten przedmiot — przetrwa odświeżenia [R] i kolejne mapy!"}">${isLocked ? "🔒" : "🔓"}</button>` : ""}
                 <div class="vendor-item-top">
                   <div class="vendor-ico-wrap ${isEmp ? "is-empowered" : ""}">
                     <img src="${it.icon}" alt="${it.name}" />
@@ -4686,25 +4773,32 @@
           <div class="vendor-gems-row">
             ${gemOffers.map(({ o, idx }) => {
               const isSkill = o.gemKind === "skill";
+              const isLocked = Boolean(o.locked && !o.sold);
               const spDef = isSkill && o.gemId ? SPELLS[o.gemId] : null;
               const runeDef = !isSkill && o.gemId ? RUNES[o.gemId] : null;
               const accentCol = isSkill ? (spDef?.color || "#c084fc") : "#2dd4bf";
+              const shapeCls = isSkill ? "is-skill-gem" : "is-support-gem";
               const gemDesc = typeof o.desc === "function"
                 ? o.desc(o.gemTier || 1)
                 : (o.desc || (spDef ? (spDef.shortDesc || "") : runeDef ? (typeof runeDef.desc === "function" ? runeDef.desc(o.gemTier || 1) : (runeDef.shortDesc || "")) : ""));
               return `
-                <div class="vendor-card vendor-gem-card ${o.sold ? "is-sold" : ""}" data-vendor-gem-tt="${idx}" style="--vcol:${accentCol}">
+                <div class="vendor-card vendor-gem-card ${shapeCls} ${o.sold ? "is-sold" : ""} ${isLocked ? "is-locked-offer" : ""}" data-vendor-gem-tt="${idx}" style="--vcol:${accentCol}">
                   <div class="vendor-top">
-                    <img src="${o.icon}" alt="" />
+                    <div class="vendor-gem-ico ${shapeCls}" style="--orb-col:${accentCol}">
+                      <img src="${o.icon}" alt="" />
+                    </div>
                     <div>
-                      <span class="vendor-gem-kind-badge ${isSkill ? "is-skill" : "is-support"}">${isSkill ? "✦ Klejnot Zaklęcia" : "◆ Klejnot Wsparcia"}</span>
+                      <span class="vendor-gem-kind-badge ${isSkill ? "is-skill" : "is-support"}">${isSkill ? "★ Klejnot Zaklęcia" : "◆ Klejnot Wsparcia"}</span>
                       <div><strong style="color:${accentCol}">${o.name} [T${o.gemTier || 1}]</strong></div>
                       <div class="vendor-sub">${gemDesc}</div>
                     </div>
                   </div>
-                  <button type="button" class="btn-gold vendor-buy-btn" data-vbuy="${idx}" ${o.sold || eng.gold < o.price ? "disabled" : ""}>
-                    ${o.sold ? "WYKUPIONO" : `Kup • ${o.price} 🪙`}
-                  </button>
+                  <div class="vendor-gem-actions">
+                    ${!o.sold ? `<button type="button" class="vendor-card-lock-btn is-inline ${isLocked ? "is-locked" : ""}" data-vlock="${idx}" title="${isLocked ? "Odblokuj ten klejnot" : "Zablokuj ten klejnot — przetrwa odświeżenia!"}">${isLocked ? "🔒" : "🔓"}</button>` : ""}
+                    <button type="button" class="btn-gold vendor-buy-btn" data-vbuy="${idx}" ${o.sold || eng.gold < o.price ? "disabled" : ""}>
+                      ${o.sold ? "WYKUPIONO" : `Kup • ${o.price} 🪙`}
+                    </button>
+                  </div>
                 </div>
               `;
             }).join("")}
@@ -4817,6 +4911,29 @@
         });
       });
 
+      box.querySelectorAll("[data-vlock]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const res = eng.toggleVendorOfferLock(Number(btn.dataset.vlock));
+          if (res.ok) {
+            this.showToast(
+              res.locked ? "🔒 Zablokowano ofertę — przetrwa odświeżenia i mapy!" : "🔓 Odblokowano ofertę.",
+              "shield",
+              res.locked ? "#facc15" : "#94a3b8"
+            );
+          }
+          this.renderVendorModal(box);
+        });
+      });
+      box.querySelector("#vendor-lock-btn")?.addEventListener("click", () => {
+        const res = eng.toggleVendorLock();
+        this.showToast(
+          res.locked ? "🔒 Cały sklep Zdzisława ZABLOKOWANY! Oferta nie zniknie." : "🔓 Sklep Zdzisława odblokowany.",
+          "shield",
+          res.locked ? "#facc15" : "#4ade80"
+        );
+        this.renderVendorModal(box);
+      });
       box.querySelectorAll("[data-vbuy]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const res = eng.buyVendorOffer(Number(btn.dataset.vbuy));
@@ -4826,7 +4943,7 @@
       });
       box.querySelector("#vendor-refresh-btn")?.addEventListener("click", () => {
         const res = eng.refreshVendorStock(true);
-        if (res.ok) this.showToast(`Zdzisław wyłożył 10 nowych przedmiotów (-${res.cost} Złota)!`, "dice", "#facc15");
+        if (res.ok) this.showToast(`Zdzisław odświeżył ofertę (-${res.cost} Złota)!`, "dice", "#facc15");
         else this.showToast(res.msg || "Za mało Złota!", "warning", "#fb7185");
         this.renderVendorModal(box);
       });
@@ -4895,63 +5012,140 @@
         return pills.join("");
       };
 
+      const activeList = Array.isArray(eng.activeContracts) ? eng.activeContracts : [];
+      const claimableCount = activeList.filter((c) => c && c.completed && !c.claimed).length;
+      const rerollCost = eng.getContractRerollCost ? eng.getContractRerollCost() : 0;
+      const completedTotal = eng.contractsCompletedTotal || 0;
+      if (!["active", "ready", "all"].includes(this._contractsTab)) this._contractsTab = "active";
+      const curTab = this._contractsTab;
+      const shownContracts = curTab === "ready"
+        ? activeList.filter((c) => c && c.completed && !c.claimed)
+        : activeList;
+      const activeById = new Map(activeList.map((c) => [c.id, c]));
+      const catNames = {
+        combat: "Walka",
+        elite: "Elity",
+        status: "Statusy",
+        tactics: "Taktyka",
+        event: "Zdarzenia",
+        map: "Mapy",
+        economy: "Bogactwo"
+      };
+
       box.innerHTML = `
         <div class="bounty-board-shell">
           <div class="modal-head">
             <div class="modal-head-title">
               <h2>${this.ico("trophy", { size: 22, color: "#facc15" })} Dębowa Tablica Kontraktów & Trofea</h2>
+              <span class="contracts-total-pill" title="Łącznie ukończone i odebrane zlecenia">📜 Ukończono: <strong>${completedTotal}</strong></span>
               <span class="modal-gold-badge">${this.ico("gold", { size: 16 })} <span class="gold-txt">${eng.gold} Złota</span></span>
             </div>
             <button type="button" class="modal-close" data-close="1" title="Zamknij (ESC)">${this.ico("close", { size: 18 })}</button>
           </div>
 
-          <h3 class="section-title">${this.ico("scroll", { size: 16, color: "#facc15" })} Aktywne Listy Gończe (3)</h3>
-          <div class="contracts-grid">
-            ${(eng.activeContracts || []).map((c) => {
-              const def = catalog.find((d) => d.id === c.id);
-              if (!def) return "";
-              const cTarget = Math.max(1, c.target || def.target || 1);
-              const cRw = c.reward || def.reward;
-              const pct = clamp((c.progress / cTarget) * 100, 0, 100);
-              const artSrc = def.artIcon || "img/icons/ui/attack_sword.png";
-              const badgeTxt = def.badge || "ZLECENIE";
-              const minMLvlBadge = (c.minMLvl || 0) > 0
-                ? `<span class="contract-min-mlvl" title="Postęp liczy się na mapach o poziomie co najmniej mLvl ${c.minMLvl}">Min. mLvl ${c.minMLvl}</span>`
-                : "";
-              const descHtml = cTarget !== def.target
-                ? `${def.desc} <strong>(Cel: ${cTarget})</strong>`
-                : (def.richDesc || def.desc);
-              return `
-                <div class="contract-card parchment-scroll ${c.completed ? "is-done" : ""}" style="--ccol:${def.color}">
-                  <div class="contract-pin" aria-hidden="true"></div>
-                  <div class="contract-head-v06">
-                    <div class="contract-crest" style="--ccol:${def.color}">
-                      <img src="${artSrc}" alt="${def.name}" />
-                    </div>
-                    <div class="contract-title-wrap">
-                      <span class="contract-badge">${badgeTxt}${minMLvlBadge}</span>
-                      <strong>${def.name}</strong>
-                    </div>
-                    <span class="contract-prog ${c.completed ? "done" : ""}">${c.progress} / ${cTarget}</span>
-                  </div>
-                  <p class="contract-rich-desc">${descHtml}</p>
-                  <div class="contract-bar">
-                    <div class="contract-bar-fill" style="width:${pct.toFixed(1)}%"></div>
-                  </div>
-                  <div class="contract-rw-strip">
-                    ${renderRewardPills(cRw)}
-                  </div>
-                  <div class="contract-foot">
-                    ${c.completed
-                      ? `<button type="button" class="btn-primary btn-sm contract-claim-btn" data-claim-contract="${c.id}">✨ Odbierz Nagrodę!</button>`
-                      : `<span class="contract-status-pill">${Math.round(pct)}% ukończono</span>`}
-                  </div>
-                </div>
-              `;
-            }).join("")}
+          <div class="contracts-toolbar">
+            <div class="contracts-tabs" role="tablist">
+              <button type="button" class="contracts-tab-btn ${curTab === "active" ? "active" : ""}" data-ctab="active">
+                📜 Aktywne Lista (${activeList.length})
+              </button>
+              <button type="button" class="contracts-tab-btn ${curTab === "ready" ? "active" : ""} ${claimableCount > 0 ? "has-ready" : ""}" data-ctab="ready">
+                ✨ Do Odbioru (${claimableCount})
+              </button>
+              <button type="button" class="contracts-tab-btn ${curTab === "all" ? "active" : ""}" data-ctab="all">
+                📚 Wszystkie Zlecenia (${catalog.length})
+              </button>
+            </div>
+            <span class="contracts-reroll-hint">
+              ${rerollCost === 0
+                ? "🎁 <strong>1. wymiana zlecenia na mapę DARMOWA!</strong>"
+                : `🔄 Kolejna wymiana zlecenia: <strong>${rerollCost} 🪙</strong>`}
+            </span>
           </div>
 
-          <h3 class="section-title" style="margin-top:18px">${this.ico("crown", { size: 16, color: "#facc15" })} Ściana Trofeów 5 Bossów</h3>
+          ${curTab === "all" ? `
+            <div class="contracts-catalog-list">
+              ${catalog.map((def) => {
+                const act = activeById.get(def.id);
+                const cTarget = act ? Math.max(1, act.target || def.target || 1) : Math.max(1, def.target || 1);
+                const artSrc = def.artIcon || "img/icons/ui/attack_sword.png";
+                const catLbl = catNames[def.category] || def.badge || "Zlecenie";
+                const statusHtml = act
+                  ? (act.completed
+                    ? `<button type="button" class="btn-primary btn-xs contract-claim-btn" data-claim-contract="${act.id}">✨ Odbierz!</button>`
+                    : `<span class="ccat-status is-active">AKTYWNE (${act.progress}/${cTarget})</span>`)
+                  : `<span class="ccat-status is-pool">W PULI</span>`;
+                return `
+                  <div class="contract-catalog-row ${act ? (act.completed ? "is-done" : "is-active") : ""}" style="--ccol:${def.color}">
+                    <div class="ccat-ico"><img src="${artSrc}" alt="${def.name}" /></div>
+                    <div class="ccat-info">
+                      <div class="ccat-head">
+                        <span class="contract-badge">${def.badge || catLbl}</span>
+                        <strong>${def.name}</strong>
+                      </div>
+                      <p class="ccat-desc">${def.richDesc || def.desc}</p>
+                    </div>
+                    <div class="ccat-rewards">${renderRewardPills(act ? (act.reward || def.reward) : def.reward)}</div>
+                    <div class="ccat-action">${statusHtml}</div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          ` : `
+            ${shownContracts.length === 0 ? `
+              <div class="empty-msg" style="margin:12px 0">Brak ukończonych zleceń do odbioru — ruszaj na mapę i wykonaj jedno z 5 aktywnych zleceń!</div>
+            ` : `
+              <div class="contracts-grid contracts-list-5">
+                ${shownContracts.map((c) => {
+                  const def = catalog.find((d) => d.id === c.id);
+                  if (!def) return "";
+                  const cTarget = Math.max(1, c.target || def.target || 1);
+                  const cRw = c.reward || def.reward;
+                  const pct = clamp((c.progress / cTarget) * 100, 0, 100);
+                  const artSrc = def.artIcon || "img/icons/ui/attack_sword.png";
+                  const badgeTxt = def.badge || "ZLECENIE";
+                  const minMLvlBadge = (c.minMLvl || 0) > 0
+                    ? `<span class="contract-min-mlvl" title="Postęp liczy się na mapach o poziomie co najmniej mLvl ${c.minMLvl}">Min. mLvl ${c.minMLvl}</span>`
+                    : "";
+                  const descHtml = cTarget !== def.target
+                    ? `${def.desc} <strong>(Cel: ${cTarget})</strong>`
+                    : (def.richDesc || def.desc);
+                  const canAffordReroll = rerollCost === 0 || eng.gold >= rerollCost;
+                  return `
+                    <div class="contract-card parchment-scroll ${c.completed ? "is-done" : ""}" style="--ccol:${def.color}">
+                      <div class="contract-pin" aria-hidden="true"></div>
+                      <div class="contract-head-v06">
+                        <div class="contract-crest" style="--ccol:${def.color}">
+                          <img src="${artSrc}" alt="${def.name}" />
+                        </div>
+                        <div class="contract-title-wrap">
+                          <span class="contract-badge">${badgeTxt}${minMLvlBadge}</span>
+                          <strong>${def.name}</strong>
+                        </div>
+                        <span class="contract-prog ${c.completed ? "done" : ""}">${c.progress} / ${cTarget}</span>
+                      </div>
+                      <p class="contract-rich-desc">${descHtml}</p>
+                      <div class="contract-bar">
+                        <div class="contract-bar-fill" style="width:${pct.toFixed(1)}%"></div>
+                      </div>
+                      <div class="contract-rw-strip">
+                        ${renderRewardPills(cRw)}
+                      </div>
+                      <div class="contract-foot">
+                        ${c.completed
+                          ? `<button type="button" class="btn-primary btn-sm contract-claim-btn" data-claim-contract="${c.id}">✨ Odbierz Nagrodę!</button>`
+                          : `<span class="contract-status-pill">${Math.round(pct)}% ukończono</span>
+                             <button type="button" class="btn-secondary btn-xs contract-reroll-btn ${rerollCost === 0 ? "is-free" : ""}" data-reroll-contract="${c.id}" ${canAffordReroll ? "" : "disabled"} title="Wymień to zlecenie na inne z listy ${catalog.length} kontraktów">
+                               🔄 Zmień (${rerollCost === 0 ? "Darmowe" : `${rerollCost} 🪙`})
+                             </button>`}
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            `}
+          `}
+
+          <h3 class="section-title" style="margin-top:16px">${this.ico("crown", { size: 16, color: "#facc15" })} Ściana Trofeów 5 Bossów</h3>
           <div class="trophy-wall">
             ${BIOMES.map((b, idx) => {
               const kills = eng.bossTrophies?.[b.boss.id] || 0;
@@ -4973,6 +5167,32 @@
         </div>
       `;
 
+      box.querySelectorAll("[data-ctab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this._contractsTab = btn.dataset.ctab;
+          this.renderContractsModal(box);
+        });
+      });
+
+      box.querySelectorAll("[data-reroll-contract]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const res = eng.rerollContract(btn.dataset.rerollContract);
+          if (res.ok) {
+            this.showToast(
+              res.cost > 0
+                ? `Wymieniono zlecenie na: ${res.def?.name} (-${res.cost} Złota)`
+                : `🎁 Darmowa wymiana! Nowe zlecenie: ${res.def?.name}`,
+              "dice",
+              "#facc15"
+            );
+          } else {
+            this.showToast(res.msg || "Nie udało się wymienić zlecenia.", "warning", "#fb7185");
+          }
+          this.renderContractsModal(box);
+          this.updateHud();
+        });
+      });
+
       box.querySelectorAll("[data-claim-contract]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const res = eng.claimContract(btn.dataset.claimContract);
@@ -4984,6 +5204,7 @@
             this.showToast(`Odebrano nagrodę: ${summary}!`, "trophy", "#a3e635");
           }
           this.renderContractsModal(box);
+          this.updateHud();
         });
       });
     }

@@ -11577,3 +11577,537 @@ body.is-hideout .levelup-hud-banner {
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+/* ============================================================================
+ * v0.9.6+ SKILL GEM (OCTAGONAL ROYAL CRYSTAL) vs SUPPORT GEM (ROUND RUNE STONE)
+ * ============================================================================ */
+.poe-sock-orb.is-skill-gem,
+.gem-inst-ico.is-skill-gem,
+.vendor-gem-ico.is-skill-gem,
+.stash-gem-ico.is-skill-gem {
+  position: relative;
+  border-radius: 4px;
+  border: none;
+  background: linear-gradient(135deg, #fde047 0%, var(--orb-col, #c084fc) 52%, #f59e0b 100%);
+  padding: 2.5px;
+  clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--orb-col, #c084fc) 65%, #facc15));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.poe-sock-orb.is-skill-gem { width: 34px; height: 34px; }
+.gem-inst-ico.is-skill-gem { width: 38px; height: 38px; }
+.vendor-gem-ico.is-skill-gem { width: 44px; height: 44px; flex-shrink: 0; }
+.stash-gem-ico.is-skill-gem { width: 34px; height: 34px; flex-shrink: 0; }
+
+.poe-sock-orb.is-skill-gem img,
+.gem-inst-ico.is-skill-gem img,
+.vendor-gem-ico.is-skill-gem img,
+.stash-gem-ico.is-skill-gem img {
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--orb-col, #c084fc) 42%, #180c2e), #090414 88%);
+  clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%);
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.poe-sock-orb.is-support-gem,
+.gem-inst-ico.is-support-gem,
+.vendor-gem-ico.is-support-gem,
+.stash-gem-ico.is-support-gem {
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--orb-col, #2dd4bf) 75%, #e2e8f0);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--orb-col, #2dd4bf) 36%, #13222b), #070d14 82%);
+  box-shadow: inset 0 0 0 2px rgba(226, 232, 240, 0.22), 0 0 8px color-mix(in srgb, var(--orb-col, #2dd4bf) 35%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vendor-gem-ico.is-support-gem { width: 42px; height: 42px; }
+.stash-gem-ico.is-support-gem { width: 32px; height: 32px; }
+
+.vendor-gem-ico.is-support-gem img,
+.stash-gem-ico.is-support-gem img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.stash-gem-ico.is-support-gem img { width: 20px; height: 20px; }
+
+.poe-socket.is-skill-gem {
+  border-width: 2px;
+  border-color: color-mix(in srgb, var(--gem-col, #c084fc) 60%, #facc15);
+  background: linear-gradient(155deg, rgba(42, 20, 68, 0.94), rgba(14, 8, 26, 0.98));
+  box-shadow: inset 0 0 14px rgba(250, 204, 21, 0.12);
+}
+
+.poe-socket.is-support-gem {
+  border-style: solid;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(13, 27, 36, 0.92), rgba(8, 12, 22, 0.97));
+}
+
+.gem-inst-tile.is-skill-gem {
+  border: 2px solid color-mix(in srgb, var(--gcol, #c084fc) 55%, #facc15);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--gcol, #c084fc) 22%, #241038), rgba(11, 7, 22, 0.97));
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgba(253, 224, 71, 0.22);
+}
+
+.gem-inst-tile.is-support-gem {
+  border-radius: 14px;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--gcol, #2dd4bf) 58%, #94a3b8);
+}
+
+.gem-cat-mini.is-skill-gem {
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.26), rgba(192, 132, 252, 0.28));
+  border: 1px solid rgba(253, 224, 71, 0.58);
+  color: #fef08a;
+}
+
+.vendor-gem-card.is-skill-gem {
+  background: linear-gradient(125deg, rgba(88, 28, 135, 0.34), rgba(14, 9, 26, 0.96));
+  border: 1.5px solid rgba(250, 204, 21, 0.58);
+}
+
+.vendor-gem-card.is-support-gem {
+  border-radius: 14px;
+  border-style: dashed;
+}
+
+.stash-gem-pill.is-skill-gem {
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  background: linear-gradient(125deg, rgba(88, 28, 135, 0.32), rgba(12, 8, 24, 0.94));
+}
+
+/* ============================================================================
+ * v0.9.6+ VENDOR ZDZISŁAW LOCK CONTROLS
+ * ============================================================================ */
+.vendor-toolbar.is-shop-locked {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.14), rgba(245, 158, 11, 0.06));
+  border: 1px solid rgba(250, 204, 21, 0.55);
+}
+
+.vendor-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vendor-lock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 0.78rem;
+  white-space: nowrap;
+  border: 1.5px solid rgba(148, 163, 184, 0.42);
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.vendor-lock-btn:hover {
+  transform: translateY(-1px);
+  border-color: #facc15;
+}
+
+.vendor-lock-btn.is-locked {
+  background: linear-gradient(135deg, rgba(202, 138, 4, 0.42), rgba(120, 53, 15, 0.65));
+  border-color: #facc15;
+  color: #fef08a;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.38);
+}
+
+.vendor-lock-count {
+  color: #fde047;
+  font-size: 0.72rem;
+}
+
+.vendor-item-card,
+.vendor-gem-card {
+  position: relative;
+}
+
+.vendor-card-lock-btn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 3;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(10, 8, 22, 0.85);
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.vendor-card-lock-btn.is-inline {
+  position: static;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.vendor-card-lock-btn:hover {
+  transform: scale(1.08);
+  border-color: #facc15;
+}
+
+.vendor-card-lock-btn.is-locked {
+  background: linear-gradient(135deg, rgba(234, 179, 8, 0.38), rgba(146, 64, 14, 0.72));
+  border-color: #facc15;
+  color: #fef08a;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.45);
+}
+
+.vendor-card.is-locked-offer {
+  border-color: #facc15 !important;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.55), 0 0 14px rgba(250, 204, 21, 0.24);
+}
+
+.vendor-gem-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+ * v0.9.6+ CONTRACTS LIST 2.0 (5 ACTIVE + TABS + REROLL + ALL 18 CATALOG)
+ * ============================================================================ */
+.contracts-total-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(163, 230, 53, 0.14);
+  border: 1px solid rgba(163, 230, 53, 0.45);
+  color: #d9f99d;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.contracts-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.contracts-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.contracts-tab-btn {
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 11, 30, 0.85);
+  color: #cbd5e1;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.contracts-tab-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(250, 204, 21, 0.65);
+  color: #f8fafc;
+}
+
+.contracts-tab-btn.active {
+  background: linear-gradient(135deg, rgba(202, 138, 4, 0.38), rgba(88, 28, 135, 0.42));
+  border-color: #facc15;
+  color: #fef08a;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.28);
+}
+
+.contracts-tab-btn.has-ready:not(.active) {
+  border-color: rgba(163, 230, 53, 0.7);
+  color: #d9f99d;
+}
+
+.contracts-reroll-hint {
+  font-size: 0.74rem;
+  color: #fde68a;
+}
+
+.contracts-list-5 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.contract-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.contract-reroll-btn {
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: 0.70rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.contract-reroll-btn.is-free {
+  border-color: rgba(163, 230, 53, 0.68);
+  color: #d9f99d;
+  background: rgba(77, 124, 15, 0.28);
+}
+
+.contracts-catalog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 365px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.contract-catalog-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1.5fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(22, 16, 40, 0.92), rgba(10, 8, 22, 0.96));
+  border: 1px solid color-mix(in srgb, var(--ccol, #94a3b8) 38%, rgba(148, 163, 184, 0.2));
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+
+.contract-catalog-row:hover {
+  border-color: var(--ccol, #facc15);
+  transform: translateX(2px);
+}
+
+.contract-catalog-row.is-active {
+  border-color: rgba(250, 204, 21, 0.68);
+  background: linear-gradient(135deg, rgba(66, 42, 12, 0.35), rgba(14, 10, 28, 0.96));
+}
+
+.contract-catalog-row.is-done {
+  border-color: #a3e635;
+  box-shadow: 0 0 12px rgba(163, 230, 53, 0.24);
+}
+
+.ccat-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ccol, #facc15) 28%, #151026), #090612);
+  border: 1px solid color-mix(in srgb, var(--ccol, #facc15) 60%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ccat-ico img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.ccat-info {
+  min-width: 0;
+}
+
+.ccat-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 2px;
+}
+
+.ccat-head strong {
+  font-size: 0.78rem;
+  color: #f8fafc;
+}
+
+.ccat-desc {
+  margin: 0;
+  font-size: 0.69rem;
+  color: #cbd5e1;
+  line-height: 1.28;
+}
+
+.ccat-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ccat-status {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ccat-status.is-active {
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+}
+
+.ccat-status.is-pool {
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #94a3b8;
+}
+
+/* =========================================================================
+   ACT II BLUEPRINT LOCATIONS SELECTOR (Astrolabium Map [M])
+   ========================================================================= */
+.act2-blueprint-section {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(22, 16, 36, 0.92), rgba(12, 10, 22, 0.96));
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+
+.act2-blueprint-hdr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.act2-blueprint-hdr .section-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.act2-bp-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.act2-blueprint-note {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.act2-blueprint-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 8px;
+}
+
+.act2-loc-card {
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: linear-gradient(155deg, rgba(26, 20, 42, 0.92), rgba(14, 11, 24, 0.95));
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: #e2e8f0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.act2-loc-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--acol, #fbbf24);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px color-mix(in srgb, var(--acol, #fbbf24) 30%, transparent);
+}
+
+.act2-loc-card.active {
+  border-color: var(--acol, #fbbf24);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--acol, #fbbf24) 20%, #1a142a), rgba(14, 11, 24, 0.97));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--acol, #fbbf24) 45%, transparent), 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+
+.act2-loc-top {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.act2-loc-top strong {
+  font-size: 0.82rem;
+  color: #f8fafc;
+}
+
+.act2-loc-tag {
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: var(--acol, #fbbf24);
+}
+
+.act2-loc-mech {
+  font-size: 0.7rem;
+  line-height: 1.28;
+  color: #cbd5e1;
+}
+
+.act2-loc-boss {
+  margin-top: auto;
+  padding-top: 3px;
+  font-size: 0.68rem;
+  color: #94a3b8;
+  border-top: 1px dashed rgba(148, 163, 184, 0.16);
+}
+
+.act2-preview-banner {
+  margin: 6px 0 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--acol, #fbbf24) 12%, rgba(12, 10, 22, 0.9));
+  border: 1px solid color-mix(in srgb, var(--acol, #fbbf24) 45%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.75rem;
+  color: #e2e8f0;
+}

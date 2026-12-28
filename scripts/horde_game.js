@@ -29,6 +29,7 @@
   const HordeSpellMath = Game.SpellMath || (typeof require === "function" ? require("./modules/horde_spell_math.js") : null);
   const HordeSpellEntities = Game.SpellEntities || (typeof require === "function" ? require("./modules/horde_spell_entities.js") : null);
   const HordePredatorAI = Game.PredatorAI || (typeof require === "function" ? require("./modules/horde_predator_ai.js") : null);
+  const HordeAct2Biomes = Game.Act2Biomes || (typeof require === "function" ? require("./modules/horde_act2_biomes.js") : null);
   const HordeRendererMod = Game.Renderer || (typeof require === "function" ? require("./modules/horde_renderer.js") : null);
   const HordeAppMod = Game.App || (typeof require === "function" ? require("./modules/horde_app.js") : null);
 
@@ -139,7 +140,10 @@
       this.discoveredUniques = {};
       this.bossTrophies = {};
       this.activeContracts = [];
+      this.contractsCompletedTotal = 0;
+      this.contractRerollsUsed = 0;
       this.vendorStock = [];
+      this.vendorLocked = false;
       this.vendorRerolls = 0;
 
       // v0.5.0 Map Device Configuration (14 rollable mods + 4 rarities + lock 1 mod + live Hideout Portal)
@@ -360,6 +364,9 @@
       this.cursedZones = [];
       if (HordeSpellEntities) HordeSpellEntities.clearAll(this);
       if (HordePredatorAI) HordePredatorAI.resetState(this);
+      this.act2State = null;
+      this.currentBiomeOverrideId = null;
+      if (this.hero) this.hero.supernovaBeam = null;
       this.floatingTexts = [];
       this.lootDrops = [];
       this.lootFountain = [];
@@ -497,7 +504,10 @@
       this.discoveredUniques = {};
       this.bossTrophies = {};
       this.activeContracts = [];
+      this.contractsCompletedTotal = 0;
+      this.contractRerollsUsed = 0;
       this.vendorStock = [];
+      this.vendorLocked = false;
       this.vendorRerolls = 0;
       this.activeMapConfig = {
         tier: 1,
@@ -697,6 +707,8 @@
       this.cursedZones = [];
       if (HordeSpellEntities) HordeSpellEntities.clearAll(this);
       if (HordePredatorAI) HordePredatorAI.resetState(this);
+      this.act2State = null;
+      if (this.hero) this.hero.supernovaBeam = null;
       this.floatingTexts = [];
       this.lootDrops = [];
       this.lootFountain = [];
@@ -720,7 +732,7 @@
       this.hero.mana = st.maxMana;
       this.hero.maxMana = st.maxMana;
       this.hero.barrier = Math.min(this.getHeroBarrierCap(st), Math.round(st.maxHp * 0.05));
-      if (this._treeMigrationRefunded > 0) {
+      if (this._treeMigrationRefunded > 0 && this.listeners && Array.isArray(this.listeners.toast) && this.listeners.toast.length > 0) {
         const refPts = this._treeMigrationRefunded;
         this._treeMigrationRefunded = 0;
         this.emit("toast", { text: `🌳 Drzewko 2.0: zwrócono za darmo +${refPts} pkt umiejętności!`, color: "#4ade80" });
@@ -780,6 +792,7 @@
       this.activeMapConfig.tier = Math.min(this.activeMapConfig.tier || this.tier, this.highestTier);
       this.activeMapConfig.portalBiomeId = this.getBiome(this.activeMapConfig.tier).id;
       this._ensureContracts();
+      if (refreshVendor) this.contractRerollsUsed = 0;
       if (refreshVendor || !this.vendorStock || this.vendorStock.length === 0) {
         this.refreshVendorStock(false);
       }
@@ -997,13 +1010,19 @@
           this.enemies = dummies; // All 1 or 3 dummies active simultaneously for AoE spells, reactions & Item Powers!
           this._tickUniqueCombatEffects(dt, st);
           const dummySt = this.getHeroStats();
-          this.hero.atkCd -= dt;
-          if (this.hero.atkCd <= 0 && nearestDist <= (dummySt.reach || 185) + 18) {
-            if (!this.hero.isMoving) this.hero.facing = nearestDummy.x >= this.hero.x ? 1 : -1;
-            this.performBasicAttack(nearestDummy, dummySt);
-            this.hero.atkCd = 1 / Math.max(0.45, dummySt.aps);
-            nearestDummy.wobble = (this.hero.x <= nearestDummy.x ? 1 : -1) * 0.28;
-            nearestDummy.hitRecoilTimer = 0.42;
+          const isSupernovaChannel = Boolean(dummySt.weaponClass === "staff" && dummySt.keystones && dummySt.keystones.staff_supernova && HordeSkillTreeCombat && HordeSkillTreeCombat.updateStaffSupernovaChannel);
+          if (isSupernovaChannel) {
+            HordeSkillTreeCombat.updateStaffSupernovaChannel(this, dt, dummySt, { target: nearestDummy, forceActive: nearestDist <= 640 });
+          } else {
+            this.hero.supernovaBeam = null;
+            this.hero.atkCd -= dt;
+            if (this.hero.atkCd <= 0 && nearestDist <= (dummySt.reach || 185) + 18) {
+              if (!this.hero.isMoving) this.hero.facing = nearestDummy.x >= this.hero.x ? 1 : -1;
+              this.performBasicAttack(nearestDummy, dummySt);
+              this.hero.atkCd = 1 / Math.max(0.45, dummySt.aps);
+              nearestDummy.wobble = (this.hero.x <= nearestDummy.x ? 1 : -1) * 0.28;
+              nearestDummy.hitRecoilTimer = 0.42;
+            }
           }
           for (const slot of this.spellSlots) {
             if (!slot.unlocked || !slot.spellId) continue;
@@ -1036,12 +1055,14 @@
           }
           this.enemies = [];
         } else {
+          this.hero.supernovaBeam = null;
           if (this.dummyCombatTimer > 0) {
             this._tickUniqueCombatEffects(dt, st);
           }
           this.hero.atkCd = Math.max(0, this.hero.atkCd - dt);
           this.enemies = this.dummyCombatTimer > 0 ? dummies : [];
           this.updateOrbitals(dt, st);
+          this.updateSkyMeteors(dt, st);
           this.updateBeams(dt);
           this.updateAftershocks(dt, st);
           if (HordeSkillTreeCombat) HordeSkillTreeCombat.tickHeroTreeTimers(this, dt, st);
@@ -1411,7 +1432,29 @@
       return Math.max(200, Math.round(this.getBaseMapGold() * 0.52));
     }
 
-    refreshVendorStock(chargeGold = false) {
+    toggleVendorLock() {
+      this.vendorLocked = !this.vendorLocked;
+      this.save();
+      this.emit("state_changed");
+      return { ok: true, locked: this.vendorLocked };
+    }
+
+    toggleVendorOfferLock(idx) {
+      const offer = Array.isArray(this.vendorStock) ? this.vendorStock[idx] : null;
+      if (!offer || offer.sold) return { ok: false, msg: "Nie można zablokować wykupionego towaru." };
+      offer.locked = !offer.locked;
+      this.save();
+      this.emit("state_changed");
+      return { ok: true, locked: offer.locked, offer };
+    }
+
+    refreshVendorStock(chargeGold = false, opts = {}) {
+      if (!chargeGold && this.vendorLocked && !opts.forceUnlock && Array.isArray(this.vendorStock) && this.vendorStock.length > 0) {
+        return { ok: true, stock: this.vendorStock, cost: 0, preservedByLock: true };
+      }
+      if (chargeGold && this.vendorLocked) {
+        return { ok: false, msg: "Sklep jest zablokowany (🔒)! Odblokuj go, aby odświeżyć ofertę." };
+      }
       const cost = this.getVendorRefreshCost();
       if (chargeGold) {
         if (this.gold < cost) return { ok: false, msg: `Potrzeba ${cost} Złota!` };
@@ -1422,6 +1465,9 @@
       } else {
         this.vendorSessionRerolls = 0;
       }
+      const prevStock = Array.isArray(this.vendorStock) ? this.vendorStock : [];
+      const prevItems = prevStock.filter((o) => o && o.kind === "item");
+      const prevGems = prevStock.filter((o) => o && o.kind !== "item");
       const stock = [];
       const tier = Math.max(1, this.highestTier);
       const refLvl = this.getVendorReferenceLevel();
@@ -1429,13 +1475,19 @@
       const reqLevel = Math.min(clamp(refLvl <= 2 ? 1 : Math.floor(refLvl * 0.86), 1, MAX_PLAYER_LEVEL), playerLvl);
       const eco = ContentCatalog?.ECONOMY_V06 || {};
       const itemSlots = eco.VENDOR_ITEM_SLOTS || 10;
-      const epicMul = typeof eco.VENDOR_EPIC_CHANCE_MUL === "number" ? eco.VENDOR_EPIC_CHANCE_MUL : 0.18;
-      const empMul = typeof eco.VENDOR_EMPOWERED_CHANCE_MUL === "number" ? eco.VENDOR_EMPOWERED_CHANCE_MUL : 0.18;
+      const baseEpicMul = typeof eco.VENDOR_EPIC_CHANCE_MUL === "number" ? eco.VENDOR_EPIC_CHANCE_MUL : 3.2;
+      const epicMul = refLvl <= 2 ? 0.55 : baseEpicMul;
+      const empMul = typeof eco.VENDOR_EMPOWERED_CHANCE_MUL === "number" ? eco.VENDOR_EMPOWERED_CHANCE_MUL : 0.28;
       const slotCycle = ["weapon", "weapon", "shield", "helmet", "armor", "boots", "amulet", "ring", "ring", null];
       const baseMapGold = this.getBaseMapGold(refLvl);
 
-      // 10 pełnych przedmiotów dokładnie na iLvl Kupca (ZERO Legend, min. 5× rzadsze Epiki i Poświaty!)
+      // 10 pełnych przedmiotów (zablokowane oferty z kłódką 🔒 pozostają nietknięte!)
       for (let i = 0; i < itemSlots; i++) {
+        const kept = !opts.forceUnlock && prevItems[i] && prevItems[i].locked && !prevItems[i].sold ? prevItems[i] : null;
+        if (kept) {
+          stock.push(kept);
+          continue;
+        }
         const it = generateItem(tier, slotCycle[i] || null, i >= 5, false, this.rng, {
           difficulty: "normal",
           itemLevel: refLvl,
@@ -1449,13 +1501,17 @@
         it.reqLevel = reqLevel;
         const rarPriceMul = it.rarityKey === "epic" ? 2.15 : it.isEmpowered ? 1.85 : 1.15;
         const price = Math.max(115, Math.round(it.price * rarPriceMul));
-        stock.push({ id: `v_item_${this.nextId++}`, kind: "item", item: it, price, sold: false });
+        stock.push({ id: `v_item_${this.nextId++}`, kind: "item", item: it, price, sold: false, locked: false });
       }
 
       // Klejnoty u Zdzisława: poniżej iLvl 25 maks. 1 slot klejnotu; od iLvl 25 — 2 sloty!
-      // Tier klejnotu skaluje się przez rollGemTierForMLvl(refLvl) (zero śmieci T1 od mLvl 60+!)
       const maxGemSlots = refLvl < 25 ? 1 : (eco.VENDOR_GEM_SLOTS || 2);
       for (let g = 0; g < maxGemSlots; g++) {
+        const keptGem = !opts.forceUnlock && prevGems[g] && prevGems[g].locked && !prevGems[g].sold ? prevGems[g] : null;
+        if (keptGem) {
+          stock.push(keptGem);
+          continue;
+        }
         const isSkillOffer = maxGemSlots === 1 ? ((this.vendorRerolls || 0) % 2 === 0) : (g === 0);
         const gemId = isSkillOffer ? this.pickDiscoverableSkill() : this.pickDiscoverableRune();
         const def = isSkillOffer ? SPELLS[gemId] : RUNES[gemId];
@@ -1476,7 +1532,8 @@
             ? (def.shortDesc || "")
             : (typeof def.desc === "function" ? def.desc(gTier) : (def.desc || def.shortDesc || "")),
           price: isSkillOffer ? skillPrice : supPrice,
-          sold: false
+          sold: false,
+          locked: false
         });
       }
       this.vendorStock = stock;
@@ -1618,13 +1675,42 @@
             };
           });
       }
-      while (this.activeContracts.length < 3) {
+      const maxActive = 5;
+      while (this.activeContracts.length < maxActive) {
         const pool = catalog.filter((def) => !this.activeContracts.some((c) => c.id === def.id));
         if (pool.length === 0) break;
-        const pickDef = pool[Math.floor(this.rng() * pool.length)];
+        // Preferuj różnorodne kategorie zleceń, aby lista 5 kontraktów zawsze dawała ciekawy wybór!
+        const activeCats = new Set(this.activeContracts.map((c) => catalog.find((d) => d.id === c.id)?.category).filter(Boolean));
+        const diversePool = pool.filter((def) => !activeCats.has(def.category));
+        const pickFrom = diversePool.length > 0 ? diversePool : pool;
+        const pickDef = pickFrom[Math.floor(this.rng() * pickFrom.length)];
         this.activeContracts.push(this._buildScaledContract(pickDef));
       }
       return this.activeContracts;
+    }
+
+    getContractRerollCost() {
+      if ((this.contractRerollsUsed || 0) <= 0) return 0; // 1. wymiana na mapę DARMOWA!
+      return Math.max(120, Math.round(this.getBaseMapGold() * 0.22 * (this.contractRerollsUsed || 1)));
+    }
+
+    rerollContract(contractId) {
+      const catalog = (ContentCatalog && Array.isArray(ContentCatalog.BOUNTY_CONTRACTS)) ? ContentCatalog.BOUNTY_CONTRACTS : [];
+      const idx = (this.activeContracts || []).findIndex((c) => c && c.id === contractId && !c.completed);
+      if (idx === -1) return { ok: false, msg: "Nie można wymienić ukończonego zlecenia." };
+      const cost = this.getContractRerollCost();
+      if (cost > 0 && this.gold < cost) return { ok: false, msg: `Potrzeba ${cost} Złota na zmianę zlecenia!` };
+      const pool = catalog.filter((def) => !this.activeContracts.some((c) => c.id === def.id));
+      if (pool.length === 0) return { ok: false, msg: "Brak innych dostępnych zleceń w katalogu." };
+      if (cost > 0) this.gold -= cost;
+      this.contractRerollsUsed = (this.contractRerollsUsed || 0) + 1;
+      const pickDef = pool[Math.floor(this.rng() * pool.length)];
+      const nextC = this._buildScaledContract(pickDef);
+      this.activeContracts[idx] = nextC;
+      this.playSound("vendor_refresh");
+      this.save();
+      this.emit("state_changed");
+      return { ok: true, contract: nextC, def: pickDef, cost };
     }
 
     _ensureContracts() {
@@ -1699,6 +1785,7 @@
         if (grantedItem.isEmpowered) this.playSound("empowered_drop");
       }
       // Replace claimed contract with a fresh scaled one!
+      this.contractsCompletedTotal = (this.contractsCompletedTotal || 0) + 1;
       this.activeContracts.splice(idx, 1);
       this._ensureContracts();
       this.playSound("contract_complete");
@@ -1821,8 +1908,26 @@
       this.hero.frenzyTimer = Math.max(this.hero.frenzyTimer || 0, duration);
     }
 
-    getBiome(tier = this.tier) {
+    getBiome(tier = this.tier, overrideId = null) {
+      if (overrideId === false) return BIOMES[(Math.max(1, tier) - 1) % BIOMES.length];
+      const ov = overrideId !== null ? overrideId : (this.state === "running" ? this.currentBiomeOverrideId : (this.activeMapConfig && this.activeMapConfig.biomeOverrideId));
+      if (ov && HordeAct2Biomes) {
+        const b2 = HordeAct2Biomes.getBiomeById(ov);
+        if (b2) return b2;
+      }
       return BIOMES[(Math.max(1, tier) - 1) % BIOMES.length];
+    }
+
+    setMapBiomeOverride(biomeId = null) {
+      if (!this.activeMapConfig) this.activeMapConfig = { tier: this.tier || 1, rarity: "normal", mods: [], lockedModId: null };
+      if (!biomeId || !HordeAct2Biomes || !HordeAct2Biomes.getBiomeById(biomeId)) {
+        this.activeMapConfig.biomeOverrideId = null;
+      } else {
+        this.activeMapConfig.biomeOverrideId = biomeId;
+      }
+      this.save();
+      this.emit("state_changed");
+      return this.activeMapConfig.biomeOverrideId;
     }
 
     hasBreakthrough(id) {
@@ -2202,8 +2307,10 @@
       const pactCritDmg = (this.hasBreakthrough("glass_cannon") ? 60 : 0) + (this.hasBreakthrough("bow_frost_rain") ? 30 : 0);
       const pactLeech = this.hasBreakthrough("blood_pact") ? 6 : 0;
       const pactCdr = (this.hasBreakthrough("arcane_frenzy") ? 28 : 0) + (this.hasBreakthrough("staff_overload_surge") ? 18 : 0);
+      const act2Mod = (HordeAct2Biomes && this.act2State) ? HordeAct2Biomes.getHeroBiomeModifiers(this) : null;
       // v0.9.5 Unified CDR hard-cap: 60% across getHeroStats, resolveSpellChainStats, and _computeSpellMath!
-      const cdrPct = clamp(gearCdr + (this.bonuses.cdrPct || 0) + (ts.cdrPct || 0) + pactCdr + (totals.playerCdrBonus || 0) + ((this.hero.hasteCrystalBuff || 0) > 0 ? 20 : 0), 0, 60);
+      const act2CdrBonus = act2Mod && act2Mod.cdrBonus ? Math.round(act2Mod.cdrBonus * 100) : 0;
+      const cdrPct = clamp(gearCdr + (this.bonuses.cdrPct || 0) + (ts.cdrPct || 0) + pactCdr + (totals.playerCdrBonus || 0) + ((this.hero.hasteCrystalBuff || 0) > 0 ? 20 : 0) + act2CdrBonus, 0, 60);
       const baseGuardCd = (weaponClass === "sword" ? 7.0 : 8.5) - (this.hasBreakthrough("sword_whirlwind_guard") ? 0.8 : 0);
       const guardCdMul = clamp(1 - (ts.guardCdRedPct || 0) / 100, 0.55, 1.0);
       const guardMaxCd = Math.max(3.5, baseGuardCd * (1 - cdrPct / 100) * guardCdMul);
@@ -2236,7 +2343,7 @@
           manaFlaskBuffActive: false
         };
       const maxMana = ks.blood_covenant ? 0 : manaStats.maxMana;
-      const effManaRegen = ks.blood_covenant ? 0 : manaStats.manaRegen;
+      const effManaRegen = ks.blood_covenant ? 0 : (manaStats.manaRegen * (act2Mod && act2Mod.manaRegenMul ? act2Mod.manaRegenMul : 1.0));
       const archmageSpellFlat = (ks.archmage_reservoir && !ks.blood_covenant) ? (maxMana * 0.10) : 0;
       const baseAtk = (12 + (this.level - 1) * 1.8 + gearAtk) * (1 + (this.bonuses.atkPct + (ts.atkPct || 0)) / 100);
       const baseSpell = (12 + (this.level - 1) * 2.0 + gearSpell + archmageSpellFlat) * (1 + (this.bonuses.spellPct + (ts.spellPct || 0)) / 100) * spellClassMul * pactSpellMul;
@@ -2256,7 +2363,8 @@
         * cycloneApsMul
         * (this.hero.speedBuff > 0 ? 1.35 : 1.0)
         * ((this.hero.hasteCrystalBuff || 0) > 0 ? 1.25 : 1.0)
-        * shrineFrenzyMul);
+        * shrineFrenzyMul
+        * (act2Mod ? act2Mod.apsMul : 1.0));
       const bowUniqueMove = (wpn?.uniqueId === "skeletal_sovereign_bow" && this.hero.isMoving) ? 0.18 : 0;
       const ricochetWindMove = (weaponClass === "bow" && ks.bow_ricochet) ? Math.min(0.24, (this.hero.ricochetWindStacks || 0) * 0.03) : 0;
       const alchemistMoveAdd = (ks.alchemist_rush && (this.hero.alchemistRushTimer || 0) > 0) ? 0.14 : 0;
@@ -2280,10 +2388,10 @@
         - (this.hasBreakthrough("juggernaut_oath") ? 0.12 : 0);
       const chillMul = (this.hero.chillTimer > 0 && !ks.hammer_anvil) ? 0.72 : 1.0;
       const speedFlaskMoveMul = this.hero.speedBuff > 0 ? (1.38 + ((this.hero.speedBurstTimer || 0) > 0 ? 0.14 : 0)) : 1.0;
-      const moveSpeed = 335 * Math.max(0.55, 1 + this.bonuses.movePct / 100 + moveBonus) * speedFlaskMoveMul * chillMul;
+      const moveSpeed = 335 * Math.max(0.55, 1 + this.bonuses.movePct / 100 + moveBonus) * speedFlaskMoveMul * chillMul * (act2Mod ? act2Mod.moveSpeedMul : 1.0);
       const wcCritBonus = Math.min(8, wc.damageScale?.critBonus || 0);
       const wcCritDmg = wc.damageScale?.critDmgBonus || 0;
-      const torchCrit = this.hero.inTorchLight ? 8 : 0;
+      const torchCrit = (this.hero.inTorchLight ? 8 : 0) + (act2Mod && act2Mod.critAdd ? Math.round(act2Mod.critAdd * 100) : 0);
       const counterCritAdd = this.hero.counterBuff > 0 ? (this.hero.counterCritBonus !== undefined ? this.hero.counterCritBonus : 12) : 0;
       const thcCritAdd = hasThcMocarz ? 40 : 0;
       const glassGodCrit = Boolean(ks.glass_god_pact);
@@ -2390,10 +2498,14 @@
       return Math.min(95, Math.round((done / Math.max(1, totalQuota)) * 95));
     }
 
-    startMap(tier = this.tier, keepMods = true) {
+    startMap(tier = this.tier, keepMods = true, extraOpts = {}) {
       this.tier = Math.max(1, tier);
       this.vendorSessionRerolls = 0;
       this.currentMonsterLevel = this.getMapMonsterLevel(this.tier, this.difficulty);
+      const ovId = (extraOpts && typeof extraOpts.biomeOverrideId === "string")
+        ? extraOpts.biomeOverrideId
+        : (keepMods && this.activeMapConfig && this.activeMapConfig.biomeOverrideId ? this.activeMapConfig.biomeOverrideId : null);
+      this.currentBiomeOverrideId = (ovId && HordeAct2Biomes && HordeAct2Biomes.getBiomeById(ovId)) ? ovId : null;
       if (!keepMods) {
         this.mapMods = [];
         this.mapRarity = "normal";
@@ -2457,6 +2569,8 @@
       this.cursedZones = [];
       if (HordeSpellEntities) HordeSpellEntities.clearAll(this);
       if (HordePredatorAI) HordePredatorAI.resetState(this);
+      this.act2State = null;
+      if (this.hero) this.hero.supernovaBeam = null;
       this.floatingTexts = [];
       this.lootDrops = [];
       this.lootFountain = [];
@@ -2479,6 +2593,9 @@
       this.showTacticalMap = false;
 
       // Spawn Hard Tactical Obstacles (from ContentCatalog.OBSTACLE_TEMPLATES) + Explosive Barrels & Haste Crystal
+      if (HordeAct2Biomes) {
+        HordeAct2Biomes.initBiomeState(this);
+      }
       this._spawnArenaProps();
 
       // Initialize Environment / Treasure Map Mod State
@@ -2545,7 +2662,7 @@
       this.hero.maxMana = st.maxMana;
       this.hero.mana = st.maxMana;
       this.hero.barrier = Math.min(this.getHeroBarrierCap(st), Math.round(st.maxHp * 0.05));
-      if (this._treeMigrationRefunded > 0) {
+      if (this._treeMigrationRefunded > 0 && this.listeners && Array.isArray(this.listeners.toast) && this.listeners.toast.length > 0) {
         const refPts = this._treeMigrationRefunded;
         this._treeMigrationRefunded = 0;
         this.emit("toast", { text: `🌳 Drzewko 2.0: zwrócono za darmo +${refPts} pkt umiejętności!`, color: "#4ade80" });
@@ -2604,7 +2721,7 @@
       this.save();
       const biome = this.getBiome();
       if (root && root.AudioEngine && typeof root.AudioEngine.setBiomeMusic === "function") {
-        root.AudioEngine.setBiomeMusic(biome.id);
+        root.AudioEngine.setBiomeMusic(biome.bgmFallback || biome.id);
       }
       this.emit("map_started", { tier: this.tier, biome, difficulty: this.difficulty, mods: this.mapMods, rarity: this.mapRarity });
     }
@@ -2640,6 +2757,11 @@
           ry = cageRes.y;
           collidedCage = cageRes.collided;
         }
+      }
+      if (clampArena && this.state === "running" && this.act2State && HordeAct2Biomes) {
+        const topoRes = HordeAct2Biomes.constrainToWalkable(this.act2State.biomeId, rx, ry, entityRadius);
+        rx = topoRes.x;
+        ry = topoRes.y;
       }
       return { ...obsRes, x: rx, y: ry, collidedCage };
     }
@@ -3069,6 +3191,7 @@
       const prevStepX = this.hero.x;
       const prevStepY = this.hero.y;
       this.updateHeroMovementAndAttack(dt, st);
+      if (HordeAct2Biomes && this.act2State) HordeAct2Biomes.update(this, dt, st);
       if (HordeSkillTreeCombat) HordeSkillTreeCombat.tickHeroTreeTimers(this, dt, st);
       if (HordePredatorAI) HordePredatorAI.updateHeroMotionTracker(this, dt);
       const stepDelta = Math.hypot(this.hero.x - prevStepX, this.hero.y - prevStepY);
@@ -3288,6 +3411,13 @@
 
       this._tickUniqueMovementEffects(dt, st, this.enemies);
       st = this.getHeroStats();
+
+      // v0.9.6+ Styl Kostura: Ciągła Wiązka Supernowy (styl Disintegrate z Diablo 3!) — ciągły strumień co klatkę
+      if (st.weaponClass === "staff" && st.keystones && st.keystones.staff_supernova && HordeSkillTreeCombat && HordeSkillTreeCombat.updateStaffSupernovaChannel) {
+        HordeSkillTreeCombat.updateStaffSupernovaChannel(this, dt, st);
+        return;
+      }
+      if (this.hero.supernovaBeam) this.hero.supernovaBeam = null;
 
       // Auto-Attack nearest enemy (or cursor-aimed direction/target when Cursor Aim [C] is active!)
       this.hero.atkCd -= dt;
@@ -3558,6 +3688,7 @@
       this.hitstopTimer = Math.max(this.hitstopTimer || 0, 0.042);
       this.triggerShake(0.30, 8);
       this.playSound("barrel_boom");
+      this.trackContractProgress("barrel_detonations", 1);
       this.addFloatingText(prop.x, prop.y - 72, "💥 BECZKA PROCHU!", "#fb923c", 23, 1.2);
       for (const e of [...this.enemies]) {
         if (dist(prop.x, prop.y, e.x, e.y) <= rad) {
@@ -3741,7 +3872,7 @@
       return broken;
     }
 
-    shatterCage(cage, st = null, playSfx = true) {
+    shatterCage(cage, st = null, playSfx = true, byPlayer = true) {
       if (!cage) return;
       const idx = this.activeCages.indexOf(cage);
       if (idx !== -1) this.activeCages.splice(idx, 1);
@@ -3753,6 +3884,7 @@
           this.spawnBurst(seg.x, seg.y - 18, cage.color || "#cbd5e1", 5);
         }
       }
+      if (byPlayer) this.trackContractProgress("cages_broken", 1);
       if (playSfx) this.playSound("cage_shatter");
     }
 
@@ -3781,7 +3913,7 @@
           }
           const anyIntact = (cage.segments || []).some((s) => s && s.active && s.hitsLeft > 0);
           if (!anyIntact || cage.activeTimer <= 0) {
-            this.shatterCage(cage, st, true);
+            this.shatterCage(cage, st, true, !anyIntact);
           }
         }
       }
@@ -4298,6 +4430,7 @@
             bounces: 0,
             knockback: 52,
             spriteKey: "bow_ballista_bolt",
+            source: "ks_bow_ballista",
             applyBleed: Boolean(isBoneSpikeShot),
             boneSpikeOnHit: isBoneSpikeShot,
             isBasic: true
@@ -4326,6 +4459,7 @@
               isRicochetArrow: true,
               spriteKey: "bow_ricochet_arrow",
               sprite: "img/projectiles/arrow01.png",
+              source: "ks_bow_ricochet",
               applyChill: Boolean(frostRain && isVolley),
               applyBleed: Boolean(isBoneSpikeShot),
               boneSpikeOnHit: isBoneSpikeShot,
@@ -4367,12 +4501,13 @@
           }
           // STYL 2: DESZCZ STRZAŁ — co 2. strzał przywołuje Deszcz Strzał z nieba w punkt celu/kursora!
           if (ks.bow_arrow_rain && HordeSkillTreeCombat && (this.hero.attackCount % 2 === 0 || isVolley)) {
+            const box = this.state === "hideout" ? HIDEOUT_BOX : ARENA_BOX;
             const rainX = (effectiveTarget && Number.isFinite(effectiveTarget.x))
               ? effectiveTarget.x
-              : clamp(this.hero.x + aimCos * 260, ARENA_BOX.minX + 40, ARENA_BOX.maxX - 40);
+              : clamp(this.hero.x + aimCos * 260, box.minX + 40, box.maxX - 40);
             const rainY = (effectiveTarget && Number.isFinite(effectiveTarget.y))
               ? effectiveTarget.y
-              : clamp(this.hero.y + aimSin * 200, ARENA_BOX.minY + 40, ARENA_BOX.maxY - 40);
+              : clamp(this.hero.y + aimSin * 200, box.minY + 40, box.maxY - 40);
             HordeSkillTreeCombat.queueArrowRain(this, rainX, rainY, st);
           }
         }
@@ -4462,8 +4597,9 @@
         const aftershockCard = this.hasBreakthrough("warhammer_seismic_aftershock");
         const thunderCard = this.hasBreakthrough("warhammer_thunder_crush") || Boolean(ks.hammer_thunder_wrath);
         const slamRadius = Math.round(((isUniqueCharged ? 195 : isMomentum ? 174 : isHeavy ? 156 : 134)) * st.aoeMult * (aftershockCard ? 1.30 : 1.0));
-        const slamX = clamp(this.hero.x + (useDirectionalMelee ? aimCos * 84 : this.hero.facing * 82), ARENA_BOX.minX + 12, ARENA_BOX.maxX - 12);
-        const slamY = clamp(this.hero.y - 10 + (useDirectionalMelee ? aimSin * 66 : 0), ARENA_BOX.minY + 12, ARENA_BOX.maxY - 12);
+        const slamBox = this.state === "hideout" ? HIDEOUT_BOX : ARENA_BOX;
+        const slamX = clamp(this.hero.x + (useDirectionalMelee ? aimCos * 84 : this.hero.facing * 82), slamBox.minX + 12, slamBox.maxX - 12);
+        const slamY = clamp(this.hero.y - 10 + (useDirectionalMelee ? aimSin * 66 : 0), slamBox.minY + 12, slamBox.maxY - 12);
 
         this.particles.push({
           kind: "hammer_slam",
@@ -4744,6 +4880,15 @@
         }
       }
       this.damageCageSegmentsInArea(cx, cy, radius + 24, 1, st);
+      if (HordeAct2Biomes && this.act2State) {
+        HordeAct2Biomes.onHeroAttackArea(this, cx, cy, radius, st);
+      }
+    }
+
+    _notifyAct2BeamHit(x1, y1, x2, y2, halfW, st) {
+      if (HordeAct2Biomes && this.act2State) {
+        HordeAct2Biomes.onBeamSegment(this, x1, y1, x2, y2, halfW, st);
+      }
     }
 
     // Cooldown-Modifying Trigger Dispatcher (v0.9.5 — uses Gem Quality qMul + Duplicate 2x/3x Scaling!)
@@ -4864,6 +5009,10 @@
         healBarrierCapPct
       } = resolved;
 
+      const aimCtx = this.getAimContext(target);
+      const aimTarget = (aimCtx && aimCtx.isCursor) ? aimCtx.pseudoTarget : (target || this.pickTarget());
+      if (spell.id !== "heal" && !aimTarget) return false;
+
       if (!castOpts.forceFreeCast && !castOpts.isEcho && !hasBloodSacrifice && this.hero.mana < manaCost) {
         this.hero.manaStarvedTimer = Math.max(this.hero.manaStarvedTimer || 0, 0.75);
         return false;
@@ -4979,17 +5128,16 @@
         reactionIcdMul: catalystReactionIcdMul || 1.0
       };
 
-      const aimCtx = this.getAimContext(target);
-      const aimTarget = (aimCtx && aimCtx.isCursor) ? aimCtx.pseudoTarget : (target || this.pickTarget());
-
       // Unique Skill 10: Tarcza Odnowy (heal) — Full v0.9.5 Fix (healPowerMul, barrierCap 45% w/ eff_shield, Święty Rozbłysk 155px, T5 Aegis * mult & Delivery Matrix!)
       if (spell.id === "heal") {
         const echoHealFactor = castOpts.isEcho ? (castOpts.echoDmgMul || 0.72) : 1.0;
         const healAmt = Math.round(this.hero.maxHp * (0.14 + skillT * 0.03 + Math.min(0.12, leechBonus)) * healPowerMul * healSingleBoost * echoHealFactor);
         this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + healAmt);
         const barrierMul = skillT >= 2 ? 0.55 : 0.42;
-        const maxBarrier = Math.round(this.hero.maxHp * healBarrierCapPct);
-        if (skillT >= 5) {
+        const maxBarrier = Math.min(this.getHeroBarrierCap(st, shieldPct > 0 ? 0.10 : 0), Math.round(this.hero.maxHp * healBarrierCapPct));
+        if (maxBarrier <= 0) {
+          this.hero.barrier = 0;
+        } else if (skillT >= 5) {
           this.hero.barrier = Math.max(this.hero.barrier || 0, maxBarrier);
         } else {
           this.hero.barrier = Math.min(maxBarrier, (this.hero.barrier || 0) + Math.round(healAmt * barrierMul * healSingleBoost));
@@ -7284,7 +7432,10 @@
         return;
       }
       this.mapEventsCompleted = (this.mapEventsCompleted || 0) + 1;
-      if (ev.id === "breach_v2") this.breachesCleared = (this.breachesCleared || 0) + 1;
+      if (ev.id === "breach_v2") {
+        this.breachesCleared = (this.breachesCleared || 0) + 1;
+        this.trackContractProgress("breach_completed", 1, { eventId: ev.id });
+      }
       this.trackContractProgress("events_completed", 1, { eventId: ev.id });
       this.trackContractProgress("event_specific_completed", 1, { eventId: ev.id });
 
@@ -7429,6 +7580,7 @@
         const { kills, x, y } = this.breach;
         this.breach = null;
         this.breachesCleared = (this.breachesCleared || 0) + 1;
+        this.trackContractProgress("breach_completed", 1, { eventId: "breach_v2" });
 
         // v0.8.0 Juiced Scaling Breach Loot Explosion (4 ranks: Brąz / Srebro / Złoto / Otchłań!)
         const br = this.computeBreachRewards(kills, 0);
@@ -8184,7 +8336,7 @@
     computeBuildDpsReport(targetTier = null) {
       const s = this.getHeroStats();
       const wc = s.weaponDef || getWeaponClassDef(s.weaponClass);
-      const critChance = clamp(s.critChance || 0.12, 0, 1.0);
+      const critChance = clamp(Number.isFinite(s.critChance) ? s.critChance : 0.12, 0, 1.0);
       const critMult = s.critMult || 1.75;
       const critExpected = 1 + critChance * (critMult - 1);
       const aps = Math.max(0.5, s.aps || 1.2);
@@ -8210,13 +8362,14 @@
         const splitFactor = this.hasBreakthrough("staff_prismatic_split") ? (1 + 0.24 * 0.72) : 1;
         const elemMul = 1 + (s.elemDmgPct || 0) / 100;
         if (ks.staff_supernova) {
-          wpnNormalRaw = Math.round(s.spellPower * 1.15 * elemMul);
-          wpnSpecialRaw = Math.round(s.spellPower * 1.50 * elemMul);
+          const avgRamp = 1.18;
+          wpnNormalRaw = Math.round(s.spellPower * 1.15 * elemMul * avgRamp);
+          wpnSpecialRaw = Math.round(s.spellPower * 1.50 * elemMul * avgRamp);
           const beamDps = wpnNormalRaw * critExpected * aps;
           const novaDps = (wpnSpecialRaw * critExpected) / 1.2;
           wpnDpsSingle = Math.round(beamDps + novaDps);
-          wpnDpsAoe = Math.round(beamDps * 3.2 + novaDps * 4.0);
-          wpnSpecialLabel = "Wiązka Supernowej (620px) + Wybuch 185px co 1.2s!";
+          wpnDpsAoe = Math.round(beamDps * 3.4 + novaDps * 4.0);
+          wpnSpecialLabel = "Ciągły Strumień Supernowej (tiki co 0.12s, +25% ramp) + Wybuch 185px co 1.2s!";
         } else {
           const choirMul = ks.staff_archmage_choir ? 0.50 : 1.0;
           const prismDirectMul = ks.staff_prism ? 0.80 : 1.0;
@@ -8236,7 +8389,7 @@
           addStatusSource("chill", "Kostur (Pryzmat Konwergencji)");
           addStatusSource("shock", "Kostur (Pryzmat Konwergencji)");
         }
-        if (ks.staff_supernova) wpnNotes.push("Styl: Wiązka Supernowej (przebijający promień + Supernowa 185px co 1.2s)");
+        if (ks.staff_supernova) wpnNotes.push("Styl: Ciągła Wiązka Supernowej (strumień kanałowy co 0.12s, ramp +25%, Supernowa 185px co 1.2s)");
         if (ks.staff_archmage_choir) wpnNotes.push("Styl: Chór Echa (60% Echo Zaklęcia + 2 Iskry Tajemne, -50% bazowego ataku)");
       } else if (wClass === "bow") {
         const frostRain = this.hasBreakthrough("bow_frost_rain");
@@ -8247,7 +8400,7 @@
           wpnDpsSingle = Math.round(wpnNormalRaw * critExpected * aps);
           wpnDpsAoe = Math.round(wpnNormalRaw * 3.8 * critExpected * aps);
           wpnSpecialLabel = "Bełt Balisty (220% +18%/strzałę, 24 przebicia)";
-          wpnNotes.push("Styl: Balista Oblężnicza (1 gigantyczny bełt, +30% Boss/Elity, -25% szybkości ataku)");
+          wpnNotes.push("Styl: Balista Oblężnicza (1 gigantyczny bełt, +40% Boss/Elity, -35% szybkości ataku)");
         } else {
           const volleyEvery = ks.bow_arrowstorm ? 3 : 4;
           const normalArrows = 1 + extraArrows;
@@ -8274,7 +8427,7 @@
             addStatusSource("burn", "Łuk (Deszcz Strzał)");
             addStatusSource("chill", "Łuk (Deszcz Strzał)");
           }
-          if (ks.bow_ricochet) wpnNotes.push("Styl: Łuk Rykoszetu (4+ odbicia pinballowe, +4% APS/odbicie, -18% w solo Bossa)");
+          if (ks.bow_ricochet) wpnNotes.push("Styl: Łuk Rykoszetu (4+ odbicia pinballowe, +12% szybkości ataku, +3% biegu za trafienie, -18% w solo Bossa)");
         }
         wpnNotes.push("+10% szybkości biegu pod uniki WASD");
         if (extraArrows > 0) wpnNotes.push(`Drzewko: +${extraArrows} Dodatkowa Strzała na każdy strzał i Salwę!`);
@@ -8347,7 +8500,7 @@
           wpnNotes.push(ks.hammer_thunder_wrath ? "Styl: Młot Burzy (100% Błyskawice + sekwencyjny łańcuch 5+ piorunów na KAŻDY cios!)" : "Przełom: Piorunujący Młot (Porażenie +25% DMG!)");
           addStatusSource("shock", ks.hammer_thunder_wrath ? "Młot (Młot Burzy)" : "Młot (Piorunujący Młot)");
         }
-        if (ks.hammer_tectonic) wpnNotes.push("Styl: Kataklizm Tektoniczny (3 rosnące kratery w linii, -20% szybkości ataku)");
+        if (ks.hammer_tectonic) wpnNotes.push("Styl: Kataklizm Tektoniczny (3 rosnące kratery w linii, -25% szybkości ataku)");
         if (ks.hammer_anvil) wpnNotes.push("Styl: Kowadło Kolossa (0% Kryt, +12% obr./stos do 5, fala 240% Ataku + 18% Bariery)");
         addStatusSource("sunder", "Młot (co 3. cios / Pęd Kolosa — Rozbicie Pancerza)");
       } else {
@@ -9301,11 +9454,14 @@
         return { dealt: 0, crit: false, killed: broken };
       }
 
+      const ks = s.keystones || {};
+      const noCrit = Boolean(ks.unyielding_blow || (s.weaponClass === "warhammer" && ks.hammer_anvil));
       const critAmpStacks = opts.isCritAmpChain ? Math.min(5, this.hero.critAmpStacks || 0) : 0;
-      const effCritChance = clamp((s.critChance || 0.05) + (opts.bonusCritChance || 0) + critAmpStacks * 0.02, 0, 1.0);
+      const baseCritChance = Number.isFinite(s.critChance) ? s.critChance : 0.05;
+      const effCritChance = noCrit ? 0 : clamp(baseCritChance + (opts.bonusCritChance || 0) + critAmpStacks * 0.02, 0, 1.0);
       const effCritMult = (s.critMult || 1.65) + (opts.bonusCritMult || 0) + critAmpStacks * 0.06;
       let isCrit = false;
-      if (opts.allowCrit !== false) {
+      if (!noCrit && opts.allowCrit !== false) {
         if (opts.forceCrit) {
           isCrit = true;
         } else if ((this.hero.guaranteedCrits || 0) > 0 && opts.isBasic) {
@@ -9321,7 +9477,6 @@
       }
 
       let dmg = (Number.isFinite(rawDmg) ? rawDmg : 0) * (isCrit ? effCritMult : 1);
-      const ks = s.keystones || {};
 
       // v0.9.6 Skill Tree damage modifiers & Style Trade-Offs
       if ((s.elemDmgPct || 0) > 0 && opts.source !== "spell" && !opts.isDot && HordeSkillTreeCombat && HordeSkillTreeCombat.ELEMENTAL_SET.has(opts.element)) {
@@ -9672,7 +9827,7 @@
       }
 
       if (enemy.hp <= 0 && !enemy.isDummy) {
-        this.handleEnemyDeath(enemy, opts, s);
+        this.handleEnemyDeath(enemy, { ...opts, _wasCrit: isCrit }, s);
         return { dealt: dmg, crit: isCrit, killed: true };
       }
       return { dealt: dmg, crit: isCrit, killed: false };
@@ -9814,10 +9969,18 @@
       if (!this.breach && !this.bossSpawned) this.waveKills++;
       if (this.breach) this.breach.kills++;
 
-      // v0.5.0 Track Bounty Contracts on kill!
+      // v0.5.0 / v0.9.6 Track Bounty Contracts on kill!
       this.trackContractProgress("total_kills", 1);
       if ((enemy.bleedTimer || 0) > 0) this.trackContractProgress("kills_with_status", 1, { statusId: "bleed" });
+      if ((enemy.burnTimer || 0) > 0) this.trackContractProgress("kills_with_status", 1, { statusId: "burn" });
+      if ((enemy.poisonStacks || 0) > 0 && (enemy.poisonTimer || 0) > 0) this.trackContractProgress("kills_with_status", 1, { statusId: "poison" });
+      if ((enemy.shockTimer || 0) > 0) this.trackContractProgress("kills_with_status", 1, { statusId: "shock" });
+      if ((enemy.chillTimer || 0) > 0) this.trackContractProgress("kills_with_status", 1, { statusId: "chill" });
       if (enemy.rarity === "rare") this.trackContractProgress("elite_kills", 1);
+      if (enemy.isCommander || enemy.isPredator || enemy.tacticalRole === "commander" || enemy.key === "apex_bloodhound" || enemy.key === "phantom_interceptor") {
+        this.trackContractProgress("predator_kills", 1);
+      }
+      if (lastOpts && lastOpts._wasCrit) this.trackContractProgress("crit_kills", 1);
 
       // v0.5.0 Feed Physical Events (Blood Ritual pentagram + Breach 2.0 kills)
       if (this.activeMapEvent) {
@@ -13714,6 +13877,7 @@
               HordeSkillTreeCombat.onPerfectParry(this, attacker, st);
               HordeSkillTreeCombat.onHeroHitOrBlock(this, st);
             }
+            this.trackContractProgress("perfect_parries", 1);
             this.applyTriggerEvent("parry_evade", st, attacker || this.pickTarget());
           } else {
             this.addFloatingText(this.hero.x, this.hero.y - 108, "🛡️ ZABLOKOWANO!", "#facc15", 18, 0.9);
@@ -13828,7 +13992,7 @@
       this.hero.maxHp = st.maxHp;
       this.hero.hp = st.maxHp;
       this.hero.mana = st.maxMana;
-      this.hero.barrier = Math.round(st.maxHp * 0.22);
+      this.hero.barrier = Math.min(this.getHeroBarrierCap(st), Math.round(st.maxHp * 0.22));
       this.hero.lifeFlask = 100;
       this.hero.burnTimer = 0;
       this.hero.poisonTimer = 0;
@@ -13873,8 +14037,9 @@
         }
         const prevX = p.x;
         const prevY = p.y;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
+        const act2SpdMul = (HordeAct2Biomes && this.act2State) ? HordeAct2Biomes.onProjectileTick(this, p, dt, st) : 1.0;
+        p.x += p.vx * dt * act2SpdMul;
+        p.y += p.vy * dt * act2SpdMul;
         p.distTraveled = (p.distTraveled || 0) + Math.hypot(p.x - prevX, p.y - prevY);
         p.life -= dt;
         if (p.life <= 0 || (p.maxDist > 0 && p.distTraveled >= p.maxDist) || p.x < -120 || p.x > WORLD_W + 160 || p.y < 80 || p.y > WORLD_H + 100) {
@@ -14645,6 +14810,10 @@
           runeEssence: this.runeEssence || 0,
           vendorSessionRerolls: this.vendorSessionRerolls || 0,
           vendorTargetILvl: Number.isFinite(this.vendorTargetILvl) ? this.vendorTargetILvl : null,
+          vendorLocked: Boolean(this.vendorLocked),
+          vendorStock: Array.isArray(this.vendorStock) ? this.vendorStock : [],
+          contractsCompletedTotal: this.contractsCompletedTotal || 0,
+          contractRerollsUsed: this.contractRerollsUsed || 0,
           gamblePityCount: this.gamblePityCount || 0,
           totalKills: this.totalKills,
           bestDps: this.bestDps,
@@ -14720,6 +14889,10 @@
         if (Number.isFinite(d.vendorSessionRerolls)) this.vendorSessionRerolls = Math.max(0, Math.round(d.vendorSessionRerolls));
         if (Number.isFinite(d.vendorTargetILvl)) this.vendorTargetILvl = Math.max(1, Math.round(d.vendorTargetILvl));
         else this.vendorTargetILvl = null;
+        if (typeof d.vendorLocked === "boolean") this.vendorLocked = d.vendorLocked;
+        if (Array.isArray(d.vendorStock) && d.vendorStock.length > 0) this.vendorStock = d.vendorStock;
+        if (Number.isFinite(d.contractsCompletedTotal)) this.contractsCompletedTotal = Math.max(0, Math.round(d.contractsCompletedTotal));
+        if (Number.isFinite(d.contractRerollsUsed)) this.contractRerollsUsed = Math.max(0, Math.round(d.contractRerollsUsed));
         if (Number.isFinite(d.gamblePityCount)) this.gamblePityCount = Math.max(0, Math.round(d.gamblePityCount));
         if (Number.isFinite(d.totalKills)) this.totalKills = d.totalKills;
         if (Number.isFinite(d.bestDps)) this.bestDps = d.bestDps;
@@ -14791,9 +14964,9 @@
     CANVAS_W, CANVAS_H, WORLD_W, WORLD_H, CAMERA_ZOOM, ARENA_BOX, ARENA_SPAWN_CONFIG, FEATURES,
     HIDEOUT_BOX, HIDEOUT_PORTAL_POS, HIDEOUT_STATION_POS,
     DIFFICULTIES, RUNE_UNLOCK_GATES, WEAPON_CLASS_IDS, GEAR_SLOT_KEYS,
-    BIOMES, ENEMIES, EXPANSION_ENEMIES, WAVE_PLAN, SPELLS, RUNES, MAP_MODS,
+    BIOMES, ACT2_BIOMES: HordeAct2Biomes ? HordeAct2Biomes.ACT2_BIOMES : [], ENEMIES, EXPANSION_ENEMIES, WAVE_PLAN, SPELLS, RUNES, MAP_MODS,
     getMapMonsterLevel, getXpToNextLevel, getGemDropMLvlMul, getCurrencyMLvlScale, rollGemTierForMLvl, getItemSellValue,
     generateItem, generateBossUniqueItem, generateUniqueItemById, generateWorldUniqueItem, normalizeLegacyUniqueItem,
-    HordeAim, HordeSkillTreeData, HordeSkillTree, HordeSkillTreeCombat, HordeMana, HordeSpellMath, HordeSpellEntities, HordePredatorAI, HordeEngine, HordeRenderer, HordeApp
+    HordeAim, HordeSkillTreeData, HordeSkillTree, HordeSkillTreeCombat, HordeMana, HordeSpellMath, HordeSpellEntities, HordePredatorAI, HordeAct2Biomes, HordeEngine, HordeRenderer, HordeApp
   };
 });

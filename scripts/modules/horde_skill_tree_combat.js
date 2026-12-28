@@ -675,7 +675,7 @@
           radius: cs.rad,
           dmg: Math.max(5, Math.round((st.attackDmg || 12) * dmgMult * cs.mul)),
           timer: cs.delay,
-          vfxKey: "hammer_seismic_slam",
+          vfxKey: null,
           color: "#fb923c",
           opts: {
             element: "physical",
@@ -697,7 +697,7 @@
             radius: Math.round(slamRadius * (0.95 + i * 0.14)),
             dmg: Math.max(4, Math.round((st.attackDmg || 12) * dmgMult * (0.70 + i * 0.10))),
             timer: 0.42 + i * 0.34,
-            vfxKey: hasKs(st, "hammer_thunder_wrath") ? "lightning_burst" : "hammer_seismic_slam",
+            vfxKey: hasKs(st, "hammer_thunder_wrath") ? "lightning_burst" : null,
             color: hasKs(st, "hammer_thunder_wrath") ? "#fde047" : "#fb923c",
             opts: {
               element: hasKs(st, "hammer_thunder_wrath") ? "lightning" : "physical",
@@ -862,6 +862,26 @@
         if (res.crit) anyCrit = true;
       }
     }
+    // Wiązka Supernowej niszczy także Totemy, Beczki Prochu i segmenty Klatek na swojej linii!
+    for (const tm of [...(engine.totems || [])]) {
+      if (!tm || tm.hp <= 0) continue;
+      const rx = tm.x - startX, ry = (tm.y - 26) - startY;
+      const proj = rx * ux + ry * uy;
+      if (proj >= -15 && proj <= beamLen + 25 && Math.abs(-rx * uy + ry * ux) <= beamHalfW + 26) {
+        if (typeof engine.damageTotem === "function") engine.damageTotem(tm, dmg);
+      }
+    }
+    for (const prop of [...(engine.arenaProps || [])]) {
+      if (!prop || !prop.active || prop.kind !== "barrel") continue;
+      const rx = prop.x - startX, ry = (prop.y - 16) - startY;
+      const proj = rx * ux + ry * uy;
+      if (proj >= -15 && proj <= beamLen + 25 && Math.abs(-rx * uy + ry * ux) <= beamHalfW + (prop.radius || 22)) {
+        if (typeof engine.detonateBarrel === "function") engine.detonateBarrel(prop, st);
+      }
+    }
+    if (typeof engine.damageCageSegmentsInArea === "function") {
+      engine.damageCageSegmentsInArea(startX + ux * Math.min(260, beamLen * 0.5), startY + uy * Math.min(260, beamLen * 0.5), Math.min(280, beamLen * 0.5), 1, st);
+    }
 
     // Co 1.2s na czubku/pierwszym celu wybucha OGROMNA SUPERNOWA 185px!
     if ((h.supernovaBurstCd || 0) <= 0) {
@@ -893,8 +913,238 @@
           }, st);
         }
       }
+      if (typeof engine.damageTotemsInArea === "function") engine.damageTotemsInArea(cx, cy, rad, novaDmg);
+      if (typeof engine.damageCageSegmentsInArea === "function") engine.damageCageSegmentsInArea(cx, cy, rad, 1, st);
+      if (typeof engine._checkMeleeBarrels === "function") engine._checkMeleeBarrels(cx, cy, rad, st);
     }
     return { handled: true, anyCrit };
+  }
+
+  // v0.9.6+: CIĄGŁA WIĄZKA SUPERNOWEJ (styl Disintegrate z Diablo 3!) — nie czeka na cooldown broni,
+  // utrzymuje ciągły przebijający strumień energii z płynnym śledzeniem celu/kursora, narastającą mocą
+  // (do +25% po 1.5s ciągłego kanałowania), tikami obrażeń co 0.12s (skalowane APS) i Supernową co 1.2s!
+  function updateStaffSupernovaChannel(engine, dt, st, opts = {}) {
+    if (!engine || !engine.hero) return false;
+    const h = engine.hero;
+    if (!st || st.weaponClass !== "staff" || !hasKs(st, "staff_supernova")) {
+      h.supernovaBeam = null;
+      h.supernovaRampTime = 0;
+      return false;
+    }
+
+    const cursorActive = typeof engine.isCursorAimActive === "function" && engine.isCursorAimActive();
+    const autoTarget = opts.target !== undefined ? opts.target : (typeof engine.pickTarget === "function" ? engine.pickTarget() : null);
+    const hasTargets = Boolean(
+      (engine.enemies && engine.enemies.length > 0) ||
+      (engine.totems && engine.totems.length > 0) ||
+      (typeof engine.isHeroInsideActiveCage === "function" && engine.isHeroInsideActiveCage())
+    );
+    const shouldChannel = opts.forceActive || (cursorActive ? hasTargets : Boolean(autoTarget));
+    if (!shouldChannel) {
+      h.supernovaBeam = null;
+      h.supernovaRampTime = Math.max(0, (h.supernovaRampTime || 0) - dt * 1.8);
+      h.supernovaTickTimer = 0;
+      return false;
+    }
+
+    const aimCtx = cursorActive && typeof engine.getAimContext === "function" ? engine.getAimContext(autoTarget) : null;
+    const aimTarget = (aimCtx && aimCtx.isCursor) ? aimCtx.pseudoTarget : (autoTarget || null);
+    const targetAng = (aimCtx && Number.isFinite(aimCtx.angle))
+      ? aimCtx.angle
+      : (aimTarget && Number.isFinite(aimTarget.x))
+        ? Math.atan2((aimTarget.y - 26) - (h.y - 44), aimTarget.x - h.x)
+        : (h.facing >= 0 ? 0 : Math.PI);
+
+    // Płynne obracanie wiązki ku kursorowi / kolejnemu celowi (Disintegrate sweep!)
+    if (!h.supernovaBeam || !Number.isFinite(h.supernovaBeam.angle)) {
+      h.supernovaBeamAngle = targetAng;
+    } else {
+      let diff = targetAng - (h.supernovaBeamAngle ?? targetAng);
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const turnRate = cursorActive ? 18 : 11;
+      h.supernovaBeamAngle = (h.supernovaBeamAngle ?? targetAng) + diff * Math.min(1, dt * turnRate);
+    }
+    const beamAng = h.supernovaBeamAngle;
+    const ux = Math.cos(beamAng);
+    const uy = Math.sin(beamAng);
+    if (Math.abs(ux) > 0.12 && !h.isMoving) {
+      h.facing = ux >= 0 ? 1 : -1;
+      h.bodyFacing = h.facing;
+    }
+
+    // Trade-Off: ciągły pobór 4 Many/s + -15% ruchu podczas kanałowania (przy 0 Many moc 65%, wiązka nie gaśnie)
+    const manaDrain = 4.0 * dt;
+    let lowManaMul = 1.0;
+    if ((h.mana || 0) >= manaDrain) {
+      h.mana = Math.max(0, (h.mana || 0) - manaDrain);
+    } else {
+      h.mana = 0;
+      lowManaMul = 0.65;
+    }
+    h.supernovaChannelSlow = 0.22;
+    h.supernovaRampTime = Math.min(1.5, (h.supernovaRampTime || 0) + dt);
+    const rampPct = h.supernovaRampTime / 1.5; // 0..1 -> do +25% mocy wiązki!
+    const rampMul = 1 + rampPct * 0.25;
+
+    const beamLen = 640;
+    const beamHalfW = 32 + rampPct * 6;
+    const startX = h.x + ux * 30;
+    const startY = h.y - 44 + uy * 18;
+    const endX = startX + ux * beamLen;
+    const endY = startY + uy * beamLen;
+
+    // Punkt ogniskowy (pierwszy trafiony wróg na drodze promienia lub punkt kursora/celu)
+    let firstHitPos = null;
+    let firstProj = Infinity;
+    for (const e of (engine.enemies || [])) {
+      if (!e || e.hp <= 0) continue;
+      const rx = e.x - startX;
+      const ry = (e.y - 30) - startY;
+      const proj = rx * ux + ry * uy;
+      if (proj < -12 || proj > beamLen + 25) continue;
+      const perp = Math.abs(-rx * uy + ry * ux);
+      if (perp <= beamHalfW + Math.min(30, (e.size || 64) * 0.35) && proj < firstProj) {
+        firstProj = proj;
+        firstHitPos = { x: e.x, y: e.y - 24 };
+      }
+    }
+    const focalX = firstHitPos ? firstHitPos.x : (aimTarget && Number.isFinite(aimTarget.x) ? startX + ux * clamp(dist(startX, startY, aimTarget.x, aimTarget.y), 90, beamLen) : startX + ux * 380);
+    const focalY = firstHitPos ? firstHitPos.y : (aimTarget && Number.isFinite(aimTarget.y) ? startY + uy * clamp(dist(startX, startY, aimTarget.x, aimTarget.y), 90, beamLen) : startY + uy * 380);
+
+    // Ciągły stan wizualny wiązki renderowany 60 FPS przez drawSupernovaChannelBeam
+    const novaCd = Math.max(0, h.supernovaBurstCd || 0);
+    h.supernovaBeam = {
+      active: true,
+      x1: startX,
+      y1: startY,
+      x2: endX,
+      y2: endY,
+      focalX,
+      focalY,
+      hasHit: Boolean(firstHitPos),
+      angle: beamAng,
+      width: 28 + rampPct * 12,
+      intensity: rampPct,
+      chargePct: clamp(1 - novaCd / 1.2, 0, 1),
+      lowMana: lowManaMul < 1.0
+    };
+
+    // Animacja postaci + subtelny, dławiony dźwięk strumienia co 0.45s
+    if (!h.isMoving && (h.anim === "idle" || h.anim === "walk")) {
+      engine.setHeroAnim("cast_arcane", 0.18);
+    }
+    h.supernovaSfxCd = Math.max(0, (h.supernovaSfxCd || 0) - dt);
+    if (h.supernovaSfxCd <= 0) {
+      h.supernovaSfxCd = 0.46;
+      if (typeof engine.playSound === "function") engine.playSound("staff");
+    }
+
+    // Ciągłe tiki obrażeń co 0.12s (8.33/s, obrażenia skalowane APS — dokładnie jak Disintegrate!)
+    const TICK_INTERVAL = 0.12;
+    h.supernovaTickTimer = (h.supernovaTickTimer || 0) + dt;
+    let didDamage = false;
+    while (h.supernovaTickTimer >= TICK_INTERVAL) {
+      h.supernovaTickTimer -= TICK_INTERVAL;
+      h.supernovaTickCount = (h.supernovaTickCount || 0) + 1;
+      const tickDmg = Math.max(2, Math.round((st.spellPower || 12) * 1.15 * Math.max(0.6, st.aps || 1.2) * TICK_INTERVAL * rampMul * lowManaMul));
+      let anyHit = false;
+      let anyCrit = false;
+      let hitTargetRef = null;
+
+      for (const e of [...(engine.enemies || [])]) {
+        if (!e || e.hp <= 0) continue;
+        const rx = e.x - startX;
+        const ry = (e.y - 30) - startY;
+        const proj = rx * ux + ry * uy;
+        if (proj < -15 || proj > beamLen + 25) continue;
+        const perp = Math.abs(-rx * uy + ry * ux);
+        if (perp <= beamHalfW + Math.min(30, (e.size || 64) * 0.35)) {
+          anyHit = true;
+          if (!hitTargetRef) hitTargetRef = e;
+          const res = engine.damageEnemy(e, tickDmg, {
+            element: "arcane",
+            source: "ks_staff_supernova",
+            isBasic: true,
+            applySunder: (h.supernovaTickCount % 3 === 0) ? 1 : 0
+          }, st);
+          if (res.crit) anyCrit = true;
+          if (e.isDummy) {
+            e.wobble = (h.x <= e.x ? 1 : -1) * 0.16;
+            e.hitRecoilTimer = Math.max(e.hitRecoilTimer || 0, 0.25);
+          }
+        }
+      }
+      // Niszcz totemy, beczki, klatki i interaktywne obiekty Aktu II wzdłuż wiązki!
+      for (const tm of [...(engine.totems || [])]) {
+        if (!tm || tm.hp <= 0) continue;
+        const rx = tm.x - startX, ry = (tm.y - 26) - startY;
+        const proj = rx * ux + ry * uy;
+        if (proj >= -15 && proj <= beamLen + 25 && Math.abs(-rx * uy + ry * ux) <= beamHalfW + 26) {
+          if (typeof engine.damageTotem === "function") engine.damageTotem(tm, tickDmg);
+        }
+      }
+      for (const prop of [...(engine.arenaProps || [])]) {
+        if (!prop || !prop.active || prop.kind !== "barrel") continue;
+        const rx = prop.x - startX, ry = (prop.y - 16) - startY;
+        const proj = rx * ux + ry * uy;
+        if (proj >= -15 && proj <= beamLen + 25 && Math.abs(-rx * uy + ry * ux) <= beamHalfW + (prop.radius || 22)) {
+          if (typeof engine.detonateBarrel === "function") engine.detonateBarrel(prop, st);
+        }
+      }
+      if (typeof engine.damageCageSegmentsInArea === "function" && h.supernovaTickCount % 3 === 0) {
+        engine.damageCageSegmentsInArea(startX + ux * Math.min(280, beamLen * 0.5), startY + uy * Math.min(280, beamLen * 0.5), 290, 1, st);
+      }
+      if (typeof engine._notifyAct2BeamHit === "function") {
+        engine._notifyAct2BeamHit(startX, startY, endX, endY, beamHalfW, st);
+      }
+
+      if (anyHit) {
+        didDamage = true;
+        if (h.supernovaTickCount % 3 === 0 && typeof engine.applyTriggerEvent === "function") {
+          engine.applyTriggerEvent("hit", st, hitTargetRef || aimTarget);
+        }
+        if (anyCrit && typeof engine.applyTriggerEvent === "function") {
+          engine.applyTriggerEvent("crit", st, hitTargetRef || aimTarget);
+        }
+      }
+
+      // Co 1.2s w punkcie ogniskowym wybucha OGROMNA SUPERNOWA 185px!
+      if ((h.supernovaBurstCd || 0) <= 0) {
+        h.supernovaBurstCd = 1.2;
+        const cx = focalX;
+        const cy = focalY + 22;
+        const rad = Math.round(185 * (st.aoeMult || 1));
+        const novaDmg = Math.max(6, Math.round((st.spellPower || 12) * 1.50 * rampMul * lowManaMul));
+        engine.particles.push({
+          kind: "supernova_core",
+          x: cx,
+          y: cy - 22,
+          radius: 28,
+          maxRadius: rad,
+          color: "#c084fc",
+          life: 0.56,
+          maxLife: 0.56
+        });
+        engine.spawnBurst(cx, cy - 22, "#fef08a", 18);
+        if (typeof engine.triggerShake === "function") engine.triggerShake(0.14, 5);
+        engine.addFloatingText(cx, cy - 92, "☀️ SUPERNOWA!", "#fde047", 20, 0.95);
+        for (const e of [...(engine.enemies || [])]) {
+          if (!e || e.hp <= 0) continue;
+          if (dist(cx, cy, e.x, e.y) <= rad) {
+            engine.damageEnemy(e, novaDmg, {
+              element: "arcane",
+              source: "ks_staff_supernova",
+              applySunder: 1
+            }, st);
+          }
+        }
+        if (typeof engine.damageTotemsInArea === "function") engine.damageTotemsInArea(cx, cy, rad, novaDmg);
+        if (typeof engine.damageCageSegmentsInArea === "function") engine.damageCageSegmentsInArea(cx, cy, rad, 1, st);
+        if (typeof engine._checkMeleeBarrels === "function") engine._checkMeleeBarrels(cx, cy, rad, st);
+      }
+    }
+    return { active: true, didDamage };
   }
 
   function onStaffSupernova(engine, st, isHeavy, aimTarget) {
@@ -1082,6 +1332,7 @@
     applyStaffPrismToProj,
     onStaffPrismDischarge,
     performStaffSupernovaBeam,
+    updateStaffSupernovaChannel,
     onStaffSupernova,
     onSpellCastComplete,
     onFlaskUsed,

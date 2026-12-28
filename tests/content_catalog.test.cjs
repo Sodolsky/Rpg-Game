@@ -953,8 +953,8 @@ test("BREAKTHROUGH_CARDS defines 10 weapon-class cards (2 per class) + 5 univers
   assert.deepEqual(pacts.map((p) => p.id), expectedPacts);
 });
 
-test("BOUNTY_CONTRACTS defines 10 varied daily contracts with rewards", () => {
-  assert.equal(Catalog.BOUNTY_CONTRACTS.length, 10);
+test("BOUNTY_CONTRACTS defines 18 varied daily contracts with rewards", () => {
+  assert.equal(Catalog.BOUNTY_CONTRACTS.length, 18);
 
   const seenIds = new Set();
   const goalTypes = new Set();

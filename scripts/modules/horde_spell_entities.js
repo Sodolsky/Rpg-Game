@@ -23,6 +23,7 @@
     || (typeof require === "function" ? require("../content_catalog.js") : null);
 
   const ARENA_BOX = (Config && Config.ARENA_BOX) || { minX: 110, maxX: 3310, minY: 220, maxY: 1750 };
+  const HIDEOUT_BOX = (Config && Config.HIDEOUT_BOX) || { minX: 115, maxX: 1165, minY: 245, maxY: 640 };
   const clamp = (MathUtil && MathUtil.clamp) || ((v, lo, hi) => Math.max(lo, Math.min(hi, v)));
   const dist = (MathUtil && MathUtil.dist) || ((x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1));
 
@@ -51,10 +52,11 @@
     eng.waveCascades = [];
   }
 
-  function _clampArena(x, y, padX = 48, padY = 34) {
+  function _clampArena(x, y, padX = 48, padY = 34, eng = null) {
+    const box = (eng && eng.state === "hideout") ? HIDEOUT_BOX : ARENA_BOX;
     return {
-      x: clamp(x, ARENA_BOX.minX + padX, ARENA_BOX.maxX - padX),
-      y: clamp(y, ARENA_BOX.minY + padY, ARENA_BOX.maxY - padY)
+      x: clamp(x, box.minX + padX, box.maxX - padX),
+      y: clamp(y, box.minY + padY, box.maxY - padY)
     };
   }
 
@@ -87,7 +89,7 @@
     const aoeM = (st?.aoeMult || 1);
     for (let i = 0; i < waves; i++) {
       const stepDist = 110 + i * 112;
-      const pt = _clampArena(ox + Math.cos(ang) * stepDist, oy + Math.sin(ang) * stepDist, 36, 26);
+      const pt = _clampArena(ox + Math.cos(ang) * stepDist, oy + Math.sin(ang) * stepDist, 36, 26, eng);
       const rad = Math.round((cascadeSpec.baseRadius || 116) * (1 + i * 0.18) * aoeM);
       const waveDmg = Math.max(2, Math.round(baseDmg * (cascadeSpec.dmgRatio || 0.54) * (1 + i * 0.15)));
       eng.waveCascades.push({
@@ -113,7 +115,7 @@
     for (let i = 0; i < count; i++) {
       const ang = count === 1 ? 0 : (Math.PI * 2 * i) / count;
       const spread = count === 1 ? 0 : 48;
-      const pt = _clampArena(tx + Math.cos(ang) * spread, ty + Math.sin(ang) * spread * 0.72, 40, 30);
+      const pt = _clampArena(tx + Math.cos(ang) * spread, ty + Math.sin(ang) * spread * 0.72, 40, 30, eng);
       while (eng.runicMines.length >= 8) eng.runicMines.shift();
       eng.runicMines.push({
         id: eng.nextId++,
@@ -154,7 +156,7 @@
     ensureArrays(eng);
     const { rawDmg, forkCfg, vortexCfg, cursedCfg } = ctx;
     const skillT = resolved.skillTier || 1;
-    const pt = _clampArena(target ? target.x : eng.hero.x + eng.hero.facing * 180, target ? target.y : eng.hero.y);
+    const pt = _clampArena(target ? target.x : eng.hero.x + eng.hero.facing * 180, target ? target.y : eng.hero.y, 48, 34, eng);
     const rad = Math.round((165 + (skillT >= 2 ? 32 : 0) + (resolved.hasNova ? resolved.novaBonus : 0)) * (st.aoeMult || 1) * resolved.aoeBonus);
     const implDmg = Math.max(2, Math.round(rawDmg * resolved.pierceMul));
     const burned = resolved.manaSingularityBurn || 0;
@@ -189,7 +191,7 @@
     for (let c = 0; c < crystalCount; c++) {
       while (eng.manaCrystals.length >= 6) eng.manaCrystals.shift();
       const offX = crystalCount > 1 ? (c === 0 ? -42 : 42) : 0;
-      const cpt = _clampArena(pt.x + offX, pt.y + (c === 1 ? 18 : 0), 38, 28);
+      const cpt = _clampArena(pt.x + offX, pt.y + (c === 1 ? 18 : 0), 38, 28, eng);
       eng.manaCrystals.push({
         id: eng.nextId++,
         x: cpt.x, y: cpt.y,
@@ -252,7 +254,7 @@
     const fireInt = skillT >= 4 ? 0.68 : skillT >= 2 ? 0.78 : 0.95;
     const rawX = target ? (eng.hero.x + (target.x - eng.hero.x) * 0.62) : (eng.hero.x + eng.hero.facing * 120);
     const rawY = target ? (eng.hero.y + (target.y - eng.hero.y) * 0.62) : eng.hero.y;
-    const pt = _clampArena(rawX, rawY, 54, 42);
+    const pt = _clampArena(rawX, rawY, 54, 42, eng);
     const safe = eng.resolveObstacleCollision(pt.x, pt.y, 28);
 
     while (eng.playerTotems.length >= maxTotems) eng.playerTotems.shift();
@@ -353,11 +355,12 @@
 
   function castBloodLance(eng, resolved, target, st, opts, ctx) {
     ensureArrays(eng);
+    const effTarget = target || { x: eng.hero.x + (eng.hero.facing || 1) * 260, y: eng.hero.y };
     const { rawDmg, forkCfg, vortexCfg, cursedCfg } = ctx;
     const skillT = resolved.skillTier || 1;
     const tierExtra = skillT >= 5 ? 2 : skillT >= 3 ? 1 : 0;
     const count = Math.min(9, 1 + tierExtra + resolved.multiAdd);
-    const baseAng = Math.atan2(target.y - eng.hero.y, target.x - eng.hero.x);
+    const baseAng = Math.atan2(effTarget.y - eng.hero.y, effTarget.x - eng.hero.x);
     const rampStep = [0.15, 0.20, 0.24, 0.27, 0.30][Math.min(4, skillT - 1)] || 0.15;
     const rampCap = skillT >= 4 ? 1.50 : 1.20;
     const lanceDmg = Math.max(2, Math.round((count > 1 ? rawDmg * 0.88 : rawDmg) * resolved.pierceMul));
@@ -402,12 +405,13 @@
         });
       }
     }
-    if (cursedCfg) eng.spawnCursedZone(target.x, target.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, "#fb7185");
-    applySecondaryDeliveries(eng, resolved, eng.hero.x, eng.hero.y, target, baseAng, lanceDmg, "#fb7185", "blood_lance", lanceOpts, st, { chainAdd: resolved.chainAdd, forkCfg, vortexCfg });
+    if (cursedCfg) eng.spawnCursedZone(effTarget.x, effTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, "#fb7185");
+    applySecondaryDeliveries(eng, resolved, eng.hero.x, eng.hero.y, effTarget, baseAng, lanceDmg, "#fb7185", "blood_lance", lanceOpts, st, { chainAdd: resolved.chainAdd, forkCfg, vortexCfg });
   }
 
   function castStormCyclone(eng, resolved, target, st, opts, ctx) {
     ensureArrays(eng);
+    const effTarget = target || { x: eng.hero.x + (eng.hero.facing || 1) * 220, y: eng.hero.y };
     const { rawDmg, forkCfg, vortexCfg, cursedCfg } = ctx;
     const skillT = resolved.skillTier || 1;
     const toSpawn = Math.min(5, (skillT >= 3 ? 2 : 1) + (resolved.multiAdd > 0 ? Math.min(2, resolved.multiAdd) : 0));
@@ -415,14 +419,14 @@
     const tickInt = skillT >= 2 ? 0.28 : 0.34;
     const rad = Math.round((118 * (skillT >= 2 ? 1.25 : 1.0) + (resolved.hasNova ? resolved.novaBonus * 0.4 : 0)) * (st.aoeMult || 1) * resolved.aoeBonus);
     const tickDmg = Math.max(2, Math.round(rawDmg * resolved.pierceMul));
-    const baseAng = Math.atan2((target.y - 28) - (eng.hero.y - 36), target.x - eng.hero.x);
+    const baseAng = Math.atan2((effTarget.y - 28) - (eng.hero.y - 36), effTarget.x - eng.hero.x);
 
     for (let i = 0; i < toSpawn; i++) {
       while (eng.stormCyclones.length >= 5) eng.stormCyclones.shift();
       const spread = toSpawn === 1 ? 0 : ((i / (toSpawn - 1)) - 0.5) * 0.65;
       const spawnPt = _clampArena(
         eng.hero.x + Math.cos(baseAng + spread) * 90,
-        eng.hero.y + Math.sin(baseAng + spread) * 70, 50, 38
+        eng.hero.y + Math.sin(baseAng + spread) * 70, 50, 38, eng
       );
       eng.stormCyclones.push({
         id: eng.nextId++,
@@ -443,9 +447,9 @@
         opts: { ...opts, source: "spell", spellId: "storm_cyclone", applyShock: true }
       });
     }
-    if (vortexCfg) eng.spawnGravityVortex(target.x, target.y, vortexCfg, opts, st);
-    if (cursedCfg) eng.spawnCursedZone(target.x, target.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, "#818cf8");
-    applySecondaryDeliveries(eng, resolved, eng.hero.x, eng.hero.y, target, baseAng, tickDmg, "#818cf8", "storm_cyclone", opts, st, { chainAdd: resolved.chainAdd, forkCfg, vortexCfg });
+    if (vortexCfg) eng.spawnGravityVortex(effTarget.x, effTarget.y, vortexCfg, opts, st);
+    if (cursedCfg) eng.spawnCursedZone(effTarget.x, effTarget.y, cursedCfg.radius, cursedCfg.duration, cursedCfg.amp, "#818cf8");
+    applySecondaryDeliveries(eng, resolved, eng.hero.x, eng.hero.y, effTarget, baseAng, tickDmg, "#818cf8", "storm_cyclone", opts, st, { chainAdd: resolved.chainAdd, forkCfg, vortexCfg });
   }
 
   function _tryAbsorbElement(eng, cyc, elem) {
@@ -512,14 +516,14 @@
         if (d < nearD) { nearD = d; nearE = e; }
       }
       if (nearE) { steerX = nearE.x; steerY = nearE.y; }
-      else if (eng.isCursorAimActive && eng.isCursorAimActive() && eng.cursorWorld) {
-        steerX = eng.cursorWorld.x; steerY = eng.cursorWorld.y;
+      else if (eng.isCursorAimActive && eng.isCursorAimActive() && eng.aimState && eng.aimState.cursorWorld) {
+        steerX = eng.aimState.cursorWorld.x; steerY = eng.aimState.cursorWorld.y;
       }
       const ang = Math.atan2(steerY - c.y, steerX - c.x);
       const spd = 175 + (c.homingTier > 0 ? 45 : 0);
       c.vx += (Math.cos(ang) * spd - c.vx) * Math.min(1, dt * 3.8);
       c.vy += (Math.sin(ang) * spd - c.vy) * Math.min(1, dt * 3.8);
-      const next = _clampArena(c.x + c.vx * dt, c.y + c.vy * dt, 44, 32);
+      const next = _clampArena(c.x + c.vx * dt, c.y + c.vy * dt, 44, 32, eng);
       c.x = next.x; c.y = next.y;
 
       // Absorb ground zones (poison clouds, fire hazards)
