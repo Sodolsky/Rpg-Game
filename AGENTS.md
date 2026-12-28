@@ -3,8 +3,10 @@
 Ten plik jest **nadrzędnym kontraktem** dla wszystkich agentów AI pracujących nad projektem `Rpg-Game` (**Horda Podziemi — 2.5D WASD Action-Autobattler w duchu Path of Exile**).
 
 Przed rozpoczęciem JAKICHKOLWIEK zmian przeczytaj w całości **`AGENTS.md`**, **`ROADMAP.md`** oraz aktualne **Źródła Prawdy** w folderze `docs/`:
-- **`docs/PLAN_V0_9_5.md`** — pełny, 7-partii Master Plan patcha `v0.9.5` („Path of Horda”), aktualny pasek postępu (co jest DONE, a co jest bieżącą Partią do wdrożenia) oraz dokładne wzory i zalecane nowe moduły `scripts/modules/`.
-- **`docs/MECHANICS_AUDIT_V0_9_5.md`** — pełny rejestr mechanik, audyt bugów i 10 rozjazdów stałych między walką, kalkulatorem DPS i dymkami, macierz cross-interakcji oraz 4-stopniowy Złoty Kontrakt Spójności.
+- **`docs/PLAN_V0_9_5.md`** — pełny, 7-partii Master Plan patcha `v0.9.5` („Path of Horda”), aktualny pasek postępu oraz wzory modułów `scripts/modules/`.
+- **`docs/MECHANICS_AUDIT_V0_9_5.md`** — pełny rejestr mechanik, audyt bugów i 4-stopniowy Złoty Kontrakt Spójności.
+- **`docs/PLAN_V0_9_8_ACT2.md`** — Master Plan patcha `v0.9.8` (pełne wdrożenie Aktu II „Spadek po Lichwale” po dostarczeniu grafik `P2.7–P5.8`).
+- **`docs/ASSET_PROMPTS_TODO.md`** — zsynchronizowana kolejka i dokładne ścieżki/wymiary assetów `P0–P5`.
 
 ---
 
@@ -113,7 +115,7 @@ Każdy agent ma jasno wydzielone pliki i domenę, dzięki czemu wiele czatów mo
 | `scripts/modules/horde_spell_math.js` | Jedno źródło prawdy łańcuchów zaklęć (`resolveSpellChainStats`, `computeSpellMath`, 14 zaklęć × 39 wsparć, duplikaty `2×/3×`, naprawa `heal`, `crossBonuses`, `window.Game.SpellMath`) | Rola A (Architekt) |
 | `scripts/modules/horde_spell_entities.js` | Bytowe zaklęcia i kształty dostawy Partii 3 (`manaCrystals`, `playerTotems`, `stormCyclones`, `runicMines`, `waveCascades`, `blood_lance`, `del_homing`, `del_focused_beam`, render `0 shadowBlur`, `window.Game.SpellEntities`) | Rola A / Rola B |
 | `scripts/modules/horde_predator_ai.js` | Drapieżne AI Partii 4: tracker krzywoliniowy (`turnRateEma`), 2 Drapieżcy Apex (`apex_bloodhound`, `phantom_interceptor`), Szachownica Stref (`0.35s` lock), Koordynacja Paczki, kontra Parady (`PRZEŁAMANY`) i VFX `0 shadowBlur` (`window.Game.PredatorAI`) | Rola A / Rola B |
-| `scripts/modules/horde_act2_biomes.js` | Blueprint 3 Nowych Lokacji Aktu II (Biomy 6–8): niepłaskie areny, fizyka rim-sliding, mechaniki interaktywne, wsparcie modułowych klocków PNG (`ACT2_MODULAR_KIT` — 3–4 obracalne/powtarzalne klocki na biom) i manifest `ACT2_ASSET_SWAP_LIST` (`window.Game.Act2Biomes`) | Rola A / Rola B / Rola C |
+| `scripts/modules/horde_act2_biomes.js` | Silnik 3 pełnoprawnych lokacji Aktu II (Mapy 6–8): niepłaskie areny, fizyka rim-sliding, nawigacja po mostach (`getNavigationTarget`), mechaniki interaktywne, modułowe klocki PNG (`ACT2_MODULAR_KIT` — 13/13 gotowe) i ataki specjalne bossów Aktu II (`window.Game.Act2Biomes`) | Rola A / Rola B / Rola C |
 | `scripts/modules/horde_save_slots.js` | Menedżer 3 niezależnych Slotów Zapisu Kampanii w `localStorage` + bezpieczna migracja legacy zapisu na Slot 1 i podsumowania slotów dla Menu Głównego (`window.Game.SaveSlots`) | Rola A (Architekt) |
 | `scripts/modules/horde_story.js` | Katalog fabuły kampanii: Cutscenki (gotowe pod wideo AI `videoSrc` MP4/WebM + fallback storyboard), Górne Dialogi freezujące rozgrywkę i 4-krokowy Samouczek Urządzenia do Map (`window.Game.Story`) | Rola C / Rola A |
 | `scripts/modules/horde_story_ui.js` | Animowane UI Menu Głównego (3 sloty), Odtwarzacza Cutscenek, Górnego Dialogu Freezującego Ekran oraz Interaktywnego Samouczka Astrolabium `[M]` (`window.Game.StoryUI`) | Rola B (UX / Wizualia) |

@@ -970,3 +970,12 @@ test("v0.9.5 Partia 6 bespoke Skill Tree Web Audio profiles (skill_allocate, key
   }
   assert.ok(AudioEngine.EVENT_PROFILES.keystone_unlock.priority >= 9, "keystone_unlock must have high priority");
 });
+
+test("v0.9.7 Act II audio aliases (clock_gong, ui_click, Act II biome BGM fallbacks) resolve cleanly", () => {
+  assert.ok(AudioEngine.getEventProfile("clock_gong"), "clock_gong alias must resolve to a valid audio profile");
+  assert.ok(AudioEngine.getEventProfile("ui_click"), "ui_click alias must resolve to a valid audio profile");
+  for (const act2Key of ["amber_plague_mire", "eternal_frost_bastion", "golden_chancery_of_time", "6", "7", "8"]) {
+    const tr = AudioEngine.getBiomeMusicTrack(act2Key);
+    assert.ok(tr && tr.src && tr.src.endsWith(".wav"), `Act II biome music alias "${act2Key}" must resolve to a bespoke .wav track`);
+  }
+});

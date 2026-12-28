@@ -137,7 +137,10 @@
     morale_break: "combo_reaction",
     // Aliasy Partii 4 (v0.9.5 — Instynkt Drapieżcy)
     predator_slash_warn: "predator_leap_warn",
-    predator_cc_break: "predator_break"
+    predator_cc_break: "predator_break",
+    // Aliasy Aktu II i UI (v0.9.7)
+    clock_gong: "anvil_ping",
+    ui_click: "socket_snap"
   });
 
   // =========================================================================
@@ -257,7 +260,26 @@
     "orbita lichwaly": "orbita_lichwaly",
     ufo_orbit: "orbita_lichwaly",
     orbit: "orbita_lichwaly",
-    space: "orbita_lichwaly"
+    space: "orbita_lichwaly",
+
+    // Akt II — aliasy tymczasowe na spójne BGM do czasu podmiany dedykowanych .wav (P3.23–P3.25 w v0.9.8)
+    "6": "tron_kosci",
+    biome_6: "tron_kosci",
+    stage_6: "tron_kosci",
+    amber_plague_mire: "tron_kosci",
+    topielisko: "tron_kosci",
+
+    "7": "orbita_lichwaly",
+    biome_7: "orbita_lichwaly",
+    stage_7: "orbita_lichwaly",
+    eternal_frost_bastion: "orbita_lichwaly",
+    bastion: "orbita_lichwaly",
+
+    "8": "kuznia_dusz",
+    biome_8: "kuznia_dusz",
+    stage_8: "kuznia_dusz",
+    golden_chancery_of_time: "kuznia_dusz",
+    kancelaria: "kuznia_dusz"
   });
 
   // =========================================================================

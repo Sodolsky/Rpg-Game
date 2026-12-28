@@ -1,8 +1,8 @@
 /**
- * scripts/modules/horde_act2_biomes.js — Blueprint i silnik 3 nowych lokacji Aktu II („Spadek po Lichwale”).
+ * scripts/modules/horde_act2_biomes.js — Silnik 3 pełnoprawnych lokacji Aktu II („Spadek po Lichwale”, Mapy 6–8).
  * Odpowiada za: definicje Biomów 6–8 (Topielisko Zarazy, Bastion Wiecznego Szronu, Złota Kancelaria Czasu),
- * niepłaską topologię aren (wyspy + mosty, szczeliny lodowca, tarcza zegara), mechaniki środowiskowe,
- * placeholdery graficzne 60 FPS (0 shadowBlur / 0 filter) oraz priorytetowy manifest przyszłych assetów.
+ * niepłaską topologię aren (wyspy + mosty, szczeliny lodowca, tarcza zegara), nawigację po mostach, mechaniki środowiskowe,
+ * renderowanie modułowych klocków PNG 60 FPS (0 shadowBlur / 0 filter) oraz manifest assetów Aktu II.
  * Eksportuje: window.Game.Act2Biomes / module.exports.
  */
 (function (root, factory) {
@@ -57,7 +57,7 @@
         accent: "#84cc16",
         secondary: "#d97706"
       },
-      // Tymczasowy roster z istniejących jednostek + docelowy blueprint 5 ról Aktu II
+      // Tymczasowy roster z istniejących jednostek + docelowy skład 5 ról Aktu II (v0.9.8)
       mobs: ["bone_wheeler", "bone_gravedigger", "catacomb_marshal", "crypt_necromancer", "tomb_wraith"],
       plannedMobs: ["mud_leecher", "spore_spitter", "mire_shell_roller", "root_weaver", "swamp_shaman"],
       boss: {

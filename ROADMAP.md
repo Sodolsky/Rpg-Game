@@ -1,8 +1,8 @@
 # ROADMAP.md — Plan Wersji, Lista Poprawek i Podział Zadań
 
 **Projekt:** Horda Podziemi — Pełnoekranowy 2.5D WASD Action-Autobattler w duchu Path of Exile  
-**Aktualna wersja w repo:** `v0.9.5` *(„Path of Horda” — **W TRAKCIE**: Partia 1 ✅ + Refaktoryzacja Modułowa Paczki 1–3 ✅)*  
-**Aktualny krok do wdrożenia:** **`v0.9.5` — Partia 2** *(Celowanie Kursorem `[C]`, Ekonomia Many + Mikstura Many `[R]`, Single Source of Truth `resolveSpellChainStats()`, naprawa `heal` i Dynamiczne Dymki Live)*  
+**Aktualna wersja w repo:** `v0.9.7` *(Pełnoprawne Mapy 6–8 Aktu II w Atlasie, P0 3/3 + P1 22/22 + Boruta/Marzanna 6/6 + Drzewko 2.0 PoE ✅)*  
+**Aktualny krok do wdrożenia:** **`v0.9.8` — Pełne Wdrożenie Aktu II („Spadek po Lichwale”)** *(szczegółowy plan w [`docs/PLAN_V0_9_8_ACT2.md`](docs/PLAN_V0_9_8_ACT2.md) po dostarczeniu grafik `P2.7–P5.8` z [`docs/ASSET_PROMPTS_TODO.md`](docs/ASSET_PROMPTS_TODO.md))*  
 **Archiwum poprzedniej wersji:** `classic.html` (stary RPG turowy) oraz branch `backup-prototype-ui-wip`.
 
 > [!IMPORTANT]
@@ -644,19 +644,27 @@
   - Wpięto dedykowane 6-klatkowe arkusze `staff_supernova_beam_sheet`, `sword_cyclone_sheet`, `runic_mine_sheet`, `mire_spore_bulb_sheet`, `frost_brazier_sheet`, `frost_prism_sheet`, `chancery_hourglass_sheet`, szablony przeszkód Aktu II i zwłoki Boruty/Marzanny (`0× ctx.shadowBlur`).
 - **Weryfikacja:** `node -c` OK na wszystkich zmienionych plikach, `npm test` — **10/10 pakietów PASS (`91/91` w `tests/horde_game.test.cjs`, `0` fail)**, wielobiomowa symulacja walki 30s+ na zewnętrznych wyspach/płytach/pierścieniu: `0` niechodzalnych mobów/łupów/eventów/portali.
 
+### 2026-12-28 — `v0.9.7+` („Pełnoprawne Mapy 6–8 w Atlasie, Fix Renderowania Mostów/Przepaści Aktu II + Audyt Planu `v0.9.8`”) — ROLA A + B + D
+- **Zmienione pliki:** `index.html`, `scripts/modules/horde_renderer.js`, `scripts/modules/horde_act2_biomes.js`, `scripts/audio_engine.js`, `scripts/modules/horde_app.js`, `tests/horde_game.test.cjs`, `tests/audio_engine.test.cjs`, `docs/PLAN_V0_9_8_ACT2.md`, `docs/NEW_LOCATIONS_CONCEPT.md`, `AGENTS.md`, `ROADMAP.md`.
+- **Co wdrożono i naprawiono:**
+  - **Usunięcie „blueprintów” i promocja Aktu II na pełnoprawne Mapy 6, 7 i 8 w Atlasie:** `Astrolabium [M]` prowadzi płynnie przez Mapy 1–8 (*Topielisko Zarazy*, *Bastion Wiecznego Szronu*, *Złota Kancelaria Czasu*), a od Mapy 9+ pętla powtarza wszystkie 8 biomów z coraz wyższym `mLvl`.
+  - **Krytyczny fix kolejności skryptów w `index.html` (`horde_act2_biomes.js` przed `horde_renderer.js`):** w przeglądarce `HordeRenderer` widzi teraz `Game.Act2Biomes` od startu, rysuje pełną topologię wysp/przepaści/mostów/tarczy zegara + animowane propy Aktu II (Bulwy, Koksowniki, Pryzmaty, Klepsydry), mosty na Mapach 7–8 układają się nad krawędziami płyt/pierścienia bez przecinania wejść, a `drawMinimap()` pokazuje obrys topologii i mostów.
+  - **Audyt spójności audio i dokumentacji `v0.9.8`:** dopięto brakujące aliasy `clock_gong` i `ui_click` oraz aliasy BGM Aktu II w `scripts/audio_engine.js`; zsynchronizowano w 100% ścieżki unikatów (`img/items/act2/unique_*.png`), nazwy BGM (`bgm_amber_plague_mire.wav`, `bgm_eternal_frost_bastion.wav`, `bgm_golden_chancery.wav`), mówców fabuły i aktualny stan `v0.9.7` między `docs/PLAN_V0_9_8_ACT2.md`, `docs/ASSET_PROMPTS_TODO.md`, `docs/NEW_LOCATIONS_CONCEPT.md`, `AGENTS.md` i `ROADMAP.md`.
+- **Weryfikacja:** `node -c` OK, `npm test` — **10/10 pakietów PASS**, audyt kolejności 23/23 skryptów w `index.html`, 12/12 szablonów przeszkód Aktu II (`0` kolizji z propami i przepaściami), 6/6 eventów i portale wyjściowe 100% osiągalne, `0` nieobsłużonych `playSound()` i `0× ctx.shadowBlur`/`ctx.filter`.
+
 ---
 
 ## 4. TODO(NANO_BANANA_SWAP) — Lista Assetów do Podmiany po Resecie Quoty
 
 > [!NOTE]
-> **Status (2026-12-28):** Wygenerowano i wpięto **100% (54 / 54) pozycji `V070_ASSETS` (w tym `runic_mine_sheet.png`, `staff_supernova_beam_sheet.png`, `sword_cyclone_sheet.png` oraz przeszkody i klatki Aktu II)** + **12/13 modułowych klocków Aktu II** + **Boruta i Marzanna (6/9 pasków bossów Aktu II)**! Pełną kolejkę pozostałych grafik (`P1.4`, Kronos, VFX bossów, 15 mobów Aktu II, unikaty, portrety) śledzi **`docs/ASSET_PROMPTS_TODO.md`**.
+> **Status (2026-12-28):** Wygenerowano i wpięto **100% (54 / 54) pozycji `V070_ASSETS` (w tym `runic_mine_sheet.png`, `staff_supernova_beam_sheet.png`, `sword_cyclone_sheet.png` oraz przeszkody i klatki Aktu II)** + **100% (13/13) modułowych klocków i propów Aktu II (w tym P1.4 `mire_spore_bulb_sheet.png`)** + **Boruta i Marzanna (6/9 pasków bossów Aktu II)**! Pełną kolejkę pozostałych grafik (`P2.7–P5.8`: Kronos, VFX bossów, 15 mobów Aktu II, unikaty, portrety, 3 BGM) śledzi **`docs/ASSET_PROMPTS_TODO.md`** oraz plan **`docs/PLAN_V0_9_8_ACT2.md`**.
 
 ### Pozostały wpis z `ContentCatalog.NANO_BANANA_SWAP_LIST` (`V055_ASSETS` — 1 pozycja opcjonalna)
 | Grupa | Klucz | Plik na dysku (`src`) | Siatka / Uwaga |
 |---|---|---|---|
 | `hero` | `run6f` | `img/player/v3/hero_run_6f.png` | `6×5` (`280×280`) — opcjonalny upgrade wierszy 3–4 (Młot Dwuręczny, Kostur); wiersze 0–2 już wygenerowane z NB3 ✅ |
 
-### Status listy `ContentCatalog.V070_SWAP_LIST` (`1` pozostały z Partii 3 + `53` wygenerowanych ✅)
+### Status listy `ContentCatalog.V070_SWAP_LIST` (`0` pozostałych — 54/54 wygenerowane ✅)
 | Partia | Grupa | Klucz | Docelowy plik (`targetSrc`) | Status / Fallback | Opis / Wymiary |
 |---|---|---|---|---|---|
 | **E** | `ui` | `ignis_ember` | `img/ui/v3/ignis_ember.png` | **✅ DONE (NB3)** | Ikona waluty Kuźni Ignisa — Żar Ignisa (`128×128`) |
