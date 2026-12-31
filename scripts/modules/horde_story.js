@@ -21,35 +21,63 @@
       name: "Łowca w Kapturze",
       title: "Ścigający Piotrka",
       color: "#4ade80",
-      portrait: "img/icons/v2/helmets/helmet_1.png"
+      portrait: "img/portraits/portrait_hero.png"
     },
     zdzislaw: {
       id: "zdzislaw",
       name: "Zdzisław z Nadarzyna",
       title: "Kupiec z Kryjówki",
       color: "#facc15",
-      portrait: "img/icons/v2/rings/ring_1.png"
+      portrait: "img/portraits/portrait_zdzislaw.png"
+    },
+    ignis: {
+      id: "ignis",
+      name: "Kowal Ignis",
+      title: "Mistrz Kuźni Dusz",
+      color: "#f97316",
+      portrait: "img/portraits/portrait_ignis.png"
     },
     narrator: {
       id: "narrator",
       name: "Kronika Pościgu",
       title: "Narrator",
       color: "#c084fc",
-      portrait: "img/icons/v2/amulets/amulet_1.png"
+      portrait: "img/portraits/portrait_piotrek_echo.png"
     },
     piotrek_echo: {
       id: "piotrek_echo",
       name: "Echo Piotrka Sodolskiego",
       title: "Zbieg z Podziemi",
       color: "#fb923c",
-      portrait: "img/icons/v2/focuses/focus_1.png"
+      portrait: "img/portraits/portrait_piotrek_echo.png"
     },
     skeleton_king: {
       id: "skeleton_king",
       name: "Król Szkieletów",
       title: "Władca Tronu Kości",
       color: "#38bdf8",
-      portrait: "img/icons/v2/swords/sword_1.png"
+      portrait: "img/portraits/portrait_skeleton_king.png"
+    },
+    boruta: {
+      id: "boruta",
+      name: "Książę Boruta",
+      title: "Wielka Ropucha Moczaru",
+      color: "#84cc16",
+      portrait: "img/portraits/portrait_boruta.png"
+    },
+    marzanna: {
+      id: "marzanna",
+      name: "Marzanna",
+      title: "Zamarznięta Pani Północy",
+      color: "#38bdf8",
+      portrait: "img/portraits/portrait_marzanna.png"
+    },
+    kronos: {
+      id: "kronos",
+      name: "Arcyzegarmistrz Kronos",
+      title: "Prezes Złotej Kancelarii Czasu",
+      color: "#fbbf24",
+      portrait: "img/portraits/portrait_kronos.png"
     }
   };
 
@@ -162,6 +190,151 @@
         {
           speaker: "hero",
           text: "Ślad prowadzi w stronę ognia i popiołu... Przygotuję sprzęt, wzmocnię zaklęcia i otworzę kolejny portal. Tym razem mi nie ucieknie."
+        }
+      ]
+    },
+
+    // =========================================================================
+    // AKT II: „SPADEK PO LICHWALE” (Mapy 6–8: Boruta → Marzanna → Kronos)
+    // =========================================================================
+    act2_intro_after_ufo: {
+      id: "act2_intro_after_ufo",
+      chapter: 6,
+      title: "Akt II: Spadek po Lichwale",
+      nextObjective: "Otwórz Portal na Mapę 6: Topielisko Zarazy [M] i rozpraw się z Księciem Borutą",
+      lines: [
+        {
+          speaker: "zdzislaw",
+          text: "Panie Łowco! Spodek Jarka Lichwały runął prosto w południowe bagna! Ale jak dym opadł, Astrolabium wypluło trzy nowe pieczęcie — ktoś przejął jego długi i paliwo kosmiczne!"
+        },
+        {
+          speaker: "ignis",
+          text: "To nie byle kto. Książę Boruta już pędzi w bagnach swój bursztynowy zacier na paliwie z UFO. Jak go nie powstrzymasz, cała dolina zamieni się w świecącą breję."
+        },
+        {
+          speaker: "hero",
+          text: "Więc Akt II dopiero się zaczyna. Topielisko Zarazy jest pierwsze na liście — ruszam na mosty!"
+        }
+      ]
+    },
+    act2_mire_boss: {
+      id: "act2_mire_boss",
+      chapter: 6,
+      title: "Książę Boruta — Wielka Ropucha Moczaru",
+      lines: [
+        {
+          speaker: "boruta",
+          text: "Kum-kum, śmiertelniku! Spodek Lichwały spadł na moje błoto, więc jego reaktor należy teraz do mnie! Chodź bliżej, sprawdzimy jak smakuje bursztynowy zacier!"
+        },
+        {
+          speaker: "hero",
+          text: "Paskudna ropucha z halabardą... Odbiję Twój jęzor tarczą i rozbiję każdy bąbel miazmy!"
+        }
+      ]
+    },
+    act2_after_boruta: {
+      id: "act2_after_boruta",
+      chapter: 7,
+      title: "Chłód z Północy — Bastion Wiecznego Szronu",
+      nextObjective: "Otwórz Portal na Mapę 7: Bastion Wiecznego Szronu [M] i pokonaj Marzannę",
+      lines: [
+        {
+          speaker: "ignis",
+          text: "Dobra robota z Borutą! Ale przy jego tronie znalazłeś zamarznięty weksel z pieczęcią Północy. W Bastionie Wiecznego Szronu przebudziła się Marzanna."
+        },
+        {
+          speaker: "zdzislaw",
+          text: "Mówię Ci, tam jest taki mróz, że nawet wódka zamarza w locie! Pamiętaj — rozpalaj koksowniki i uważaj na kryształowe pryzmaty, bo odbijają każdą włócznię i strzałę!"
+        },
+        {
+          speaker: "hero",
+          text: "Ogień z koksowników kontra jej Absolutne Zero. Czas stopić lód Północy."
+        }
+      ]
+    },
+    act2_frost_boss: {
+      id: "act2_frost_boss",
+      chapter: 7,
+      title: "Marzanna — Zamarznięta Pani Północy",
+      lines: [
+        {
+          speaker: "marzanna",
+          text: "Ludzie topili mnie przez wieki, a teraz ja zamrożę cały ten świat na wieczność. Zgaście koksowniki — niech nadejdzie Absolutne Zero!"
+        },
+        {
+          speaker: "hero",
+          text: "Nie pozwolę, żeby Twoje pryzmaty zgasiły ten ogień. Szykuj się na Kruszenie Mrozu!"
+        }
+      ]
+    },
+    act2_after_marzanna: {
+      id: "act2_after_marzanna",
+      chapter: 8,
+      title: "Klucz do Złotej Kancelarii Czasu",
+      nextObjective: "Otwórz Portal na Mapę 8: Złota Kancelaria Czasu [M] i stań przed Kronosem",
+      lines: [
+        {
+          speaker: "piotrek_echo",
+          text: "„Ha! Myślałeś, że to ja pociągam za sznurki? Ja tylko nie zapłaciłem raty u Prezesa Czasu! Teraz Złota Kancelaria stoi przed Tobą otworem — powodzenia z Audytorami!”"
+        },
+        {
+          speaker: "ignis",
+          text: "Arcyzegarmistrz Kronos włada samą tarczą czasu ponad chmurami. Jego wielka wskazówka przyspiesza wrogów i tnie przestrzeń — wykorzystuj Klepsydry, aby odwrócić jego wyrok!"
+        },
+        {
+          speaker: "hero",
+          text: "Koniec ucieczki. Idę rozliczyć samą Kancelarię Czasu — raz na zawsze!"
+        }
+      ]
+    },
+    act2_chancery_entry: {
+      id: "act2_chancery_entry",
+      chapter: 8,
+      title: "Złota Kancelaria Czasu",
+      nextObjective: "Przebij się przez Złote Zębatki i pokonaj Arcyzegarmistrza Kronosa",
+      lines: [
+        {
+          speaker: "kronos",
+          text: "Witamy w Złotej Kancelarii Czasu, Panie Łowco. Pański bilans godzin właśnie dobiegł końca — prosimy nie dotykać Klepsydr i poczekać na egzekucję."
+        },
+        {
+          speaker: "hero",
+          text: "Złoty marmur, gigantyczne koła zębate i wskazówka na środku tarczy... Zaraz poprzestawiam Ci ten zegarek!"
+        }
+      ]
+    },
+    act2_chancery_boss: {
+      id: "act2_chancery_boss",
+      chapter: 8,
+      title: "Arcyzegarmistrz Kronos — Prezes Czasu",
+      lines: [
+        {
+          speaker: "kronos",
+          text: "Nikt nie wychodzi z mojej Kancelarii bez spłaty odsetek! Złote Zębatki cofną moje rany, a gdy wybije północ — CZAS STANIE W MIEJSCU!"
+        },
+        {
+          speaker: "hero",
+          text: "Zniszczę Twoje Zębatki i przejdę między Twoimi ostrzami. Czas na ostateczny audyt, Kronosie!"
+        }
+      ]
+    },
+    act2_epilogue_after_kronos: {
+      id: "act2_epilogue_after_kronos",
+      chapter: 8,
+      title: "Epilog Aktu II: Mistrz Czasu i Podziemi",
+      nextObjective: "Gratulacje! Podbiłeś Akt I i Akt II — doskonal build, poluj na Unikaty i testuj 4. Style Broni!",
+      lines: [
+        {
+          speaker: "zdzislaw",
+          text: "NIEMOŻLIWE!! Zegar stanął, a Ty wróciłeś z trofeum samego Kronosa! Nawet Tadek z Firmy i Misiek z Nadarzyna klaskali w Kryjówce!"
+        },
+        {
+          speaker: "ignis",
+          text: "Wszystkie 8 trofeów wisi na filarach Sanktuarium. Wykułeś legendę, która przetrwa wieki — od Tronu Kości aż po Złotą Kancelarię Czasu."
+        },
+        {
+          speaker: "hero",
+          text: "Spadek po Lichwale rozliczony co do ostatniej zębatki. Ale w głębi Atlasu wciąż czekają przeklęte mapy i nowe Style Broni — polowanie nigdy się nie kończy!"
         }
       ]
     }

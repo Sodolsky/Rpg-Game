@@ -369,7 +369,11 @@
       try { ae.setMusicMuted(true); } catch (_) {}
     }
 
-    const prevEngineState = _freezeEngine(app);
+    const prevEngineState = (state.activeCutscene && state.activeCutscene.prevEngineState && state.activeCutscene.prevEngineState !== "paused")
+      ? state.activeCutscene.prevEngineState
+      : ((state.activeDialog && state.activeDialog.prevEngineState && state.activeDialog.prevEngineState !== "paused")
+        ? state.activeDialog.prevEngineState
+        : _freezeEngine(app));
     state.activeCutscene = {
       def,
       slideIdx: 0,
@@ -545,11 +549,20 @@
     const layer = _ensureLayer("story-dialog-overlay", "story-dialog-overlay");
     if (!layer) return false;
 
+    // Guard against duplicate trigger of the exact same dialog while already open
+    // (prevents _freezeEngine from capturing "paused" and locking the game on close!).
+    if (state.activeDialog && state.activeDialog.def && state.activeDialog.def.id === dialogId) {
+      return true;
+    }
+
     _closeFloatingUi(app);
+    const carriedPrevState = (state.activeDialog && state.activeDialog.prevEngineState && state.activeDialog.prevEngineState !== "paused")
+      ? state.activeDialog.prevEngineState
+      : null;
     if (state.activeDialog && state.activeDialog.timerId) {
       clearInterval(state.activeDialog.timerId);
     }
-    const prevEngineState = _freezeEngine(app);
+    const prevEngineState = carriedPrevState || _freezeEngine(app);
     state.activeDialog = {
       def,
       lineIdx: 0,
@@ -680,6 +693,9 @@
     const seen = eng.storyProgress && eng.storyProgress.seenDialogs && eng.storyProgress.seenDialogs[dialogId];
     if (seen) {
       if (typeof onComplete === "function") onComplete();
+      return false;
+    }
+    if (state.activeDialog && state.activeDialog.def && state.activeDialog.def.id === dialogId) {
       return false;
     }
     return playDialog(app, dialogId, onComplete);

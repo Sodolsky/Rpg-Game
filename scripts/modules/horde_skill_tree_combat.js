@@ -55,8 +55,8 @@
 
     const monolithActive = isMonolithActive(engine, s);
     if (monolithActive) {
-      dmgMul *= 1.70;
-      cdMul *= 0.75;
+      dmgMul *= 1.55;
+      cdMul *= 0.82;
       aoeMul *= 1.25;
     }
 
@@ -296,7 +296,8 @@
       maxImpactLife: 0.52,
       detonated: false
     });
-    // Subtelny telegraf opadu strzał
+    // Subtelny telegraf opadu strzał + dedykowany świst salwy
+    if (typeof engine.playSound === "function") engine.playSound("arrow_rain_descent");
     engine.particles.push({
       kind: "ring",
       x,
@@ -318,7 +319,7 @@
         if (ar.delay <= 0) {
           ar.detonated = true;
           ar.impactLife = ar.maxImpactLife;
-          if (typeof engine.playSound === "function") engine.playSound("bow");
+          if (typeof engine.playSound === "function") engine.playSound("arrow_rain_impact");
           engine.spawnBurst(ar.x, ar.y - 16, "#a3e635", 16);
           if (typeof engine.triggerShake === "function") engine.triggerShake(0.10, 3.5);
           for (const e of [...engine.enemies]) {
@@ -393,6 +394,7 @@
     };
     engine.shadowClones.push(clone);
     engine.spawnBurst(x, y - 34, "#a855f7", 12);
+    if (typeof engine.playSound === "function") engine.playSound("shadow_clone_spawn");
     return clone;
   }
 
@@ -624,22 +626,23 @@
 
     // 1. MŁOT BURZY (hammer_thunder_wrath): KAŻDY cios wypuszcza sekwencyjny Łańcuch Piorunów po 5+ wrogach!
     if (hasKs(st, "hammer_thunder_wrath")) {
-      const boltDmg = Math.max(4, Math.round((st.attackDmg || 12) * 0.68));
+      const boltDmg = Math.max(4, Math.round((st.attackDmg || 12) * 0.46));
       const hops = 5 + (st.extraChains || 0);
       queueSequentialChainLightning(engine, slamX, slamY, hops, boltDmg, st);
       fired = true;
 
-      // Ciężki cios / Pęd Kolosa zostawia Burzowy Wstrząs Wtórny odpalający drugą kaskadę piorunów!
+      // Ciężki cios / Pęd Kolosa zostawia Burzowy Wstrząs Wtórny odpalający drugą kaskadę piorunów (w hordzie)!
       if (isHeavy || isMomentum) {
+        const hasCrowd = (engine.enemies || []).filter((e) => e && e.hp > 0 && dist(slamX, slamY, e.x, e.y) <= 360).length >= 2;
         engine.aftershocks.push({
           x: slamX,
           y: slamY,
           radius: Math.round(slamRadius * 1.05),
-          dmg: Math.max(4, Math.round((st.attackDmg || 12) * dmgMult * 0.72)),
+          dmg: Math.max(4, Math.round((st.attackDmg || 12) * dmgMult * 0.62)),
           timer: 0.40,
           vfxKey: "lightning_burst",
           color: "#fde047",
-          triggerStormChain: true,
+          triggerStormChain: hasCrowd,
           opts: {
             element: "lightning",
             applySunder: 1,
@@ -735,6 +738,7 @@
         maxLife: 0.48
       });
       engine.spawnBurst(engine.hero.x, engine.hero.y - 24, "#fb923c", 18);
+      if (typeof engine.playSound === "function") engine.playSound("hammer_anvil_wave");
       if (typeof engine.triggerShake === "function") engine.triggerShake(0.18, 6);
       engine.addFloatingText(engine.hero.x, engine.hero.y - 134, "🪨 FALA KOLOSSA 360°!", "#fb923c", 22, 1.2);
       for (const e of [...engine.enemies]) {
@@ -901,6 +905,7 @@
         maxLife: 0.56
       });
       engine.spawnBurst(cx, cy - 22, "#fef08a", 18);
+      if (typeof engine.playSound === "function") engine.playSound("supernova_boom");
       if (typeof engine.triggerShake === "function") engine.triggerShake(0.14, 5);
       engine.addFloatingText(cx, cy - 92, "☀️ SUPERNOWA!", "#fde047", 20, 0.95);
       for (const e of [...engine.enemies]) {
@@ -973,8 +978,8 @@
       h.bodyFacing = h.facing;
     }
 
-    // Trade-Off: ciągły pobór 4 Many/s + -15% ruchu podczas kanałowania (przy 0 Many moc 65%, wiązka nie gaśnie)
-    const manaDrain = 4.0 * dt;
+    // Trade-Off: ciągły pobór 12 Many/s + -15% ruchu podczas kanałowania (przy 0 Many moc 65%, wiązka nie gaśnie)
+    const manaDrain = 12.0 * dt;
     let lowManaMul = 1.0;
     if ((h.mana || 0) >= manaDrain) {
       h.mana = Math.max(0, (h.mana || 0) - manaDrain);
@@ -1036,8 +1041,8 @@
     }
     h.supernovaSfxCd = Math.max(0, (h.supernovaSfxCd || 0) - dt);
     if (h.supernovaSfxCd <= 0) {
-      h.supernovaSfxCd = 0.46;
-      if (typeof engine.playSound === "function") engine.playSound("staff");
+      h.supernovaSfxCd = 1.75;
+      if (typeof engine.playSound === "function") engine.playSound("supernova_beam_loop");
     }
 
     // Ciągłe tiki obrażeń co 0.12s (8.33/s, obrażenia skalowane APS — dokładnie jak Disintegrate!)
@@ -1066,6 +1071,7 @@
             element: "arcane",
             source: "ks_staff_supernova",
             isBasic: true,
+            skipCritTrigger: true,
             applySunder: (h.supernovaTickCount % 3 === 0) ? 1 : 0
           }, st);
           if (res.crit) anyCrit = true;
@@ -1104,7 +1110,10 @@
         if (h.supernovaTickCount % 3 === 0 && typeof engine.applyTriggerEvent === "function") {
           engine.applyTriggerEvent("hit", st, hitTargetRef || aimTarget);
         }
-        if (anyCrit && typeof engine.applyTriggerEvent === "function") {
+        // v0.9.8 P0 Balance Fix: ICD 0.40s na crit-trigger z ciągłej wiązki (zapobiega pętli 6.5M DPS z trig_crit_reset!)
+        const nowT = engine.time || 0;
+        if (anyCrit && (nowT - (h._supernovaCritTrigAt || -9)) >= 0.40 && typeof engine.applyTriggerEvent === "function") {
+          h._supernovaCritTrigAt = nowT;
           engine.applyTriggerEvent("crit", st, hitTargetRef || aimTarget);
         }
       }
@@ -1127,6 +1136,7 @@
           maxLife: 0.56
         });
         engine.spawnBurst(cx, cy - 22, "#fef08a", 18);
+        if (typeof engine.playSound === "function") engine.playSound("supernova_boom");
         if (typeof engine.triggerShake === "function") engine.triggerShake(0.14, 5);
         engine.addFloatingText(cx, cy - 92, "☀️ SUPERNOWA!", "#fde047", 20, 0.95);
         for (const e of [...(engine.enemies || [])]) {

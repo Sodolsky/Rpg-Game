@@ -138,13 +138,15 @@
     // Aliasy Partii 4 (v0.9.5 — Instynkt Drapieżcy)
     predator_slash_warn: "predator_leap_warn",
     predator_cc_break: "predator_break",
-    // Aliasy Aktu II i UI (v0.9.7)
-    clock_gong: "anvil_ping",
+    // Aliasy Aktu II i UI (v0.9.8)
+    gong_clock: "clock_gong",
+    bulb_pop: "mire_bulb_pop",
+    prism_shatter: "frost_prism_shatter",
     ui_click: "socket_snap"
   });
 
   // =========================================================================
-  // 0. ŚCIEŻKI MUZYCZNE KRYJÓWKI + 5 BIOMÓW (6 SEAMLESS LOOPING BGM .WAV)
+  // 0. ŚCIEŻKI MUZYCZNE KRYJÓWKI + 8 BIOMÓW (9 SEAMLESS LOOPING BGM .WAV)
   // =========================================================================
   const BIOME_MUSIC_TRACKS = Object.freeze({
     hideout: {
@@ -194,6 +196,30 @@
       src: "img/audio/bgm/bgm_5_orbita_lichwaly.wav",
       gain: 0.98,
       mood: "Epicki kosmiczny dark-synthwave i krystaliczne arpeggia F#-moll"
+    },
+    amber_plague_mire: {
+      id: "amber_plague_mire",
+      biomeIndex: 6,
+      label: "Topielisko Zarazy",
+      src: "img/audio/bgm/bgm_amber_plague_mire.wav",
+      gain: 0.94,
+      mood: "Mroczne słowiańskie moczary — rytmiczny bęben bagienny, gęsty niski bas i tajemnicze flety"
+    },
+    eternal_frost_bastion: {
+      id: "eternal_frost_bastion",
+      biomeIndex: 7,
+      label: "Bastion Wiecznego Szronu",
+      src: "img/audio/bgm/bgm_eternal_frost_bastion.wav",
+      gain: 0.94,
+      mood: "Mroźna forteca Północy — epicki chór lodowy, rogi wojenne i kryształowy wiatr"
+    },
+    golden_chancery_of_time: {
+      id: "golden_chancery_of_time",
+      biomeIndex: 8,
+      label: "Złota Kancelaria Czasu",
+      src: "img/audio/bgm/bgm_golden_chancery.wav",
+      gain: 0.94,
+      mood: "Monumentalny mechanizm zegarowy — tykające wahadła, majestatyczne smyczki i złote dzwony Kronosa"
     }
   });
 
@@ -262,24 +288,24 @@
     orbit: "orbita_lichwaly",
     space: "orbita_lichwaly",
 
-    // Akt II — aliasy tymczasowe na spójne BGM do czasu podmiany dedykowanych .wav (P3.23–P3.25 w v0.9.8)
-    "6": "tron_kosci",
-    biome_6: "tron_kosci",
-    stage_6: "tron_kosci",
-    amber_plague_mire: "tron_kosci",
-    topielisko: "tron_kosci",
+    // Akt II — dedykowane bezszwowe ścieżki BGM (v0.9.8: P3.23–P3.25)
+    "6": "amber_plague_mire",
+    biome_6: "amber_plague_mire",
+    stage_6: "amber_plague_mire",
+    amber_plague_mire: "amber_plague_mire",
+    topielisko: "amber_plague_mire",
 
-    "7": "orbita_lichwaly",
-    biome_7: "orbita_lichwaly",
-    stage_7: "orbita_lichwaly",
-    eternal_frost_bastion: "orbita_lichwaly",
-    bastion: "orbita_lichwaly",
+    "7": "eternal_frost_bastion",
+    biome_7: "eternal_frost_bastion",
+    stage_7: "eternal_frost_bastion",
+    eternal_frost_bastion: "eternal_frost_bastion",
+    bastion: "eternal_frost_bastion",
 
-    "8": "kuznia_dusz",
-    biome_8: "kuznia_dusz",
-    stage_8: "kuznia_dusz",
-    golden_chancery_of_time: "kuznia_dusz",
-    kancelaria: "kuznia_dusz"
+    "8": "golden_chancery_of_time",
+    biome_8: "golden_chancery_of_time",
+    stage_8: "golden_chancery_of_time",
+    golden_chancery_of_time: "golden_chancery_of_time",
+    kancelaria: "golden_chancery_of_time"
   });
 
   // =========================================================================
@@ -1251,6 +1277,62 @@
       ]
     },
 
+    clock_gong: {
+      name: "clock_gong",
+      description: "Głęboki, złoty gong zegara Kronosa w Złotej Kancelarii Czasu (v0.9.8)",
+      samples: ["img/audio/custom/clock_gong.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.62,
+      sampleRate: 1.0,
+      throttleMs: 320,
+      maxConcurrent: 2,
+      priority: 10,
+      pitchJitter: 0.02,
+      durationMs: 1350,
+      reverb: 0.68,
+      notes: [
+        { freq: 146.83, type: "sine", delay: 0.0, duration: 0.85, attack: 0.008, gain: 0.12, reverb: 0.62 },
+        { freq: 415.30, type: "triangle", delay: 0.01, duration: 0.55, attack: 0.006, gain: 0.075, reverb: 0.66 }
+      ]
+    },
+
+    mire_bulb_pop: {
+      name: "mire_bulb_pop",
+      description: "Pęknięcie bursztynowej Bulwy Zarodnikowej i syk kwasu w Topielisku Zarazy (v0.9.8)",
+      samples: ["img/audio/custom/mire_bulb_pop.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.54,
+      sampleRate: 1.0,
+      throttleMs: 160,
+      maxConcurrent: 3,
+      priority: 7,
+      pitchJitter: 0.06,
+      durationMs: 580,
+      reverb: 0.30,
+      notes: [
+        { freq: 220, freqEnd: 78, type: "sine", delay: 0.0, duration: 0.16, attack: 0.004, gain: 0.11 }
+      ]
+    },
+
+    frost_prism_shatter: {
+      name: "frost_prism_shatter",
+      description: "Krystaliczny dźwięk odbicia i rozszczepienia pocisku o Pryzmat Szronu (v0.9.8)",
+      samples: ["img/audio/custom/frost_prism_shatter.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.50,
+      sampleRate: 1.0,
+      throttleMs: 150,
+      maxConcurrent: 3,
+      priority: 7,
+      pitchJitter: 0.07,
+      durationMs: 650,
+      reverb: 0.52,
+      notes: [
+        { freq: 2093.0, type: "sine", delay: 0.0, duration: 0.22, attack: 0.003, gain: 0.08, reverb: 0.55 },
+        { freq: 3135.9, type: "triangle", delay: 0.03, duration: 0.25, attack: 0.003, gain: 0.065, reverb: 0.58 }
+      ]
+    },
+
     spell_proc_epic: {
       name: "spell_proc_epic",
       description: "Kinowy akcent wielkich zaklęć na długim cooldownie (Deszcz Meteorów / Promień Światła — limit 450 ms)",
@@ -2100,6 +2182,408 @@
         { freq: 520, freqEnd: 240, type: "sine", delay: 0.0, duration: 0.14, attack: 0.002, gain: 0.10 }
       ],
       noise: { delay: 0.0, duration: 0.16, gain: 0.08, filter: { type: "highpass", freq: 2400, q: 0.8 }, reverb: 0.14 }
+    },
+
+    // =========================================================================
+    // 2B. DEDYKOWANE AUTORSKIE SFX v0.9.8 (26 plików .wav: 4. Style Broni,
+    //     Style v0.9.6, Bossowie Aktu II & Lasery Bossów Aktu I)
+    // =========================================================================
+    sword_flicker_dash: {
+      name: "sword_flicker_dash",
+      description: "Błysk Skrytego Miecza — błyskawiczny przeskok za cel",
+      samples: ["img/audio/custom/sfx_sword_flicker_dash.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.72,
+      sampleRate: 1.0,
+      throttleMs: 90,
+      maxConcurrent: 3,
+      priority: 7,
+      pitchJitter: 0.06,
+      durationMs: 420,
+      reverb: 0.12,
+      notes: [{ freq: 780, freqEnd: 310, type: "triangle", delay: 0.0, duration: 0.16, attack: 0.002, gain: 0.06 }]
+    },
+    sword_flicker_cross: {
+      name: "sword_flicker_cross",
+      description: "Błysk Skrytego Miecza — podwójne krzyżowe cięcie X",
+      samples: ["img/audio/custom/sfx_sword_flicker_cross.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.82,
+      sampleRate: 1.0,
+      throttleMs: 120,
+      maxConcurrent: 2,
+      priority: 8,
+      pitchJitter: 0.04,
+      durationMs: 480,
+      reverb: 0.18,
+      notes: [{ freq: 1120, freqEnd: 460, type: "sawtooth", delay: 0.0, duration: 0.18, attack: 0.002, gain: 0.06 }]
+    },
+    ballista_deploy: {
+      name: "ballista_deploy",
+      description: "Gniazdo Runicznych Balist — rozstawienie wieżyczki",
+      samples: ["img/audio/custom/sfx_ballista_deploy.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.76,
+      sampleRate: 1.0,
+      throttleMs: 160,
+      maxConcurrent: 2,
+      priority: 7,
+      pitchJitter: 0.05,
+      durationMs: 520,
+      reverb: 0.16,
+      notes: [{ freq: 240, freqEnd: 480, type: "triangle", delay: 0.0, duration: 0.18, attack: 0.003, gain: 0.06 }]
+    },
+    ballista_shot: {
+      name: "ballista_shot",
+      description: "Gniazdo Runicznych Balist — strzał wieżyczki",
+      samples: ["img/audio/custom/sfx_ballista_shot.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.46,
+      sampleRate: 1.0,
+      throttleMs: 95,
+      maxConcurrent: 3,
+      priority: 4,
+      pitchJitter: 0.09,
+      durationMs: 320,
+      reverb: 0.06,
+      notes: [{ freq: 520, freqEnd: 260, type: "triangle", delay: 0.0, duration: 0.10, attack: 0.002, gain: 0.04 }]
+    },
+    tether_embed: {
+      name: "tether_embed",
+      description: "Krwawa Nić Żniwiarza — wbicie ostrza i zaczepienie nici",
+      samples: ["img/audio/custom/sfx_tether_embed.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.62,
+      sampleRate: 1.0,
+      throttleMs: 75,
+      maxConcurrent: 3,
+      priority: 6,
+      pitchJitter: 0.08,
+      durationMs: 320,
+      reverb: 0.08,
+      notes: [{ freq: 620, freqEnd: 340, type: "triangle", delay: 0.0, duration: 0.12, attack: 0.002, gain: 0.05 }]
+    },
+    tether_rip: {
+      name: "tether_rip",
+      description: "Krwawa Nić Żniwiarza — gwałtowne wyrwanie wbitych sztyletów",
+      samples: ["img/audio/custom/sfx_tether_rip.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.84,
+      sampleRate: 1.0,
+      throttleMs: 140,
+      maxConcurrent: 2,
+      priority: 9,
+      pitchJitter: 0.04,
+      durationMs: 580,
+      reverb: 0.22,
+      hasSubBass: true,
+      notes: [{ freq: 140, freqEnd: 58, type: "sine", delay: 0.0, duration: 0.28, attack: 0.003, gain: 0.08 }]
+    },
+    hammer_orbital_throw: {
+      name: "hammer_orbital_throw",
+      description: "Spirala Kuźni Tytana — ciężki rzut bumerangowego młota",
+      samples: ["img/audio/custom/sfx_hammer_orbital_throw.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.78,
+      sampleRate: 1.0,
+      throttleMs: 180,
+      maxConcurrent: 2,
+      priority: 7,
+      pitchJitter: 0.05,
+      durationMs: 650,
+      reverb: 0.16,
+      notes: [{ freq: 180, freqEnd: 95, type: "triangle", delay: 0.0, duration: 0.22, attack: 0.004, gain: 0.06 }]
+    },
+    hammer_orbital_whoosh: {
+      name: "hammer_orbital_whoosh",
+      description: "Spirala Kuźni Tytana — wirujący świst młota w locie",
+      samples: ["img/audio/custom/sfx_hammer_orbital_whoosh.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.42,
+      sampleRate: 1.0,
+      throttleMs: 900,
+      maxConcurrent: 1,
+      priority: 4,
+      pitchJitter: 0.03,
+      durationMs: 1150,
+      reverb: 0.08,
+      notes: [{ freq: 210, freqEnd: 170, type: "sine", delay: 0.0, duration: 0.24, attack: 0.01, gain: 0.03 }]
+    },
+    hammer_catch_lava: {
+      name: "hammer_catch_lava",
+      description: "Spirala Kuźni Tytana — złapanie młota i 360° fala lawy",
+      samples: ["img/audio/custom/sfx_hammer_catch_lava.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.84,
+      sampleRate: 1.0,
+      throttleMs: 180,
+      maxConcurrent: 2,
+      priority: 8,
+      pitchJitter: 0.04,
+      durationMs: 680,
+      reverb: 0.24,
+      hasSubBass: true,
+      notes: [{ freq: 150, freqEnd: 62, type: "sine", delay: 0.0, duration: 0.30, attack: 0.003, gain: 0.08 }]
+    },
+    black_hole_cast: {
+      name: "black_hole_cast",
+      description: "Osobliwość Pustki — otwarcie czarnej dziury",
+      samples: ["img/audio/custom/sfx_black_hole_cast.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.78,
+      sampleRate: 1.0,
+      throttleMs: 240,
+      maxConcurrent: 2,
+      priority: 8,
+      pitchJitter: 0.04,
+      durationMs: 850,
+      reverb: 0.28,
+      hasSubBass: true,
+      notes: [{ freq: 95, freqEnd: 48, type: "sine", delay: 0.0, duration: 0.34, attack: 0.006, gain: 0.08 }]
+    },
+    black_hole_pull_loop: {
+      name: "black_hole_pull_loop",
+      description: "Osobliwość Pustki — grawitacyjny szum wsysania",
+      samples: ["img/audio/custom/sfx_black_hole_pull_loop.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.34,
+      sampleRate: 1.0,
+      throttleMs: 1650,
+      maxConcurrent: 1,
+      priority: 4,
+      pitchJitter: 0.02,
+      durationMs: 1900,
+      reverb: 0.14,
+      notes: [{ freq: 72, freqEnd: 64, type: "sine", delay: 0.0, duration: 0.30, attack: 0.02, gain: 0.03 }]
+    },
+    black_hole_collapse: {
+      name: "black_hole_collapse",
+      description: "Osobliwość Pustki — kwantowy kolaps i implozja",
+      samples: ["img/audio/custom/sfx_black_hole_collapse.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.88,
+      sampleRate: 1.0,
+      throttleMs: 180,
+      maxConcurrent: 2,
+      priority: 9,
+      pitchJitter: 0.03,
+      durationMs: 880,
+      reverb: 0.32,
+      hasSubBass: true,
+      notes: [{ freq: 110, freqEnd: 38, type: "sine", delay: 0.0, duration: 0.40, attack: 0.003, gain: 0.10 }]
+    },
+    arrow_rain_descent: {
+      name: "arrow_rain_descent",
+      description: "Deszcz Strzał — świst opadającej salwy z nieba",
+      samples: ["img/audio/custom/sfx_arrow_rain_descent.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.62,
+      sampleRate: 1.0,
+      throttleMs: 160,
+      maxConcurrent: 2,
+      priority: 6,
+      pitchJitter: 0.06,
+      durationMs: 320,
+      reverb: 0.10,
+      notes: [{ freq: 920, freqEnd: 340, type: "sine", delay: 0.0, duration: 0.16, attack: 0.004, gain: 0.04 }]
+    },
+    arrow_rain_impact: {
+      name: "arrow_rain_impact",
+      description: "Deszcz Strzał — grad uderzeń salwy w ziemię",
+      samples: ["img/audio/custom/sfx_arrow_rain_impact.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.78,
+      sampleRate: 1.0,
+      throttleMs: 160,
+      maxConcurrent: 2,
+      priority: 7,
+      pitchJitter: 0.05,
+      durationMs: 500,
+      reverb: 0.16,
+      notes: [{ freq: 260, freqEnd: 110, type: "triangle", delay: 0.0, duration: 0.20, attack: 0.003, gain: 0.06 }]
+    },
+    shadow_clone_spawn: {
+      name: "shadow_clone_spawn",
+      description: "Legion Cieni — pojawienie się widmowego klona zabójcy",
+      samples: ["img/audio/custom/sfx_shadow_clone_spawn.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.68,
+      sampleRate: 1.0,
+      throttleMs: 180,
+      maxConcurrent: 2,
+      priority: 6,
+      pitchJitter: 0.06,
+      durationMs: 580,
+      reverb: 0.18,
+      notes: [{ freq: 440, freqEnd: 660, type: "sine", delay: 0.0, duration: 0.18, attack: 0.004, gain: 0.05 }]
+    },
+    supernova_beam_loop: {
+      name: "supernova_beam_loop",
+      description: "Wiązka Supernowej — ciągły strumień plazmy Disintegrate",
+      samples: ["img/audio/custom/sfx_supernova_beam_loop.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.42,
+      sampleRate: 1.0,
+      throttleMs: 1650,
+      maxConcurrent: 1,
+      priority: 5,
+      pitchJitter: 0.02,
+      durationMs: 1900,
+      reverb: 0.10,
+      notes: [{ freq: 310, freqEnd: 340, type: "sine", delay: 0.0, duration: 0.26, attack: 0.01, gain: 0.03 }]
+    },
+    supernova_boom: {
+      name: "supernova_boom",
+      description: "Wiązka Supernowej — okresowa detonacja rdzenia co 1.2s",
+      samples: ["img/audio/custom/sfx_supernova_boom.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.80,
+      sampleRate: 1.0,
+      throttleMs: 220,
+      maxConcurrent: 2,
+      priority: 8,
+      pitchJitter: 0.04,
+      durationMs: 820,
+      reverb: 0.26,
+      hasSubBass: true,
+      notes: [{ freq: 130, freqEnd: 52, type: "sine", delay: 0.0, duration: 0.30, attack: 0.003, gain: 0.08 }]
+    },
+    hammer_anvil_wave: {
+      name: "hammer_anvil_wave",
+      description: "Kowadło Kolossa — monumentalna metaliczna fala 360°",
+      samples: ["img/audio/custom/sfx_hammer_anvil_wave.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.86,
+      sampleRate: 1.0,
+      throttleMs: 240,
+      maxConcurrent: 2,
+      priority: 9,
+      pitchJitter: 0.03,
+      durationMs: 850,
+      reverb: 0.30,
+      hasSubBass: true,
+      notes: [{ freq: 120, freqEnd: 46, type: "triangle", delay: 0.0, duration: 0.34, attack: 0.003, gain: 0.09 }]
+    },
+    boruta_tongue_lash: {
+      name: "boruta_tongue_lash",
+      description: "Książę Boruta — bicz języka bagiennej ropuchy",
+      samples: ["img/audio/custom/sfx_boruta_tongue_lash.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.82,
+      sampleRate: 1.0,
+      throttleMs: 180,
+      maxConcurrent: 2,
+      priority: 8,
+      pitchJitter: 0.05,
+      durationMs: 600,
+      reverb: 0.14,
+      notes: [{ freq: 280, freqEnd: 110, type: "sawtooth", delay: 0.0, duration: 0.18, attack: 0.003, gain: 0.06 }]
+    },
+    boruta_bubble_burst: {
+      name: "boruta_bubble_burst",
+      description: "Książę Boruta — detonacja bąbla bagiennego gazu",
+      samples: ["img/audio/custom/sfx_boruta_bubble_burst.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.78,
+      sampleRate: 1.0,
+      throttleMs: 120,
+      maxConcurrent: 3,
+      priority: 7,
+      pitchJitter: 0.07,
+      durationMs: 600,
+      reverb: 0.16,
+      notes: [{ freq: 190, freqEnd: 420, type: "sine", delay: 0.0, duration: 0.18, attack: 0.003, gain: 0.06 }]
+    },
+    marzanna_blizzard_loop: {
+      name: "marzanna_blizzard_loop",
+      description: "Marzanna — wycie lodowej zamieci Absolutnego Zera",
+      samples: ["img/audio/custom/sfx_marzanna_blizzard_loop.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.72,
+      sampleRate: 1.0,
+      throttleMs: 1800,
+      maxConcurrent: 1,
+      priority: 8,
+      pitchJitter: 0.02,
+      durationMs: 2400,
+      reverb: 0.24,
+      notes: [{ freq: 520, freqEnd: 380, type: "sine", delay: 0.0, duration: 0.35, attack: 0.02, gain: 0.04 }]
+    },
+    marzanna_ice_glide: {
+      name: "marzanna_ice_glide",
+      description: "Marzanna — lodowy poślizg i cięcie ostrzem lodu",
+      samples: ["img/audio/custom/sfx_marzanna_ice_glide.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.78,
+      sampleRate: 1.0,
+      throttleMs: 200,
+      maxConcurrent: 2,
+      priority: 8,
+      pitchJitter: 0.05,
+      durationMs: 600,
+      reverb: 0.20,
+      notes: [{ freq: 880, freqEnd: 520, type: "triangle", delay: 0.0, duration: 0.20, attack: 0.003, gain: 0.05 }]
+    },
+    kronos_clockblade: {
+      name: "kronos_clockblade",
+      description: "Arcyzegarmistrz Kronos — świst złotych ostrzy-wskazówek",
+      samples: ["img/audio/custom/sfx_kronos_clockblade.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.76,
+      sampleRate: 1.0,
+      throttleMs: 140,
+      maxConcurrent: 3,
+      priority: 8,
+      pitchJitter: 0.06,
+      durationMs: 600,
+      reverb: 0.18,
+      notes: [{ freq: 960, freqEnd: 480, type: "triangle", delay: 0.0, duration: 0.18, attack: 0.002, gain: 0.06 }]
+    },
+    kronos_time_stop: {
+      name: "kronos_time_stop",
+      description: "Arcyzegarmistrz Kronos — epickie Zatrzymanie Czasu",
+      samples: ["img/audio/custom/sfx_kronos_time_stop.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.90,
+      sampleRate: 1.0,
+      throttleMs: 500,
+      maxConcurrent: 1,
+      priority: 10,
+      pitchJitter: 0.01,
+      durationMs: 1200,
+      reverb: 0.34,
+      hasSubBass: true,
+      notes: [{ freq: 110, freqEnd: 36, type: "sine", delay: 0.0, duration: 0.45, attack: 0.004, gain: 0.10 }]
+    },
+    forge_furnace_jet_loop: {
+      name: "forge_furnace_jet_loop",
+      description: "Władca Kuźni — ryk ognistych Dysz Pieca",
+      samples: ["img/audio/custom/sfx_forge_furnace_jet_loop.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.72,
+      sampleRate: 1.0,
+      throttleMs: 1500,
+      maxConcurrent: 1,
+      priority: 8,
+      pitchJitter: 0.02,
+      durationMs: 1900,
+      reverb: 0.16,
+      notes: [{ freq: 140, freqEnd: 110, type: "sawtooth", delay: 0.0, duration: 0.30, attack: 0.01, gain: 0.04 }]
+    },
+    ufo_laser_grid_loop: {
+      name: "ufo_laser_grid_loop",
+      description: "UFO Lichwały — szum plazmowej Siatki Laserowej",
+      samples: ["img/audio/custom/sfx_ufo_laser_grid_loop.wav"],
+      fallbackDomId: null,
+      sampleGain: 0.68,
+      sampleRate: 1.0,
+      throttleMs: 1400,
+      maxConcurrent: 1,
+      priority: 8,
+      pitchJitter: 0.02,
+      durationMs: 1900,
+      reverb: 0.16,
+      notes: [{ freq: 420, freqEnd: 510, type: "sine", delay: 0.0, duration: 0.30, attack: 0.01, gain: 0.04 }]
     }
   });
 

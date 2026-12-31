@@ -107,7 +107,7 @@
     const treeManaRegenPct = Number(params.treeManaRegenPct) || 0;
     const treeManaLeechPct = Math.max(0, Number(params.treeManaLeechPct) || 0);
     const treeManaOnKill = Math.max(0, Number(params.treeManaOnKill) || 0);
-    const treeManaCostRedPct = clamp(Number(params.treeManaCostRedPct) || 0, 0, 50);
+    const treeManaCostRedPct = clamp(Number(params.treeManaCostRedPct) || 0, -35, 50);
     const manaFlaskBuff = Math.max(0, Number(params.manaFlaskBuff) || 0);
     const manaCrystalBuff = Math.max(0, Number(params.manaCrystalBuff) || 0);
 
@@ -178,7 +178,7 @@
       };
     }
 
-    const costRedPct = clamp((st && Number(st.manaCostRedPct)) || 0, 0, 50);
+    const costRedPct = clamp((st && Number(st.manaCostRedPct)) || 0, -35, 50);
     const costRedMul = 1 - costRedPct / 100;
     const totalMul = tierMul * supportMul * costRedMul;
     const cost = Math.max(1, Math.round(baseCost * totalMul));

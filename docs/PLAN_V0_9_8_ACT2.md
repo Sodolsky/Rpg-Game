@@ -1,7 +1,9 @@
 # Master Plan Patcha `v0.9.8` — Pełne Wdrożenie Aktu II („Spadek po Lichwale”)
 
 > [!IMPORTANT]
-> **Status:** Gotowy plan wdrożeniowy oczekujący na dostarczenie pozostałych grafik produkcyjnych (`P2.7–P2.16`, `P3.1–P3.25`, opcjonalnie `P4` i `P5.1–P5.8` z [`docs/ASSET_PROMPTS_TODO.md`](ASSET_PROMPTS_TODO.md)).
+> **UWAGA — ZUNIFIKOWANY MASTER PLAN `v0.9.8`:** Ten plik stanowi szczegółowy komponent Aktu II scalony teraz z likwidacją placeholderów `ctx.*` (`P4`+`P6`) oraz 5 nowymi 4. Stylami Broni (`P7`) w głównym dokumencie **[`docs/PLAN_V0_9_8_MASTER.md`](PLAN_V0_9_8_MASTER.md)**! Nowe okno Agenta AI powinno prowadzić wdrożenie według **`docs/PLAN_V0_9_8_MASTER.md`**.
+>
+> **Status:** Gotowy plan wdrożeniowy oczekujący na dostarczenie pozostałych grafik produkcyjnych (`P2.7–P2.16`, `P3.1–P3.25`, `P4`, `P5.1–P5.8`, `P6.1–P6.35`, `P7.1–P7.10` z [`docs/ASSET_PROMPTS_TODO.md`](ASSET_PROMPTS_TODO.md)).
 > **Punkt wyjścia (`v0.9.7` — już DONE):**
 > - **P0 (3/3 ✅):** `runic_mine_sheet.png`, `staff_supernova_beam_sheet.png`, `sword_cyclone_sheet.png`.
 > - **P1 (22/22 ✅):** 100% modułowych klocków terenu (`13/13`), mostów, interaktywnych propów (`mire_spore_bulb_sheet`, `frost_brazier_sheet`, `frost_prism_sheet`, `chancery_hourglass_sheet`), przeszkód (`6/6`) i Klatek Jarvana (`3/3`) dla Biomów 6–8.

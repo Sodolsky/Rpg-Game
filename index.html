@@ -75,7 +75,7 @@
             <button type="button" class="hud-btn icon-only" id="btn-mute" title="Mikser dźwięku i muzyki">SFX</button>
             <button type="button" class="hud-btn icon-only" id="btn-main-menu" title="Menu Główne i 3 Sloty Zapisu Kampanii">☰</button>
           </div>
-          <span class="hud-pill version" id="hud-version" title="Aktualna wersja gry">v0.9.6</span>
+          <span class="hud-pill version" id="hud-version" title="Aktualna wersja gry">v0.9.8</span>
         </div>
       </header>
 
@@ -117,7 +117,7 @@
             <span>Kuźnia Ignisa</span>
             <kbd>F</kbd>
           </button>
-          <button type="button" class="hd-btn hd-talents" id="hd-btn-talents" data-hd-modal="talents" title="Wielkie Drzewko Run PoE (221 węzłów) [T]">
+          <button type="button" class="hd-btn hd-talents" id="hd-btn-talents" data-hd-modal="talents" title="Wielkie Drzewko Run PoE (246 węzłów) [T]">
             <span class="btn-ico" data-ico="xp"></span>
             <span>Drzewko Run</span>
             <kbd>T</kbd>
@@ -140,8 +140,8 @@
       <footer class="hud-bottom">
         <!-- v0.5.5 SANKTUARIUM KUTYCH RELIKWII — COMPACT SCULPTED PNG ORBS & FORGED ALTAR (100% DOM CONTRACT PRESERVED) -->
         <div class="relic-hud-row">
-          <!-- LEFT: BLOOD LIFE ORB -->
-          <div class="orb-vessel orb-hp" id="vital-hp-wrap" title="Punkty Życia i Bariera">
+          <!-- LEFT: BLOOD LIFE ORB (+ Click / [F] Life Flask) -->
+          <div class="orb-vessel orb-hp" id="vital-hp-wrap" role="button" tabindex="0" title="Punkty Życia i Bariera • Kliknij lub naciśnij [F], aby wypić Miksturę Leczenia (+30% HP natychmiast + 20% przez 2s, 2 ładunki)">
             <div class="orb-liquid-clip">
               <div class="orb-fill hp-trail" id="bar-hp-trail"></div>
               <div class="orb-fill hp" id="bar-hp"></div>
@@ -181,7 +181,7 @@
                   type="button"
                   class="skill-btn skill-life"
                   id="btn-life"
-                  title="Odnawia natychmiast 30% Życia + 20% przez 2s (CD 1.5s) — 2 ładunki po 50%, ładuje się zabijaniem wrogów i podczas walki z Bossem! (H)"
+                  title="Odnawia natychmiast 30% Życia + 20% przez 2s (CD 1.5s) — 2 ładunki po 50%, ładuje się zabijaniem wrogów i podczas walki z Bossem! (F)"
                 >
                   <div class="skill-icon-frame">
                     <img src="img/icons/potions/healpot.png" alt="Leczenie" />
@@ -191,7 +191,7 @@
                     <strong>Leczenie</strong>
                     <span id="cd-life">Ładunki: 2/2</span>
                   </div>
-                  <kbd>H</kbd>
+                  <kbd>F</kbd>
                 </button>
 
                 <button
@@ -201,7 +201,7 @@
                   title="+38% Szybkości ruchu (+burst na start) i +35% ataku na 3.5s (CD 6.5s) — 2 ładunki po 50%, ładuje się zabijaniem! (Q)"
                 >
                   <div class="skill-icon-frame">
-                    <img src="img/icons/potions/manapot.png" alt="Szybkość" />
+                    <img src="img/icons/potions/speedpot.png" alt="Szybkość" />
                   </div>
                   <div class="flask-bar speed"><i id="fill-speed"></i></div>
                   <div class="skill-meta">
@@ -222,7 +222,7 @@
               <span class="hint-dot">•</span>
               <span><kbd>C</kbd> Celowanie</span>
               <span class="hint-dot">•</span>
-              <span><kbd>H</kbd>/<kbd>Q</kbd>/<kbd>R</kbd> Mikstury</span>
+              <span><kbd>F</kbd>/<kbd>Q</kbd>/<kbd>R</kbd> Mikstury</span>
               <span class="hint-dot">•</span>
               <span><kbd>E</kbd><kbd>L</kbd><kbd>T</kbd><kbd>M</kbd> Panele</span>
             </div>
@@ -274,6 +274,7 @@
     <script src="scripts/icon_library.js" defer></script>
     <script src="scripts/audio_engine.js" defer></script>
     <script src="scripts/content_catalog.js" defer></script>
+    <script src="scripts/modules/horde_act2_content.js" defer></script>
     <script src="scripts/modules/horde_config.js" defer></script>
     <script src="scripts/modules/horde_data.js" defer></script>
     <script src="scripts/modules/horde_math.js" defer></script>
@@ -282,17 +283,20 @@
     <script src="scripts/modules/horde_skill_tree_data.js" defer></script>
     <script src="scripts/modules/horde_skill_tree.js" defer></script>
     <script src="scripts/modules/horde_skill_tree_combat.js" defer></script>
+    <script src="scripts/modules/horde_weapon_styles_v2.js" defer></script>
     <script src="scripts/modules/horde_mana.js" defer></script>
     <script src="scripts/modules/horde_spell_math.js" defer></script>
     <script src="scripts/modules/horde_spell_entities.js" defer></script>
     <script src="scripts/modules/horde_predator_ai.js" defer></script>
     <script src="scripts/modules/horde_act2_biomes.js" defer></script>
+    <script src="scripts/modules/horde_act2_bosses.js" defer></script>
     <script src="scripts/modules/horde_renderer.js" defer></script>
     <script src="scripts/modules/horde_skill_tree_ui.js" defer></script>
     <script src="scripts/modules/horde_save_slots.js" defer></script>
     <script src="scripts/modules/horde_story.js" defer></script>
     <script src="scripts/modules/horde_story_ui.js" defer></script>
     <script src="scripts/modules/horde_app.js" defer></script>
+    <script src="scripts/modules/horde_devtools.js" defer></script>
     <script src="scripts/horde_game.js" defer></script>
   </body>
 </html>

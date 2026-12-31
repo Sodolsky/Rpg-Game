@@ -459,7 +459,8 @@
     if (treeMods.bloodCovenantActive) hasBloodSacrifice = true;
 
     const cdr = clamp((s.cdrPct || 0) / 100, 0, CDR_HARD_CAP);
-    const effCd = Math.max(MIN_SPELL_CD, cdBase * (1 - cdr) * treeMods.cdMul);
+    const combinedCdr = clamp(1 - (1 - cdr) * treeMods.cdMul, 0, 0.65);
+    const effCd = Math.max(MIN_SPELL_CD, cdBase * (1 - combinedCdr));
 
     const aps = Math.max(0.5, s.aps || 1.2);
     const critPerSec = aps * clamp(Number.isFinite(s.critChance) ? s.critChance : 0.12, 0, 1.0);

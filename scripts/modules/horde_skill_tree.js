@@ -304,6 +304,49 @@
     if (typeof engine.getHeroBarrierCap === "function") {
       engine.hero.barrier = Math.min(engine.getHeroBarrierCap(st), engine.hero.barrier || 0);
     }
+    // v0.9.8: Clear stale combat runtime state for keystones that are no longer allocated
+    const allocSet = new Set(engine.allocatedNodes || []);
+    if (!allocSet.has("ks_daggers_shadow_clone") && Array.isArray(engine.shadowClones)) {
+      engine.shadowClones.length = 0;
+    }
+    if (!allocSet.has("ks_sword_cyclone")) {
+      engine.cycloneActiveTimer = 0;
+      if (engine.hero) engine.hero.cycloneTimer = 0;
+    }
+    if (!allocSet.has("ks_staff_supernova")) {
+      engine.supernovaBeam = null;
+      if (engine.hero) engine.hero.supernovaChannelTimer = 0;
+    }
+    if (!allocSet.has("ks_hammer_anvil") && engine.hero) {
+      engine.hero.anvilStacks = 0;
+    }
+    if (!allocSet.has("ks_bow_ricochet") && engine.hero) {
+      engine.hero.ricochetWindStacks = 0;
+    }
+    if (!allocSet.has("ks_bow_arrow_rain") && Array.isArray(engine.arrowRains)) {
+      engine.arrowRains.length = 0;
+    }
+    if (!allocSet.has("ks_bow_ballista_totems")) {
+      if (Array.isArray(engine.ballistaTurrets)) engine.ballistaTurrets.length = 0;
+      if (engine.hero && Array.isArray(engine.hero.ballistaTurrets)) engine.hero.ballistaTurrets.length = 0;
+    }
+    if (!allocSet.has("ks_daggers_sanguine_tether")) {
+      if (Array.isArray(engine.tetherBlades)) engine.tetherBlades.length = 0;
+      if (engine.hero && Array.isArray(engine.hero.tetherBlades)) engine.hero.tetherBlades.length = 0;
+    }
+    if (!allocSet.has("ks_hammer_orbital_throw")) {
+      if (Array.isArray(engine.orbitalHammers)) engine.orbitalHammers.length = 0;
+      if (engine.hero && Array.isArray(engine.hero.orbitalHammers)) engine.hero.orbitalHammers.length = 0;
+      if (engine.hero) engine.hero.forgeEmberCharges = 0;
+    }
+    if (!allocSet.has("ks_staff_black_hole")) {
+      if (Array.isArray(engine.blackHoles)) engine.blackHoles.length = 0;
+      if (engine.hero && Array.isArray(engine.hero.blackHoles)) engine.hero.blackHoles.length = 0;
+    }
+    if (!allocSet.has("ks_sword_flicker") && engine.hero) {
+      engine.hero.flickerComboCount = 0;
+      engine.hero.flickerPhaseTimer = 0;
+    }
   }
 
   function allocateNode(engine, nodeId) {

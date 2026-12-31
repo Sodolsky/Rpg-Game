@@ -59,6 +59,47 @@
     start: 3
   };
 
+  // Mapowanie ikon węzłów na faktyczny układ arkusza PNG 8×4 (img/ui/v3/skill_tree_icons_sheet.png, 64×64/kafelek):
+  // Wiersz 0: [0]Miecz [1]Tarcza [2]Łuk [3]Sztylety [4]Młot [5]Kostur [6]Oko Kryta [7]But Szybkości
+  // Wiersz 1: [0]Ogień [1]Mróz [2]Błyskawica [3]Trucizna [4]Krew [5]Pryzmat [6]Księga Zaklęć [7]Kryształ Many
+  // Wiersz 2: [0]Serce HP [1]Pancerz [2]Mikstura [3]Czaszka [4]Korona [5]Gwiazda [6]Kłódka [7]Wir Żywiołów
+  // Wiersz 3: [0]Błysk Miecza [1]Runiczna Balista [2]Krwawa Nić [3]Czarna Dziura [4]Spirala Młota [5]Klepsydra [6]Kowadło [7]Podwójny Grom
+  const ICON_SPRITE_POS = {
+    sword: [0, 0],
+    shield: [1, 0],
+    bow: [2, 0],
+    dagger: [3, 0],
+    hammer: [4, 0],
+    staff: [5, 0],
+    crit: [6, 0],
+    speed: [7, 0],
+    fire: [0, 1],
+    frost: [1, 1],
+    lightning: [2, 1],
+    poison: [3, 1],
+    blood: [4, 1],
+    spark: [5, 1],
+    spells: [6, 1],
+    mana: [7, 1],
+    hp: [0, 2],
+    armor: [1, 2],
+    potion: [2, 2],
+    skull: [3, 2],
+    crown: [4, 2],
+    star: [5, 2],
+    lock: [6, 2],
+    elements: [7, 2],
+    // Gałęzie 4. Stylów Broni + rezerwa (Wiersz 3):
+    wind: [0, 3],
+    turret: [1, 3],
+    tether: [2, 3],
+    void: [3, 3],
+    vortex: [4, 3],
+    time: [5, 3],
+    forge: [6, 3],
+    twin_spark: [7, 3]
+  };
+
   const ICON_GLYPHS = {
     crown: "♛",
     sword: "⚔",
@@ -81,9 +122,10 @@
 
   const QUICK_SEARCH_CHIPS = [
     { label: "Cyclone", q: "cyclone" },
+    { label: "Błysk", q: "błysk" },
+    { label: "Balista", q: "balist" },
+    { label: "Osobliwość", q: "osobliwość" },
     { label: "Piorun", q: "piorun" },
-    { label: "Klon", q: "klon" },
-    { label: "Supernowa", q: "supernowa" },
     { label: "Kryt", q: "kryt" },
     { label: "Mana", q: "mana" }
   ];
@@ -92,6 +134,13 @@
     "core", "sword", "bow", "daggers", "warhammer", "staff",
     "archmage", "fortress", "fury", "alchemy", "elements", "mastery"
   ];
+
+  function renderNodeIconHtml(iconKey, size = 24) {
+    const pos = ICON_SPRITE_POS[iconKey] || ICON_SPRITE_POS.star;
+    const bx = (pos[0] / 7) * 100;
+    const by = (pos[1] / 3) * 100;
+    return `<span class="st-ico-tile" aria-hidden="true" style="display:inline-block;width:${size}px;height:${size}px;background-image:url('img/ui/v3/skill_tree_icons_sheet.png');background-size:800% 400%;background-position:${bx.toFixed(3)}% ${by.toFixed(3)}%;background-repeat:no-repeat;vertical-align:middle;flex-shrink:0;"></span>`;
+  }
 
   function escHtml(s) {
     return String(s || "")
@@ -125,7 +174,7 @@
     }
     html = html.replace(/\b(ZYSK:)/g, '<strong class="st-kw st-kw-poison">$1</strong>');
     html = html.replace(/\b(KOSZT:)/g, '<strong class="st-kw st-kw-blood">$1</strong>');
-    html = html.replace(/\b(STYL [A-ZĄĆĘŁŃÓŚŹŻ]+ \(1 z 3\)|PAKT ZASOBÓW|DOKTRYNA KRYTYKA)/g, '<strong class="st-kw st-kw-gold">$1</strong>');
+    html = html.replace(/\b(STYL [A-ZĄĆĘŁŃÓŚŹŻ]+ \(1 z [34]\)|PAKT ZASOBÓW|DOKTRYNA KRYTYKA)/g, '<strong class="st-kw st-kw-gold">$1</strong>');
     return html;
   }
 
@@ -303,12 +352,30 @@
     let animTime = 0;
     const bursts = [];
 
-    // Załaduj arkusz gniazd PNG (skill_node_sockets_sheet.png)
+    // Załaduj arkusze PNG Drzewka (gniazda + P6.33 tło konstelacji + P6.34 ikony 8×3 + P6.35 wybuch odblokowania 6×1)
     const socketsImg = typeof Image !== "undefined" ? new Image() : null;
     let socketsReady = false;
     if (socketsImg) {
       socketsImg.onload = () => { socketsReady = true; };
       socketsImg.src = SOCKETS_SHEET_URL;
+    }
+    const bgConstellationImg = typeof Image !== "undefined" ? new Image() : null;
+    let bgConstellationReady = false;
+    if (bgConstellationImg) {
+      bgConstellationImg.onload = () => { bgConstellationReady = true; };
+      bgConstellationImg.src = "img/ui/v3/skill_tree_constellation_bg.png";
+    }
+    const iconsSheetImg = typeof Image !== "undefined" ? new Image() : null;
+    let iconsSheetReady = false;
+    if (iconsSheetImg) {
+      iconsSheetImg.onload = () => { iconsSheetReady = true; };
+      iconsSheetImg.src = "img/ui/v3/skill_tree_icons_sheet.png";
+    }
+    const unlockBurstImg = typeof Image !== "undefined" ? new Image() : null;
+    let unlockBurstReady = false;
+    if (unlockBurstImg) {
+      unlockBurstImg.onload = () => { unlockBurstReady = true; };
+      unlockBurstImg.src = "img/ui/v3/skill_node_unlock_burst_sheet.png";
     }
 
     const activeBonus = eng.getSkillTreeBonuses();
@@ -532,7 +599,7 @@
         bodyHtml = `
           <div class="st-insp-card st-insp-${n.type}" style="--node-col:${n.color}">
             <div class="st-insp-top">
-              <span class="st-insp-glyph" style="border-color:${n.color};color:${n.color}">${ICON_GLYPHS[n.icon] || "✦"}</span>
+              <span class="st-insp-glyph" style="border-color:${n.color};color:${n.color}">${renderNodeIconHtml(n.icon, 28)}</span>
               <div class="st-insp-head">
                 <div class="st-insp-badges">
                   <span class="${badgeCls}">${escHtml(typeLbl)}</span>
@@ -556,11 +623,11 @@
       const activeKsHtml = tb.activeKeystoneList.length > 0
         ? tb.activeKeystoneList.map((k) =>
             `<button type="button" class="st-ks-pill" data-st-focus="${k.id}" style="--ks-col:${k.color}">
-              <span>${ICON_GLYPHS[k.icon] || "♛"}</span>
+              ${renderNodeIconHtml(k.icon, 16)}
               <span>${escHtml(k.name)}</span>
             </button>`
           ).join("")
-        : `<div class="st-ks-empty">Brak aktywnych Kamieni Milowych. Wybierz 1 z 3 Stylów swojej broni lub Keystone uniwersalny na krańcach konstelacji!</div>`;
+        : `<div class="st-ks-empty">Brak aktywnych Kamieni Milowych. Wybierz 1 z 4 Stylów swojej broni lub Keystone uniwersalny na krańcach konstelacji!</div>`;
 
       inspectorEl.innerHTML = `
         ${bodyHtml}
@@ -694,13 +761,22 @@
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // 1. Głębokie gotyckie tło sanktuarium runicznego (0 shadowBlur!)
+      // 1. Głębokie gotyckie tło sanktuarium runicznego + P6.33 PNG tło konstelacji (0 shadowBlur!)
       const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
       bg.addColorStop(0, "#191525");
       bg.addColorStop(0.55, "#0d0b16");
       bg.addColorStop(1, "#06050b");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
+      if (bgConstellationReady && bgConstellationImg && bgConstellationImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        const scaleBg = Math.max(w / bgConstellationImg.naturalWidth, h / bgConstellationImg.naturalHeight);
+        const bw = bgConstellationImg.naturalWidth * scaleBg;
+        const bh = bgConstellationImg.naturalHeight * scaleBg;
+        ctx.drawImage(bgConstellationImg, (w - bw) * 0.5, (h - bh) * 0.5, bw, bh);
+        ctx.restore();
+      }
 
       // Transformacja świata Drzewka
       ctx.translate(w * 0.5, h * 0.5);
@@ -794,7 +870,7 @@
         }
       }
 
-      // 4. Rozbłyski alokacji
+      // 4. Rozbłyski alokacji (P6.35 6-klatkowy arkusz PNG!)
       for (let i = bursts.length - 1; i >= 0; i--) {
         const b = bursts[i];
         b.life -= 1 / 60;
@@ -802,12 +878,20 @@
         const p = 1 - b.life / b.maxLife;
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        ctx.strokeStyle = b.color;
-        ctx.globalAlpha = (1 - p) * 0.85;
-        ctx.lineWidth = 4 * (1 - p) + 1;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, 16 + b.maxR * p, 0, Math.PI * 2);
-        ctx.stroke();
+        if (unlockBurstReady && unlockBurstImg && unlockBurstImg.naturalWidth > 0) {
+          const fIdx = Math.min(5, Math.floor(p * 6));
+          const fw = unlockBurstImg.naturalWidth / 6;
+          const sz = (b.maxR || 76) * 2.1;
+          ctx.globalAlpha = (1 - p * 0.35) * 0.95;
+          ctx.drawImage(unlockBurstImg, fIdx * fw, 0, fw, unlockBurstImg.naturalHeight, b.x - sz * 0.5, b.y - sz * 0.5, sz, sz);
+        } else {
+          ctx.strokeStyle = b.color;
+          ctx.globalAlpha = (1 - p) * 0.85;
+          ctx.lineWidth = 4 * (1 - p) + 1;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 16 + b.maxR * p, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -891,13 +975,22 @@
           ctx.stroke();
         }
 
-        // Ostry glif w centrum gniazda (lub kłódka jeśli wykluczony styl)
-        const glyph = isLockedExclusive ? "🔒" : (ICON_GLYPHS[n.icon] || "✦");
-        ctx.font = `700 ${Math.round(rad * 0.92)}px Inter, system-ui, sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = isLockedExclusive ? "#fb7185" : (owned ? "#fef08a" : (onPath ? "#7dd3fc" : (n.color || "#cbd5e1")));
-        ctx.fillText(glyph, n.x, n.y + 1);
+        // P6.34: Wygenerowana ikona PNG w centrum gniazda (8×3 sheet, kłódka [6,2] dla wykluczonego stylu!)
+        const sprKey = isLockedExclusive ? "lock" : (n.icon || "star");
+        const sprPos = ICON_SPRITE_POS[sprKey] || ICON_SPRITE_POS.star;
+        if (iconsSheetReady && iconsSheetImg && iconsSheetImg.naturalWidth > 0 && sprPos) {
+          const fw = iconsSheetImg.naturalWidth / 8;
+          const fh = iconsSheetImg.naturalHeight / 4;
+          const icoSz = rad * 1.38;
+          ctx.drawImage(iconsSheetImg, sprPos[0] * fw, sprPos[1] * fh, fw, fh, n.x - icoSz * 0.5, n.y - icoSz * 0.5, icoSz, icoSz);
+        } else {
+          const glyph = isLockedExclusive ? "🔒" : (ICON_GLYPHS[n.icon] || "✦");
+          ctx.font = `700 ${Math.round(rad * 0.92)}px Inter, system-ui, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = isLockedExclusive ? "#fb7185" : (owned ? "#fef08a" : (onPath ? "#7dd3fc" : (n.color || "#cbd5e1")));
+          ctx.fillText(glyph, n.x, n.y + 1);
+        }
 
         // Czytelne podpisy pod Keystonami (zawsze od zoom >= 0.36) i Wybitnymi (od zoom >= 0.72)
         const showLabel = (n.type === "keystone" && view.zoom >= 0.36)
@@ -907,6 +1000,8 @@
         if (showLabel && n.id !== "start") {
           const fs = n.type === "keystone" ? 13 : 11;
           ctx.font = `${n.type === "keystone" ? "700" : "600"} ${fs}px Inter, system-ui, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
           const tw = ctx.measureText(n.name).width;
           const ly = n.y + rad + 13;
           ctx.fillStyle = "rgba(8, 10, 18, 0.84)";
@@ -1000,7 +1095,7 @@
       hoverTipEl.setAttribute("aria-hidden", "false");
       hoverTipEl.innerHTML = `
         <div class="st-ht-head">
-          <span class="st-ht-glyph" style="border-color:${n.color};color:${n.color}">${ICON_GLYPHS[n.icon] || "✦"}</span>
+          <span class="st-ht-glyph" style="border-color:${n.color};color:${n.color}">${renderNodeIconHtml(n.icon, 24)}</span>
           <div class="st-ht-titles">
             <div class="st-ht-badges">
               <span class="st-type-badge st-type-${n.type}">${escHtml(typeLbl)}</span>
@@ -1027,7 +1122,9 @@
       dragStartY = e.clientY;
       dragCamStartX = view.targetCamX;
       dragCamStartY = view.targetCamY;
-      if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      }
     };
 
     const onPointerMove = (e) => {
@@ -1181,14 +1278,23 @@
     });
     box.querySelector("#st-btn-close")?.addEventListener("click", () => app.closeModals());
 
+    const clearSelectionAndPreview = () => {
+      view.selectedId = CATALOG.startId;
+      hoveredId = null;
+      hoverPathSet = new Set();
+      hoverEdgeSet = new Set();
+      hideHoverTooltip();
+    };
+
     box.querySelector("#st-btn-respec")?.addEventListener("click", () => {
       const res = eng.respecSkillTree();
       if (res.ok) {
+        clearSelectionAndPreview();
         app.showToast(`Zresetowano Drzewko (+${res.refunded} pkt${res.cost > 0 ? `, −${res.cost}g` : " • DARMOWE"})`, "rune", "#facc15");
       } else {
         app.showToast(res.reason || "Nie można zresetować Drzewka.", "warning", "#fb7185");
       }
-      computeHoverPath(hoveredId || view.selectedId);
+      computeHoverPath(null);
       updateHeaderCounters();
       renderInspector();
       app.updateHud();
@@ -1197,11 +1303,14 @@
     box.querySelector("#st-btn-refund-weapon")?.addEventListener("click", () => {
       const res = eng.refundInactiveWeaponSkillNodes();
       if (res.ok && res.refundedCount > 0) {
+        clearSelectionAndPreview();
         app.showToast(`Zwrócono za darmo +${res.refundedCount} pkt nieaktywnej broni!`, "rune", "#4ade80");
       } else if (res.blockedIds && res.blockedIds.length > 0) {
         app.showToast("Część węzłów innej broni służy jako most do dalszych sektorów.", "warning", "#f59e0b");
+      } else if (res.ok) {
+        clearSelectionAndPreview();
       }
-      computeHoverPath(hoveredId || view.selectedId);
+      computeHoverPath(null);
       updateHeaderCounters();
       renderInspector();
       app.updateHud();

@@ -1,14 +1,15 @@
 # ROADMAP.md — Plan Wersji, Lista Poprawek i Podział Zadań
 
 **Projekt:** Horda Podziemi — Pełnoekranowy 2.5D WASD Action-Autobattler w duchu Path of Exile  
-**Aktualna wersja w repo:** `v0.9.7` *(Pełnoprawne Mapy 6–8 Aktu II w Atlasie, P0 3/3 + P1 22/22 + Boruta/Marzanna 6/6 + Drzewko 2.0 PoE ✅)*  
-**Aktualny krok do wdrożenia:** **`v0.9.8` — Pełne Wdrożenie Aktu II („Spadek po Lichwale”)** *(szczegółowy plan w [`docs/PLAN_V0_9_8_ACT2.md`](docs/PLAN_V0_9_8_ACT2.md) po dostarczeniu grafik `P2.7–P5.8` z [`docs/ASSET_PROMPTS_TODO.md`](docs/ASSET_PROMPTS_TODO.md))*  
+**Aktualna wersja w repo:** `v0.9.7` *(Pełnoprawne Mapy 6–8 Aktu II w Atlasie, P0 3/3 + P1 22/22 + Boruta/Marzanna 6/6 + Drzewko 2.0 PoE + Mikstura HP pod `[F]` ✅)*  
+**Aktualny krok do wdrożenia:** **`v0.9.8` — Mega-Patch: Pełny Akt II (Mapy 6–8 wg Konceptu) + 100% „Zero Geometrii” (`P4`/`P6`) + 5 Nowych 4. Stylów Broni (`P7`)** *(⭐ **GŁÓWNY MASTER PLAN:** [`docs/PLAN_V0_9_8_MASTER.md`](docs/PLAN_V0_9_8_MASTER.md) + kolejka grafik `P0–P7` w [`docs/ASSET_PROMPTS_TODO.md`](docs/ASSET_PROMPTS_TODO.md))*  
 **Archiwum poprzedniej wersji:** `classic.html` (stary RPG turowy) oraz branch `backup-prototype-ui-wip`.
 
 > [!IMPORTANT]
-> **Źródła Prawdy w Repo dla `v0.9.5` (Dla Każdego Nowego Okna Czatu):**
-> - **[`docs/PLAN_V0_9_5.md`](docs/PLAN_V0_9_5.md)** — pełny Master Plan wszystkich 7 Partii `v0.9.5` (Partia 1 DONE, dokładna specyfikacja i wzory Partii 2–7 oraz lista zalecanych nowych modułów `scripts/modules/`).
-> - **[`docs/MECHANICS_AUDIT_V0_9_5.md`](docs/MECHANICS_AUDIT_V0_9_5.md)** — pełny Rejestr Mechanik, audyt bugów i 10 rozjazdów stałych (walka vs DPS vs dymki) oraz Złoty Kontrakt Spójności.
+> **Źródła Prawdy w Repo (Dla Każdego Nowego Okna Agenta AI):**
+> - **[`docs/PLAN_V0_9_8_MASTER.md`](docs/PLAN_V0_9_8_MASTER.md)** — **⭐ GŁÓWNY MASTER PLAN `v0.9.8`** (Partia `0 → 8`: Dev Tools / QA Bridge do testów w przeglądarce, pełny Akt II w 100% zgodny z [`docs/NEW_LOCATIONS_CONCEPT.md`](docs/NEW_LOCATIONS_CONCEPT.md), likwidacja wszystkich placeholderów `ctx.*` + Drzewko UI PNG, 5 nowych game-changing 4. Stylów Broni, Złote Zasady i prompt startowy).
+> - **[`docs/ASSET_PROMPTS_TODO.md`](docs/ASSET_PROMPTS_TODO.md)** — kompletny katalog promptów i wymiarów/klatek `P0 → P7` (`133` pliki).
+> - **[`docs/MECHANICS_AUDIT_V0_9_5.md`](docs/MECHANICS_AUDIT_V0_9_5.md)** — pełny Rejestr Mechanik i 4-stopniowy Złoty Kontrakt Spójności (Walka ↔ DPS ↔ Dymki ↔ Kill Log).
 > - **[`AGENTS.md`](AGENTS.md)** — mapa zmodularyzowanych plików `scripts/modules/` i twarde zasady dalszej pracy (czysty Vanilla JS, `window.Game`, `file://`, nowe mechaniki w osobnych modułach `< ~500` linii).
 
 ---
@@ -652,6 +653,26 @@
   - **Audyt spójności audio i dokumentacji `v0.9.8`:** dopięto brakujące aliasy `clock_gong` i `ui_click` oraz aliasy BGM Aktu II w `scripts/audio_engine.js`; zsynchronizowano w 100% ścieżki unikatów (`img/items/act2/unique_*.png`), nazwy BGM (`bgm_amber_plague_mire.wav`, `bgm_eternal_frost_bastion.wav`, `bgm_golden_chancery.wav`), mówców fabuły i aktualny stan `v0.9.7` między `docs/PLAN_V0_9_8_ACT2.md`, `docs/ASSET_PROMPTS_TODO.md`, `docs/NEW_LOCATIONS_CONCEPT.md`, `AGENTS.md` i `ROADMAP.md`.
 - **Weryfikacja:** `node -c` OK, `npm test` — **10/10 pakietów PASS**, audyt kolejności 23/23 skryptów w `index.html`, 12/12 szablonów przeszkód Aktu II (`0` kolizji z propami i przepaściami), 6/6 eventów i portale wyjściowe 100% osiągalne, `0` nieobsłużonych `playSound()` i `0× ctx.shadowBlur`/`ctx.filter`.
 
+### 2026-12-29 — `v0.9.7+` („Przeniesienie Mikstury HP pod `[F]` + Pełny Audyt Placeholderów `ctx.*` + Master Plan `v0.9.8`”) — ROLA A + ROLA B + ROLA C + ROLA F
+- **Zmienione i dodane pliki:** `index.html`, `horde.css`, `scripts/modules/horde_app.js`, `docs/ASSET_PROMPTS_TODO.md`, `docs/PLAN_V0_9_8_MASTER.md` *(NOWY)*, `docs/PLAN_V0_9_8_ACT2.md`, `AGENTS.md`, `ROADMAP.md`.
+- **Co wdrożono i udokumentowano:**
+  - **Ergonomia Mikstury Leczenia (`[H]` → `[F]`):** przeniesiono picie Mikstury HP w walce na klawisz **`[F]`** tuż obok `WASD` (tworząc wygodną triadę **`[Q]` Pęd / `[F]` Leczenie / `[R]` Mana**, z zachowaniem `[F]` dla Kuźni Ignisa w Kryjówce oraz cichym aliasem `[H]` dla pamięci mięśniowej), zaktualizowano etykiety/tooltipy HUD oraz dodano kliknięcie Kuli Krwi (`#vital-hp-wrap`) z animacją hover/feedbacku.
+  - **Pełny audyt „Zero Geometrii” całego kodu i Drzewka `[T]`:** zmapowano wszystkie pozostałe placeholdery `ctx.*` w 6 plikach renderujących i dopisano **35 kompletnych promptów `P6.1–P6.35`** (z dokładną liczbą klatek `6×1`/`8×1`/`6×2`/`6×4`/`8×3`, wymiarami i FPS) w `docs/ASSET_PROMPTS_TODO.md`.
+  - **Projekt 5 nowych game-changing 4. Stylów Broni (plan + 10 promptów `P7.1–P7.10`):** *Błysk Skrytego Miecza (Flicker Strike)*, *Gniazdo Runicznych Balist*, *Krwawa Nić Żniwiarza*, *Spirala Kuźni Tytana*, *Osobliwość Pustki (Czarna Dziura)*.
+  - **Zunifikowany Master Plan `docs/PLAN_V0_9_8_MASTER.md` (gotowy pod nowe okno Agenta AI):** 8 Partii łączących pełny Akt II (Mapy 6–8 w 100% zgodne z `docs/NEW_LOCATIONS_CONCEPT.md`), likwidację 100% placeholderów `ctx.*`, wdrożenie 5 nowych 4. Stylów Broni, wszystkie Złote Zasady `AGENTS.md`, obowiązkową weryfikację w Chrome DevTools MCP i gotowy prompt startowy.
+- **Weryfikacja:** `node -c scripts/horde_game.js && node -c scripts/modules/horde_app.js`, `npm test` — **10/10 pakietów PASS (`0` fail)**.
+
+### 2026-12-29 — `v0.9.8` („Pełny Akt II «Spadek po Lichwale», Totalne «Zero Geometrii» P4+P6, 5 Nowych 4. Stylów Broni P7 & DevTools QA Bridge”) — ROLA A + B + C + D + E
+- **Nowe moduły:** `scripts/modules/horde_devtools.js`, `scripts/modules/horde_act2_content.js`, `scripts/modules/horde_act2_bosses.js`, `scripts/modules/horde_weapon_styles_v2.js` + 3 autorskie SFX WAV (`img/audio/custom/{clock_gong,mire_bulb_pop,frost_prism_shatter}.wav`).
+- **Zmienione pliki:** `index.html`, `horde.css`, `scripts/horde_game.js`, `scripts/audio_engine.js`, `scripts/modules/{horde_renderer,horde_skill_tree_data,horde_skill_tree,horde_skill_tree_ui,horde_act2_biomes,horde_story,horde_app}.js`, `tests/{horde_game,content_catalog,audio_engine}.test.cjs`, `AGENTS.md`, `ROADMAP.md`.
+- **Co wdrożono (Partia 0 → Partia 8 Master Planu `docs/PLAN_V0_9_8_MASTER.md`):**
+  1. **Partia 0 (DevTools QA Bridge):** pełny most `?dev=1` / `window.HordeDevTools` (`goMap`, `goHideout`, `spawnMob`, `spawnBiomeRoster`, `spawnBoss`, `setBossPhase`, `triggerEvent`, `equipStyle`, `equipUnique`, `giveAct2Uniques`, `playDialog`, `godMode`, `fullMana`, `grantSkillPoints`, `auditVisuals`, `togglePanel`).
+  2. **Partia 2 (Totalne „Zero Geometrii” `P4` + `P6`):** dodano `_drawAnimSheet` w `HordeRenderer` i zastąpiono rysowaną geometrię wieloklatkowymi sprite'ami PNG na stanowiskach Kryjówki, afiksach map, eventach, telegrafach, klonach cienia, deszczu strzał, wiązkach, aurach bohatera, pociskach, piorunach, cząsteczkach, Level-Up i statusach; podpięto `skill_tree_constellation_bg.png`, `skill_tree_icons_sheet.png` (8×3) i `skill_node_unlock_burst_sheet.png` w Drzewku `[T]`, ramki gniazd `skill_crystal_frame.png` / `support_orb_frame.png` w `horde.css` oraz rzędy `warhammer`/`staff` w `hero_run_6f.png`.
+  3. **Partia 3–5 (Pełny Akt II — Mapy 6–8):** 15 dedykowanych mobów (`P3.1–P3.15`), 3 wielofazowi Bossowie (`PrinceBoruta`, `MarzannaNorth`, `ArchWatchmakerKronos`) z fazami 1→2→3 i kanonicznymi `hazardZones`/pociskami, 6 Unikatów Bossów (`P3.16–P3.21`) z pasywkami bojowymi, 3 Afiksy Map Aktu II (`spore_bloom`, `frost_mirrors`, `time_dilation`) oraz tablice trofeów Aktu II (`img/props/v3/boss_trophies_act2_sheet.png`).
+  4. **Partia 6 (Fabuła, 8 Portretów PNG & Audio Aktu II):** 8 dialogów fabularnych Aktu II + 8 portretów PNG (`img/portraits/portrait_*.png`), 3 dedykowane ścieżki BGM Aktu II (`bgm_amber_plague_mire.wav`, `bgm_eternal_frost_bastion.wav`, `bgm_golden_chancery.wav` — łącznie 9 BGM) oraz 3 nowe autorskie SFX WAV.
+  5. **Partia 7 (Drzewko 2.0+ — 5 Nowych 4. Stylów Broni `1 z 4`):** rozszerzono Drzewko do **`246` węzłów / `259` krawędzi / `31` Keystonów** (`minDist = 105.0px`), dodano *Błysk Skrytego Miecza* (`ks_sword_flicker`), *Gniazdo Runicznych Balist* (`ks_bow_ballista_totems`), *Krwawą Nić Żniwiarza* (`ks_daggers_sanguine_tether`), *Spiralę Kuźni Tytana* (`ks_hammer_orbital_throw`) i *Osobliwość Pustki* (`ks_staff_black_hole`) z pełnym renderem PNG `P7.1–P7.10`, `[SPACJA]` burstami, obsługą Kryjówki, czystym Kill Logiem i symulacją delty DPS w Inspektorze.
+- **Weryfikacja (Partia 8):** `node -c` na wszystkich skryptach OK, **0 aktywnych `ctx.shadowBlur` / `ctx.filter`**, **430/430 referencji PNG zweryfikowanych na dysku (0 braków)**, audyt balansu wszystkich 20 Stylów Broni OK, `npm test` — **10/10 pakietów PASS (`93/93` subtestów w `horde_game.test.cjs`, `0` fail)**. *(Uwaga: w tym środowisku nie był podpięty MCP Chrome DevTools — do szybkiego live-playtestu w przeglądarce gotowy jest `index.html?dev=1` + panel `HordeDevTools`.)*
+
 ---
 
 ## 4. TODO(NANO_BANANA_SWAP) — Lista Assetów do Podmiany po Resecie Quoty
@@ -724,13 +745,88 @@
 
 ---
 
-## 5. Planowane Funkcje Na Później (Backlog `v1.0.0+`)
+## 5. Plan Patcha `v0.9.9` — „Walka 2.0, Balans Kampanii, Czytelność VFX, Bossowie, Arcymag & Asset/Audio-First” *(⭐ MASTER PLAN: [`docs/PLAN_V0_9_9_MASTER.md`](docs/PLAN_V0_9_9_MASTER.md))*
 
-- **Interaktywny Samouczek (Onboarding Tutorial):**
-  - Krótkie, nieinwazyjne wprowadzenie dla nowych graczy (możliwe do pominięcia 1 klikiem lub wyłączenia w ustawieniach):
-    1. Pierwsze kroki w Kryjówce (wybór broni, Manekin Treningowy, otwarcie 1. Portalu w Urządzeniu Map `[M]`).
-    2. Podstawy walki (ruch `WASD`, przełączenie celowania `[C]`, Idealna Parada `[SPACJA]`, Mikstury `[H]` / `[Q]` / `[R]`).
-    3. Pierwszy Klejnot i Łańcuchy Zaklęć `[L]`, Pierwszy Kamień Milowy w Drzewku `[T]` oraz pierwsze wykucie w Kuźni Kowala Ignisa `[F]`.
-  - *(Zaplanowane do wdrożenia po zamknięciu patcha `v0.9.5`!)*
+> Zaprojektowane po kompletnym audycie 9-agentowego zespołu AI (`2026-12-30`) **ORAZ** żywym playthrough Mieczem autora (`2026-12-31`, 4 screenshoty). Pełne szczegóły, podział na **Fazy `0 → 5`** oraz wszystkie uwagi z rozgrywki w [`docs/PLAN_V0_9_9_MASTER.md`](docs/PLAN_V0_9_9_MASTER.md); edytowalny scenariusz dialogów w [`docs/STORY_DIALOGUES_EDITABLE.md`](docs/STORY_DIALOGUES_EDITABLE.md).
+>
+> **⚠️ OBOWIĄZKOWA FAZA 0 (PRZED KODOWANIEM `v0.9.9`):** Przeprowadzić dokładny rekonesans kodu dla uwag z Playthrough Mieczem **oraz dopytać autora (wywiad projektowy)** o tempo poziomów (`Poz. 22–23` po Mapie 8, docelowo **20 map kampanii + 3 samodzielne mapy trudnych bossów → Poz. 40 / max Poz. 50**), dokładne nerfy klejnotów, kierunek reworku Bossów 1–2 / Stylów Miecza i listę nowych assetów do wygenerowania (`ASSET-FIRST & AUDIO-FIRST`).
+
+### Nowe Uwagi z Playthrough Mieczem (`2026-12-31` — do Rekonesansu i Wdrożenia w Fazach 1–5)
+- [x] *(NAPRAWIONE OD RAZU `2026-12-31`)* **Freeze po dialogach przed bossem na Mapach 6, 7 i 8** (podwójny `boss_spawned` blokował stan `"paused"` → F5) oraz **podpięcie sprite'a Urządzenia do Map w Kryjówce** (`map_device_pedestal_sheet.png`).
+- [ ] **Czytelność & UI (Faza 1):** naprawa błękitnej bańki Parady/Bloku aktywnej non-stop w Kryjówce; **System Hierarchii VFX** (koniec „białej plamy” zasłaniającej bossa Marzannę!); **Ściana 8 Trofeów** (zamiast 5); **Trackery wszystkich stacków** nad postacią/HUD; **Podgląd Lootu / Unikatów Bossa w Urządzeniu do Map `[M]`**; poprawa połączeń mostów u Kronosa (+ nowe assety); pathing na Mapie 5; powiększenie **Rytuału Krwi & Breach 3–4×**.
+- [ ] **Tempo Startu, Klejnoty & Drop Unikatów (Faza 2–3):** osłabienie startowej Mapy 1 (`~-25%` HP lub buff wczesnego Melee — obecnie ~5 min na Mieczu bez złota); obniżenie drop rate **Unikatów do poziomu Legend** (obecnie 3 Unikaty do Mapy 4); nerf **`Kroku Burzy` (`~-35%`)** i **`Pulsu Kroku` (`~-75%`)** + audyt game-breaking combos (`Tarcza Odnowy` + CDR = nieśmiertelność); zestrojenie progresji poziomów (**Poz. 22–23 na Mapie 8**, **Poz. 40 po 20 mapach + 3 osobnych mapach bossów**, **max Poz. 50**) i poziomu wyzwania po Mapie 4.
+- [ ] **Rework Bossów & Stylów Miecza + Nowe Grafiki (Faza 4–5):** pełny rework mechanik **Króla Szkieletów** i **Magmowego Kolosa** + mechaniki Anty-Range dla Bossów 1–5; zachować gamefeel **Cyklonu (10/10)**; przebudować **`Flicker Strike`** (styl Fiory/PoE + nowe sprite'y), **`Sąd Riposty`** (ogromne uderzenie AoE jak Deszcz Strzał), **`Klingę Horyzontu`** (`3×` większa fala), kształt laserów oraz różnorodność pocisków mobów na Mapach 1–4.
+
+### Partia 0 — Natychmiastowe Hotfixy Krytycznych Bugów (`v0.9.9`)
+- [ ] **Naprawa `h.attackAnimTimer` (`undefined`):** w `horde_act2_bosses.js:408,505` i `horde_act2_content.js:727` melee / Supernova / Czarna Dziura nie mogą rozbić Bąbli Boruty, Zębatek Kronosa ani Grzybów `spore_bloom`.
+- [ ] **Naprawa `role: "specialist"` Aktu II:** dodać do `performEnemyAttack`, `assignEnemyEncirclementSlots`, `isMeleeRole` i `BACKLINE_ROLES` (koniec nieuniknionego hitscanu z 360–470px!) + dodać `"pressure"` do `ESCORT_ROLES`/`isPouncer`.
+- [ ] **Naprawa `ks_staff_prism` (`horde_game.js:9869`):** ograniczyć `-20%` wyłącznie do `opts.isBasic` (obecnie tnie o `-20% MORE` WSZYSTKIE 4 łańcuchy zaklęć i Unikaty!).
+- [ ] **Naprawa `ks_staff_supernova` (`horde_skill_tree_combat.js:1111`):** zmienić błędny `applyTriggerEvent("hit")` (darmowy exploit `trig_hit_proc`) na `"attack"` co `0.48s` + podpiąć Item Powers.
+- [ ] **Naprawa `maxBarrierPct` clamp (`0.35 → 0.10`), `ks_hammer_tectonic` (`extraAftershocks`), `el_not_orbit` (`orbit_blades`), `computeUniqueBaseStats` (ignoruje `u.baseStats`), `kronos_eternity_note` (`goldBonus`/`essenceBonus`), Reakcji Żywiołów (`Math.max(attackDmg, spellPower)`) oraz martwego eventu `"parry_clang"` + ślepego `totem_spawn` na bossach.**
+
+### Partia 1 — Walka 2.0: Zero Zupy Mobów, Tempo, Anty-One-Shot, `[SPACJA]` & Range vs Melee
+- [ ] **Nowy moduł `scripts/modules/horde_formation.js`:** kanoniczny promień fizyczny, Spatial Hash Grid `O(N)`, 4-iteracyjny solver PBD z `resolveObstacleCollision` wewnątrz pętli, Velocity Repulsion + Tangent Slide, twardy **Hero↔Enemy Body-Blocking**, łukowe sloty `Frontline/Flank/Reserve/Outer` (limit `3` jednoczesnych zamachów melee) i **Golden-Angle Rift Scatter** (koniec spawnu 8 mobów w `68×44px`).
+- [ ] **Nowy moduł `scripts/modules/horde_combat_pacing.js`:** szybsze i groźniejsze zwykłe paczki mobów + naprawa zamrożonego `armorDR ~25%` (`22%→60%` od T1 do T20) + **4-warstwowy Anty-One-Shot** (`postHitBuffer 0.16s`, `volleyId` dedup, **Damage Stagger Pool `35%` na `1.8s`**, **One-Shot Gate** `>=60%→15%` CD `18s`, **Global Vulnerability Cap `2.50×`** i Boss `singleHitCap 12%`) + **Range vs Melee** (stutter-step `-16%`, Melee **Fortify `18%` DR** + Lunge, Tarczownicy `frontProjectileShield 55%`, uczciwe `thorns`).
+- [ ] **Nowy moduł `scripts/modules/horde_guard.js`:** `attackKind` (`strike`/`projectile`/`ground_aoe`/`beam`/`unblockable`), stożek kierunkowy `±80°`, **Parada `0.18s`** (twardy floor CD `3.2s`, radialny odrzut 2D) vs Zwykły Blok vs Whiff (`-25%` ruchu, `0` darmowych proców!), **Pasek Postawy (`guardStagger 0..100` → `GUARD BREAK`)** i klatki `hits: 99 → 1`.
+
+### Partia 2 — Balans Skalowania Kampanii `v1.0` (Mapy 1→8) i Endgame'u (`mLvl 100+`)
+- [ ] **Progresja Kampanii 1→8:** obniżona krzywa `getXpToNextLevel` + `+1 SP` za 1. pokonanie Bossów Map 1–8 (`Mapa 5 = Poz. 15–16`, `Mapa 8 = Poz. 25–28`), `SPELL_UNLOCK_LEVELS = [1, 4, 9, 18]`, naprawa **`reqLevel` na dropach (`0.86 → 0.62`)**, rozszerzone `GEM_MILESTONE_TIERS` na Akt II i tańsze gemy u Zdzisława (`1.65×/1.15×`).
+- [ ] **Dwufazowe Co-Skalowanie HP/DMG (`mLvl 1–35` vs `40+`):** wygaszenie eksplozji `1.038^d` (`426× → 48.5×` na `mLvl 105`), przeniesienie soft-capa `horde_spell_math.js` **PO `treeMods.dmgMul`**, ICD `0.35s` na `storm_cyclone`/`meteor_rain` oraz rekalibracja `ks_glass_god_pact` (`dmgTakenMul 3.0 → 1.65`, wyłączone dla hazardów `% maxHp`).
+
+### Partia 3 — Balans Drzewka 2.0+, Arcymaga & 20 Stylów Broni (Z 4 Łańcuchami)
+- [ ] **Arcymag & Ekonomia Many:** przebudowa `ks_archmage_overload` + `eff_mana_overload` (koniec `-60%` pułapki OOM!), przycięcie darmowej nieskończonej Many i przewagi `7–9×` Kostura (`am_not_reservoir` po `spellPct`, `spellClassMul 1.30 → 1.14`, buff bazowego skalowania broni fizycznych w endgame), zbalansowanie `ks_single_spell_monolith` vs `mana_singularity`, naprawa `ks_mind_over_matter` (`maxHpPct -20 → -10`, absorpcja `40%`), rebalans `ks_blood_covenant` / `ks_iron_fortress` / `ks_unyielding_blow` / `ks_titan_slayer` / `ks_cataclysm_master`.
+- [ ] **Triggery i Style Broni:** `0.25s` ICD na `trig_crit_reset` dla broni dystansowych, naprawa `0` crit-triggerów dla 4. stylów melee (`HordeWeaponStylesV2`), nerf `ks_sword_cyclone` (`2.2 → 1.65`) i `ks_staff_archmage_choir` (`60% → 45%`), buff `ks_hammer_anvil` (`noCrit` tylko na broni!), `ks_sword_riposte`, `ks_bow_ballista`, `ks_daggers_toxic_plague`; `ks_staff_black_hole` ładuje się bez kasowania własnych pocisków + render na warstwie podłogi POD mobami (`drawGround`).
+
+### Partia 4 — Fabuła, Brakujące Grafiki RGBA & Dźwięki `.wav` (Zasada `ASSET-FIRST & AUDIO-FIRST`)
+- [ ] **Fabuła (`docs/STORY_DIALOGUES_EDITABLE.md`):** po redakcji autora wpiąć `40` płynnych scen (Akt I–II + 6 rotujących scen Endgame) + dogenerować `4` brakujące portrety Bossów Aktu I (`portrait_magma_colossus`, `portrait_shadow_gargoyle`, `portrait_forge_lord`, `portrait_ufo_lichwaly`).
+- [ ] **Audio-First (`29` nowych `.wav`):** w tym `13` krytycznych (`sfx_parry_clang`, `sfx_shield_break`, `sfx_boss_roar_phase`, `sfx_boss_death_collapse`, `sfx_boss_telegraph_heavy`, `sfx_enemy_telegraph_charge`, `sfx_bomber_fuse_tick`, `sfx_brazier_ignite`, `sfx_hourglass_flip`, `sfx_time_gear_snap`, `sfx_mire_tide_surge`, `sfx_frost_gale_howl`, `sfx_mirror_refract`) + `16` zaklęć/UI/dialogów.
+- [ ] **Asset-First & Zero Geometrii:** podpiąć już gotowe `boss_trophies_act2_sheet`, `telegraph_charge_lane_sheet`, `telegraph_sniper_laser_sheet`, `skill_crystal_frame`/`support_orb_frame` w `drawLoot` oraz render `bs.tempPrisms` Marzanny; dogenerować upgrade `6` starych ikon zaklęć `64×64`, `healpot`/`manapot`/`#btn-guard`, `tether_line_sheet`, `enemy_rarity_auras_sheet`, `predator_slash_sheet`, `frost_spear_sheet`, `hero_status_badges_sheet` i ikony stanów `v0.9.9`.
+
+### Backlog `v1.0+` (Po `v0.9.9`)
+- **Interaktywny Samouczek (Onboarding Tutorial)** oraz **Akty III–V** (zarys w `docs/STORY_DIALOGUES_EDITABLE.md`: *Księga Długów z Nadarzyna*, *Echa Pierwszej Kuźni*, *Rdzeń Wiecznego Astrolabium*).
+
+---
+
+### 2026-12-30 — `v0.9.8` Finalizacja („Akt II Spadek po Lichwale, 5 Nowych 4. Stylów Broni, Audyt Balansu Drzewka 246 Węzłów, Naprawa Crasha Władcy Kuźni & Audyt Assetów/Duplikatów”) — ROLA A + B + C + D + E
+- **Pełne wdrożenie `v0.9.8` (Partia 0–8 wg `docs/PLAN_V0_9_8_MASTER.md`):**
+  - Nowe moduły: `scripts/modules/horde_devtools.js` (`?dev=1`, `window.HordeDevTools`), `scripts/modules/horde_act2_content.js` (15 mobów, 6 Unikatów, 3 Afiksy Map), `scripts/modules/horde_act2_bosses.js` (3 wielofazowi Bossowie: *Książę Boruta*, *Marzanna*, *Arcyzegarmistrz Kronos*), `scripts/modules/horde_weapon_styles_v2.js` (5 nowych 4. Stylów Broni `1 z 4`), 8 dialogów i portretów Aktu II, 3 BGM i 3 autorskie SFX WAV.
+- **Audyt Balansu Drzewka Umiejętności (`246` węzłów) + Poprawki P0/P1:**
+  - Zlikwidowano pętlę `6.48M DPS` (`ks_staff_supernova` + `trig_crit_reset` → `0.40s` ICD + `skipCritTrigger` + koszt `12 Many/s`), exploit `1.33M DPS` (`kronos_minute_hand` → `3.0s` ICD), zepsute klucze `st.atk`/`st.spell` → `st.attackDmg`/`st.spellPower` i sygnatury `damageEnemy` w 6 Unikatach Aktu II, anty-synergię `boruta_alchemist_cauldron + venom_bloom`, soft-lock `0 DPS` i pułapki (`conflictsWith` dla `ks_blood_covenant` i `ks_glass_god_pact`), martwe trade-offy `ks_staff_black_hole` (clampy `manaCostRedPct`/`maxBarrierPct`), omijanie capa CDR `65%` w `ks_single_spell_monolith`, oraz wyrównano `ks_bow_ballista_totems`, `ks_hammer_thunder_wrath`, `ks_hammer_orbital_throw`, `ks_daggers_sanguine_tether` i `ks_iron_fortress` (`76%`).
+- **Naprawy Krytyczne z Audytu Przeglądarkowego & Pikselowego (`horde_renderer.js`, `horde_weapon_styles_v2.js`, `horde_skill_tree_ui.js`, `horde_app.js`, `horde.css`):**
+  - **Naprawiono crash Władcy Kuźni (Mapa 4):** przywrócono `isFireLaser` w `drawEnemyLasers` + czystą animację RGBA `solar_beam_sheet.png` dla *Dysz Pieca* i *Wskazówki Kronosa* oraz wielowarstwowy laser plazmowy z flarą i trafieniem przeszkód.
+  - **Naprawiono błędne cięcie 8-klatkowych arkuszy jako 6-klatkowych:** *Czarna Dziura* (`staff_singularity_loop_sheet.png` `6→8`, usunięty podwójny przesunięty wir i twarde ucięcie), *Level Up* (`levelup_pillar_sheet.png` `6→8` + płynny one-shot `0→7` z cross-fade i falą uderzeniową) oraz *Sky Legendary Strike* (`sky_legendary_strike_sheet.png` `6→8`).
+  - **Płynny *Deszcz Strzał*:** usunięto skok `26px` między fazami i dodano cross-fade klatek + płynne smugi spadających strzał 60 FPS.
+  - **Powiększona i wyraźna Parada/Tarcza (`[SPACJA]`):** przeniesiona na warstwę przed bohaterem (`224px` parada / `196px` blok / `168px` bariera + wyraźny pierścień i puls aktywacji).
+  - **Naprawiono 23/24 pomieszanych ikon Drzewka Skilli:** poprawiono `ICON_SPRITE_POS` w `horde_skill_tree_ui.js` (m.in. Łuk `[2,0]`, Kostur `[5,0]`) oraz wpięto kafelki PNG w Inspektorze/Tooltipie i herby `map_mods_emblems_sheet.png` / `map_mods_act2_emblems_sheet.png` w `horde_app.js`.
+  - **Zasada „Zero Hackowania Grafik”:** utworzono osobny plik `docs/ASSET_REGENERATION_PROMPTS.md` katalogujący 50 arkuszy `MODE: RGB` z wypalonym czarnym tłem (w tym *Legion Cieni*, *Czarna Dziura*, *Deszcz Strzał*, *Level Up*, *Parada*), 8 brakujących ikon Zaklęć, 39 Wsparcia, 11 Unikatów Aktu I i 5 ikon 4. Stylów Drzewka.
+
+### 2026-12-30 — `v0.9.8+` Integracja Zregenerowanych Assetów RGBA (`72` PNG) & `26` Autorskich Dźwięków SFX `.wav` — ROLA A + B + C + D
+- **Przetworzono i wpięto `72` nowe grafiki 32-bit RGBA (`img/New graphics/Regenerated Assets And New Sounds/`):**
+  - **Sekcja 1 (`6/6` brakujących — łącznie `8/8`):** `staff_singularity_collapse_sheet.png` (`8×1`), `bow_arrow_rain_sheet.png` (`8×1`, zaktualizowano `cols: 6→8` i czyste RGBA w `horde_renderer.js` i `content_catalog.js`), `levelup_pillar_sheet.png` (`8×1`), `hero_guard_parry_dome_sheet.png` (`6×2`, czyste `additive: false`), `enemy_plasma_laser_sheet.png` (`6×1`, wpięte do `drawEnemyLasers` dla UFO/Dronów!), `telegraph_sniper_laser_sheet.png` (`6×1`).
+  - **Sekcja 2 (`26/26` — 0 duplikatów ikon w całej grze!):** doklejono 4. rząd ikon Drzewka (`skill_tree_icons_sheet.png` `512×256` `8×4`, zaktualizowano `ICON_SPRITE_POS` i slicing `/ 4` w `horde_skill_tree_ui.js`), zainstalowano `8` unikalnych ikon Zaklęć (`img/icons/spells/*.png`), arkusz `8×5` + `39` unikalnych ikon Klejnotów Wsparcia (`img/icons/gems/*.png`), `11` unikalnych ikon Unikatów Aktu I (`img/items/act1/unique_*.png`), `speedpot.png` (`index.html` + `horde_game.js`), `4` herby dodatkowych afiksów map (`map_mods_extra_emblems_sheet.png` w `horde_app.js`) oraz wieloklatkowe arkusze Bossa 5 `UFO Lichwały` (`boss_ufo_lichwaly_idle_sheet.png` `4×1` + `attack_sheet.png` `3×1` w `horde_data.js` i `horde_renderer.js`).
+  - **Sekcja 3 (`40/43` arkuszy VFX/UI RGBA):** podmieniono 40 arkuszy `MODE: RGB → 32-bit RGBA` (w tym precyzyjnie wyrównany `telegraph_charge_lane_sheet.png` i wygładzone krawędzie `sky_legendary_strike_sheet.png`); w całym repo zostały już tylko **3** pliki VFX `MODE: RGB` (`3.8 chancery_time_zone_sheet.png`, `3.13 dagger_fan_blade_sheet.png`, `3.43 telegraph_cone_donut_sheet.png`).
+- **Przetworzono i wpięto `26/26` nowych autorskich SFX `.wav` (`44.1 kHz 16-bit PCM` mono, wycięta cisza początkowa, znormalizowane, bezszwowe pętle):**
+  - Zarejestrowano wszystkie 26 profili w `scripts/audio_engine.js` i podpięto w `horde_weapon_styles_v2.js` (5 nowych 4. Stylów Broni), `horde_skill_tree_combat.js` (*Deszcz Strzał*, *Legion Cieni*, *Wiązka Supernowej*, *Kowadło Kolossa*), `horde_act2_bosses.js` (*Boruta*, *Marzanna*, *Kronos*) oraz `horde_game.js` (*Dysze Pieca* Władcy Kuźni, *Siatka Laserowa* UFO Lichwały).
+- **Weryfikacja:** `node -c` OK na wszystkich 10 zmodyfikowanych skryptach, `npm test` **10/10 PASS (0 fail)** (w tym nowe testy `95.` w `tests/horde_game.test.cjs` oraz 26-SFX test w `tests/audio_engine.test.cjs`), audyt RGBA: **177 PNG RGBA** na dysku.
+
+### 2026-12-30 — `v0.9.8+` Finalizacja `103/103` RGBA + Audyt 9-Agentowy & Master Plan `v0.9.9` (ROLA A–F Orchestrator)
+- **Ostatnie 3 brakujące arkusze z `Missing items/` zainstalowane:** `chancery_time_zone_sheet.png` (`1536×256`), `dagger_fan_blade_sheet.png` (`768×128`), `telegraph_cone_donut_sheet.png` (`1536×512`) → **`103/103` (`100%`)**, **`0` plików `MODE: RGB`** w całym `img/vfx/v3/` (`docs/ASSET_REGENERATION_PROMPTS.md` zaktualizowane).
+- **Nowa Zasada 8 w `AGENTS.md`:** nadrzędna reguła **„ASSET-FIRST & AUDIO-FIRST”** (każdy nowy content zaczyna się od zaplanowania/zgłoszenia grafik 32-bit RGBA i dźwięków `.wav` — zakaz cichych placeholderów).
+- **Nowe dokumenty strategiczne dla `v0.9.9` / `v1.0`:**
+  - [`docs/PLAN_V0_9_9_MASTER.md`](docs/PLAN_V0_9_9_MASTER.md) — pełny, krzyżowo zweryfikowany w kodzie Master Plan `v0.9.9` (Partia 0: 10 krytycznych bugów + Partia 1: `horde_formation.js`, `horde_combat_pacing.js`, `horde_guard.js` + Partia 2: Skalowanie kampanii 1→8 i endgame + Partia 3: Drzewko 2.0+, Arcymag i 20 Stylów z 4 łańcuchami + Partia 4: Fabuła, brakujące grafiki RGBA i 29 `.wav`).
+  - [`docs/STORY_DIALOGUES_EDITABLE.md`](docs/STORY_DIALOGUES_EDITABLE.md) — gotowy do edycji scenariusz **40 płynnych scen** kampanii (Prolog, Akt I Mapy 1–5, Akt II Mapy 6–8, 6 rotujących scen Endgame + zarys Aktów III–V poszukiwania Piotrka Sodolskiego + audyt 4 brakujących portretów Bossów Aktu I).
+- **Weryfikacja:** `npm test` **10/10 PASS (0 fail)**, **Live Chrome DevTools QA (`/browser` na `file://...?dev=1`) — 100% PASS**: `422/422` zasobów OK, `384/384` obrazów renderera załadowanych (`brokenCount: 0`), `0` błędów konsoli, 60 FPS; zweryfikowano na żywo `[Q] speedpot`, Drzewko `[T]` `8×4`, Zaklęcia `14/14` + Wsparcia `39/39`, `11/11` Unikatów Aktu I, 4 extra herby map, UFO Lichwały `4×1`/`3×1` + laser plazmowy, kopułę Parady, Deszcz Strzał `8×1`, Czarną Dziurę oraz 3 ostatnie arkusze z `Missing items/` *(drobiazg CSS do szlifu: pigułka `KRYJÓWKA • PRZ...` lekko przycina tekst w `1280×720`)*.
+
+### 2026-12-31 — `v0.9.8+` Hotfix Krytyczny (Freeze Dialogów Aktu II & Sprite Urządzenia Map) + Rejestracja Playthrough Mieczem do `v0.9.9` — ROLA A + B + F
+- **Zmienione pliki:** `scripts/horde_game.js`, `scripts/modules/horde_story_ui.js`, `scripts/modules/horde_renderer.js`, `scripts/modules/horde_config.js`, `tests/horde_game.test.cjs`, `docs/PLAN_V0_9_9_MASTER.md`, `ROADMAP.md`.
+- **2 Natychmiastowe Naprawy (zgłoszone w trakcie playthrough Mieczem):**
+  1. **Naprawa freeze'a wymagającego `F5` po dialogach przed bossem na Mapach 6, 7 i 8:** w `HordeEngine.spawnMapBoss()` usunięto zduplikowane wywołanie `this.emit("boss_spawned", ...)` (2. emisja synchronicznie odpalała ponownie `playDialog`, nadpisując `prevEngineState` wartością `"paused"`, przez co zamknięcie dialogu na stałe blokowało grę) oraz dodano w `HordeStoryUI` twardą ochronę przed ponownym zamrażaniem przy aktywnym dialogu/cutscence.
+  2. **Przywrócenie sprite'a Urządzenia do Map w Kryjówce:** usunięto pomijanie `if (s.id === "map_device") continue;` w `HordeRenderer.drawHideout()`, podpięto 6-klatkowy `img/props/v3/map_device_pedestal_sheet.png` w `HIDEOUT_STATION_POS.map_device.sprite` + `drawHideoutStation()` z Y-sortowaniem, subtelną poświatą kryształu (`0 shadowBlur`) i usunięto stary przerywany owal/duplikat etykiety z `drawHideoutPortal()`.
+- **Zarejestrowany kompletny feedback z Playthrough Mieczem (`2026-12-31`, 4 screenshoty) w `docs/PLAN_V0_9_9_MASTER.md` i `ROADMAP.md`:** dodano wszystkie 23 uwagi, cel docelowy **20 map + 3 osobne mapy bossowe (Poz. 40 / max Poz. 50, Poz. 22–23 na Mapie 8)**, podział realizacji na **Fazy `0 → 5`** oraz obowiązkową **Fazę 0 (Rekonesans + Wywiad z autorem)** przed kodowaniem `v0.9.9`.
+- **Weryfikacja:** `node -c` OK na wszystkich 4 zmodyfikowanych skryptach JS, `npm test` — **10/10 pakietów PASS (`96/96` subtestów w `tests/horde_game.test.cjs`, `0` fail — w tym nowy test regresyjny #96 dla Map 6–8 i Urządzenia do Map)**.
+
+
+
+
 
 

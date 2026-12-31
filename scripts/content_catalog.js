@@ -196,6 +196,62 @@
         height: 128,
         needsNanoBanana: false,
         note: "Wygenerowane z Nano Banana 3 ✅ (Ikona waluty Kuźni Ignisa — Esencja Runiczna 128x128)"
+      },
+      map_mods_act2_emblems_sheet: {
+        batch: "P3",
+        targetSrc: "img/ui/v3/map_mods_act2_emblems_sheet.png",
+        fallbackSrc: "img/ui/v3/map_mods_emblems_sheet.png",
+        cols: 3, rows: 1, frameW: 128, frameH: 128,
+        needsNanoBanana: false,
+        note: "v0.9.8 Herby 3 afiksów map Aktu II (384x128, 3x1)"
+      },
+      skill_tree_icons_sheet: {
+        batch: "P6",
+        targetSrc: "img/ui/v3/skill_tree_icons_sheet.png",
+        fallbackSrc: "img/ui/v3/skill_tree_icons_sheet.png",
+        cols: 8, rows: 4, frameW: 64, frameH: 64,
+        needsNanoBanana: false,
+        note: "v0.9.8 32 malowane ikony węzłów Drzewka [T] (512x256, 8x4 — w tym 4. rząd nowych 4. Stylów Broni)"
+      },
+      map_mods_extra_emblems_sheet: {
+        batch: "P6",
+        targetSrc: "img/ui/v3/map_mods_extra_emblems_sheet.png",
+        fallbackSrc: "img/ui/v3/map_mods_emblems_sheet.png",
+        cols: 4, rows: 1, frameW: 128, frameH: 128,
+        needsNanoBanana: false,
+        note: "v0.9.8 Herby 4 dodatkowych afiksów map Aktu I (512x128, 4x1)"
+      },
+      skill_node_unlock_burst_sheet: {
+        batch: "P6",
+        targetSrc: "img/ui/v3/skill_node_unlock_burst_sheet.png",
+        fallbackSrc: "img/ui/v3/skill_node_unlock_burst_sheet.png",
+        cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 16,
+        needsNanoBanana: false,
+        note: "v0.9.8 Rozbłysk odblokowania węzła Drzewka [T] (1152x192, 6x1)"
+      },
+      skill_tree_constellation_bg: {
+        batch: "P6",
+        targetSrc: "img/ui/v3/skill_tree_constellation_bg.png",
+        fallbackSrc: "img/ui/v3/skill_tree_constellation_bg.png",
+        width: 1024, height: 1024,
+        needsNanoBanana: false,
+        note: "v0.9.8 Gotyckie tło konstelacji Drzewka [T] (1024x1024)"
+      },
+      skill_crystal_frame: {
+        batch: "P4",
+        targetSrc: "img/icons/gems/prototype/skill_crystal_frame.png",
+        fallbackSrc: "img/icons/gems/prototype/skill_crystal_frame.png",
+        width: 256, height: 256,
+        needsNanoBanana: false,
+        note: "v0.9.8 Ośmiokątna kryształowa ramka Klejnotu Zaklęcia (256x256)"
+      },
+      support_orb_frame: {
+        batch: "P4",
+        targetSrc: "img/icons/gems/prototype/support_orb_frame.png",
+        fallbackSrc: "img/icons/gems/prototype/support_orb_frame.png",
+        width: 256, height: 256,
+        needsNanoBanana: false,
+        note: "v0.9.8 Okrągła runiczna ramka Klejnotu Wsparcia (256x256)"
       }
     },
     tiles: {
@@ -525,7 +581,63 @@
         fps: 12,
         needsNanoBanana: false,
         note: "v0.9.6 High-Vis Celownik Magnetycznego Locka [C] (768x128, 6x1)"
-      }
+      },
+      // v0.9.8 P2 Boss Act II VFX (6)
+      boss_boruta_tongue_sheet: { batch: "P2", targetSrc: "img/vfx/v3/boss_boruta_tongue_sheet.png", fallbackSrc: "img/vfx/v3/boss_boruta_tongue_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 18, needsNanoBanana: false },
+      boss_boruta_bubble_sheet: { batch: "P2", targetSrc: "img/vfx/v3/boss_boruta_bubble_sheet.png", fallbackSrc: "img/vfx/v3/boss_boruta_bubble_sheet.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 12, needsNanoBanana: false },
+      boss_marzanna_blizzard_sheet: { batch: "P2", targetSrc: "img/vfx/v3/boss_marzanna_blizzard_sheet.png", fallbackSrc: "img/vfx/v3/boss_marzanna_blizzard_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 14, needsNanoBanana: false },
+      boss_kronos_clockblade_sheet: { batch: "P2", targetSrc: "img/vfx/v3/boss_kronos_clockblade_sheet.png", fallbackSrc: "img/vfx/v3/boss_kronos_clockblade_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 18, needsNanoBanana: false },
+      boss_kronos_gear_anchor_sheet: { batch: "P2", targetSrc: "img/vfx/v3/boss_kronos_gear_anchor_sheet.png", fallbackSrc: "img/vfx/v3/boss_kronos_gear_anchor_sheet.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 12, needsNanoBanana: false },
+      chancery_time_zone_sheet: { batch: "P2", targetSrc: "img/vfx/v3/chancery_time_zone_sheet.png", fallbackSrc: "img/vfx/v3/chancery_time_zone_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 10, needsNanoBanana: false },
+      // v0.9.8 P4 Weapon Styles VFX (10)
+      dagger_shadow_clone_sheet: { batch: "P4", targetSrc: "img/vfx/v3/dagger_shadow_clone_sheet.png", fallbackSrc: "img/vfx/v3/dagger_shadow_clone_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 16, needsNanoBanana: false },
+      bow_arrow_rain_sheet: { batch: "P4", targetSrc: "img/vfx/v3/bow_arrow_rain_sheet.png", fallbackSrc: "img/vfx/v3/bow_arrow_rain_sheet.png", cols: 8, rows: 1, frameW: 256, frameH: 256, fps: 16, needsNanoBanana: false },
+      bow_ballista_bolt_sheet: { batch: "P4", targetSrc: "img/vfx/v3/bow_ballista_bolt_sheet.png", fallbackSrc: "img/vfx/v3/bow_ballista_bolt_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 18, needsNanoBanana: false },
+      hammer_storm_arc_sheet: { batch: "P4", targetSrc: "img/vfx/v3/hammer_storm_arc_sheet.png", fallbackSrc: "img/vfx/v3/hammer_storm_arc_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 20, needsNanoBanana: false },
+      sword_horizon_wave_sheet: { batch: "P4", targetSrc: "img/vfx/v3/sword_horizon_wave_sheet.png", fallbackSrc: "img/vfx/v3/sword_horizon_wave_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 18, needsNanoBanana: false },
+      sword_riposte_judgment_sheet: { batch: "P4", targetSrc: "img/vfx/v3/sword_riposte_judgment_sheet.png", fallbackSrc: "img/vfx/v3/sword_riposte_judgment_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 18, needsNanoBanana: false },
+      hammer_anvil_wave_sheet: { batch: "P4", targetSrc: "img/vfx/v3/hammer_anvil_wave_sheet.png", fallbackSrc: "img/vfx/v3/hammer_anvil_wave_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 16, needsNanoBanana: false },
+      dagger_fan_blade_sheet: { batch: "P4", targetSrc: "img/vfx/v3/dagger_fan_blade_sheet.png", fallbackSrc: "img/vfx/v3/dagger_fan_blade_sheet.png", cols: 6, rows: 1, frameW: 128, frameH: 128, fps: 22, needsNanoBanana: false },
+      dagger_toxic_plague_sheet: { batch: "P4", targetSrc: "img/vfx/v3/dagger_toxic_plague_sheet.png", fallbackSrc: "img/vfx/v3/dagger_toxic_plague_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 16, needsNanoBanana: false },
+      staff_prism_comet_sheet: { batch: "P4", targetSrc: "img/vfx/v3/staff_prism_comet_sheet.png", fallbackSrc: "img/vfx/v3/staff_prism_comet_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 18, needsNanoBanana: false },
+      // v0.9.8 P6 Zero Geometry Combat/Telegraphs/Events/Auras VFX (25)
+      sword_slash_arc_sheet: { batch: "P6", targetSrc: "img/vfx/v3/sword_slash_arc_sheet.png", fallbackSrc: "img/vfx/v3/sword_slash_arc_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 22, needsNanoBanana: false },
+      dagger_x_slash_sheet: { batch: "P6", targetSrc: "img/vfx/v3/dagger_x_slash_sheet.png", fallbackSrc: "img/vfx/v3/dagger_x_slash_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 24, needsNanoBanana: false },
+      hammer_seismic_slam_sheet: { batch: "P6", targetSrc: "img/vfx/v3/hammer_seismic_slam_sheet.png", fallbackSrc: "img/vfx/v3/hammer_seismic_slam_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 16, needsNanoBanana: false },
+      bow_ricochet_arrow_sheet: { batch: "P6", targetSrc: "img/vfx/v3/bow_ricochet_arrow_sheet.png", fallbackSrc: "img/vfx/v3/bow_ricochet_arrow_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 18, needsNanoBanana: false },
+      hero_guard_parry_dome_sheet: { batch: "P6", targetSrc: "img/vfx/v3/hero_guard_parry_dome_sheet.png", fallbackSrc: "img/vfx/v3/hero_guard_parry_dome_sheet.png", cols: 6, rows: 2, frameW: 256, frameH: 256, fps: 14, needsNanoBanana: false },
+      light_beam_sheet: { batch: "P6", targetSrc: "img/vfx/v3/light_beam_sheet.png", fallbackSrc: "img/vfx/v3/light_beam_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 18, needsNanoBanana: false },
+      chain_lightning_arc_sheet: { batch: "P6", targetSrc: "img/vfx/v3/chain_lightning_arc_sheet.png", fallbackSrc: "img/vfx/v3/chain_lightning_arc_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 20, needsNanoBanana: false },
+      sky_legendary_strike_sheet: { batch: "P6", targetSrc: "img/vfx/v3/sky_legendary_strike_sheet.png", fallbackSrc: "img/vfx/v3/sky_legendary_strike_sheet.png", cols: 8, rows: 1, frameW: 128, frameH: 512, fps: 16, needsNanoBanana: false },
+      levelup_pillar_sheet: { batch: "P6", targetSrc: "img/vfx/v3/levelup_pillar_sheet.png", fallbackSrc: "img/vfx/v3/levelup_pillar_sheet.png", cols: 8, rows: 1, frameW: 256, frameH: 384, fps: 12, needsNanoBanana: false },
+      spell_echo_ripple_sheet: { batch: "P6", targetSrc: "img/vfx/v3/spell_echo_ripple_sheet.png", fallbackSrc: "img/vfx/v3/spell_echo_ripple_sheet.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 16, needsNanoBanana: false },
+      blood_verdict_slash_sheet: { batch: "P6", targetSrc: "img/vfx/v3/blood_verdict_slash_sheet.png", fallbackSrc: "img/vfx/v3/blood_verdict_slash_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 18, needsNanoBanana: false },
+      fork_starburst_sheet: { batch: "P6", targetSrc: "img/vfx/v3/fork_starburst_sheet.png", fallbackSrc: "img/vfx/v3/fork_starburst_sheet.png", cols: 6, rows: 1, frameW: 128, frameH: 128, fps: 20, needsNanoBanana: false },
+      hero_frenzy_aura_sheet: { batch: "P6", targetSrc: "img/vfx/v3/hero_frenzy_aura_sheet.png", fallbackSrc: "img/vfx/v3/hero_frenzy_aura_sheet.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 12, needsNanoBanana: false },
+      hero_shadow_step_sheet: { batch: "P6", targetSrc: "img/vfx/v3/hero_shadow_step_sheet.png", fallbackSrc: "img/vfx/v3/hero_shadow_step_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 192, fps: 16, needsNanoBanana: false },
+      hero_thc_aura_sheet: { batch: "P6", targetSrc: "img/vfx/v3/hero_thc_aura_sheet.png", fallbackSrc: "img/vfx/v3/hero_thc_aura_sheet.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 10, needsNanoBanana: false },
+      keystone_auras_sheet: { batch: "P6", targetSrc: "img/vfx/v3/keystone_auras_sheet.png", fallbackSrc: "img/vfx/v3/keystone_auras_sheet.png", cols: 6, rows: 4, frameW: 192, frameH: 192, fps: 10, needsNanoBanana: false },
+      spawn_rift_sheet: { batch: "P6", targetSrc: "img/vfx/v3/spawn_rift_sheet.png", fallbackSrc: "img/vfx/v3/spawn_rift_sheet.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 12, needsNanoBanana: false },
+      event_blood_ritual_sheet: { batch: "P6", targetSrc: "img/vfx/v3/event_blood_ritual_sheet.png", fallbackSrc: "img/vfx/v3/event_blood_ritual_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 10, needsNanoBanana: false },
+      event_breach_hand_sheet: { batch: "P6", targetSrc: "img/vfx/v3/event_breach_hand_sheet.png", fallbackSrc: "img/vfx/v3/event_breach_hand_sheet.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 10, needsNanoBanana: false },
+      event_breach_ring_sheet: { batch: "P6", targetSrc: "img/vfx/v3/event_breach_ring_sheet.png", fallbackSrc: "img/vfx/v3/event_breach_ring_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 10, needsNanoBanana: false },
+      telegraph_charge_lane_sheet: { batch: "P6", targetSrc: "img/vfx/v3/telegraph_charge_lane_sheet.png", fallbackSrc: "img/vfx/v3/telegraph_charge_lane_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 16, needsNanoBanana: false },
+      telegraph_sniper_laser_sheet: { batch: "P6", targetSrc: "img/vfx/v3/telegraph_sniper_laser_sheet.png", fallbackSrc: "img/vfx/v3/telegraph_sniper_laser_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 18, needsNanoBanana: false },
+      enemy_plasma_laser_sheet: { batch: "P6", targetSrc: "img/vfx/v3/enemy_plasma_laser_sheet.png", fallbackSrc: "img/vfx/v3/enemy_plasma_laser_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 18, needsNanoBanana: false },
+      telegraph_cone_donut_sheet: { batch: "P6", targetSrc: "img/vfx/v3/telegraph_cone_donut_sheet.png", fallbackSrc: "img/vfx/v3/telegraph_cone_donut_sheet.png", cols: 6, rows: 2, frameW: 256, frameH: 256, fps: 12, needsNanoBanana: false },
+      status_overlays_sheet: { batch: "P6", targetSrc: "img/vfx/v3/status_overlays_sheet.png", fallbackSrc: "img/vfx/v3/status_overlays_sheet.png", cols: 6, rows: 3, frameW: 128, frameH: 128, fps: 14, needsNanoBanana: false },
+      act2_clock_hand_sheet: { batch: "P6", targetSrc: "img/vfx/v3/act2_clock_hand_sheet.png", fallbackSrc: "img/vfx/v3/act2_clock_hand_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 12, needsNanoBanana: false },
+      // v0.9.8 P7 4th Weapon Styles VFX (10)
+      sword_flicker_dash_sheet: { batch: "P7", targetSrc: "img/vfx/v3/sword_flicker_dash_sheet.png", fallbackSrc: "img/vfx/v3/sword_flicker_dash_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 22, needsNanoBanana: false },
+      sword_flicker_cross_sheet: { batch: "P7", targetSrc: "img/vfx/v3/sword_flicker_cross_sheet.png", fallbackSrc: "img/vfx/v3/sword_flicker_cross_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 20, needsNanoBanana: false },
+      bow_turret_ballista_sheet: { batch: "P7", targetSrc: "img/vfx/v3/bow_turret_ballista_sheet.png", fallbackSrc: "img/vfx/v3/bow_turret_ballista_sheet.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 12, needsNanoBanana: false },
+      bow_turret_shot_sheet: { batch: "P7", targetSrc: "img/vfx/v3/bow_turret_shot_sheet.png", fallbackSrc: "img/vfx/v3/bow_turret_shot_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 128, fps: 20, needsNanoBanana: false },
+      dagger_embedded_blade_sheet: { batch: "P7", targetSrc: "img/vfx/v3/dagger_embedded_blade_sheet.png", fallbackSrc: "img/vfx/v3/dagger_embedded_blade_sheet.png", cols: 6, rows: 1, frameW: 128, frameH: 128, fps: 12, needsNanoBanana: false },
+      dagger_rend_pull_sheet: { batch: "P7", targetSrc: "img/vfx/v3/dagger_rend_pull_sheet.png", fallbackSrc: "img/vfx/v3/dagger_rend_pull_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 18, needsNanoBanana: false },
+      hammer_orbital_throw_sheet: { batch: "P7", targetSrc: "img/vfx/v3/hammer_orbital_throw_sheet.png", fallbackSrc: "img/vfx/v3/hammer_orbital_throw_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 20, needsNanoBanana: false },
+      hammer_catch_burst_sheet: { batch: "P7", targetSrc: "img/vfx/v3/hammer_catch_burst_sheet.png", fallbackSrc: "img/vfx/v3/hammer_catch_burst_sheet.png", cols: 6, rows: 1, frameW: 256, frameH: 256, fps: 16, needsNanoBanana: false },
+      staff_singularity_loop_sheet: { batch: "P7", targetSrc: "img/vfx/v3/staff_singularity_loop_sheet.png", fallbackSrc: "img/vfx/v3/staff_singularity_loop_sheet.png", cols: 8, rows: 1, frameW: 256, frameH: 256, fps: 14, needsNanoBanana: false },
+      staff_singularity_collapse_sheet: { batch: "P7", targetSrc: "img/vfx/v3/staff_singularity_collapse_sheet.png", fallbackSrc: "img/vfx/v3/staff_singularity_collapse_sheet.png", cols: 8, rows: 1, frameW: 256, frameH: 256, fps: 18, needsNanoBanana: false }
     },
     obstacles: {
       throne_of_bones: {
@@ -835,7 +947,33 @@
         cols: 3, rows: 1, frameW: 256, frameH: 256,
         needsNanoBanana: false,
         note: "Wygenerowane z Nano Banana 3 ✅ (Drapieżca Apex — Widmowy Przechwytywacz 768x256, 3x1)"
-      }
+      },
+      // v0.9.8 P3 Act II 15 Dedicated Enemies (3x1)
+      mud_leecher: { batch: "P3", targetSrc: "img/enemies/v3/mud_leecher_sheet.png", fallbackSrc: "img/enemies/v3/mud_leecher_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      spore_spitter: { batch: "P3", targetSrc: "img/enemies/v3/spore_spitter_sheet.png", fallbackSrc: "img/enemies/v3/spore_spitter_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      mire_shell_roller: { batch: "P3", targetSrc: "img/enemies/v3/mire_shell_roller_sheet.png", fallbackSrc: "img/enemies/v3/mire_shell_roller_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      root_weaver: { batch: "P3", targetSrc: "img/enemies/v3/root_weaver_sheet.png", fallbackSrc: "img/enemies/v3/root_weaver_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      swamp_shaman: { batch: "P3", targetSrc: "img/enemies/v3/swamp_shaman_sheet.png", fallbackSrc: "img/enemies/v3/swamp_shaman_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      frost_shadow_wolf: { batch: "P3", targetSrc: "img/enemies/v3/frost_shadow_wolf_sheet.png", fallbackSrc: "img/enemies/v3/frost_shadow_wolf_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      crystal_sniper: { batch: "P3", targetSrc: "img/enemies/v3/crystal_sniper_sheet.png", fallbackSrc: "img/enemies/v3/crystal_sniper_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      avalanche_yeti: { batch: "P3", targetSrc: "img/enemies/v3/avalanche_yeti_sheet.png", fallbackSrc: "img/enemies/v3/avalanche_yeti_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      frost_sculptor: { batch: "P3", targetSrc: "img/enemies/v3/frost_sculptor_sheet.png", fallbackSrc: "img/enemies/v3/frost_sculptor_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      ice_guard_jarl: { batch: "P3", targetSrc: "img/enemies/v3/ice_guard_jarl_sheet.png", fallbackSrc: "img/enemies/v3/ice_guard_jarl_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      clockwork_spider: { batch: "P3", targetSrc: "img/enemies/v3/clockwork_spider_sheet.png", fallbackSrc: "img/enemies/v3/clockwork_spider_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      debt_scribe: { batch: "P3", targetSrc: "img/enemies/v3/debt_scribe_sheet.png", fallbackSrc: "img/enemies/v3/debt_scribe_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      brass_cog_roller: { batch: "P3", targetSrc: "img/enemies/v3/brass_cog_roller_sheet.png", fallbackSrc: "img/enemies/v3/brass_cog_roller_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      hourglass_warden: { batch: "P3", targetSrc: "img/enemies/v3/hourglass_warden_sheet.png", fallbackSrc: "img/enemies/v3/hourglass_warden_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false },
+      eternity_auditor: { batch: "P3", targetSrc: "img/enemies/v3/eternity_auditor_sheet.png", fallbackSrc: "img/enemies/v3/eternity_auditor_sheet.png", cols: 3, rows: 1, frameW: 256, frameH: 256, needsNanoBanana: false }
+    },
+    props: {
+      boss_trophies_act2_sheet: { batch: "P2", targetSrc: "img/props/v3/boss_trophies_act2_sheet.png", fallbackSrc: "img/props/v3/boss_trophies_act2_sheet.png", cols: 3, rows: 1, frameW: 160, frameH: 192, needsNanoBanana: false },
+      ignis_forge_sheet: { batch: "P6", targetSrc: "img/props/v3/ignis_forge_sheet.png", fallbackSrc: "img/props/ignis_forge.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 10, needsNanoBanana: false },
+      contract_board_sheet: { batch: "P6", targetSrc: "img/props/v3/contract_board_sheet.png", fallbackSrc: "img/props/contract_board.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 8, needsNanoBanana: false },
+      weapon_rack_sheet: { batch: "P6", targetSrc: "img/props/v3/weapon_rack_sheet.png", fallbackSrc: "img/props/weapon_rack.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 8, needsNanoBanana: false },
+      vendor_cart_sheet: { batch: "P6", targetSrc: "img/props/v3/vendor_cart_sheet.png", fallbackSrc: "img/props/vendor_cart.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 8, needsNanoBanana: false },
+      map_device_pedestal_sheet: { batch: "P6", targetSrc: "img/props/v3/map_device_pedestal_sheet.png", fallbackSrc: "img/props/v3/map_device_pedestal_sheet.png", cols: 6, rows: 1, frameW: 192, frameH: 192, fps: 10, needsNanoBanana: false },
+      arena_shrines_sheet: { batch: "P6", targetSrc: "img/props/v3/arena_shrines_sheet.png", fallbackSrc: "img/props/v3/arena_shrines_sheet.png", cols: 6, rows: 2, frameW: 192, frameH: 192, fps: 10, needsNanoBanana: false },
+      twin_shrine_sheet: { batch: "P6", targetSrc: "img/props/v3/twin_shrine_sheet.png", fallbackSrc: "img/props/v3/twin_shrine_sheet.png", cols: 6, rows: 2, frameW: 192, frameH: 192, fps: 10, needsNanoBanana: false }
     }
   };
 
@@ -3756,7 +3894,10 @@
     burning_abyss: Object.freeze(["magma_roller", "lava_geomancer", "abyss_warchief", "magma_salamander", "ember_sapper"]),
     shadow_cathedral: Object.freeze(["shadow_spinner", "shadow_weaver", "blood_inquisitor", "blood_cultist", "dread_lancer"]),
     forge_of_souls: Object.freeze(["iron_ripper", "forge_cagesmith", "furnace_overseer", "soul_ballista", "spark_cauldron"]),
-    ufo_orbit: Object.freeze(["plasma_gyro", "field_custodian", "astral_commander", "orbital_drone", "plasma_tick"])
+    ufo_orbit: Object.freeze(["plasma_gyro", "field_custodian", "astral_commander", "orbital_drone", "plasma_tick"]),
+    amber_plague_mire: Object.freeze(["mire_shell_roller", "root_weaver", "swamp_shaman", "spore_spitter", "mud_leecher"]),
+    eternal_frost_bastion: Object.freeze(["avalanche_yeti", "frost_sculptor", "ice_guard_jarl", "crystal_sniper", "frost_shadow_wolf"]),
+    golden_chancery_of_time: Object.freeze(["brass_cog_roller", "hourglass_warden", "eternity_auditor", "debt_scribe", "clockwork_spider"])
   });
 
   // ===========================================================================
@@ -3776,7 +3917,7 @@
       dropChance: 0.28,
       slot: "weapon",
       weaponClass: "bow",
-      icon: "img/icons/v2/bows/bow_6.png",
+      icon: "img/items/act1/unique_skeletal_bow.png",
       svgIcon: "bow",
       baseStats: {
         atk: 32,
@@ -3816,7 +3957,7 @@
       gearSlot: "offhand",
       offhandSubtype: "shield",
       weaponClass: null,
-      icon: "img/icons/v2/shields/shield_8.png",
+      icon: "img/items/act1/unique_magma_aegis.png",
       svgIcon: "shield",
       baseStats: {
         atk: 8,
@@ -3855,7 +3996,7 @@
       dropChance: 0.28,
       slot: "weapon",
       weaponClass: "daggers",
-      icon: "img/icons/v2/daggers/dagger_6.png",
+      icon: "img/items/act1/unique_gargoyle_fangs.png",
       svgIcon: "dagger",
       baseStats: {
         atk: 28,
@@ -3893,7 +4034,7 @@
       dropChance: 0.28,
       slot: "weapon",
       weaponClass: "warhammer",
-      icon: "img/icons/v2/warhammers/hammer_6.png",
+      icon: "img/items/act1/unique_ignis_hammer.png",
       svgIcon: "anvil",
       baseStats: {
         atk: 44,
@@ -3932,7 +4073,7 @@
       dropChance: 0.32,
       slot: "weapon",
       weaponClass: "staff",
-      icon: "img/icons/v2/staves/staff_8.png",
+      icon: "img/items/act1/unique_lichwala_staff.png",
       svgIcon: "staff",
       baseStats: {
         atk: 20,
@@ -3972,7 +4113,7 @@
       color: "#f97316",
       slot: "weapon",
       weaponClass: "daggers",
-      icon: "img/icons/v2/daggers/dagger_5.png",
+      icon: "img/items/act1/unique_kastety_thc.png",
       svgIcon: "dagger",
       baseStats: {
         atk: 28,
@@ -4006,7 +4147,7 @@
       color: "#f97316",
       slot: "weapon",
       weaponClass: "sword",
-      icon: "img/icons/v2/swords/sword_8.png",
+      icon: "img/items/act1/unique_tadek_sword.png",
       svgIcon: "sword",
       baseStats: {
         atk: 32,
@@ -4040,7 +4181,7 @@
       color: "#f97316",
       slot: "helmet",
       weaponClass: null,
-      icon: "img/icons/v2/helmets/helmet_8.png",
+      icon: "img/items/act1/unique_obszczymur_crown.png",
       svgIcon: "crown",
       baseStats: {
         atk: 0,
@@ -4074,7 +4215,7 @@
       color: "#f97316",
       slot: "armor",
       weaponClass: null,
-      icon: "img/icons/v2/armors/armor_8.png",
+      icon: "img/items/act1/unique_tata_armor.png",
       svgIcon: "armor",
       baseStats: {
         atk: 0,
@@ -4108,7 +4249,7 @@
       color: "#f97316",
       slot: "boots",
       weaponClass: null,
-      icon: "img/icons/v2/boots/boots_8.png",
+      icon: "img/items/act1/unique_misiek_boots.png",
       svgIcon: "speed",
       baseStats: {
         atk: 0,
@@ -4143,7 +4284,7 @@
       color: "#f97316",
       slot: "ring",
       weaponClass: null,
-      icon: "img/icons/v2/rings/ring_8.png",
+      icon: "img/items/act1/unique_koris_ring.png",
       svgIcon: "ring",
       baseStats: {
         atk: 10,
@@ -5886,8 +6027,11 @@
       : null;
   }
 
-  function getBossUniqueByBossId(bossId) {
-    return BOSS_UNIQUES.find((u) => u.bossId === bossId) || null;
+  function getBossUniqueByBossId(bossId, rng = null) {
+    const matches = BOSS_UNIQUES.filter((u) => u.bossId === bossId);
+    if (!matches.length) return null;
+    if (matches.length === 1 || typeof rng !== "function") return matches[0];
+    return matches[Math.floor(rng() * matches.length) % matches.length];
   }
 
   function getAllUniques() {

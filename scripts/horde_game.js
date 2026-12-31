@@ -25,11 +25,14 @@
   const HordeSkillTreeData = Game.SkillTreeData || (typeof require === "function" ? require("./modules/horde_skill_tree_data.js") : null);
   const HordeSkillTree = Game.SkillTree || (typeof require === "function" ? require("./modules/horde_skill_tree.js") : null);
   const HordeSkillTreeCombat = Game.SkillTreeCombat || (typeof require === "function" ? require("./modules/horde_skill_tree_combat.js") : null);
+  const HordeWeaponStylesV2 = Game.WeaponStylesV2 || (typeof require === "function" ? require("./modules/horde_weapon_styles_v2.js") : null);
   const HordeMana = Game.Mana || (typeof require === "function" ? require("./modules/horde_mana.js") : null);
   const HordeSpellMath = Game.SpellMath || (typeof require === "function" ? require("./modules/horde_spell_math.js") : null);
   const HordeSpellEntities = Game.SpellEntities || (typeof require === "function" ? require("./modules/horde_spell_entities.js") : null);
   const HordePredatorAI = Game.PredatorAI || (typeof require === "function" ? require("./modules/horde_predator_ai.js") : null);
+  const HordeAct2Content = Game.Act2Content || (typeof require === "function" ? require("./modules/horde_act2_content.js") : null);
   const HordeAct2Biomes = Game.Act2Biomes || (typeof require === "function" ? require("./modules/horde_act2_biomes.js") : null);
+  const HordeAct2Bosses = Game.Act2Bosses || (typeof require === "function" ? require("./modules/horde_act2_bosses.js") : null);
   const HordeSaveSlots = Game.SaveSlots || (typeof require === "function" ? require("./modules/horde_save_slots.js") : null);
   const HordeStory = Game.Story || (typeof require === "function" ? require("./modules/horde_story.js") : null);
   const HordeRendererMod = Game.Renderer || (typeof require === "function" ? require("./modules/horde_renderer.js") : null);
@@ -377,6 +380,7 @@
       this.gravityVortexes = [];
       this.cursedZones = [];
       if (HordeSpellEntities) HordeSpellEntities.clearAll(this);
+      if (HordeWeaponStylesV2) HordeWeaponStylesV2.clearRuntimeState(this);
       if (HordePredatorAI) HordePredatorAI.resetState(this);
       this.act2State = null;
       this.currentBiomeOverrideId = null;
@@ -839,6 +843,7 @@
       this.gravityVortexes = [];
       this.cursedZones = [];
       if (HordeSpellEntities) HordeSpellEntities.clearAll(this);
+      if (HordeWeaponStylesV2) HordeWeaponStylesV2.clearRuntimeState(this);
       if (HordePredatorAI) HordePredatorAI.resetState(this);
       this.act2State = null;
       if (this.hero) this.hero.supernovaBeam = null;
@@ -1183,6 +1188,7 @@
           this.updateGravityVortexes(dt, dummySt);
           this.updateCursedZones(dt, dummySt);
           if (HordeSpellEntities) HordeSpellEntities.updateAll(this, dt, dummySt);
+          if (HordeWeaponStylesV2) HordeWeaponStylesV2.update(this, dt, dummySt);
           for (const d of dummies) {
             if (d.hp < d.maxHp * 0.5) d.hp = d.maxHp;
           }
@@ -1205,6 +1211,7 @@
           this.updateGravityVortexes(dt, st);
           this.updateCursedZones(dt, st);
           if (HordeSpellEntities) HordeSpellEntities.updateAll(this, dt, st);
+          if (HordeWeaponStylesV2) HordeWeaponStylesV2.update(this, dt, st);
           for (const d of dummies) {
             if (d.hp < d.maxHp * 0.5) d.hp = d.maxHp;
           }
@@ -1980,8 +1987,9 @@
     }
 
     getGemByUid(uid) {
-      if (!uid) return null;
-      return this.gemStash.find((g) => g.uid === uid) || null;
+      if (uid === null || uid === undefined || uid === "") return null;
+      const target = String(uid);
+      return this.gemStash.find((g) => g && String(g.uid) === target) || null;
     }
 
     getSlotSupportGems(slot) {
@@ -1993,12 +2001,24 @@
     syncSpellSlotRefs() {
       const unlockedSp = new Set();
       const owned = {};
+      const seenUids = new Set();
+      let maxNumUid = Math.max(0, (this.nextGemUid || 1) - 1);
       for (const g of this.gemStash) {
+        if (!g) continue;
+        if (!g.uid || seenUids.has(String(g.uid))) {
+          g.uid = `gem_${++maxNumUid}`;
+        } else {
+          g.uid = String(g.uid);
+          const m = /^gem_(\d+)$/.exec(g.uid);
+          if (m) maxNumUid = Math.max(maxNumUid, Number(m[1]));
+        }
+        seenUids.add(g.uid);
         g.equippedChain = null;
         g.equippedSocket = null;
         if (g.kind === "skill") unlockedSp.add(g.gemId);
         else owned[g.gemId] = Math.max(owned[g.gemId] || 0, g.tier || 1);
       }
+      this.nextGemUid = Math.max(this.nextGemUid || 1, maxNumUid + 1);
       this.unlockedSpells = Array.from(unlockedSp);
       this.ownedRunes = owned;
 
@@ -2598,7 +2618,7 @@
       const mapMLvl = Math.max(1, this.currentMonsterLevel || this.getMapMonsterLevel(this.tier || 1, this.difficulty || "normal"));
       const armorCap = ks.iron_fortress ? 0.78 : 0.65;
       const armorDR = clamp(gearArmorRating / (gearArmorRating + 140 + 7.5 * mapMLvl), 0, armorCap);
-      const dmgReduction = clamp(armorDR + pactArmorMod - sunderPenalty, -0.25, ks.iron_fortress ? 0.82 : 0.74);
+      const dmgReduction = clamp(armorDR + pactArmorMod - sunderPenalty, -0.25, ks.iron_fortress ? 0.76 : 0.74);
       const leechMul = (ks.alchemist_rush ? 0.40 : 1.0) * ((weaponClass === "warhammer" && ks.hammer_thunder_wrath) ? 0.50 : 1.0);
       const leech = clamp(((gearLeech + this.bonuses.leechPct + (ts.leechPct || 0) + pactLeech) / 100) * leechMul, 0, 0.28);
 
@@ -2610,9 +2630,13 @@
       const reach = weaponClass === "sword" ? Math.round(baseReach * (1 + (ts.swordReachPct || 0) / 100)) : baseReach;
       const reactionDmgMul = (this.hasBreakthrough("staff_overload_surge") ? 1.35 : 1.0) * (1 + (ts.reactionDmgPct || 0) / 100);
       const reactionIcdMul = ks.cataclysm_master ? 0.70 : 1.0;
-      const maxBarrierPct = ks.glass_god_pact ? 0 : clamp(ts.maxBarrierPct || 0, 0, 0.35);
+      const maxBarrierPct = ks.glass_god_pact ? 0 : clamp(ts.maxBarrierPct || 0, -0.25, 0.35);
       const maxOrbitals = (ts.extraOrbitals || 0) > 0 ? 20 : 12;
       const momentumStandPenalty = (ks.destroyer_momentum && (this.hero.standStillTimer || 0) > 0.6) ? 1.20 : 1.0;
+      const act2Flags = (HordeAct2Content && HordeAct2Content.getHeroAct2UniqueFlags) ? HordeAct2Content.getHeroAct2UniqueFlags(this) : {};
+      const act2GoldMul = (HordeAct2Content && HordeAct2Content.getEternityGoldDmgMul) ? HordeAct2Content.getEternityGoldDmgMul(this) : 1.0;
+      const skatesCritBonus = (act2Flags.skates && (this.hero.skatesCritTimer || 0) > 0) ? 0.25 : 0;
+      const effCritFinal = clamp(critChance + skatesCritBonus, 0, 1.0);
 
       return {
         weaponClass,
@@ -2625,11 +2649,13 @@
         parryWindowAdd: ts.parryWindowAdd || 0,
         maxHp,
         maxMana,
-        attackDmg: Math.round(baseAtk * dmgMult),
-        spellPower: Math.round(baseSpell * dmgMult),
+        attackDmg: Math.round(baseAtk * dmgMult * act2GoldMul),
+        spellPower: Math.round(baseSpell * dmgMult * act2GoldMul),
         aps,
         moveSpeed,
-        critChance,
+        critChance: effCritFinal,
+        slowImmune: Boolean(act2Flags.skates),
+        act2UniqueFlags: act2Flags,
         critMult,
         armorRating: gearArmorRating,
         armorDR,
@@ -2768,6 +2794,7 @@
       this.gravityVortexes = [];
       this.cursedZones = [];
       if (HordeSpellEntities) HordeSpellEntities.clearAll(this);
+      if (HordeWeaponStylesV2) HordeWeaponStylesV2.clearRuntimeState(this);
       if (HordePredatorAI) HordePredatorAI.resetState(this);
       this.act2State = null;
       if (this.hero) this.hero.supernovaBeam = null;
@@ -2796,6 +2823,10 @@
       if (HordeAct2Biomes) {
         HordeAct2Biomes.initBiomeState(this);
       }
+      if (HordeAct2Bosses) {
+        HordeAct2Bosses.resetBossState(this);
+      }
+      this._act2ModState = null;
       this._spawnArenaProps();
 
       // Initialize Environment / Treasure Map Mod State
@@ -3398,6 +3429,13 @@
       const prevStepY = this.hero.y;
       this.updateHeroMovementAndAttack(dt, st);
       if (HordeAct2Biomes && this.act2State) HordeAct2Biomes.update(this, dt, st);
+      if (HordeAct2Bosses) HordeAct2Bosses.update(this, dt);
+      if (HordeAct2Content) {
+        HordeAct2Content.updateAct2MapMods(this, dt);
+        for (const en of this.enemies) {
+          if (en && en.hp > 0) HordeAct2Content.onEnemyUpdate(this, en, dt);
+        }
+      }
       if (HordeSkillTreeCombat) HordeSkillTreeCombat.tickHeroTreeTimers(this, dt, st);
       if (HordePredatorAI) HordePredatorAI.updateHeroMotionTracker(this, dt);
       const stepDelta = Math.hypot(this.hero.x - prevStepX, this.hero.y - prevStepY);
@@ -3444,6 +3482,7 @@
       this.updateGravityVortexes(dt, st);
       this.updateCursedZones(dt, st);
       if (HordeSpellEntities) HordeSpellEntities.updateAll(this, dt, st);
+      if (HordeWeaponStylesV2) HordeWeaponStylesV2.update(this, dt, st);
       this.updateLootFountain(dt);
       this.updateLootDrops(dt);
       this.updateParticles(dt);
@@ -4583,7 +4622,13 @@
       const activeEnchant = (this.hero.spellEnchant && this.hero.spellEnchant.timer > 0) ? this.hero.spellEnchant : null;
       let anyCrit = false;
 
-      if (wClass === "staff") {
+      // v0.9.8 Partia 7: 5 nowych 4. Stylów Broni (Błysk, Balisty, Krwawa Nić, Bumerang, Czarna Dziura)
+      // Nie zwracamy wcześnie — pozwalamy wykonać się mocom przedmiotów i triggerom ataku (trig_atk_cdr)!
+      const handledByStyleV2 = Boolean(HordeWeaponStylesV2 && HordeWeaponStylesV2.tryHandleBasicAttack(this, effectiveTarget || primary, st));
+
+      if (handledByStyleV2) {
+        // Obsłużone przez moduł 4. Stylów Broni — przechodzimy dalej do item powers i triggerów!
+      } else if (wClass === "staff") {
         this.setHeroAnim("cast_arcane", 0.34);
         this.playSound("staff");
         const ks = st.keystones || {};
@@ -7239,14 +7284,13 @@
       this.addFloatingText(bp.x, bp.y, `☠️ BOSS MAPY: ${b.name.toUpperCase()}!`, b.color, 38, 2.8);
       this.triggerShake(0.4, 8);
       this.playSound("monster");
-      this.emit("boss_spawned", { tier: this.tier, biome, boss: b });
       this.spawnRunicRift(bx, clamp(boss.y - 60, ARENA_BOX.minY + 40, ARENA_BOX.maxY - 40), [
         { archKey: b.summons, rarity: "magic" },
         { archKey: b.summons, rarity: "normal" },
         { archKey: b.summons, rarity: "normal" },
         { archKey: b.summons, rarity: "normal" }
       ], b.color);
-      this.emit("boss_spawned", boss);
+      this.emit("boss_spawned", { tier: this.tier, biome, boss: b, entity: boss });
     }
 
     // =========================================================================
@@ -7863,6 +7907,8 @@
       this.setHeroAnim("guard", 0.42);
       this.playSound("block");
       this.triggerShake(0.14, 4);
+      if (HordeAct2Content) HordeAct2Content.onHeroSpacebar(this, st);
+      if (HordeWeaponStylesV2) HordeWeaponStylesV2.onGuardOrBurstTriggered(this, st);
 
       const isMagmaShield = this.equipment.shield?.uniqueId === "magma_colossus_aegis";
       const whirlwindGuard = this.hasBreakthrough("sword_whirlwind_guard");
@@ -8141,6 +8187,24 @@
         ks_staff_supernova: () => "Drzewko Umiejętności • Styl Kostura «Wiązka Supernowej» — promień kanałowy i wybuch Supernowej",
         ks_staff_choir: () => "Drzewko Umiejętności • Styl Kostura «Chór Echa» — samonaprowadzające Iskry Tajemne po zaklęciu",
         ks_alchemist_wave: () => "Drzewko Umiejętności • Kamień Milowy «Alchemik Pędu» — fala alchemiczna po wypiciu mikstury",
+        ks_sword_flicker: () => "Drzewko Umiejętności • Styl Miecza «Błysk Skrytego Miecza» — teleportacyjne cięcie + Krzyżowe Cięcie",
+        style_sword_flicker: () => "Styl Miecza «Błysk Skrytego Miecza» — teleportacyjny doskok z cięciem 130%",
+        style_sword_flicker_cross: () => "Styl Miecza «Błysk Skrytego Miecza» — co 3. skok: Krzyżowe Cięcie 210% AoE",
+        ks_bow_ballista_totems: () => "Drzewko Umiejętności • Styl Łuku «Gniazdo Runicznych Balist» — do 3 autonomicznych wieżyczek",
+        style_bow_ballista_turret: () => "Styl Łuku «Gniazdo Runicznych Balist» — ostrzał z Runicznych Wieżyczek Balist",
+        ks_daggers_sanguine_tether: () => "Drzewko Umiejętności • Styl Sztyletów «Krwawa Nić Żniwiarza» — kotwice i Wyrwanie Nici [SPACJA]",
+        style_dagger_tether_stab: () => "Styl Sztyletów «Krwawa Nić Żniwiarza» — wbicie zakrwawionej kotwicy w cel",
+        style_dagger_tether_rip: () => "Styl Sztyletów «Krwawa Nić Żniwiarza» — Wyrwanie Nici Krwi 145% AoE",
+        ks_hammer_orbital_throw: () => "Drzewko Umiejętności • Styl Młota «Spirala Kuźni Tytana» — wirujący rzut bumerangiem + Fala Lawy",
+        style_hammer_orbital: () => "Styl Młota «Spirala Kuźni Tytana» — obrażenia od wirującego Młota-Bumerangu",
+        style_hammer_catch_lava: () => "Styl Młota «Spirala Kuźni Tytana» — złapanie młota w locie: Fala Lawy 120% AoE",
+        ks_staff_black_hole: () => "Drzewko Umiejętności • Styl Kostura «Osobliwość Pustki» — mobilna Czarna Dziura + Kwantowa Implozja",
+        style_staff_black_hole_tick: () => "Styl Kostura «Osobliwość Pustki» — przyciąganie i cięcie grawitacyjne Czarnej Dziury",
+        style_staff_quantum_collapse: () => "Styl Kostura «Osobliwość Pustki» — Kwantowa Implozja (280% Magii)",
+        style_staff_super_collapse: () => "Styl Kostura «Osobliwość Pustki» — Super-Implozja [SPACJA] (420% Magii)",
+        spore_bulb: () => "Afiks Mapy Aktu II «Wykwit Zarodników» — eksplozja pęcherza zarodnikowego",
+        mod_spore_bloom: () => "Afiks Mapy Aktu II «Wykwit Zarodników» — łańcuchowa detonacja zarodników",
+        boss_boruta_bubble_pop: () => "Boss Aktu II «Książę Boruta» — kontratak po rozbiciu Bąbla Miazmy",
         reaction_frost_shatter: () => "Reakcja Żywiołów: Wyziębienie + Trafienie Krytyczne → lodowa detonacja (+110% ATK)",
         reaction_hellfire_burst: () => "Reakcja Żywiołów: Podpalenie + Porażenie → eksplozja Piekieł AoE",
         reaction_acid_detonation: () => "Reakcja Żywiołów: Trucizna + Ogień → kwasowa detonacja AoE",
@@ -8264,7 +8328,23 @@
         ks_staff_prism: { label: "Pryzmat Konwergencji (Styl Kostura)", color: "#38bdf8" },
         ks_staff_supernova: { label: "Wiązka Supernowej (Styl Kostura)", color: "#c084fc" },
         ks_staff_choir: { label: "Chór Echa (Styl Kostura)", color: "#a78bfa" },
-        ks_alchemist_wave: { label: "Fala Alchemiczna (Alchemik Pędu)", color: "#4ade80" }
+        ks_alchemist_wave: { label: "Fala Alchemiczna (Alchemik Pędu)", color: "#4ade80" },
+        // v0.9.8 5 nowych 4. Stylów Broni (Drzewko 2.0+)
+        ks_sword_flicker: { label: "Błysk Skrytego Miecza (Styl Miecza)", color: "#fb7185" },
+        style_sword_flicker: { label: "Błysk Skrytego Miecza — Doskok (Styl Miecza)", color: "#fb7185" },
+        style_sword_flicker_cross: { label: "Błysk Skrytego Miecza — Krzyżowe Cięcie", color: "#f43f5e" },
+        ks_bow_ballista_totems: { label: "Gniazdo Runicznych Balist (Styl Łuku)", color: "#4ade80" },
+        style_bow_ballista_turret: { label: "Gniazdo Runicznych Balist — Wieżyczki", color: "#4ade80" },
+        ks_daggers_sanguine_tether: { label: "Krwawa Nić Żniwiarza (Styl Sztyletów)", color: "#e11d48" },
+        style_dagger_tether_stab: { label: "Krwawa Nić Żniwiarza — Kotwica", color: "#fb7185" },
+        style_dagger_tether_rip: { label: "Krwawa Nić Żniwiarza — Wyrwanie Nici", color: "#e11d48" },
+        ks_hammer_orbital_throw: { label: "Spirala Kuźni Tytana (Styl Młota)", color: "#f97316" },
+        style_hammer_orbital: { label: "Spirala Kuźni Tytana — Rzut Bumerangiem", color: "#f97316" },
+        style_hammer_catch_lava: { label: "Spirala Kuźni Tytana — Fala Lawy", color: "#fb923c" },
+        ks_staff_black_hole: { label: "Osobliwość Pustki (Styl Kostura)", color: "#c084fc" },
+        style_staff_black_hole_tick: { label: "Osobliwość Pustki — Czarna Dziura", color: "#c084fc" },
+        style_staff_quantum_collapse: { label: "Osobliwość Pustki — Kwantowa Implozja", color: "#a855f7" },
+        style_staff_super_collapse: { label: "Osobliwość Pustki — Super-Implozja [SPACJA]", color: "#e879f9" }
       };
       const explosionSubMeta = {
         ice_boom: { label: "Wybuch Lodu (Klejnot Wsparcia)", color: "#67e8f9" },
@@ -8285,7 +8365,18 @@
         tadek_wave: { label: "Nadgodziny na Fali (Unikat)", color: "#fb923c" },
         obszczymur_aura: { label: "Aura Zgrozy (Unikat)", color: "#4ade80" },
         misiek_spark: { label: "Iskry Miśka z Nadarzyna (Unikat)", color: "#fde047" },
-        tata_shockwave: { label: "Twardy jak Tata (Unikat)", color: "#facc15" }
+        tata_shockwave: { label: "Twardy jak Tata (Unikat)", color: "#facc15" },
+        // v0.9.8 Akt II Unikaty, Afiksy i Środowisko
+        uniq_boruta_cauldron: { label: "Kociołek Szuwarowego Alchemika (Unikat)", color: "#84cc16" },
+        uniq_boruta_quiver: { label: "Kołczan z Ości Boruty (Unikat)", color: "#a3e635" },
+        uniq_marzanna_crown: { label: "Słomiana Korona Marzanny (Unikat)", color: "#7dd3fc" },
+        uniq_marzanna_skates: { label: "Łyżwy Jarla z Podhala (Unikat)", color: "#38bdf8" },
+        uniq_kronos_sword: { label: "Wskazówka Minutowa Kronosa (Unikat)", color: "#fbbf24" },
+        mod_spore_bloom: { label: "Wykwit Zarodników (Afiks Mapy)", color: "#84cc16" },
+        spore_bulb: { label: "Pęcherz Zarodników (Afiks Mapy)", color: "#84cc16" },
+        act2_jarl_shatter: { label: "Kruszenie Mrozu Jarla (Akt II)", color: "#38bdf8" },
+        act2_cage_shatter: { label: "Odłamki Klatki Aktu II", color: "#a3e635" },
+        boss_boruta_bubble_pop: { label: "Rozbicie Bąbla Miazmy Boruty", color: "#22d3ee" }
       };
 
       if (opts.spellId && SPELLS[opts.spellId]) {
@@ -8595,6 +8686,14 @@
           wpnDpsSingle = Math.round(beamDps + novaDps);
           wpnDpsAoe = Math.round(beamDps * 3.4 + novaDps * 4.0);
           wpnSpecialLabel = "Ciągły Strumień Supernowej (tiki co 0.12s, +25% ramp) + Wybuch 185px co 1.2s!";
+        } else if (ks.staff_black_hole) {
+          wpnNormalRaw = Math.round(s.spellPower * 0.42 * elemMul);
+          wpnSpecialRaw = Math.round(s.spellPower * 2.80 * elemMul);
+          const tickDps = (wpnNormalRaw * critExpected) / 0.35;
+          const collapseDps = (wpnSpecialRaw * critExpected) / 4.0;
+          wpnDpsSingle = Math.round(tickDps + collapseDps);
+          wpnDpsAoe = Math.round(tickDps * 4.2 + collapseDps * 5.0);
+          wpnSpecialLabel = "Mobilna Czarna Dziura + Kwantowa Implozja 280% co 4s (Super-Implozja [SPACJA]!)";
         } else {
           const choirMul = ks.staff_archmage_choir ? 0.50 : 1.0;
           const prismDirectMul = ks.staff_prism ? 0.80 : 1.0;
@@ -8615,6 +8714,7 @@
           addStatusSource("shock", "Kostur (Pryzmat Konwergencji)");
         }
         if (ks.staff_supernova) wpnNotes.push("Styl: Ciągła Wiązka Supernowej (strumień kanałowy co 0.12s, ramp +25%, Supernowa 185px co 1.2s)");
+        if (ks.staff_black_hole) wpnNotes.push("Styl: Osobliwość Pustki (mobilna Czarna Dziura wciąga wrogów + Kwantowa Implozja 280% co 4s / Super-Implozja [SPACJA])");
         if (ks.staff_archmage_choir) wpnNotes.push("Styl: Chór Echa (60% Echo Zaklęcia + 2 Iskry Tajemne, -50% bazowego ataku)");
       } else if (wClass === "bow") {
         const frostRain = this.hasBreakthrough("bow_frost_rain");
@@ -8626,6 +8726,17 @@
           wpnDpsAoe = Math.round(wpnNormalRaw * 3.8 * critExpected * aps);
           wpnSpecialLabel = "Bełt Balisty (220% +18%/strzałę, 24 przebicia)";
           wpnNotes.push("Styl: Balista Oblężnicza (1 gigantyczny bełt, +40% Boss/Elity, -35% szybkości ataku)");
+        } else if (ks.bow_ballista_totems) {
+          const arrowsPerTurret = 1 + extraArrows;
+          wpnNormalRaw = Math.round(s.attackDmg * 0.46);
+          wpnSpecialRaw = Math.round(s.attackDmg * 0.46 * 3 * arrowsPerTurret);
+          const turretAps = aps * 0.80;
+          const turretSingle = wpnNormalRaw * (1 + extraArrows * 0.50) * 3 * critExpected * turretAps;
+          const turretAoe = wpnNormalRaw * arrowsPerTurret * 3 * 2.2 * critExpected * turretAps;
+          wpnDpsSingle = Math.round(turretSingle * 1.12);
+          wpnDpsAoe = Math.round(turretAoe * 1.12);
+          wpnSpecialLabel = "Do 3 Runicznych Balist (46% Ataku, 80% tempa) + Salwa Balist [SPACJA]!";
+          wpnNotes.push("Styl: Gniazdo Runicznych Balist (do 3 autonomicznych wieżyczek, dziedziczą +Strzały i APS, Salwa Balist [SPACJA])");
         } else {
           const volleyEvery = ks.bow_arrowstorm ? 3 : 4;
           const normalArrows = 1 + extraArrows;
@@ -8664,24 +8775,36 @@
           addStatusSource("bleed", "Unikat: Łuk Kościanego Władcy (Krwawienie)");
         }
       } else if (wClass === "daggers") {
-        // v0.9.6 Daggers + 3 Exclusive Styles (Legion Cieni, Taniec Wachlarza, Toksyczna Plaga)
+        // v0.9.8 Daggers + 4 Exclusive Styles (Legion Cieni, Taniec Wachlarza, Toksyczna Plaga, Krwawa Nić Żniwiarza)
         const stabs = 2 + (s.extraDaggerStabs || 0);
-        const cloneMul = ks.daggers_shadow_clone ? 0.75 : 1.0;
-        const toxicSelfMul = ks.daggers_toxic_plague ? 0.60 * 1.25 : 1.0;
-        wpnNormalRaw = Math.round(s.attackDmg * 0.56 * cloneMul * toxicSelfMul) * stabs;
-        wpnSpecialRaw = Math.round(s.attackDmg * 0.66 * cloneMul * toxicSelfMul) * stabs;
         const frenzyFactor = 1 + Math.min(5, Math.round(critChance * 10)) * 0.05;
-        const shadowClonesDps = ks.daggers_shadow_clone ? (s.attackDmg * 0.55 * 2 * 1.6 * critExpected / 0.65) : 0;
-        const fanSingle = ks.daggers_fan ? (s.attackDmg * 0.42 * 2.2 * critExpected) : 0;
-        const fanAoe = ks.daggers_fan ? (s.attackDmg * 0.42 * 5 * 2.4 * critExpected + s.attackDmg * 0.48 * 12 / 3 * critExpected) : 0;
-        const avgCycle = (wpnNormalRaw * 2 + wpnSpecialRaw) / 3 * critExpected * frenzyFactor;
-        wpnDpsSingle = Math.round((avgCycle + fanSingle) * aps + shadowClonesDps);
-        wpnDpsAoe = Math.round((avgCycle * 3.0 + fanAoe) * aps + shadowClonesDps * 2.0);
-        wpnSpecialLabel = ks.daggers_shadow_clone
-          ? "Do 2 fizycznych Klonów Cienia szarżujących co 0.65s"
-          : ks.daggers_fan
-            ? "Wachlarz 5 sztyletów co atak + Pierścień 12 co 3."
-            : `${stabs}× pchnięcie na atak + Szał na Krytyk`;
+        if (ks.daggers_sanguine_tether) {
+          wpnNormalRaw = Math.round(s.attackDmg * 0.45) * stabs;
+          wpnSpecialRaw = Math.round(s.attackDmg * 1.45 * 2.2);
+          const tetherRipSingle = (s.attackDmg * 1.45 * 1.9 * critExpected) / 1.8;
+          const tetherRipAoe = (s.attackDmg * 1.45 * 4.6 * critExpected) / 1.8;
+          wpnDpsSingle = Math.round(wpnNormalRaw * critExpected * frenzyFactor * aps + tetherRipSingle);
+          wpnDpsAoe = Math.round(wpnNormalRaw * 2.4 * critExpected * frenzyFactor * aps + tetherRipAoe);
+          wpnSpecialLabel = "Kotwice Krwawych Nici (do 6 ostrzy) + Wyrwanie Nici [SPACJA]!";
+          wpnNotes.push("Styl: Krwawa Nić Żniwiarza (wbija kotwice krwi i rozrywa wrogów przy oddaleniu / [SPACJA], +leczenie)");
+          addStatusSource("bleed", "Sztylety (Krwawa Nić Żniwiarza)");
+        } else {
+          const cloneMul = ks.daggers_shadow_clone ? 0.75 : 1.0;
+          const toxicSelfMul = ks.daggers_toxic_plague ? 0.60 * 1.25 : 1.0;
+          wpnNormalRaw = Math.round(s.attackDmg * 0.56 * cloneMul * toxicSelfMul) * stabs;
+          wpnSpecialRaw = Math.round(s.attackDmg * 0.66 * cloneMul * toxicSelfMul) * stabs;
+          const shadowClonesDps = ks.daggers_shadow_clone ? (s.attackDmg * 0.55 * 2 * 1.6 * critExpected / 0.65) : 0;
+          const fanSingle = ks.daggers_fan ? (s.attackDmg * 0.42 * 2.2 * critExpected) : 0;
+          const fanAoe = ks.daggers_fan ? (s.attackDmg * 0.42 * 5 * 2.4 * critExpected + s.attackDmg * 0.48 * 12 / 3 * critExpected) : 0;
+          const avgCycle = (wpnNormalRaw * 2 + wpnSpecialRaw) / 3 * critExpected * frenzyFactor;
+          wpnDpsSingle = Math.round((avgCycle + fanSingle) * aps + shadowClonesDps);
+          wpnDpsAoe = Math.round((avgCycle * 3.0 + fanAoe) * aps + shadowClonesDps * 2.0);
+          wpnSpecialLabel = ks.daggers_shadow_clone
+            ? "Do 2 fizycznych Klonów Cienia szarżujących co 0.65s"
+            : ks.daggers_fan
+              ? "Wachlarz 5 sztyletów co atak + Pierścień 12 co 3."
+              : `${stabs}× pchnięcie na atak + Szał na Krytyk`;
+        }
         wpnNotes.push(`Każdy atak to ${stabs} błyskawiczne ciosy${s.extraDaggerStabs > 0 ? " (Trzecie Ostrze!)" : ""}`);
         wpnNotes.push(`+${Math.round((s.evasionPct || 0.15) * 100)}% Unik obrażeń & +8% Bieg • Krok Cienia [SPACJA]`);
         if (ks.daggers_shadow_clone) wpnNotes.push("Styl: Legion Cieni (max 2 fizyczne klony, -25% własnego ciosu)");
@@ -8704,21 +8827,31 @@
         const thunder = this.hasBreakthrough("warhammer_thunder_crush") || Boolean(ks.hammer_thunder_wrath);
         const treeAftershocks = s.extraAftershocks || 0;
         const elemMul = ks.hammer_thunder_wrath ? (1 + (s.elemDmgPct || 0) / 100) : 1.0;
-        wpnNormalRaw = Math.round(s.attackDmg * 1.32 * elemMul);
-        wpnSpecialRaw = Math.round(s.attackDmg * 1.75 * elemMul);
-        const tectonicMul = ks.hammer_tectonic ? 1.85 : 1.0;
-        const aftershockMul = ((aftershock ? 1.28 : 1.0) + treeAftershocks * 0.24) * tectonicMul;
-        const thunderBoltSingle = ks.hammer_thunder_wrath ? (s.attackDmg * 0.68 * elemMul * critExpected) : 0;
-        const thunderBoltAoe = ks.hammer_thunder_wrath ? (s.attackDmg * 0.68 * elemMul * 5 * critExpected) : 0;
-        const anvilAvgMul = ks.hammer_anvil ? 1.24 : 1.0;
-        const avgCycle = (wpnNormalRaw * 2 + Math.round(s.attackDmg * 1.55 * elemMul) + wpnSpecialRaw * 0.5) / 3.5 * critExpected * aftershockMul * anvilAvgMul;
-        wpnDpsSingle = Math.round((avgCycle + thunderBoltSingle) * aps);
-        wpnDpsAoe = Math.round((avgCycle * 3.8 + thunderBoltAoe) * aps);
-        wpnSpecialLabel = ks.hammer_thunder_wrath
-          ? "Każdy cios: sekwencyjny Łańcuch 5+ Piorunów!"
-          : ks.hammer_tectonic
-            ? "Kaskada 3 rosnących Kraterów w linii przed Tobą!"
-            : "Co 3. cios / Pęd Kolosa: Fala uderzeniowa + Rozbicie Pancerza";
+        if (ks.hammer_orbital_throw) {
+          wpnNormalRaw = Math.round(s.attackDmg * 1.08 * 1.15);
+          wpnSpecialRaw = Math.round(s.attackDmg * 1.45);
+          wpnDpsSingle = Math.round((wpnNormalRaw * 2.2 + wpnSpecialRaw * 0.85) * critExpected * (aps * 0.85));
+          wpnDpsAoe = Math.round((wpnNormalRaw * 6.2 + wpnSpecialRaw * 4.0) * critExpected * (aps * 0.85));
+          wpnSpecialLabel = "Rzut Bumerangiem Młota + Złapanie w locie: Fala Lawy 145%!";
+          wpnNotes.push("Styl: Spirala Kuźni Tytana (wirujący Młot-Bumerang + Złapanie odpala Falę Lawy i ładunek Żaru +35%)");
+          addStatusSource("burn", "Młot (Spirala Kuźni Tytana — Fala Lawy)");
+        } else {
+          wpnNormalRaw = Math.round(s.attackDmg * 1.32 * elemMul);
+          wpnSpecialRaw = Math.round(s.attackDmg * 1.75 * elemMul);
+          const tectonicMul = ks.hammer_tectonic ? 1.85 : 1.0;
+          const aftershockMul = ((aftershock ? 1.28 : 1.0) + treeAftershocks * 0.24) * tectonicMul;
+          const thunderBoltSingle = ks.hammer_thunder_wrath ? (s.attackDmg * 0.68 * elemMul * critExpected) : 0;
+          const thunderBoltAoe = ks.hammer_thunder_wrath ? (s.attackDmg * 0.68 * elemMul * 5 * critExpected) : 0;
+          const anvilAvgMul = ks.hammer_anvil ? 1.24 : 1.0;
+          const avgCycle = (wpnNormalRaw * 2 + Math.round(s.attackDmg * 1.55 * elemMul) + wpnSpecialRaw * 0.5) / 3.5 * critExpected * aftershockMul * anvilAvgMul;
+          wpnDpsSingle = Math.round((avgCycle + thunderBoltSingle) * aps);
+          wpnDpsAoe = Math.round((avgCycle * 3.8 + thunderBoltAoe) * aps);
+          wpnSpecialLabel = ks.hammer_thunder_wrath
+            ? "Każdy cios: sekwencyjny Łańcuch 5+ Piorunów!"
+            : ks.hammer_tectonic
+              ? "Kaskada 3 rosnących Kraterów w linii przed Tobą!"
+              : "Co 3. cios / Pęd Kolosa: Fala uderzeniowa + Rozbicie Pancerza";
+        }
         wpnNotes.push("+20% Max HP na stałe • Co 3. cios: ogłuszająca fala uderzeniowa 360°");
         if (aftershock || treeAftershocks > 0) wpnNotes.push(`Wstrząsy Wtórne: +${treeAftershocks + (aftershock ? 1 : 0)} wstrząs(y) po ciężkich ciosach`);
         if (thunder) {
@@ -8740,6 +8873,16 @@
           wpnSpecialLabel = "Wir Ostrzy 360° w biegu + Rozbłysk co 10. trafienie!";
           wpnNotes.push("Styl: Wir Ostrzy (Cyclone 360° w ruchu, ×2.2 szybkości, 40% Krwawienie, -20% biegu)");
           addStatusSource("bleed", "Miecz (Wir Ostrzy 40%)");
+        } else if (ks.sword_flicker) {
+          wpnNormalRaw = Math.round(s.attackDmg * 1.30);
+          wpnSpecialRaw = Math.round(s.attackDmg * 2.10);
+          const avgFlickerSingle = ((wpnNormalRaw * 2 + (wpnNormalRaw + wpnSpecialRaw)) / 3) * critExpected;
+          const avgFlickerAoe = ((wpnNormalRaw * 2.4 * 2 + (wpnNormalRaw * 2.4 + wpnSpecialRaw * 3.8)) / 3) * critExpected;
+          wpnDpsSingle = Math.round(avgFlickerSingle * aps);
+          wpnDpsAoe = Math.round(avgFlickerAoe * aps);
+          wpnSpecialLabel = "Teleportacyjny Błysk 130% + co 3. skok: Krzyżowe Cięcie 210%!";
+          wpnNotes.push("Styl: Błysk Skrytego Miecza (teleportacja za plecy wroga, 0.35s redukcja obr. -40%, Krzyżowe Cięcie co 3. skok)");
+          addStatusSource("bleed", "Miecz (Błysk Skrytego Miecza)");
         } else {
           const bloodmillMul = ks.sword_bloodmill ? 1.24 : 1.0;
           wpnNormalRaw = Math.round(s.attackDmg * 1.15 * bloodmillMul);
@@ -9671,6 +9814,9 @@
       if (enemy.isCageSegment) {
         const broken = this.damageCageSegment(enemy, 1, s);
         if (broken) {
+          if (HordeAct2Content && typeof HordeAct2Content.onCageSegmentDestroyed === "function") {
+            HordeAct2Content.onCageSegmentDestroyed(this, enemy);
+          }
           const cage = (this.activeCages || []).find((c) => c && c.id === enemy.cageId);
           if (cage && !(cage.segments || []).some((sg) => sg && sg.active && sg.hitsLeft > 0)) {
             this.shatterCage(cage, s, true);
@@ -9830,6 +9976,11 @@
       this.damageWindow.push({ t: this.time, dmg: effectiveDmg });
       this.recordDamage(effectiveDmg, opts);
 
+      // Act II Uniques on-basic-attack hooks (Kronos Minute Hand 12th hit Gong + Boruta Bone Quiver 5th shot Harpoon)
+      if (opts.isBasic && !opts.isDot && HordeAct2Content && typeof HordeAct2Content.onHeroAttack === "function") {
+        HordeAct2Content.onHeroAttack(this, enemy, effectiveDmg, s);
+      }
+
       // Effect: Kat Egzekutor OR Keystone: Pogromca Tytanów — Instant Execution (Dobitka) below threshold!
       if (!enemy.isDummy && enemy.hp > 0 && enemy.maxHp > 0 && (opts.execCfg || (ks.titan_slayer && (enemy.rarity === "boss" || enemy.rarity === "rare")))) {
         const execThresh = opts.execCfg
@@ -9870,14 +10021,16 @@
         const basePoisonAdd = typeof opts.applyPoison === "number" ? Math.max(1, Math.round(opts.applyPoison)) : 1;
         const isAlchPlague = (opts.alchemistPlagueTier || 0) > 0;
         const poisonAdd = isAlchPlague ? basePoisonAdd * 2 : basePoisonAdd;
-        const maxPoisonStacks = Math.max(isAlchPlague ? 7 : 5, ks.daggers_toxic_plague ? 9 : ks.daggers_toxic_slaughter ? 7 : 5) + extraDotStack;
+        const cauldronCap = s.act2UniqueFlags?.cauldron ? 10 : 5;
+        const maxPoisonStacks = Math.max(cauldronCap, isAlchPlague ? 7 : 5, ks.daggers_toxic_plague ? 9 : ks.daggers_toxic_slaughter ? 7 : 5) + extraDotStack;
         const dotBoost = (1 + (opts.alchemistDotBonus || 0)) * treeDotMul;
         enemy.poisonStacks = Math.min(maxPoisonStacks, (enemy.poisonStacks || 0) + poisonAdd);
         enemy.poisonTimer = 4.5;
         enemy.poisonDpsPerStack = Math.max(enemy.poisonDpsPerStack, Math.round(dmg * 0.14 * dotBoost));
-        // Trait: Rozkwit Jadu (at 5 stacks, toxic burst!)
-        if (enemy.poisonStacks >= 5 && this.hasTrait("venom_bloom") && opts.source !== "venom_bloom") {
-          enemy.poisonStacks = 2;
+        // Trait: Rozkwit Jadu (at 5 stacks, or at 10 stacks with Boruta Alchemist Cauldron so it never blocks high stacks!)
+        const bloomThreshold = s.act2UniqueFlags?.cauldron ? 10 : 5;
+        if (enemy.poisonStacks >= bloomThreshold && this.hasTrait("venom_bloom") && opts.source !== "venom_bloom") {
+          enemy.poisonStacks = s.act2UniqueFlags?.cauldron ? 5 : 2;
           this.particles.push({ kind: "ring", x: enemy.x, y: enemy.y - 24, radius: 14, maxRadius: 140, color: "#4ade80", life: 0.68, maxLife: 0.68 });
           this.spawnBurst(enemy.x, enemy.y - 24, "#4ade80", 14);
           this.triggerShake(0.12, 4);
@@ -10037,7 +10190,7 @@
         }
       }
 
-      if (isCrit && opts.isBasic && s.isRanged) {
+      if (isCrit && opts.isBasic && s.isRanged && !opts.skipCritTrigger) {
         this.fireTrigger("trig_crit", s, enemy);
         if (this.hasBreakthrough("bow_ricochet_wind")) this.hero.critSpeedBuff = 2.0;
       } else if (isCrit && opts.source === "spell" && !opts.isDot && (this.time - (this._lastSpellCritTrigAt || -9)) >= 0.25) {
@@ -10092,7 +10245,10 @@
       // 1. Kruszenie Mrozu (Chill + Crit or Warhammer) — v0.9.6: skraca Mróz o 30% zamiast kasować!
       if ((enemy.chillTimer || 0) > 0 && (isCrit || opts.isHammer) && canTrigger("frost_shatter", 4.2)) {
         enemy.reactionCooldowns.frost_shatter = now;
-        enemy.chillTimer = (enemy.chillTimer || 0) * 0.70;
+        const preserveChill = HordeAct2Content && typeof HordeAct2Content.onHeroFrostShatter === "function"
+          ? HordeAct2Content.onHeroFrostShatter(this, enemy.x, enemy.y, st)
+          : false;
+        if (!preserveChill) enemy.chillTimer = (enemy.chillTimer || 0) * 0.70;
         const rDmg = Math.round(st.attackDmg * 0.72 * rMul);
         triggerFx("frost_shatter", "❄️ KRUSZENIE MROZU!", "#67e8f9", 110);
         for (const o of [...this.enemies]) {
@@ -10188,6 +10344,12 @@
         life: 0.65, maxLife: 0.65
       });
 
+      if (HordeAct2Bosses && enemy.isMarzannaDouble) {
+        HordeAct2Bosses.onDoubleDestroyed(this, enemy);
+      }
+      if (HordeAct2Content) {
+        HordeAct2Content.onEnemyDeath(this, enemy);
+      }
       this.totalKills++;
       this.mapKills++;
       this.hero.killCounter++;
@@ -10604,7 +10766,7 @@
           apply: () => { this.bonuses.spellPct += 26; this.bonuses.aoePct += 15; }
         },
         {
-          id: "up_cdr", icon: "img/icons/gems/prototype/trigger.png", badge: "RYTM ZAKLĘĆ", color: "#2dd4bf",
+          id: "up_cdr", icon: "img/icons/gems/trig_atk_cdr.png", badge: "RYTM ZAKLĘĆ", color: "#2dd4bf",
           title: "Szybkie Ładowanie", desc: "-12% Czasu odnowienia wszystkich zaklęć i +12% szybkości ataku.",
           apply: () => { this.bonuses.cdrPct = (this.bonuses.cdrPct || 0) + 12; this.bonuses.apsPct += 12; }
         },
@@ -10614,12 +10776,12 @@
           apply: () => { this.bonuses.maxHpFlat += 50; this.hero.hp = this.getHeroStats().maxHp; }
         },
         {
-          id: "up_crit", icon: "img/icons/gems/prototype/payoff.png", badge: "KRYTYK", color: "#facc15",
+          id: "up_crit", icon: "img/icons/gems/eff_crit_amp.png", badge: "KRYTYK", color: "#facc15",
           title: "Zabójcza Precyzja", desc: "+10% Szansy na krytyk oraz +25% obrażeń krytycznych.",
           apply: () => { this.bonuses.critFlat += 10; this.bonuses.critDmgPct += 25; }
         },
         {
-          id: "up_speed", icon: "img/icons/potions/manapot.png", badge: "ZWINNOŚĆ", color: "#38bdf8",
+          id: "up_speed", icon: "img/icons/potions/speedpot.png", badge: "ZWINNOŚĆ", color: "#38bdf8",
           title: "Wiatr w Żaglach", desc: "+15% Szybkości ruchu [WASD] oraz +18% Szybkości ataku.",
           apply: () => { this.bonuses.movePct += 15; this.bonuses.apsPct += 18; }
         },
@@ -13820,6 +13982,7 @@
             });
           }
           this.addFloatingText(boss.x, boss.y - 185, "🔥 DYSZE PIECA!", "#fb923c", 22, 1.4);
+          this.playSound("forge_furnace_jet_loop");
         }
       } else {
         // UfoLichwaly
@@ -13872,6 +14035,7 @@
             }
           }
           this.addFloatingText(boss.x, boss.y - 185, "🛰️ SIATKA LASEROWA!", "#38bdf8", 22, 1.4);
+          this.playSound("ufo_laser_grid_loop");
         } else if (pattern === 1) {
           // P1: Studnia Grawitacji (circle hazard at boss r:175, pullHero during charge, shock + arcane_nova)
           this.hazardZones.push({
@@ -14068,6 +14232,7 @@
     }
 
     damageHero(rawDmg, element = "physical", canTriggerHit = true, isDot = false, attacker = null) {
+      if (this._devGodMode) return 0;
       if (this.hero.invulnTimer > 0 || rawDmg <= 0) return 0;
       let st = this.getHeroStats();
       // v0.8.0 Dagger Passive (+15% Evasion on direct hits — assassin survival compensation for no offhand!)
@@ -14079,6 +14244,7 @@
         return 0;
       }
       let dmg = rawDmg * (1 - st.dmgReduction) * (st.dmgTakenMul || 1.0);
+      if ((this.hero.flickerPhaseTimer || 0) > 0) dmg *= 0.60; // Błysk Skrytego Miecza: 0.22s fazy (-40% obr.)
       if ((this.hero.shockTimer || 0) > 0) dmg *= 1.22;
       if (!isDot && this.hero.guardActive > 0) {
         const windowDur = this.hero.guardWindowDuration || 0.55;
@@ -14197,8 +14363,14 @@
         }
       }
 
+      if (rem > 0 && attacker && HordeAct2Content) {
+        HordeAct2Content.onEnemyHitHero(this, attacker, rem);
+      }
       if (canTriggerHit) this.fireTrigger("trig_hit", st, attacker || this.pickTarget());
-      if (this.hero.hp <= 0) this.handleHeroDeath();
+      if (this.hero.hp <= 0) {
+        if (HordeAct2Content && HordeAct2Content.tryCheatDeath(this)) return rem;
+        this.handleHeroDeath();
+      }
       return rem;
     }
 
@@ -15232,6 +15404,9 @@
     const boot = () => {
       if (document.querySelector("#game-canvas") && !window.hordeApp) {
         window.hordeApp = new HordeApp();
+        if (window.Game && window.Game.DevTools && typeof window.Game.DevTools.attach === "function") {
+          window.Game.DevTools.attach(window.hordeApp);
+        }
       }
     };
     if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", boot);

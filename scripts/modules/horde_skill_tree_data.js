@@ -26,11 +26,11 @@
   }
 
   const EXCLUSIVE_GROUP_LABELS = {
-    style_sword: "Styl Miecza (1 z 3)",
-    style_warhammer: "Styl Młota (1 z 3)",
-    style_bow: "Styl Łuku (1 z 3)",
-    style_daggers: "Styl Sztyletów (1 z 3)",
-    style_staff: "Styl Kostura (1 z 3)",
+    style_sword: "Styl Miecza (1 z 4)",
+    style_warhammer: "Styl Młota (1 z 4)",
+    style_bow: "Styl Łuku (1 z 4)",
+    style_daggers: "Styl Sztyletów (1 z 4)",
+    style_staff: "Styl Kostura (1 z 4)",
     resource_pact: "Pakt Zasobów (Krew vs Arcymag)",
     crit_doctrine: "Doktryna Krytyka (Szkło vs Niezłomność)"
   };
@@ -104,7 +104,7 @@
     y: 0,
     icon: "crown",
     color: "#facc15",
-    desc: "Punkt początkowy Wielkiego Drzewka 2.0. Rusz jedną z 3 Wielkich Magistral (Stali, Cienia lub Eteru), wykuj 1 z 3 ekskluzywnych Stylów swojej broni i łącz konstelacje przez Obwodnicę Środkową!",
+    desc: "Punkt początkowy Wielkiego Drzewka 2.0+. Rusz jedną z 3 Wielkich Magistral (Stali, Cienia lub Eteru), wykuj 1 z 4 ekskluzywnych Stylów swojej broni i łącz konstelacje przez Obwodnicę Środkową!",
     stats: {},
     tags: ["start", "serce", "runy"]
   });
@@ -245,7 +245,7 @@
       },
       styles: [
         {
-          degOff: -12,
+          degOff: -13.5,
           s1: { name: "Refleks Tarczy", icon: "shield", desc: "+0.04s okna Idealnej Parady, +18 Pancerza.", stats: { parryWindowAdd: 0.04, armorFlat: 18 }, tags: ["miecz", "parada", "pancerz"] },
           s2: { name: "Wola Kontrataku", icon: "sword", desc: "+9% Obrażeń Ataku, -8% Odnowienia Parady.", stats: { atkPct: 9, guardCdRedPct: 8 }, tags: ["miecz", "parada", "kontra"] },
           notable: { name: "Hartowana Riposta", icon: "shield", desc: "+16% Obrażeń Ataku, +12% Pancerza, -10% Odnowienia Parady.", stats: { atkPct: 16, armorPct: 12, guardCdRedPct: 10 }, tags: ["miecz", "parada", "riposta", "notable"] },
@@ -254,14 +254,14 @@
             id: "ks_sword_riposte",
             name: "Sąd Riposty",
             icon: "shield",
-            desc: "STYL MIECZA (1 z 3) • ZYSK: Idealna Parada [SPACJA] wyzwala Złoty Sąd 360° (260px, 320% Ataku, gwarantowany Krytyk i Krwawienie), +0.08s okna Parady oraz -50% CD Parady przy trafieniu ≥3 wrogów! • KOSZT: -22% Szybkości Ataku podstawowych cięć.",
+            desc: "STYL MIECZA (1 z 4) • ZYSK: Idealna Parada [SPACJA] wyzwala Złoty Sąd 360° (260px, 320% Ataku, gwarantowany Krytyk i Krwawienie), +0.08s okna Parady oraz -50% CD Parady przy trafieniu ≥3 wrogów! • KOSZT: -22% Szybkości Ataku podstawowych cięć.",
             stats: { parryWindowAdd: 0.08, apsPct: -22 },
             keystoneId: "sword_riposte",
             tags: ["miecz", "styl", "parada", "riposta", "kryt", "krwawienie", "keystone"]
           }
         },
         {
-          degOff: 0,
+          degOff: -4.5,
           s1: { name: "Pęd Wiru", icon: "speed", desc: "+7% Szybkości Ataku, +6% Obszaru AoE.", stats: { apsPct: 7, aoePct: 6 }, tags: ["miecz", "wir", "cyclone", "szybkość"] },
           s2: { name: "Krwawy Zamach", icon: "blood", desc: "+12% Obrażeń DoT (Krwawienie), +2% Kradzieży Życia.", stats: { dotDmgPct: 12, leechPct: 2 }, tags: ["miecz", "wir", "cyclone", "krwawienie"] },
           notable: { name: "Młyn Stali", icon: "sword", desc: "+14% Zasięgu Cięcia, +12% Szybkości Ataku, +10% Obszaru AoE.", stats: { swordReachPct: 14, apsPct: 12, aoePct: 10 }, tags: ["miecz", "wir", "cyclone", "aoe", "notable"] },
@@ -270,14 +270,14 @@
             id: "ks_sword_cyclone",
             name: "Wir Ostrzy (Cyclone)",
             icon: "sword",
-            desc: "STYL MIECZA (1 z 3) • ZYSK: Zamienia cięcia Miecza w CIĄGŁY WIR OSTRZY 360° (165px, 2.2× tempo trafień, 56% Ataku/cios, 40% szansy na Krwawienie) działający w pełnym biegu WASD! Co 10. trafienie odpala szeroki Rozbłysk Stali! • KOSZT: -15% Szybkości Ruchu podczas wiru w kontakcie z wrogami; brak 3. ciężkiego ciosu.",
+            desc: "STYL MIECZA (1 z 4) • ZYSK: Zamienia cięcia Miecza w CIĄGŁY WIR OSTRZY 360° (165px, 2.2× tempo trafień, 56% Ataku/cios, 40% szansy na Krwawienie) działający w pełnym biegu WASD! Co 10. trafienie odpala szeroki Rozbłysk Stali! • KOSZT: -15% Szybkości Ruchu podczas wiru w kontakcie z wrogami; brak 3. ciężkiego ciosu.",
             stats: { aoePct: 12, leechPct: 2 },
             keystoneId: "sword_cyclone",
             tags: ["miecz", "styl", "wir", "cyclone", "whirlwind", "krwawienie", "aoe", "keystone"]
           }
         },
         {
-          degOff: 12,
+          degOff: 4.5,
           s1: { name: "Rozmach Ostrza", icon: "sword", desc: "+10% Zasięgu Cięcia Miecza, +7% Obszaru AoE.", stats: { swordReachPct: 10, aoePct: 7 }, tags: ["miecz", "fala", "zasięg"] },
           s2: { name: "Fala Żelaza", icon: "sword", desc: "+9% Obrażeń Ataku, +1 Przebicie pocisków.", stats: { atkPct: 9, extraPierce: 1 }, tags: ["miecz", "fala", "przebicie"] },
           notable: { name: "Tnący Horyzont", icon: "sword", desc: "+16% Obrażeń Ataku, +10% Szybkości Ataku, +2 Przebicia.", stats: { atkPct: 16, apsPct: 10, extraPierce: 2 }, tags: ["miecz", "fala", "przebicie", "notable"] },
@@ -286,10 +286,27 @@
             id: "ks_sword_horizon",
             name: "Klinga Horyzontu",
             icon: "sword",
-            desc: "STYL MIECZA (1 z 3) • ZYSK: KAŻDE cięcie Miecza wypuszcza szeroką, przebijającą Falę Ostrza (480px, 105% Ataku) prosto w cel lub kursor [C] i zwiększa limit trafień cięcia o +6! • KOSZT: -25% obrażeń przeciw celom w bliskim zwarciu (<120px) oraz -15% Pancerza.",
+            desc: "STYL MIECZA (1 z 4) • ZYSK: KAŻDE cięcie Miecza wypuszcza szeroką, przebijającą Falę Ostrza (480px, 105% Ataku) prosto w cel lub kursor [C] i zwiększa limit trafień cięcia o +6! • KOSZT: -25% obrażeń przeciw celom w bliskim zwarciu (<120px) oraz -15% Pancerza.",
             stats: { swordReachPct: 15, armorPct: -15 },
             keystoneId: "sword_horizon",
             tags: ["miecz", "styl", "fala", "zasięg", "przebicie", "kursor", "keystone"]
+          }
+        },
+        {
+          degOff: 13.5,
+          s1: { name: "Krok Błyskawicy", icon: "wind", desc: "+7% Szybkości Ruchu, +6% Szybkości Ataku.", stats: { movePct: 7, apsPct: 6 }, tags: ["miecz", "błysk", "flicker", "ruch"] },
+          s2: { name: "Cień Klingi", icon: "crit", desc: "+4% Szansy na Krytyk, +14% Obrażeń Krytycznych.", stats: { critFlat: 4, critDmgPct: 14 }, tags: ["miecz", "błysk", "flicker", "kryt"] },
+          notable: { name: "Mistrz Przeskoku", icon: "wind", desc: "+16% Obrażeń Ataku, +10% Szybkości Ruchu, +12% Obrażeń Krwawienia.", stats: { atkPct: 16, movePct: 10, dotDmgPct: 12 }, tags: ["miecz", "błysk", "flicker", "notable"] },
+          s3: { name: "Faza Ostrza", icon: "mana", desc: "+14 Maks. Many, +10% Regeneracji Many, +8% Ataku.", stats: { manaFlat: 14, manaRegenPct: 10, atkPct: 8 }, tags: ["miecz", "błysk", "flicker", "mana"] },
+          ks: {
+            id: "ks_sword_flicker",
+            name: "Błysk Skrytego Miecza",
+            icon: "wind",
+            conflictsWith: ["ks_blood_covenant"],
+            desc: "STYL MIECZA (1 z 4) • ZYSK: Atak Miecza teleportuje Cię (do 340px) za cel/kursor [C], tnąc wrogów po drodze za 130% Ataku + Krwawienie z 0.22s fazą (-40% obr.). Co 3. przeskok odpala Krzyżowe Cięcie (210% Ataku, 170px)! • KOSZT: -15% Pancerza oraz 4 Many za każdy przeskok (wyklucza Przymierze Krwi).",
+            stats: { movePct: 10, armorPct: -15 },
+            keystoneId: "sword_flicker",
+            tags: ["miecz", "styl", "błysk", "flicker", "teleport", "dash", "krwawienie", "keystone"]
           }
         }
       ]
@@ -315,7 +332,7 @@
       },
       styles: [
         {
-          degOff: -12,
+          degOff: -13.5,
           s1: { name: "Iskra Kowadła", icon: "lightning", desc: "+12% Obrażeń Żywiołów, +6% Szybkości Ataku.", stats: { elemDmgPct: 12, apsPct: 6 }, tags: ["młot", "piorun", "burza"] },
           s2: { name: "Burzowy Zamach", icon: "lightning", desc: "+12% Obrażeń Reakcji, +8% Obrażeń Ataku.", stats: { reactionDmgPct: 12, atkPct: 8 }, tags: ["młot", "piorun", "porażenie"] },
           notable: { name: "Serce Gromu", icon: "lightning", desc: "+1 Przeskok łańcucha błyskawic, +16% Obrażeń Żywiołów, +8% Szybkości Ataku.", stats: { extraChains: 1, elemDmgPct: 16, apsPct: 8 }, tags: ["młot", "piorun", "łańcuch", "notable"] },
@@ -324,14 +341,14 @@
             id: "ks_hammer_thunder_wrath",
             name: "Młot Burzy",
             icon: "lightning",
-            desc: "STYL MŁOTA (1 z 3) • ZYSK: KAŻDE uderzenie Młota zadaje 100% obrażeń Błyskawic, nakłada Porażenie (+30% DMG) i wypuszcza sekwencyjnie skaczący Łańcuch Piorunów po 5 wrogach (68% Ataku/skok)! Ciężki cios zostawia Burzowy Wstrząs Wtórny z drugą kaskadą piorunów! • KOSZT: 0% obrażeń fizycznych (brak Krwawienia) i -50% Kradzieży Życia.",
+            desc: "STYL MŁOTA (1 z 4) • ZYSK: KAŻDE uderzenie Młota zadaje 100% obrażeń Błyskawic, nakłada Porażenie (+30% DMG) i wypuszcza sekwencyjnie skaczący Łańcuch Piorunów po 5 wrogach (68% Ataku/skok)! Ciężki cios zostawia Burzowy Wstrząs Wtórny z drugą kaskadą piorunów! • KOSZT: 0% obrażeń fizycznych (brak Krwawienia) i -50% Kradzieży Życia.",
             stats: { elemDmgPct: 18 },
             keystoneId: "hammer_thunder_wrath",
             tags: ["młot", "styl", "piorun", "burza", "porażenie", "łańcuch", "keystone"]
           }
         },
         {
-          degOff: 0,
+          degOff: -4.5,
           s1: { name: "Szczelina Skał", icon: "hammer", desc: "+10% Obszaru AoE, +9% Obrażeń Ataku.", stats: { aoePct: 10, atkPct: 9 }, tags: ["młot", "tektoniczny", "aoe"] },
           s2: { name: "Potężny Zamach", icon: "hammer", desc: "+10% Obrażeń Ataku, +12% Obrażeń w Bossów.", stats: { atkPct: 10, bossDmgPct: 12 }, tags: ["młot", "tektoniczny", "boss"] },
           notable: { name: "Pięść Ziemi", icon: "hammer", desc: "+18% Obszaru AoE, +16% Obrażeń Ataku, +25 Maks. Życia.", stats: { aoePct: 18, atkPct: 16, maxHpFlat: 25 }, tags: ["młot", "tektoniczny", "wstrząs", "notable"] },
@@ -340,14 +357,14 @@
             id: "ks_hammer_tectonic",
             name: "Kataklizm Tektoniczny",
             icon: "hammer",
-            desc: "STYL MŁOTA (1 z 3) • ZYSK: Ciężkie ciosy i Pęd Kolosa wypuszczają przed siebie KASKADĘ 3 rosnących Kraterów Tektonicznych (140→185→230px, 75/90/110% Ataku + Rozbicie Pancerza i Ogłuszenie 0.6s) oraz +25% Obszaru AoE! • KOSZT: -25% Szybkości Ataku.",
+            desc: "STYL MŁOTA (1 z 4) • ZYSK: Ciężkie ciosy i Pęd Kolosa wypuszczają przed siebie KASKADĘ 3 rosnących Kraterów Tektonicznych (140→185→230px, 75/90/110% Ataku + Rozbicie Pancerza i Ogłuszenie 0.6s) oraz +25% Obszaru AoE! • KOSZT: -25% Szybkości Ataku.",
             stats: { extraAftershocks: 2, aoePct: 25, apsPct: -25 },
             keystoneId: "hammer_tectonic",
             tags: ["młot", "styl", "wstrząs", "tektoniczny", "krater", "aoe", "keystone"]
           }
         },
         {
-          degOff: 12,
+          degOff: 4.5,
           s1: { name: "Niezłomna Postawa", icon: "shield", desc: "+28 Pancerza, +25 Maks. Życia.", stats: { armorFlat: 28, maxHpFlat: 25 }, tags: ["młot", "kolos", "pancerz"] },
           s2: { name: "Odwet Kolosa", icon: "shield", desc: "+9% Obrażeń Ataku, -8% Odnowienia Parady.", stats: { atkPct: 9, guardCdRedPct: 8 }, tags: ["młot", "kolos", "parada"] },
           notable: { name: "Pancerz Juggernauta", icon: "shield", desc: "+22% Pancerza, +12% Maks. Życia, +10% Limitu Bariery.", stats: { armorPct: 22, maxHpPct: 12, maxBarrierPct: 0.10 }, tags: ["młot", "kolos", "pancerz", "notable"] },
@@ -356,10 +373,27 @@
             id: "ks_hammer_anvil",
             name: "Kowadło Kolosa",
             icon: "shield",
-            desc: "STYL MŁOTA (1 z 3) • ZYSK: Ciężkie ciosy, bloki i otrzymane trafienia ładują Furię Kowadła (do 5 stosów: +12% obr. i +5% redukcji/stos). Przy 5 stosach wybucha Fala Kolosa 360° (220px, 240% Ataku, Ogłuszenie 1.2s, +18% Bariery) + odporność na spowolnienie i +35% stałych obrażeń! • KOSZT: -15% Szybkości Ruchu i 0% Szansy na Krytyk.",
+            conflictsWith: ["ks_glass_god_pact"],
+            desc: "STYL MŁOTA (1 z 4) • ZYSK: Ciężkie ciosy, bloki i otrzymane trafienia ładują Furię Kowadła (do 5 stosów: +12% obr. i +5% redukcji/stos). Przy 5 stosach wybucha Fala Kolosa 360° (220px, 240% Ataku, Ogłuszenie 1.2s, +18% Bariery) + odporność na spowolnienie i +35% stałych obrażeń! • KOSZT: -15% Szybkości Ruchu i 0% Szansy na Krytyk (wyklucza Pakt Szklanego Boga).",
             stats: { maxBarrierPct: 0.12, armorPct: 20, atkPct: 35, movePct: -15 },
             keystoneId: "hammer_anvil",
             tags: ["młot", "styl", "kolos", "kowadło", "odwet", "bariera", "ogłuszenie", "keystone"]
+          }
+        },
+        {
+          degOff: 13.5,
+          s1: { name: "Zamach Kuźni", icon: "vortex", desc: "+10% Obrażeń Ataku, +10% Obszaru AoE.", stats: { atkPct: 10, aoePct: 10 }, tags: ["młot", "bumerang", "spirala", "rzut"] },
+          s2: { name: "Żar Tytana", icon: "fire", desc: "+12% Obrażeń Żywiołów (Ogień), +6% Szybkości Ruchu.", stats: { elemDmgPct: 12, movePct: 6 }, tags: ["młot", "bumerang", "spirala", "ogień"] },
+          notable: { name: "Mistrz Spirali", icon: "vortex", desc: "+18% Obrażeń Ataku, +14% Obszaru AoE, +10% Obrażeń Ognia.", stats: { atkPct: 18, aoePct: 14, elemDmgPct: 10 }, tags: ["młot", "bumerang", "spirala", "notable"] },
+          s3: { name: "Powrotny Płomień", icon: "fire", desc: "+12% Obrażeń Ataku, +22 Maks. Życia.", stats: { atkPct: 12, maxHpFlat: 22 }, tags: ["młot", "bumerang", "spirala", "ogień"] },
+          ks: {
+            id: "ks_hammer_orbital_throw",
+            name: "Spirala Kuźni Tytana",
+            icon: "vortex",
+            desc: "STYL MŁOTA (1 z 4) • ZYSK: Zamienia uderzenia w rzut wirującym Młotem Bumerangowym (520px, 1.8s spirala wciągająca moby). Złapanie powracającego młota odpala 360° Falę Lawy (180px, 120% Ataku) i ładuje Żar (+50% obr. Ognia i +30% rozmiaru kolejnego rzutu)! +1 pocisk = 2 przeciwne spirale! • KOSZT: Brak ataków wręcz gdy młot leci, -20% Szybkości Ataku.",
+            stats: { apsPct: -20, aoePct: 15 },
+            keystoneId: "hammer_orbital_throw",
+            tags: ["młot", "styl", "bumerang", "spirala", "rzut", "lawa", "ogień", "keystone"]
           }
         }
       ]
@@ -385,7 +419,7 @@
       },
       styles: [
         {
-          degOff: -12,
+          degOff: -13.5,
           s1: { name: "Ciężki Grot", icon: "bow", desc: "+11% Obrażeń Ataku, +1 Przebicie pocisków.", stats: { atkPct: 11, extraPierce: 1 }, tags: ["łuk", "balista", "przebicie"] },
           s2: { name: "Celność Snajpera", icon: "crit", desc: "+4% Szansy na Krytyk, +15% Obrażeń Krytycznych.", stats: { critFlat: 4, critDmgPct: 15 }, tags: ["łuk", "balista", "kryt"] },
           notable: { name: "Lufa Oblężnicza", icon: "bow", desc: "+18% Obrażeń Ataku, +18% w Bossów i Elity, +2 Przebicia.", stats: { atkPct: 18, bossDmgPct: 18, extraPierce: 2 }, tags: ["łuk", "balista", "boss", "notable"] },
@@ -394,14 +428,14 @@
             id: "ks_bow_ballista",
             name: "Balista Oblężnicza",
             icon: "bow",
-            desc: "STYL ŁUKU (1 z 3) • ZYSK: Zamienia strzały w pojedynczy, masywny Bełt Balisty (220% Ataku, nieskończone przebicie całej linii, +40% w Bossów + odrzut). Każda dodatkowa strzała z eq/drzewka daje +18% obrażeń Bełtu! • KOSZT: -35% Szybkości Ataku i zawsze dokładnie 1 pocisk (brak wachlarza Salwy).",
+            desc: "STYL ŁUKU (1 z 4) • ZYSK: Zamienia strzały w pojedynczy, masywny Bełt Balisty (220% Ataku, nieskończone przebicie całej linii, +40% w Bossów + odrzut). Każda dodatkowa strzała z eq/drzewka daje +18% obrażeń Bełtu! • KOSZT: -35% Szybkości Ataku i zawsze dokładnie 1 pocisk (brak wachlarza Salwy).",
             stats: { apsPct: -35, extraPierce: 8, bossDmgPct: 40 },
             keystoneId: "bow_ballista",
             tags: ["łuk", "styl", "balista", "snajper", "przebicie", "boss", "keystone"]
           }
         },
         {
-          degOff: 0,
+          degOff: -4.5,
           s1: { name: "Wybuchowe Lotki", icon: "fire", desc: "+10% Obszaru AoE, +8% Obrażeń Ataku.", stats: { aoePct: 10, atkPct: 8 }, tags: ["łuk", "deszcz", "aoe"] },
           s2: { name: "Rytm Salwy", icon: "bow", desc: "+8% Szybkości Ataku, +8% Obrażeń Żywiołów.", stats: { apsPct: 8, elemDmgPct: 8 }, tags: ["łuk", "deszcz", "salwa"] },
           notable: { name: "Artyleria Łucznika", icon: "bow", desc: "+16% Obszaru AoE, +12% Obrażeń Ataku, +10% Szybkości Ataku.", stats: { aoePct: 16, atkPct: 12, apsPct: 10 }, tags: ["łuk", "deszcz", "artyleria", "aoe", "notable"] },
@@ -410,14 +444,14 @@
             id: "ks_bow_arrow_rain",
             name: "Deszcz Strzał",
             icon: "fire",
-            desc: "STYL ŁUKU (1 z 3) • ZYSK: Co 2. strzał (i każda Salwa) odpala z nieba Deszcz 12 Strzał (strefa 190px nad celem/kursorem [C], 155% Ataku + spowolnienie 35% i podpalenie)! • KOSZT: Zwykłe strzały mają 0 przebić i zadają -20% obrażeń.",
+            desc: "STYL ŁUKU (1 z 4) • ZYSK: Co 2. strzał (i każda Salwa) odpala z nieba Deszcz 12 Strzał (strefa 190px nad celem/kursorem [C], 155% Ataku + spowolnienie 35% i podpalenie)! • KOSZT: Zwykłe strzały mają 0 przebić i zadają -20% obrażeń.",
             stats: { aoePct: 18 },
             keystoneId: "bow_arrow_rain",
             tags: ["łuk", "styl", "deszcz", "salwa", "artyleria", "aoe", "kursor", "keystone"]
           }
         },
         {
-          degOff: 12,
+          degOff: 4.5,
           s1: { name: "Zwinne Palce", icon: "speed", desc: "+9% Szybkości Ataku, +4% Szybkości Ruchu.", stats: { apsPct: 9, movePct: 4 }, tags: ["łuk", "rykoszet", "szybkość"] },
           s2: { name: "Kąt Odbicia", icon: "lightning", desc: "+1 Przeskok pocisków, +8% Obrażeń Ataku.", stats: { extraChains: 1, atkPct: 8 }, tags: ["łuk", "rykoszet", "przeskok"] },
           notable: { name: "Błyskawiczny Kołczan", icon: "speed", desc: "+14% Szybkości Ataku, +8% Szybkości Ruchu, +14% Obr. Krytycznych.", stats: { apsPct: 14, movePct: 8, critDmgPct: 14 }, tags: ["łuk", "rykoszet", "szybkość", "notable"] },
@@ -426,10 +460,27 @@
             id: "ks_bow_ricochet",
             name: "Łuk Rykoszetu",
             icon: "lightning",
-            desc: "STYL ŁUKU (1 z 3) • ZYSK: Każda strzała RYKOSZETUJE między 4 wrogami (każde +1 Przebicia z eq zamienia się w +1 Rykoszet!) oraz ładuje Pęd Wiatru (+3% ruchu/trafienie, do +24%)! • KOSZT: 0 Przebić oraz -18% obrażeń przeciw samotnemu Bossowi.",
+            desc: "STYL ŁUKU (1 z 4) • ZYSK: Każda strzała RYKOSZETUJE między 4 wrogami (każde +1 Przebicia z eq zamienia się w +1 Rykoszet!) oraz ładuje Pęd Wiatru (+3% ruchu/trafienie, do +24%)! • KOSZT: 0 Przebić oraz -18% obrażeń przeciw samotnemu Bossowi.",
             stats: { apsPct: 12 },
             keystoneId: "bow_ricochet",
             tags: ["łuk", "styl", "rykoszet", "chain", "przeskok", "ruch", "keystone"]
+          }
+        },
+        {
+          degOff: 13.5,
+          s1: { name: "Rzemiosło Inżyniera", icon: "turret", desc: "+9% Obrażeń Ataku, +14 Maks. Many.", stats: { atkPct: 9, manaFlat: 14 }, tags: ["łuk", "wieżyczka", "totem", "balista"] },
+          s2: { name: "Zębaty Mechanizm", icon: "speed", desc: "+9% Szybkości Ataku, +1 Przebicie pocisków.", stats: { apsPct: 9, extraPierce: 1 }, tags: ["łuk", "wieżyczka", "balista", "szybkość"] },
+          notable: { name: "Twierdza Strzelca", icon: "turret", desc: "+15% Obrażeń Ataku, +12% Regeneracji Many, +10% Szybkości Ataku.", stats: { atkPct: 15, manaRegenPct: 12, apsPct: 10 }, tags: ["łuk", "wieżyczka", "balista", "notable"] },
+          s3: { name: "Synchronizacja Salwy", icon: "crit", desc: "+4% Szansy na Krytyk, +14% Obrażeń Krytycznych.", stats: { critFlat: 4, critDmgPct: 14 }, tags: ["łuk", "wieżyczka", "balista", "kryt"] },
+          ks: {
+            id: "ks_bow_ballista_totems",
+            name: "Gniazdo Runicznych Balist",
+            icon: "turret",
+            conflictsWith: ["ks_blood_covenant"],
+            desc: "STYL ŁUKU (1 z 4) • ZYSK: Atak Łuku rozstawia do 3 autonomicznych Wieżyczek Balist (8s), które same strzelają Twoimi strzałami (46% Ataku, 80% tempa, dziedziczą +strzały/przebicie/kryt)! [SPACJA] wyzwala wspólną Salwę Balist! • KOSZT: Brak bezpośredniego strzału z łuku, 10 Many/wieżyczka (wyklucza Przymierze Krwi).",
+            stats: { extraPierce: 1, manaRegenPct: 10 },
+            keystoneId: "bow_ballista_totems",
+            tags: ["łuk", "styl", "wieżyczka", "totem", "balista", "salwa", "keystone"]
           }
         }
       ]
@@ -455,7 +506,7 @@
       },
       styles: [
         {
-          degOff: -12,
+          degOff: -13.5,
           s1: { name: "Powidok", icon: "speed", desc: "+5% Uniku, +12% Obrażeń Krytycznych.", stats: { evasionFlat: 5, critDmgPct: 12 }, tags: ["sztylety", "cień", "klon", "unik"] },
           s2: { name: "Mroczny Zryw", icon: "dagger", desc: "+8% Szybkości Ataku, +4% Szansy na Krytyk.", stats: { apsPct: 8, critFlat: 4 }, tags: ["sztylety", "cień", "klon", "kryt"] },
           notable: { name: "Mistrz Iluzji", icon: "dagger", desc: "+6% Szansy na Krytyk, +22% Obrażeń Krytycznych, +6% Uniku.", stats: { critFlat: 6, critDmgPct: 22, evasionFlat: 6 }, tags: ["sztylety", "cień", "klon", "kryt", "notable"] },
@@ -464,14 +515,14 @@
             id: "ks_daggers_shadow_clone",
             name: "Legion Cieni",
             icon: "dagger",
-            desc: "STYL SZTYLETÓW (1 z 3) • ZYSK: Co 2. atak krytyczny lub Krok Cienia przywołuje FIZYCZNEGO Widmowego Klona Cienia (maks. 2 naraz, 5.0s), który sam doskakuje (dash) do wrogów i tnie serią 2 ciosów za 55% Ataku (krytuje i nakłada statusy)! +20% Obr. Kryt. • KOSZT: Twoje własne cięcia zadają -25% obrażeń, a Maks. Życie spada o -15%.",
+            desc: "STYL SZTYLETÓW (1 z 4) • ZYSK: Co 2. atak krytyczny lub Krok Cienia przywołuje FIZYCZNEGO Widmowego Klona Cienia (maks. 2 naraz, 5.0s), który sam doskakuje (dash) do wrogów i tnie serią 2 ciosów za 55% Ataku (krytuje i nakłada statusy)! +20% Obr. Kryt. • KOSZT: Twoje własne cięcia zadają -25% obrażeń, a Maks. Życie spada o -15%.",
             stats: { critDmgPct: 20, evasionFlat: 8, maxHpPct: -15 },
             keystoneId: "daggers_shadow_clone",
             tags: ["sztylety", "styl", "cień", "widmo", "klon", "kryt", "keystone"]
           }
         },
         {
-          degOff: 0,
+          degOff: -4.5,
           s1: { name: "Rzut Nożem", icon: "dagger", desc: "+8% Obrażeń Ataku, +1 Przebicie pocisków.", stats: { atkPct: 8, extraPierce: 1 }, tags: ["sztylety", "wachlarz", "przebicie"] },
           s2: { name: "Szybkie Nadgarstki", icon: "speed", desc: "+9% Szybkości Ataku, +12% Obrażeń Krytycznych.", stats: { apsPct: 9, critDmgPct: 12 }, tags: ["sztylety", "wachlarz", "szybkość"] },
           notable: { name: "Grad Ostrzy", icon: "dagger", desc: "+14% Obrażeń Ataku, +10% Szybkości Ataku, +12% Obrażeń Krwawienia.", stats: { atkPct: 14, apsPct: 10, dotDmgPct: 12 }, tags: ["sztylety", "wachlarz", "krwawienie", "notable"] },
@@ -480,14 +531,14 @@
             id: "ks_daggers_fan",
             name: "Taniec Wachlarza",
             icon: "dagger",
-            desc: "STYL SZTYLETÓW (1 z 3) • ZYSK: Zamienia pchnięcia w wachlarz 5 przebijających sztyletów (360px, 42% Ataku, Krwawienie), a co 3. atak odpala PIERŚCIEŃ 12 SZTYLETÓW 360° wokół bohatera! • KOSZT: -18% Uniku i -25% obrażeń przeciw pojedynczemu celowi z bliska (<110px).",
+            desc: "STYL SZTYLETÓW (1 z 4) • ZYSK: Zamienia pchnięcia w wachlarz 5 przebijających sztyletów (360px, 42% Ataku, Krwawienie), a co 3. atak odpala PIERŚCIEŃ 12 SZTYLETÓW 360° wokół bohatera! • KOSZT: -18% Uniku i -25% obrażeń przeciw pojedynczemu celowi z bliska (<110px).",
             stats: { extraPierce: 1, evasionFlat: -18 },
             keystoneId: "daggers_fan",
             tags: ["sztylety", "styl", "wachlarz", "pierścień", "krwawienie", "pocisk", "keystone"]
           }
         },
         {
-          degOff: 12,
+          degOff: 4.5,
           s1: { name: "Kwasowe Szlify", icon: "poison", desc: "+14% Obrażeń DoT, +6% Obszaru AoE.", stats: { dotDmgPct: 14, aoePct: 6 }, tags: ["sztylety", "plaga", "trucizna"] },
           s2: { name: "Śmiertelna Dawka", icon: "poison", desc: "+10% Obrażeń Ataku, +14% Obrażeń DoT.", stats: { atkPct: 10, dotDmgPct: 14 }, tags: ["sztylety", "plaga", "trucizna"] },
           notable: { name: "Alchemik Ostrzy", icon: "poison", desc: "+24% Obrażeń DoT, +12% Obszaru AoE, +2% Kradzieży Życia.", stats: { dotDmgPct: 24, aoePct: 12, leechPct: 2 }, tags: ["sztylety", "plaga", "trucizna", "notable"] },
@@ -496,10 +547,26 @@
             id: "ks_daggers_toxic_plague",
             name: "Toksyczna Plaga",
             icon: "poison",
-            desc: "STYL SZTYLETÓW (1 z 3) • ZYSK: Sztylety nakładają Truciznę (limit +4 → do 9 stosów!), +35% Obrażeń DoT, a zabicie zatrutego wroga odpala Toksyczną Detonację (150px chmura kwasu) PRZENOSZĄCĄ 100% pozostałych stosów Trucizny na okolicznych wrogów! • KOSZT: Bezpośrednie trafienia (Hit DMG) zadają -40% obrażeń.",
+            desc: "STYL SZTYLETÓW (1 z 4) • ZYSK: Sztylety nakładają Truciznę (limit +4 → do 9 stosów!), +35% Obrażeń DoT, a zabicie zatrutego wroga odpala Toksyczną Detonację (150px chmura kwasu) PRZENOSZĄCĄ 100% pozostałych stosów Trucizny na okolicznych wrogów! • KOSZT: Bezpośrednie trafienia (Hit DMG) zadają -40% obrażeń.",
             stats: { dotDmgPct: 35 },
             keystoneId: "daggers_toxic_plague",
             tags: ["sztylety", "styl", "trucizna", "plaga", "dot", "chmura", "keystone"]
+          }
+        },
+        {
+          degOff: 13.5,
+          s1: { name: "Haki Krwi", icon: "tether", desc: "+10% Obrażeń Ataku, +12% Obrażeń Krwawienia.", stats: { atkPct: 10, dotDmgPct: 12 }, tags: ["sztylety", "nić", "krwawa", "krwawienie"] },
+          s2: { name: "Napięcie Żniw", icon: "speed", desc: "+8% Szybkości Ruchu, +2% Kradzieży Życia.", stats: { movePct: 8, leechPct: 2 }, tags: ["sztylety", "nić", "krwawa", "ruch"] },
+          notable: { name: "Mistrz Pęta", icon: "tether", desc: "+16% Obrażeń Ataku, +18% w Bossów, +14% Obrażeń Krytycznych.", stats: { atkPct: 16, bossDmgPct: 18, critDmgPct: 14 }, tags: ["sztylety", "nić", "boss", "notable"] },
+          s3: { name: "Szarpanie Nici", icon: "blood", desc: "+12% Obrażeń Ataku, +14% Obrażeń DoT.", stats: { atkPct: 12, dotDmgPct: 14 }, tags: ["sztylety", "nić", "wyrwanie", "krwawienie"] },
+          ks: {
+            id: "ks_daggers_sanguine_tether",
+            name: "Krwawa Nić Żniwiarza",
+            icon: "tether",
+            desc: "STYL SZTYLETÓW (1 z 4) • ZYSK: Pchnięcia wbijają ostrza na Krwawej Nici (do 10, 6s). Przy 8 ostrzach, odejściu >260px lub [SPACJA] wyrywasz WSZYSTKIE ostrza przebijając wrogów za 145% Ataku/ostrze (+35% mnożnik za każde kolejne ostrze w tym samym Bossie!) + leczysz 1.5% HP/ostrze! • KOSZT: Zwykłe pchnięcia zadają -55% bazowych obrażeń.",
+            stats: { leechPct: 2, movePct: 6 },
+            keystoneId: "daggers_sanguine_tether",
+            tags: ["sztylety", "styl", "nić", "krwawa", "wyrwanie", "boss", "krwawienie", "keystone"]
           }
         }
       ]
@@ -525,7 +592,7 @@
       },
       styles: [
         {
-          degOff: -12,
+          degOff: -13.5,
           s1: { name: "Załamanie Światła", icon: "spark", desc: "+12% Obrażeń Żywiołów, +12% Obrażeń Reakcji.", stats: { elemDmgPct: 12, reactionDmgPct: 12 }, tags: ["kostur", "pryzmat", "reakcje"] },
           s2: { name: "Harmonia Trzech", icon: "fire", desc: "+9% Mocy Zaklęć, +1 Przeskok Kostura.", stats: { spellPct: 9, extraStaffBounces: 1 }, tags: ["kostur", "pryzmat", "przeskok"] },
           notable: { name: "Katalizator Pryzmatu", icon: "spark", desc: "+18% Obrażeń Żywiołów, +22% Obrażeń Reakcji, +10% AoE.", stats: { elemDmgPct: 18, reactionDmgPct: 22, aoePct: 10 }, tags: ["kostur", "pryzmat", "reakcje", "notable"] },
@@ -534,14 +601,14 @@
             id: "ks_staff_prism",
             name: "Pryzmat Konwergencji",
             icon: "spark",
-            desc: "STYL KOSTURA (1 z 3) • ZYSK: Pociski Kostura rotują żywiołami (Ogień → Mróz → Błyskawica), a co 3. strzał zamykający triadę odpala Wyładowanie Pryzmatu (170px, natychmiastowa Reakcja Żywiołów) + +50% obrażeń Reakcji! • KOSZT: Obrażenia NIE-reakcyjne zadają -20%.",
+            desc: "STYL KOSTURA (1 z 4) • ZYSK: Pociski Kostura rotują żywiołami (Ogień → Mróz → Błyskawica), a co 3. strzał zamykający triadę odpala Wyładowanie Pryzmatu (170px, natychmiastowa Reakcja Żywiołów) + +50% obrażeń Reakcji! • KOSZT: Obrażenia NIE-reakcyjne zadają -20%.",
             stats: { reactionDmgPct: 50 },
             keystoneId: "staff_prism",
             tags: ["kostur", "styl", "pryzmat", "żywioły", "reakcje", "keystone"]
           }
         },
         {
-          degOff: 0,
+          degOff: -4.5,
           s1: { name: "Rozbłysk Gwiazdy", icon: "fire", desc: "+12% Obszaru AoE, +9% Mocy Zaklęć.", stats: { aoePct: 12, spellPct: 9 }, tags: ["kostur", "supernowa", "wiązka", "aoe"] },
           s2: { name: "Jądro Energii", icon: "spark", desc: "+4% Szansy na Krytyk, +16% Obrażeń Krytycznych.", stats: { critFlat: 4, critDmgPct: 16 }, tags: ["kostur", "supernowa", "wiązka", "kryt"] },
           notable: { name: "Fuzja Astralna", icon: "fire", desc: "+18% Mocy Zaklęć, +16% Obszaru AoE, +16 Maks. Many.", stats: { spellPct: 18, aoePct: 16, manaFlat: 16 }, tags: ["kostur", "supernowa", "wiązka", "notable"] },
@@ -550,14 +617,15 @@
             id: "ks_staff_supernova",
             name: "Wiązka Supernowej",
             icon: "fire",
-            desc: "STYL KOSTURA (1 z 3) • ZYSK: Zamienia zwykłe ataki Kostura w CIĄGŁY PRZEBIJAJĄCY STRUMIEŃ TAJEMNY (tiki co 0.12s bez czekania na cooldown broni, rozpędza się do +25% mocy w 1.5s i płynnie śledzi cel/kursor) + co 1.2s odpala w ognisku wybuch SUPERNOWEJ (185px, 150% Mocy Zaklęć)! +18% AoE! • KOSZT: Ciągłe spalanie 4 Many/s i -15% Szybkości Ruchu podczas kanałowania.",
+            conflictsWith: ["ks_blood_covenant"],
+            desc: "STYL KOSTURA (1 z 4) • ZYSK: Zamienia zwykłe ataki Kostura w CIĄGŁY PRZEBIJAJĄCY STRUMIEŃ TAJEMNY (tiki co 0.12s bez czekania na cooldown broni, rozpędza się do +25% mocy w 1.5s i płynnie śledzi cel/kursor) + co 1.2s odpala w ognisku wybuch SUPERNOWEJ (185px, 150% Mocy Zaklęć)! +18% AoE! • KOSZT: Ciągłe spalanie 12 Many/s i -15% Szybkości Ruchu podczas kanałowania (wyklucza Przymierze Krwi).",
             stats: { aoePct: 18, manaRegenPct: 12 },
             keystoneId: "staff_supernova",
             tags: ["kostur", "styl", "supernowa", "wiązka", "laser", "aoe", "mana", "keystone"]
           }
         },
         {
-          degOff: 12,
+          degOff: 4.5,
           s1: { name: "Rezonans Słowa", icon: "spells", desc: "+10% Mocy Zaklęć, +12% Regeneracji Many.", stats: { spellPct: 10, manaRegenPct: 12 }, tags: ["kostur", "chór", "echo", "mana"] },
           s2: { name: "Głos Arcymaga", icon: "staff", desc: "+6% CDR, +16 Maks. Many.", stats: { cdrPct: 6, manaFlat: 16 }, tags: ["kostur", "chór", "cdr", "mana"] },
           notable: { name: "Katedra Echa", icon: "spells", desc: "+10% CDR, +16% Mocy Zaklęć, -10% Kosztu Many.", stats: { cdrPct: 10, spellPct: 16, manaCostRedPct: 10 }, tags: ["kostur", "chór", "echo", "cdr", "notable"] },
@@ -566,10 +634,26 @@
             id: "ks_staff_archmage_choir",
             name: "Chór Echa",
             icon: "spells",
-            desc: "STYL KOSTURA (1 z 3) • ZYSK: Szansa na darmowe Echo Zaklęcia z Kostura rośnie do 60%, a każde rzucone zaklęcie posyła 2 samonaprowadzające, przeskakujące Iskry Tajemne (75% Mocy Zaklęć)! • KOSZT: Podstawowe ataki Kostura zadają -50% obrażeń.",
+            desc: "STYL KOSTURA (1 z 4) • ZYSK: Szansa na darmowe Echo Zaklęcia z Kostura rośnie do 60%, a każde rzucone zaklęcie posyła 2 samonaprowadzające, przeskakujące Iskry Tajemne (75% Mocy Zaklęć)! • KOSZT: Podstawowe ataki Kostura zadają -50% obrażeń.",
             stats: { spellPct: 16 },
             keystoneId: "staff_archmage_choir",
             tags: ["kostur", "styl", "chór", "echo", "zaklęcia", "keystone"]
+          }
+        },
+        {
+          degOff: 13.5,
+          s1: { name: "Przyciąganie Pustki", icon: "void", desc: "+12% Obszaru AoE, +10% Mocy Zaklęć.", stats: { aoePct: 12, spellPct: 10 }, tags: ["kostur", "pustka", "czarna dziura", "aoe"] },
+          s2: { name: "Horyzont Zdarzeń", icon: "mana", desc: "+18 Maks. Many, +12% Regeneracji Many.", stats: { manaFlat: 18, manaRegenPct: 12 }, tags: ["kostur", "pustka", "czarna dziura", "mana"] },
+          notable: { name: "Kwantowa Grawitacja", icon: "void", desc: "+18% Mocy Zaklęć, +16% Obszaru AoE, +10% Obrażeń Reakcji.", stats: { spellPct: 18, aoePct: 16, reactionDmgPct: 10 }, tags: ["kostur", "pustka", "czarna dziura", "notable"] },
+          s3: { name: "Gęstość Osobliwości", icon: "spells", desc: "+12% Mocy Zaklęć, +6% CDR.", stats: { spellPct: 12, cdrPct: 6 }, tags: ["kostur", "pustka", "czarna dziura", "cdr"] },
+          ks: {
+            id: "ks_staff_black_hole",
+            name: "Osobliwość Pustki",
+            icon: "void",
+            desc: "STYL KOSTURA (1 z 4) • ZYSK: Co 1.6s otwierasz Czarną Dziurę (maks. 2, 4s) zasysającą moby (240px) i wchłaniającą pociski Twoich zaklęć (+15% zasięgu, +25% obr. za ładunek, maks. 6) → Kwantowy Kolaps (340–650% Mocy Zaklęć + statusy)! Zderzenie 2 dziur = natychmiastowy Super-Kolaps! • KOSZT: 0 bezpośrednich pocisków Kostura, +15% kosztu Many zaklęć, -20% Maks. Bariery.",
+            stats: { aoePct: 14, maxBarrierPct: -0.20, manaCostRedPct: -15 },
+            keystoneId: "staff_black_hole",
+            tags: ["kostur", "styl", "pustka", "czarna dziura", "osobliwość", "kolaps", "aoe", "keystone"]
           }
         }
       ]
@@ -602,7 +686,7 @@
     link(wl2Id, coreId);
     link(wr2Id, coreId);
 
-    // 3 OSOBNE, NIEPOŁĄCZONE gałęzie Stylu po 5 węzłów (dist od start: 8, 9, 10, 11, 12!)
+    // 4 OSOBNE, NIEPOŁĄCZONE gałęzie Stylu po 5 węzłów (dist od start: 8, 9, 10, 11, 12!)
     wc.styles.forEach((st, idx) => {
       const bDeg = deg + st.degOff;
       const s1Id = `${p}_st${idx}_1`;
@@ -611,10 +695,10 @@
       const s3Id = `${p}_st${idx}_3`;
       const ksId = st.ks.id;
 
-      addNode({ id: s1Id, ...st.s1, type: "small", sector: wc.cls, weaponClass: wc.cls, ...pol(deg + st.degOff * 0.55, 935) });
-      addNode({ id: s2Id, ...st.s2, type: "small", sector: wc.cls, weaponClass: wc.cls, ...pol(deg + st.degOff * 0.80, 1045) });
-      addNode({ id: notId, ...st.notable, type: "notable", sector: wc.cls, weaponClass: wc.cls, ...pol(bDeg, 1155) });
-      addNode({ id: s3Id, ...st.s3, type: "small", sector: wc.cls, weaponClass: wc.cls, ...pol(bDeg, 1265) });
+      addNode({ id: s1Id, ...st.s1, type: "small", sector: wc.cls, weaponClass: wc.cls, ...pol(deg + st.degOff * 0.72, 955) });
+      addNode({ id: s2Id, ...st.s2, type: "small", sector: wc.cls, weaponClass: wc.cls, ...pol(deg + st.degOff * 0.88, 1070) });
+      addNode({ id: notId, ...st.notable, type: "notable", sector: wc.cls, weaponClass: wc.cls, ...pol(bDeg, 1185) });
+      addNode({ id: s3Id, ...st.s3, type: "small", sector: wc.cls, weaponClass: wc.cls, ...pol(bDeg, 1300) });
       addNode({
         id: ksId,
         ...st.ks,
@@ -622,7 +706,7 @@
         sector: wc.cls,
         weaponClass: wc.cls,
         exclusiveGroup: wc.exGroup,
-        ...pol(bDeg, 1385)
+        ...pol(bDeg, 1420)
       });
 
       link(coreId, s1Id);
@@ -716,7 +800,8 @@
           id: "ks_iron_fortress",
           name: "Żelazna Twierdza",
           icon: "shield",
-          desc: "ZYSK: +60% Pancerza, +22% Maks. Życia, +15% Limitu Bariery, podnosi limit redukcji Pancerza z 65% do 78% oraz zamienia cały Unik w Pancerz! • KOSZT: -12% Szybkości Ruchu i 0% Uniku.",
+          conflictsWith: ["ks_glass_god_pact"],
+          desc: "ZYSK: +60% Pancerza, +22% Maks. Życia, +15% Limitu Bariery, podnosi limit redukcji Pancerza z 65% do 76% oraz zamienia cały Unik w Pancerz! • KOSZT: -12% Szybkości Ruchu i 0% Uniku (wyklucza Pakt Szklanego Boga).",
           stats: { armorPct: 60, maxHpPct: 22, maxBarrierPct: 0.15, movePct: -12 },
           keystoneId: "iron_fortress",
           tags: ["bastion", "twierdza", "pancerz", "życie", "bariera", "keystone"]
@@ -733,8 +818,8 @@
           name: "Przymierze Krwi",
           icon: "blood",
           exclusiveGroup: "resource_pact",
-          conflictsWith: ["ks_mind_over_matter"],
-          desc: "PAKT ZASOBÓW (wyklucza Przeciążenie Arcymaga) • ZYSK: Wszystkie zaklęcia kosztują 0 Many (płacisz 7% bieżącego HP), zadają +35% więcej obrażeń oraz +4% Kradzieży Życia! • KOSZT: Maks. Mana = 0 (wyłącza skalowanie Many i Umysł Ponad Materią).",
+          conflictsWith: ["ks_mind_over_matter", "ks_bow_ballista_totems", "ks_sword_flicker", "ks_staff_supernova"],
+          desc: "PAKT ZASOBÓW (wyklucza Przeciążenie Arcymaga i style wymagające Many) • ZYSK: Wszystkie zaklęcia kosztują 0 Many (płacisz 7% bieżącego HP), zadają +35% więcej obrażeń oraz +4% Kradzieży Życia! • KOSZT: Maks. Mana = 0 (wyłącza skalowanie Many i Umysł Ponad Materią).",
           stats: { leechPct: 4 },
           keystoneId: "blood_covenant",
           tags: ["krew", "przymierze", "mana", "zaklęcia", "kradzież", "keystone"]
@@ -783,7 +868,8 @@
           name: "Pakt Szklanego Boga",
           icon: "crit",
           exclusiveGroup: "crit_doctrine",
-          desc: "DOKTRYNA KRYTYKA (wyklucza Niezłomny Cios) • ZYSK: 100% GWARANTOWANY KRYTYK na wszystkich atakach i zaklęciach oraz +40% Obrażeń Krytycznych! • KOSZT: Otrzymujesz 300% (3×) obrażeń i nie możesz gromadzić Bariery (0% Limitu Bariery)!",
+          conflictsWith: ["ks_hammer_anvil", "ks_iron_fortress"],
+          desc: "DOKTRYNA KRYTYKA (wyklucza Niezłomny Cios, Kowadło Kolosa i Żelazną Twierdzę) • ZYSK: 100% GWARANTOWANY KRYTYK na wszystkich atakach i zaklęciach oraz +40% Obrażeń Krytycznych! • KOSZT: Otrzymujesz 300% (3×) obrażeń i nie możesz gromadzić Bariery (0% Limitu Bariery)!",
           stats: { critDmgPct: 40 },
           keystoneId: "glass_god_pact",
           tags: ["szklany", "szklanego", "boga", "pakt", "kryt", "100%", "glass", "keystone"]

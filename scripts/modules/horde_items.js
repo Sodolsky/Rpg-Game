@@ -495,7 +495,7 @@
 
   function generateBossUniqueItem(bossId, tier, rng = Math.random, diffId = "normal", opts = {}) {
     if (!ContentCatalog || typeof ContentCatalog.getBossUniqueByBossId !== "function") return null;
-    const u = ContentCatalog.getBossUniqueByBossId(bossId);
+    const u = ContentCatalog.getBossUniqueByBossId(bossId, rng);
     if (!u) return null;
     return generateUniqueItemById(u.id, tier, rng, diffId, {
       ...opts,

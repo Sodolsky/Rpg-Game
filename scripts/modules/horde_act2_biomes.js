@@ -44,7 +44,7 @@
       desc: "Zatopiona knieja z 5 okrągłymi wyspami spiętymi drewnianymi mostami nad toksyczną topielą. Rozbijaj Bulwy Zarodnikowe i wykorzystuj mosty jako gardła na hordę!",
       bg: "img/biomes/act2/mire_island_tile.png",
       targetBg: "img/biomes/act2/mire_island_tile.png",
-      bgmFallback: "throne_of_bones",
+      bgmFallback: null,
       tint: "rgba(16, 185, 129, 0.14)",
       palette: {
         abyssDeep: "#031f1a",
@@ -57,8 +57,8 @@
         accent: "#84cc16",
         secondary: "#d97706"
       },
-      // Tymczasowy roster z istniejących jednostek + docelowy skład 5 ról Aktu II (v0.9.8)
-      mobs: ["bone_wheeler", "bone_gravedigger", "catacomb_marshal", "crypt_necromancer", "tomb_wraith"],
+      // Pełny dedykowany roster 5 ról taktycznych Aktu II (v0.9.8)
+      mobs: ["mud_leecher", "spore_spitter", "mire_shell_roller", "root_weaver", "swamp_shaman"],
       plannedMobs: ["mud_leecher", "spore_spitter", "mire_shell_roller", "root_weaver", "swamp_shaman"],
       boss: {
         id: "PrinceBoruta",
@@ -77,7 +77,7 @@
         baseRange: 170,
         telegraphName: "JĘZOR BORUTY — Paruj [SPACJA] lub uciekaj na sąsiedni most!",
         color: "#84cc16",
-        summons: "tomb_wraith",
+        summons: "mud_leecher",
         isPlaceholderArt: false,
         targetIdleSheet: "img/enemies/sheets/boss_boruta_idle_sheet.png",
         targetAttackSheet: "img/enemies/sheets/boss_boruta_attack_sheet.png",
@@ -96,7 +96,7 @@
       desc: "Twierdza rozcięta dwiema przepaściami lodowca z centralnym lustrem Czarnego Lodu. Rozpalaj Koksowniki przed Białym Szkwałem i rozszczepiaj pociski o Kryształowe Pryzmaty!",
       bg: "img/biomes/act2/frost_plateau_tile.png",
       targetBg: "img/biomes/act2/frost_plateau_tile.png",
-      bgmFallback: "ufo_orbit",
+      bgmFallback: null,
       tint: "rgba(56, 189, 248, 0.14)",
       palette: {
         abyssDeep: "#071326",
@@ -109,7 +109,7 @@
         accent: "#38bdf8",
         secondary: "#f59e0b"
       },
-      mobs: ["shadow_spinner", "shadow_weaver", "blood_inquisitor", "blood_cultist", "dread_lancer"],
+      mobs: ["frost_shadow_wolf", "crystal_sniper", "avalanche_yeti", "frost_sculptor", "ice_guard_jarl"],
       plannedMobs: ["frost_shadow_wolf", "crystal_sniper", "avalanche_yeti", "frost_sculptor", "ice_guard_jarl"],
       boss: {
         id: "MarzannaNorth",
@@ -128,7 +128,7 @@
         baseRange: 160,
         telegraphName: "ABSOLUTNE ZERO — Schowaj się w cieple Koksownika!",
         color: "#7dd3fc",
-        summons: "dread_lancer",
+        summons: "frost_shadow_wolf",
         isPlaceholderArt: false,
         targetIdleSheet: "img/enemies/sheets/boss_marzanna_idle_sheet.png",
         targetAttackSheet: "img/enemies/sheets/boss_marzanna_attack_sheet.png",
@@ -147,7 +147,7 @@
       desc: "Monumentalna tarcza zegarowa zawieszona nad chmurami. Walcz na centralnej wyspie i zewnętrznym pierścieniu rzymskich cyfr, wykorzystując Strefy Przyspieszenia, Zatrzymania i Klepsydry!",
       bg: "img/biomes/act2/chancery_marble_tile.png",
       targetBg: "img/biomes/act2/chancery_marble_tile.png",
-      bgmFallback: "forge_of_souls",
+      bgmFallback: null,
       tint: "rgba(251, 191, 36, 0.12)",
       palette: {
         abyssDeep: "#090c18",
@@ -160,7 +160,7 @@
         accent: "#fbbf24",
         secondary: "#60a5fa"
       },
-      mobs: ["iron_ripper", "forge_cagesmith", "furnace_overseer", "soul_ballista", "spark_cauldron"],
+      mobs: ["clockwork_spider", "debt_scribe", "brass_cog_roller", "hourglass_warden", "eternity_auditor"],
       plannedMobs: ["clockwork_spider", "debt_scribe", "brass_cog_roller", "hourglass_warden", "eternity_auditor"],
       boss: {
         id: "ArchWatchmakerKronos",
@@ -168,19 +168,19 @@
         idle: "img/enemies/animated/boss_ignis_idle.png",
         attack: "img/enemies/animated/boss_ignis_attack.png",
         hurt: "img/enemies/animated/boss_ignis_hurt.png",
-        idleSheet: "img/enemies/sheets/boss_ignis_idle_sheet.png",
+        idleSheet: "img/enemies/sheets/boss_kronos_idle_sheet.png",
         idleFrames: 4,
-        attackSheet: "img/enemies/sheets/boss_ignis_attack_sheet.png",
+        attackSheet: "img/enemies/sheets/boss_kronos_attack_sheet.png",
         attackFrames: 3,
-        specialSheet: "img/enemies/sheets/boss_ignis_special_sheet.png",
-        specialFrames: 2,
+        specialSheet: "img/enemies/sheets/boss_kronos_special_sheet.png",
+        specialFrames: 3,
         facesLeft: true,
         baseSpeed: 128,
         baseRange: 170,
         telegraphName: "CZAS STOP! — Uciekaj ze złotych linii ostrzy-wskazówek!",
         color: "#fbbf24",
-        summons: "spark_cauldron",
-        isPlaceholderArt: true,
+        summons: "clockwork_spider",
+        isPlaceholderArt: false,
         targetIdleSheet: "img/enemies/sheets/boss_kronos_idle_sheet.png",
         targetAttackSheet: "img/enemies/sheets/boss_kronos_attack_sheet.png",
         targetSpecialSheet: "img/enemies/sheets/boss_kronos_special_sheet.png"
@@ -631,8 +631,9 @@
     bulb.respawnTimer = 18.0;
     const rad = 190;
     const dmg = Math.max(10, Math.round(Math.max(st.attackDmg || 12, st.spellPower || 12) * 1.1));
-    engine.particles.push({ kind: "ring", x: bulb.x, y: bulb.y - 14, radius: 20, maxRadius: rad, color: "#84cc16", life: 0.45, maxLife: 0.45 });
+    engine.particles.push({ kind: "vfx_sheet", vfxKey: "dagger_toxic_plague_sheet", x: bulb.x, y: bulb.y - 14, size: rad * 1.4, life: 0.45, maxLife: 0.45 });
     engine.spawnBurst(bulb.x, bulb.y - 16, "#84cc16", 16);
+    engine.playSound?.("mire_bulb_pop");
     engine.addFloatingText(bulb.x, bulb.y - 68, "🍄 BURSZTYNOWA ZARAZA!", "#a3e635", 17, 1.0);
     engine.poisonClouds.push({
       x: bulb.x,
@@ -676,6 +677,17 @@
     }
   }
 
+  function _igniteBrazier(engine, br) {
+    if (!br || br.litTimer >= 14) return;
+    const wasUnlit = br.litTimer <= 0;
+    br.litTimer = 18.0;
+    br.lit = true;
+    if (wasUnlit) {
+      engine.spawnBurst(br.x, br.y - 24, "#f59e0b", 12);
+      engine.addFloatingText(br.x, br.y - 68, "🔥 ROZPALONO KOKSOWNIK!", "#fbbf24", 16, 0.95);
+    }
+  }
+
   function update(engine, dt, st) {
     const s = engine && engine.act2State;
     if (!s || !engine.hero) return;
@@ -683,6 +695,27 @@
 
     if (s.biomeId === "amber_plague_mire") {
       s.onBridgeBuff = isPointOnBridge(s.biomeId, h.x, h.y);
+      // v0.9.8 Przypływ Bagienny (co 20s na 5s — lekkie Grzęźnięcie -18% ruchu na brzegach wysp, [SPACJA] oczyszcza na 2.5s!)
+      if (typeof s.tideTimer !== "number") { s.tideTimer = 16.0; s.tideActive = 0; }
+      if (s.tideActive > 0) {
+        s.tideActive = Math.max(0, s.tideActive - dt);
+      } else {
+        s.tideTimer -= dt;
+        if (s.tideTimer <= 0) {
+          s.tideTimer = 20.0;
+          s.tideActive = 5.0;
+          engine.addFloatingText(h.x, h.y - 115, "🌊 PRZYPŁYW BAGIENNY! [SPACJA] oczyszcza grzęźnięcie!", "#84cc16", 17, 1.5);
+        }
+      }
+      const onRim = !s.onBridgeBuff && TOPOLOGIES.amber_plague_mire.ellipses.some((el) => {
+        const nx = (h.x - el.x) / el.rx;
+        const ny = (h.y - el.y) / el.ry;
+        const r2 = nx * nx + ny * ny;
+        return r2 >= 0.56 && r2 <= 1.05;
+      });
+      const Act2C = root?.Game?.Act2Content || null;
+      const slowImmune = Act2C?.getHeroAct2UniqueFlags?.(engine)?.skates || (h.mireTideImmuneTimer || 0) > 0;
+      s.inMudTide = s.tideActive > 0 && onRim && !slowImmune;
       for (const b of s.bulbs) {
         if (!b.active) {
           b.respawnTimer = Math.max(0, b.respawnTimer - dt);
@@ -692,16 +725,20 @@
     } else if (s.biomeId === "eternal_frost_bastion") {
       const mirror = TOPOLOGIES.eternal_frost_bastion.blackIceMirror;
       s.onBlackIce = _inEllipse(h.x, h.y, mirror, 0);
+      // v0.9.8 Bezwładność ślizgu na Czarnym Lodzie
+      if (s.onBlackIce) {
+        h.blackIceSlideX = (h.blackIceSlideX || 0) * Math.max(0, 1 - dt * 2.8) + (h.vx || 0) * dt * 0.42;
+        h.blackIceSlideY = (h.blackIceSlideY || 0) * Math.max(0, 1 - dt * 2.8) + (h.vy || 0) * dt * 0.42;
+      } else {
+        h.blackIceSlideX = 0;
+        h.blackIceSlideY = 0;
+      }
       s.inWarmth = false;
       for (const br of s.braziers) {
         if (br.litTimer > 0) br.litTimer = Math.max(0, br.litTimer - dt);
+        br.lit = br.litTimer > 0;
         if (dist(h.x, h.y, br.x, br.y) <= 78 && br.litTimer < 14) {
-          const wasUnlit = br.litTimer <= 0;
-          br.litTimer = 18.0;
-          if (wasUnlit) {
-            engine.spawnBurst(br.x, br.y - 24, "#f59e0b", 12);
-            engine.addFloatingText(br.x, br.y - 68, "🔥 ROZPALONO KOKSOWNIK!", "#fbbf24", 16, 0.95);
-          }
+          _igniteBrazier(engine, br);
         }
         if (br.litTimer > 0 && dist(h.x, h.y, br.x, br.y) <= br.radius) {
           s.inWarmth = true;
@@ -751,6 +788,7 @@
           { kind: "haste", x: p1.x, y: p1.y, radius: 195, life: 5.5, maxLife: 5.5 },
           { kind: "stop", x: p2.x, y: p2.y, radius: 195, life: 5.5, maxLife: 5.5 }
         ];
+        engine.playSound?.("clock_gong");
         engine.addFloatingText(h.x, h.y - 115, "🕰️ GONG GODZINY — Dylatacja Czasu!", "#fde047", 18, 1.25);
       }
       s.inHasteZone = false;
@@ -763,12 +801,12 @@
           if (z.kind === "haste") s.inHasteZone = true;
           else s.inStopZone = true;
         }
-        // Obsydianowa strefa zatrzymania spowalnia wrogów i pociski wrogów!
-        if (z.kind === "stop") {
-          for (const e of (engine.enemies || [])) {
-            if (e && e.hp > 0 && dist(e.x, e.y, z.x, z.y) <= z.radius) {
-              e.chillTimer = Math.max(e.chillTimer || 0, 0.35);
-            }
+        // Obsydianowa strefa zatrzymania spowalnia wrogów; Złota strefa przyspiesza też wrogów (ryzyko vs nagroda)!
+        for (const e of (engine.enemies || [])) {
+          if (!e || e.hp <= 0) continue;
+          if (dist(e.x, e.y, z.x, z.y) <= z.radius) {
+            if (z.kind === "stop") e.chillTimer = Math.max(e.chillTimer || 0, 0.35);
+            else e.hasteTimer = Math.max(e.hasteTimer || 0, 0.35);
           }
         }
       }
@@ -779,8 +817,9 @@
     const s = engine && engine.act2State;
     const out = { moveSpeedMul: 1, apsMul: 1, critAdd: 0, manaRegenMul: 1, cdrBonus: 0 };
     if (!s) return out;
-    if (s.biomeId === "amber_plague_mire" && s.onBridgeBuff) {
-      out.moveSpeedMul *= 1.10;
+    if (s.biomeId === "amber_plague_mire") {
+      if (s.onBridgeBuff) out.moveSpeedMul *= 1.12;
+      if (s.inMudTide) out.moveSpeedMul *= 0.82;
     } else if (s.biomeId === "eternal_frost_bastion") {
       if (s.onBlackIce) out.moveSpeedMul *= 1.18;
       if (s.inWarmth) {
@@ -815,35 +854,45 @@
       }
     }
 
-    // 2. Bastion Wiecznego Szronu: Kryształowe Pryzmaty rozszczepiają pociski gracza na 2 odłamki ±32° (+15% DMG)!
-    if (s.biomeId === "eternal_frost_bastion" && !isEnemyProj && !p._prismSplit) {
-      for (const pr of s.prisms) {
-        if (pr.cd <= 0 && dist(p.x, p.y, pr.x, pr.y) <= (pr.radius || 30) + (p.radius || 10)) {
-          pr.cd = 0.35;
-          p._prismSplit = true;
-          const baseAng = Math.atan2(p.vy || 0, p.vx || 1);
-          const spd = Math.max(360, Math.hypot(p.vx || 0, p.vy || 0));
-          const splitDmg = Math.max(4, Math.round((p.dmg || 12) * 1.15));
-          for (const off of [-0.56, 0.56]) {
-            const ang = baseAng + off;
-            if ((engine.projectiles || []).length < 240) {
-              engine.projectiles.push({
-                ...p,
-                x: pr.x + Math.cos(ang) * 28,
-                y: pr.y + Math.sin(ang) * 28,
-                vx: Math.cos(ang) * spd,
-                vy: Math.sin(ang) * spd,
-                dmg: splitDmg,
-                color: "#7dd3fc",
-                life: Math.min(1.6, p.life || 1.4),
-                _prismSplit: true,
-                hitIds: new Set()
-              });
-            }
+    // 2. Bastion Wiecznego Szronu: pociski gracza rozpalają Koksowniki + Pryzmaty rozszczepiają pociski gracza ORAZ wrogie włócznie (±32°)!
+    if (s.biomeId === "eternal_frost_bastion") {
+      if (!isEnemyProj) {
+        for (const br of s.braziers) {
+          if (br.litTimer < 14 && dist(p.x, p.y, br.x, br.y) <= 44 + (p.radius || 10)) {
+            _igniteBrazier(engine, br);
           }
-          engine.spawnBurst(pr.x, pr.y - 16, "#7dd3fc", 10);
-          engine.addFloatingText(pr.x, pr.y - 54, "💎 ROZSZCZEPIENIE!", "#bae6fd", 14, 0.75);
-          break;
+        }
+      }
+      if (!p._prismSplit && (!isEnemyProj || p.isFrostSpear || p.sourceEnemy?.archKey === "crystal_sniper")) {
+        for (const pr of s.prisms) {
+          if (pr.cd <= 0 && dist(p.x, p.y, pr.x, pr.y) <= (pr.radius || 30) + (p.radius || 10)) {
+            pr.cd = 0.35;
+            p._prismSplit = true;
+            const baseAng = Math.atan2(p.vy || 0, p.vx || 1);
+            const spd = Math.max(360, Math.hypot(p.vx || 0, p.vy || 0));
+            const splitDmg = Math.max(4, Math.round((p.dmg || 12) * (isEnemyProj ? 0.85 : 1.15)));
+            for (const off of [-0.56, 0.56]) {
+              const ang = baseAng + off;
+              if ((engine.projectiles || []).length < 240) {
+                engine.projectiles.push({
+                  ...p,
+                  x: pr.x + Math.cos(ang) * 28,
+                  y: pr.y + Math.sin(ang) * 28,
+                  vx: Math.cos(ang) * spd,
+                  vy: Math.sin(ang) * spd,
+                  dmg: splitDmg,
+                  color: "#7dd3fc",
+                  life: Math.min(1.6, p.life || 1.4),
+                  _prismSplit: true,
+                  hitIds: new Set()
+                });
+              }
+            }
+            engine.playSound?.("frost_prism_shatter");
+            engine.particles?.push({ kind: "vfx_sheet", vfxKey: "fork_starburst_sheet", x: pr.x, y: pr.y - 14, size: 112, life: 0.30, maxLife: 0.30 });
+            if (!isEnemyProj) engine.addFloatingText(pr.x, pr.y - 54, "💎 ROZSZCZEPIENIE!", "#bae6fd", 14, 0.75);
+            break;
+          }
         }
       }
     }
@@ -876,6 +925,12 @@
           _triggerSporeBulb(engine, b, st);
         }
       }
+    } else if (s.biomeId === "eternal_frost_bastion") {
+      for (const br of s.braziers) {
+        if (br.litTimer < 14 && dist(cx, cy, br.x, br.y) <= rad + 48) {
+          _igniteBrazier(engine, br);
+        }
+      }
     } else if (s.biomeId === "golden_chancery_of_time") {
       for (const hg of s.hourglasses) {
         if (hg.cd <= 0 && dist(cx, cy, hg.x, hg.y) <= rad + hg.radius) {
@@ -901,18 +956,25 @@
     };
     if (s.biomeId === "amber_plague_mire") {
       for (const b of s.bulbs) if (b.active && hitCheck(b.x, b.y, b.radius)) _triggerSporeBulb(engine, b, st);
+    } else if (s.biomeId === "eternal_frost_bastion") {
+      for (const br of s.braziers) if (br.litTimer < 14 && hitCheck(br.x, br.y, 44)) _igniteBrazier(engine, br);
     } else if (s.biomeId === "golden_chancery_of_time") {
       for (const hg of s.hourglasses) if (hg.cd <= 0 && hitCheck(hg.x, hg.y, hg.radius)) _flipHourglass(engine, hg, st);
     }
   }
 
   // =========================================================================
-  // 3B. DEDYKOWANE WZORCE ATAKÓW SPECJALNYCH 3 BOSSÓW AKTU II
+  // 3B. DEDYKOWANE WZORCE ATAKÓW SPECJALNYCH 3 BOSSÓW AKTU II (delegacja do HordeAct2Bosses)
   // =========================================================================
   function spawnAct2BossSignature(engine, boss, pattern, p2) {
     if (!engine || !boss || !boss.bossData) return false;
     const id = boss.bossData.id;
     if (id !== "PrinceBoruta" && id !== "MarzannaNorth" && id !== "ArchWatchmakerKronos") return false;
+    const Act2Bosses = (root && root.Game && root.Game.Act2Bosses)
+      || (typeof require === "function" ? (() => { try { return require("./horde_act2_bosses.js"); } catch (_) { return null; } })() : null);
+    if (Act2Bosses && typeof Act2Bosses.executeSignature === "function") {
+      if (Act2Bosses.executeSignature(engine, boss, pattern)) return true;
+    }
     const hero = engine.hero;
     if (!hero) return false;
     const sx = boss.x;
@@ -1441,33 +1503,55 @@
         }
       }
     } else if (s.biomeId === "golden_chancery_of_time") {
-      // Obracająca się złota wskazówka sekundnika na tarczy
+      // v0.9.8 Zero Geometrii: Obracająca się złota wskazówka sekundnika z P6.32 (act2_clock_hand_sheet.png)
+      const getImgFn = renderer && (typeof renderer.getImg === "function" ? renderer.getImg : (typeof renderer.getImage === "function" ? renderer.getImage : null));
+      const handImg = getImgFn ? getImgFn.call(renderer, "img/vfx/v3/act2_clock_hand_sheet.png") : null;
+      const timeZoneImg = getImgFn ? getImgFn.call(renderer, "img/vfx/v3/chancery_time_zone_sheet.png") : null;
+      const tSec = (eng.mapTime || 0);
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      ctx.strokeStyle = "rgba(253, 224, 71, 0.34)";
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.moveTo(CX, CY);
-      ctx.lineTo(CX + Math.cos(s.handAngle) * 1180, CY + Math.sin(s.handAngle) * 580);
-      ctx.stroke();
+      if (handImg && handImg.naturalWidth > 0) {
+        const fi = Math.floor(tSec * 12) % 6;
+        const fw = handImg.naturalWidth / 6;
+        const fh = handImg.naturalHeight;
+        const handLen = 1040;
+        ctx.translate(CX, CY);
+        ctx.rotate(s.handAngle);
+        ctx.globalAlpha = 0.72;
+        ctx.drawImage(handImg, fi * fw, 0, fw, fh, 0, -64, handLen, 128);
+      } else {
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.34)";
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(CX, CY);
+        ctx.lineTo(CX + Math.cos(s.handAngle) * 1180, CY + Math.sin(s.handAngle) * 580);
+        ctx.stroke();
+      }
       ctx.restore();
 
-      // Bańki Dylatacji Czasu (Złota Przyspieszenia / Obsydianowa Zatrzymania)
+      // Bańki Dylatacji Czasu z P2.15 (chancery_time_zone_sheet.png)
       for (const z of s.zones) {
-        const a = clamp(z.life / Math.max(0.5, z.maxLife), 0.2, 1);
+        const a = clamp(z.life / Math.max(0.5, z.maxLife), 0.25, 1);
         const isHaste = z.kind === "haste";
-        const zg = ctx.createRadialGradient(z.x, z.y, 18, z.x, z.y, z.radius);
-        zg.addColorStop(0, isHaste ? `rgba(251, 191, 36, ${(0.34 * a).toFixed(2)})` : `rgba(96, 165, 250, ${(0.34 * a).toFixed(2)})`);
-        zg.addColorStop(1, isHaste ? "rgba(251, 191, 36, 0)" : "rgba(30, 58, 138, 0)");
-        ctx.fillStyle = zg;
-        ctx.beginPath();
-        ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = isHaste ? "#fde047" : "#60a5fa";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
-        ctx.stroke();
+        if (timeZoneImg && timeZoneImg.naturalWidth > 0) {
+          const fi = Math.floor(tSec * 10 + (isHaste ? 0 : 3)) % 6;
+          const fw = timeZoneImg.naturalWidth / 6;
+          const fh = timeZoneImg.naturalHeight;
+          const sz = z.radius * 2.15;
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = (isHaste ? 0.85 : 0.72) * a;
+          ctx.drawImage(timeZoneImg, fi * fw, 0, fw, fh, z.x - sz * 0.5, z.y - sz * 0.5, sz, sz);
+          ctx.restore();
+        } else {
+          const zg = ctx.createRadialGradient(z.x, z.y, 18, z.x, z.y, z.radius);
+          zg.addColorStop(0, isHaste ? `rgba(251, 191, 36, ${(0.34 * a).toFixed(2)})` : `rgba(96, 165, 250, ${(0.34 * a).toFixed(2)})`);
+          zg.addColorStop(1, isHaste ? "rgba(251, 191, 36, 0)" : "rgba(30, 58, 138, 0)");
+          ctx.fillStyle = zg;
+          ctx.beginPath();
+          ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
 
@@ -1646,6 +1730,79 @@
         ctx.font = "bold 12px sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(ready ? "⏳ ODWRÓĆ (-25% CD)" : `⏳ ${Math.ceil(hg.cd)}s`, hg.x, hg.y - 72);
+      }
+    }
+
+    // v0.9.8: Render Act II Multi-Phase Boss Objects (P2.10-P2.15 PNG sheets, 0 shadowBlur)
+    const bs = eng.act2BossState;
+    const getImgFn = renderer && (typeof renderer.getImg === "function" ? renderer.getImg : (typeof renderer.getImage === "function" ? renderer.getImage : null));
+    if (bs && getImgFn) {
+      // Boruta Miasma Bubbles
+      if (bs.bubbles && bs.bubbles.length) {
+        const bImg = getImgFn.call(renderer, "img/vfx/v3/boss_boruta_bubble_sheet.png");
+        for (const b of bs.bubbles) {
+          const fi = Math.floor(time * 12 + b.id) % 6;
+          _drawModularSheetFrame(ctx, bImg, 6, fi, b.x, b.y, 118, 118, { anchorY: 0.5, additive: true, alpha: 0.95 });
+        }
+      }
+      // Boruta Tongue Beams
+      if (bs.tongues && bs.tongues.length) {
+        const tImg = getImgFn.call(renderer, "img/vfx/v3/boss_boruta_tongue_sheet.png");
+        const laneImg = getImgFn.call(renderer, "img/vfx/v3/telegraph_charge_lane_sheet.png");
+        for (const t of bs.tongues) {
+          ctx.save();
+          ctx.translate(t.x, t.y - 24);
+          ctx.rotate(t.angle);
+          ctx.globalCompositeOperation = "lighter";
+          const useImg = t.fired ? tImg : laneImg;
+          if (useImg && useImg.naturalWidth > 0) {
+            const fi = Math.floor(time * 18) % 6;
+            const fw = useImg.naturalWidth / 6;
+            ctx.globalAlpha = t.fired ? 0.96 : 0.72;
+            ctx.drawImage(useImg, fi * fw, 0, fw, useImg.naturalHeight, 0, -56, t.length, 112);
+          }
+          ctx.restore();
+        }
+      }
+      // Marzanna Absolute Zero Telegraph Blizzard
+      if (bs.blizzardCast && bs.blizzardCast.bossRef) {
+        const bzImg = getImgFn.call(renderer, "img/vfx/v3/boss_marzanna_blizzard_sheet.png");
+        const br = bs.blizzardCast.bossRef;
+        const fi = Math.floor(time * 14) % 6;
+        _drawModularSheetFrame(ctx, bzImg, 6, fi, br.x, br.y, 380, 380, { anchorY: 0.5, additive: true, alpha: 0.85 });
+      }
+      // Kronos 3 Golden Gear Anchors
+      if (bs.gearAnchors && bs.gearAnchors.length) {
+        const gImg = getImgFn.call(renderer, "img/vfx/v3/boss_kronos_gear_anchor_sheet.png");
+        for (const g of bs.gearAnchors) {
+          if (g.broken) continue;
+          const fi = Math.floor(time * 12 + g.id) % 6;
+          _drawModularSheetFrame(ctx, gImg, 6, fi, g.x, g.y, 132, 132, { anchorY: 0.5, additive: true, alpha: 0.96 });
+        }
+      }
+      // Kronos Phase 3 CZAS STOP! Suspended Golden Clockblades
+      if (bs.timeStop && bs.timeStop.blades) {
+        const cImg = getImgFn.call(renderer, "img/vfx/v3/boss_kronos_clockblade_sheet.png");
+        const lasImg = getImgFn.call(renderer, "img/vfx/v3/telegraph_sniper_laser_sheet.png");
+        for (const bl of bs.timeStop.blades) {
+          ctx.save();
+          ctx.translate(bl.x, bl.y);
+          ctx.rotate(bl.angle);
+          ctx.globalCompositeOperation = "lighter";
+          if (lasImg && lasImg.naturalWidth > 0) {
+            const fi = Math.floor(time * 16) % 6;
+            const fw = lasImg.naturalWidth / 6;
+            ctx.globalAlpha = 0.55;
+            ctx.drawImage(lasImg, fi * fw, 0, fw, lasImg.naturalHeight, 0, -22, bl.length, 44);
+          }
+          if (cImg && cImg.naturalWidth > 0) {
+            const fi = Math.floor(time * 16) % 6;
+            const fw = cImg.naturalWidth / 6;
+            ctx.globalAlpha = 0.98;
+            ctx.drawImage(cImg, fi * fw, 0, fw, cImg.naturalHeight, -70, -34, 140, 68);
+          }
+          ctx.restore();
+        }
       }
     }
     ctx.restore();

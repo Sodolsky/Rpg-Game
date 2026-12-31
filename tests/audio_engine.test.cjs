@@ -79,7 +79,10 @@ const EXPECTED_BIOMES = [
   "krater_ognia",
   "katedra_cienia",
   "kuznia_dusz",
-  "orbita_lichwaly"
+  "orbita_lichwaly",
+  "amber_plague_mire",
+  "eternal_frost_bastion",
+  "golden_chancery_of_time"
 ];
 
 const FORBIDDEN_LEGACY_PATTERNS = [
@@ -309,11 +312,11 @@ test("STRICT v0.4.0 RULE: ZERO legacy .ogg/.mp3/Kenney/old asset references anyw
     }
   }
 
-  // Verify every biome/hideout BGM uses ONLY img/audio/bgm/bgm_[0-5]_*.wav
+  // Verify every biome/hideout BGM uses ONLY img/audio/bgm/bgm_*.wav
   for (const [biomeKey, track] of Object.entries(AudioEngine.BIOME_MUSIC_TRACKS)) {
     assert.ok(
-      /^img\/audio\/bgm\/bgm_[0-5]_[a-z0-9_]+\.wav$/.test(track.src),
-      `Biome ${biomeKey} music must be img/audio/bgm/bgm_[0-5]_*.wav, got: ${track.src}`
+      /^img\/audio\/bgm\/bgm_[a-z0-9_]+\.wav$/.test(track.src),
+      `Biome ${biomeKey} music must be img/audio/bgm/bgm_*.wav, got: ${track.src}`
     );
   }
 });
@@ -341,15 +344,17 @@ test("100% of referenced custom SFX .wav and 6 BGM .wav files (hideout + 5 biome
     }
   }
 
-  // Check all 6 BGM tracks: hideout (44100 Hz, 18-24s seamless loop) + 5 biomes (22050 Hz, 16-24.5s)
+  // Check all 9 BGM tracks: hideout + 5 Act I biomes + 3 Act II full tracks
   assert.deepEqual(Object.keys(AudioEngine.BIOME_MUSIC_TRACKS).sort(), [...EXPECTED_BIOMES].sort());
-  assert.equal(Object.keys(AudioEngine.BIOME_MUSIC_TRACKS).length, 6, "Exactly 6 BGM tracks (hideout + 5 biomes) must exist");
+  assert.equal(Object.keys(AudioEngine.BIOME_MUSIC_TRACKS).length, 9, "Exactly 9 BGM tracks (hideout + 5 Act I + 3 Act II biomes) must exist");
+  const ACT2_BGM_KEYS = new Set(["amber_plague_mire", "eternal_frost_bastion", "golden_chancery_of_time"]);
   for (const biomeKey of EXPECTED_BIOMES) {
     const track = AudioEngine.BIOME_MUSIC_TRACKS[biomeKey];
     const expectedSr = biomeKey === "hideout" ? 44100 : 22050;
     const fullPath = path.join(root, track.src);
     const info = assertValidWavFile(fullPath, expectedSr);
-    const durSec = (info.size - 44) / (expectedSr * 2);
+    const channels = info.channels || 1;
+    const durSec = (info.size - 44) / (expectedSr * 2 * channels);
     if (biomeKey === "hideout") {
       assert.ok(durSec >= 18.0 && durSec <= 24.5, `${track.src} hideout loop duration must be 18–24s, got ${durSec.toFixed(2)}s`);
       const buf = fs.readFileSync(fullPath);
@@ -359,10 +364,17 @@ test("100% of referenced custom SFX .wav and 6 BGM .wav files (hideout + 5 biome
         Math.abs(firstSample - lastSample) <= 64,
         `${track.src} must loop seamlessly without boundary click (|first-last|=${Math.abs(firstSample - lastSample)})`
       );
+    } else if (ACT2_BGM_KEYS.has(biomeKey)) {
+      assert.ok(durSec >= 30.0 && durSec <= 240.0, `${track.src} Act II full track duration must be 30–240s, got ${durSec.toFixed(2)}s`);
     } else {
       assert.ok(durSec >= 16.0 && durSec <= 24.5, `${track.src} loop duration must be 16–24s, got ${durSec.toFixed(2)}s`);
     }
     checkedBgm.add(track.src);
+  }
+  for (const act2Sfx of ["clock_gong", "mire_bulb_pop", "frost_prism_shatter"]) {
+    const prof = AudioEngine.EVENT_PROFILES[act2Sfx];
+    assert.ok(prof && prof.samples && prof.samples.length > 0, `Missing Act II SFX profile ${act2Sfx}`);
+    for (const sample of prof.samples) assertValidWavFile(path.join(root, sample), 44100);
   }
 
   // Ensure every single requested custom SFX file (v0.4.0 + v0.5.0) is present and validated
@@ -423,7 +435,7 @@ test("100% of referenced custom SFX .wav and 6 BGM .wav files (hideout + 5 biome
     assert.ok(checkedSfx.has(rel), `Custom SFX ${rel} must be actively wired in AudioEngine`);
   }
 
-  assert.equal(checkedBgm.size, 6, "Exactly 6 BGM .wav tracks (hideout + 5 biomes) must be validated");
+  assert.equal(checkedBgm.size, 9, "Exactly 9 BGM .wav tracks (hideout + 5 Act I + 3 Act II biomes) must be validated");
   assert.ok(checkedSfx.size >= 48, `Expected >= 48 custom SFX validated, got ${checkedSfx.size}`);
 });
 
@@ -977,5 +989,44 @@ test("v0.9.7 Act II audio aliases (clock_gong, ui_click, Act II biome BGM fallba
   for (const act2Key of ["amber_plague_mire", "eternal_frost_bastion", "golden_chancery_of_time", "6", "7", "8"]) {
     const tr = AudioEngine.getBiomeMusicTrack(act2Key);
     assert.ok(tr && tr.src && tr.src.endsWith(".wav"), `Act II biome music alias "${act2Key}" must resolve to a bespoke .wav track`);
+  }
+});
+
+test("v0.9.8+ 26 bespoke custom .wav SFX (4th Weapon Styles, v0.9.6 Styles, Act II Bosses & Act I Boss Lasers) exist on disk and play cleanly", () => {
+  const rootDir = path.join(__dirname, "..");
+  const clock = makeFakeClock();
+  const { MockAudioContext } = makeMockAudioContext();
+  const eng = AudioEngine.createAudioEngine({
+    now: clock.now,
+    rng: () => 0.5,
+    AudioContext: MockAudioContext,
+    persist: false
+  });
+  const newEvents = [
+    "sword_flicker_dash", "sword_flicker_cross",
+    "ballista_deploy", "ballista_shot",
+    "tether_embed", "tether_rip",
+    "hammer_orbital_throw", "hammer_orbital_whoosh", "hammer_catch_lava",
+    "black_hole_cast", "black_hole_pull_loop", "black_hole_collapse",
+    "arrow_rain_descent", "arrow_rain_impact",
+    "shadow_clone_spawn",
+    "supernova_beam_loop", "supernova_boom",
+    "hammer_anvil_wave",
+    "boruta_tongue_lash", "boruta_bubble_burst",
+    "marzanna_blizzard_loop", "marzanna_ice_glide",
+    "kronos_clockblade", "kronos_time_stop",
+    "forge_furnace_jet_loop", "ufo_laser_grid_loop"
+  ];
+  assert.equal(newEvents.length, 26);
+  for (const ev of newEvents) {
+    const prof = AudioEngine.EVENT_PROFILES && AudioEngine.EVENT_PROFILES[ev];
+    assert.ok(prof, `Missing bespoke v0.9.8+ audio profile: ${ev}`);
+    assert.ok(Array.isArray(prof.samples) && prof.samples.length === 1, `${ev} must define 1 custom .wav sample`);
+    const samplePath = prof.samples[0];
+    assert.ok(samplePath.startsWith("img/audio/custom/sfx_") && samplePath.endsWith(".wav"), `${ev} sample must be in img/audio/custom/sfx_*.wav: ${samplePath}`);
+    assert.ok(fs.existsSync(path.join(rootDir, samplePath)), `Missing custom .wav file on disk for ${ev}: ${samplePath}`);
+    clock.advance(2500);
+    assert.equal(eng.play(ev, { force: true }), true, `${ev} must play cleanly`);
+    assert.equal(eng.getLastPlayback().event, ev);
   }
 });

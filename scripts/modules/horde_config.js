@@ -15,7 +15,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
 
-  const GAME_VERSION = "v0.9.6";
+  const GAME_VERSION = "v0.9.8";
   const MAX_PLAYER_LEVEL = 50;
   const MAX_GEM_TIER = 5;
   const SELL_PRICE_RATIO = 0.22; // v0.7.1: 22% of vendor price — prevents Gamble > Sell infinite gold loop!
@@ -61,7 +61,7 @@
     ignis_forge: { x: 215, y: 272, sprite: "img/props/ignis_forge.png", radius: 92 },
     stash: { x: 188, y: 428, sprite: "img/props/v3/stash_chest_sheet.png", radius: 88 },
     weapon_rack: { x: 258, y: 562, sprite: "img/props/weapon_rack.png", radius: 84 },
-    map_device: { x: 640, y: 505, sprite: null, radius: 105 },
+    map_device: { x: 640, y: 505, sprite: "img/props/v3/map_device_pedestal_sheet.png", radius: 105 },
     contract_board: { x: 1055, y: 268, sprite: "img/props/contract_board.png", radius: 88 },
     vendor: { x: 1085, y: 414, sprite: "img/props/vendor_cart.png", radius: 92 },
     training_dummy: { x: 985, y: 562, sprite: "img/props/v3/training_dummy_sheet.png", radius: 96 }
@@ -73,13 +73,16 @@
     { x: 823, y: 140 },
     { x: 1028, y: 140 }
   ];
-  // v0.5.6 Physical Wall Trophy Mounts aligned cleanly on the 4 wooden pillars + right alcove (zero banner overlap!)
+  // v0.5.6 / v0.9.8 Physical Wall Trophy Mounts — 5 Akt I + 3 Akt II (Boruta, Marzanna, Kronos)
   const HIDEOUT_TROPHY_MOUNTS = [
     { bossId: "bone_king", frame: 0, x: 312, y: 144, name: "Czaszka Króla Kości" },
     { bossId: "abyss_lord", frame: 1, x: 528, y: 144, name: "Róg Władcy Otchłani" },
     { bossId: "shadow_archon", frame: 2, x: 752, y: 144, name: "Maska Katedry Cienia" },
     { bossId: "soul_colossus", frame: 3, x: 968, y: 144, name: "Serce Kuźni Dusz" },
-    { bossId: "ufo_lichwaly", frame: 4, x: 1100, y: 148, name: "Korona UFO Lichwały" }
+    { bossId: "ufo_lichwaly", frame: 4, x: 1100, y: 148, name: "Korona UFO Lichwały" },
+    { bossId: "PrinceBoruta", frame: 0, act2: true, x: 386, y: 124, name: "Trofeum Księcia Boruty" },
+    { bossId: "MarzannaNorth", frame: 1, act2: true, x: 640, y: 124, name: "Korona Marzanny" },
+    { bossId: "ArchWatchmakerKronos", frame: 2, act2: true, x: 1172, y: 126, name: "Tarcza Arcyzegarmistrza Kronosa" }
   ];
   const VENDOR_BARK_LINES = [
     "Świeże relikwie z Nadarzyna — dokładnie pod Twój obecny poziom!",

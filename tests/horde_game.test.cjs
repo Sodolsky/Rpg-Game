@@ -11,8 +11,8 @@ function makeRng(seed = 1234) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-test("horde_game v0.9.6 starts with 0 spells & 0 gems, 4 chains (unlocked at Lv 1/5/10/25), 8 gear slots, and exports version/WORLD/ZOOM/HIDEOUT/v0.9.6 progression", () => {
-  assert.equal(H.GAME_VERSION, "v0.9.6");
+test("horde_game v0.9.8 starts with 0 spells & 0 gems, 4 chains (unlocked at Lv 1/5/10/25), 8 gear slots, and exports version/WORLD/ZOOM/HIDEOUT/v0.9.8 progression", () => {
+  assert.equal(H.GAME_VERSION, "v0.9.8");
   assert.equal(H.MAX_PLAYER_LEVEL, 50);
   assert.equal(H.MAX_GEM_TIER, 5);
   assert.deepEqual(H.SPELL_UNLOCK_LEVELS, [1, 5, 10, 25]);
@@ -402,9 +402,9 @@ test("all referenced v0.3.5 biome, 20 v2 enemy sheets, hero walk sheet, spell, r
     }
   }
   const expEnemies = Object.values(ContentCatalog.EXPANSION_ENEMIES);
-  assert.equal(expEnemies.length, 36, "Must have 36 v2/v3 expansion enemies (25 tactical roster + 9 legacy v2 + 2 Apex Predators)");
+  assert.equal(expEnemies.length, 51, "Must have 51 v2/v3 expansion enemies (40 tactical roster + 9 legacy v2 + 2 Apex Predators)");
   for (const e of expEnemies) {
-    assert.ok(e.sprites.sheet.startsWith("img/enemies/v2/"), `${e.key} must use img/enemies/v2/ sheet`);
+    assert.ok(/^img\/enemies\/v[23]\//.test(e.sprites.sheet), `${e.key} must use img/enemies/v2/ or v3/ sheet`);
     assert.ok(fs.existsSync(path.join(root, e.sprites.sheet)), `Missing ${e.sprites.sheet}`);
   }
   for (const sp of Object.values(H.SPELLS)) {
@@ -3216,7 +3216,7 @@ test("v0.9.0 Partia 1 Boss Overhaul: clean boss archetype (no suicide/backward k
     { id: "MagmaColossus", baseSpeed: 116, baseRange: 165, facesLeft: true, idleFrames: 4, attackFrames: 3 },
     { id: "ShadowGargoyle", baseSpeed: 135, baseRange: 145, facesLeft: true, idleFrames: 4, attackFrames: 3 },
     { id: "Ignis", baseSpeed: 118, baseRange: 158, facesLeft: true, idleFrames: 4, attackFrames: 3, specialFrames: 2 },
-    { id: "UfoLichwaly", baseSpeed: 128, baseRange: 260, facesLeft: false, idleFrames: 1 }
+    { id: "UfoLichwaly", baseSpeed: 128, baseRange: 260, facesLeft: true, idleFrames: 4, attackFrames: 3 }
   ];
   for (let i = 0; i < 5; i++) {
     const b = H.BIOMES[i].boss;
@@ -3226,15 +3226,11 @@ test("v0.9.0 Partia 1 Boss Overhaul: clean boss archetype (no suicide/backward k
     assert.equal(b.baseRange, exp.baseRange);
     assert.equal(b.facesLeft, exp.facesLeft);
     assert.equal(b.idleFrames, exp.idleFrames);
-    if (exp.id !== "UfoLichwaly") {
-      assert.ok(fs.existsSync(path.join(root, b.idleSheet)), `Missing ${b.idleSheet}`);
-      assert.ok(fs.existsSync(path.join(root, b.attackSheet)), `Missing ${b.attackSheet}`);
-      assert.equal(b.attackFrames, exp.attackFrames);
-      assert.ok(js.includes(b.idleSheet), `${b.idleSheet} must be in preload`);
-      assert.ok(js.includes(b.attackSheet), `${b.attackSheet} must be in preload`);
-    } else {
-      assert.equal(b.idle, "img/UfoLichwaly.png");
-    }
+    assert.ok(fs.existsSync(path.join(root, b.idleSheet)), `Missing ${b.idleSheet}`);
+    assert.ok(fs.existsSync(path.join(root, b.attackSheet)), `Missing ${b.attackSheet}`);
+    assert.equal(b.attackFrames, exp.attackFrames);
+    assert.ok(js.includes(b.idleSheet), `${b.idleSheet} must be in preload`);
+    assert.ok(js.includes(b.attackSheet), `${b.attackSheet} must be in preload`);
     if (exp.specialFrames) {
       assert.ok(fs.existsSync(path.join(root, b.specialSheet)), `Missing ${b.specialSheet}`);
       assert.equal(b.specialFrames, exp.specialFrames);
@@ -4694,11 +4690,13 @@ test("v0.9.0 Maximum Audit: light_beam + del_fork ±90° Refraction, ALL 2x Deli
     assert.ok(origin.includes(`Relikwia ${pId}`), `_resolveSourceOrigin(${srcKey}) must resolve equipped item for ${pId}, got: ${origin}`);
   }
 
-  // Boss Uniques: all 5 generate cleanly with up to 2 traits & execute in combat
-  assert.equal(ContentCatalog.BOSS_UNIQUES.length, 5);
+  // Boss Uniques: all 11 (5 Act I + 6 Act II) generate cleanly with up to 2 traits & execute in combat
+  assert.equal(ContentCatalog.BOSS_UNIQUES.length, 11);
   for (const u of ContentCatalog.BOSS_UNIQUES) {
-    const uItem = H.generateBossUniqueItem(u.bossId, 2, makeRng(9983), "normal");
-    assert.ok(uItem && uItem.uniqueId === u.id && uItem.isUnique, `generateBossUniqueItem must create ${u.id}`);
+    const uItem = H.generateUniqueItemById(u.id, 2, makeRng(9983), "normal");
+    assert.ok(uItem && uItem.uniqueId === u.id && uItem.isUnique, `generateUniqueItemById must create ${u.id}`);
+    const byBoss = H.generateBossUniqueItem(u.bossId, 2, makeRng(9983), "normal");
+    assert.ok(byBoss && byBoss.isUnique, `generateBossUniqueItem must resolve a unique for boss ${u.bossId}`);
     if ((u.traitIds || []).length >= 2) {
       assert.ok(uItem.trait && uItem.secondTrait, `${u.id} must attach BOTH defined traits`);
     }
@@ -4749,7 +4747,7 @@ test("v0.9.1 PoE Unique vs Legendary Rebalance, Legacy Save Migration, All 6 Wor
 
   // 2. Every BOSS_UNIQUES + WORLD_UNIQUES at iLvl 27 & iLvl 50 matches PoE Unique balance (upgrade=0, isEmpowered=false, power=null, raw stats <= 1.05x Legendary)
   const allUniques = [...ContentCatalog.BOSS_UNIQUES, ...ContentCatalog.WORLD_UNIQUES];
-  assert.equal(allUniques.length, 11);
+  assert.equal(allUniques.length, 17);
   for (const iLvl of [27, 50]) {
     for (const u of allUniques) {
       const uniq = H.generateUniqueItemById(u.id, 1, makeRng(9100 + iLvl), "normal", { itemLevel: iLvl });
@@ -6165,7 +6163,7 @@ test("v0.9.5 Partia 4: Instynkt Drapieżcy — Curvilinear Prediction, 2 Apex Pr
   PredatorAI.drawAfterimages({ getImg: () => null }, mockCtx, rEng);
 });
 
-test("v0.9.5 Partia 5 / v0.9.6 Drzewko 2.0: Wielkie Połączone Drzewko Umiejętności PoE (221 węzłów) — Graf, Pathing, Ekskluzywne Style, Respec, Zwrot Broni, Zero Martwych Węzłów & Wszystkie 26 Keystonów", () => {
+test("v0.9.5 Partia 5 / v0.9.8 Drzewko 2.0+: Wielkie Połączone Drzewko Umiejętności PoE (246 węzłów) — Graf, Pathing, Ekskluzywne Style (1 z 4), Respec, Zwrot Broni, Zero Martwych Węzłów & Wszystkie 31 Keystonów", () => {
   const rootDir = path.resolve(__dirname, "..");
   const TreeData = H.HordeSkillTreeData || require("../scripts/modules/horde_skill_tree_data.js");
   const Tree = H.HordeSkillTree || require("../scripts/modules/horde_skill_tree.js");
@@ -6175,16 +6173,16 @@ test("v0.9.5 Partia 5 / v0.9.6 Drzewko 2.0: Wielkie Połączone Drzewko Umiejęt
   const nodes = TreeData.SKILL_TREE_NODES;
   const adj = TreeData.SKILL_TREE_ADJ;
 
-  // 1. INTEGRALNOŚĆ GRAFU (221 węzłów, brak nakładania >= 74px, symetria, 100% BFS, obwodnica, 0 żargonu, assety UI)
-  assert.equal(list.length, 221, `Expected 221 nodes in Drzewko 2.0 SKILL_TREE_CATALOG, got ${list.length}`);
+  // 1. INTEGRALNOŚĆ GRAFU (246 węzłów, brak nakładania >= 74px, symetria, 100% BFS, obwodnica, 0 żargonu, assety UI)
+  assert.equal(list.length, 246, `Expected 246 nodes in Drzewko 2.0+ SKILL_TREE_CATALOG, got ${list.length}`);
   const idSet = new Set(list.map((n) => n.id));
-  assert.equal(idSet.size, 221, "All 221 node IDs must be unique");
+  assert.equal(idSet.size, 246, "All 246 node IDs must be unique");
   assert.ok(nodes.start && nodes.start.type === "start", "Must have central start node");
 
   const typeCounts = { start: 0, small: 0, notable: 0, keystone: 0 };
   for (const n of list) typeCounts[n.type] = (typeCounts[n.type] || 0) + 1;
   assert.equal(typeCounts.start, 1);
-  assert.equal(typeCounts.keystone, 26, "Must have all 26 Keystones (15 Weapon Styles + 11 Universal)");
+  assert.equal(typeCounts.keystone, 31, "Must have all 31 Keystones (20 Weapon Styles [4/broń] + 11 Universal)");
   assert.ok(typeCounts.notable >= 30, `Must have >=30 Notables, got ${typeCounts.notable}`);
 
   // Symetria krawędzi + 100% osiągalność ze start przez BFS
@@ -6199,7 +6197,7 @@ test("v0.9.5 Partia 5 / v0.9.6 Drzewko 2.0: Wielkie Połączone Drzewko Umiejęt
       if (!visited.has(v)) { visited.add(v); queue.push(v); }
     }
   }
-  assert.equal(visited.size, 221, "100% of nodes must be reachable from start via BFS");
+  assert.equal(visited.size, 246, "100% of nodes must be reachable from start via BFS");
 
   // Brak nakładania się współrzędnych (x, y) — Drzewko 2.0 >= 74px!
   let minPairDist = Infinity;
@@ -7814,4 +7812,408 @@ test("New Graphics Batch (P0 VFX + P1 Act II Modular Kit/Obstacles/Cages + P2 Bo
   const navFrost = Act2.getNavigationTarget("eternal_frost_bastion", 700, 930, 1710, 930);
   assert.equal(navFrost.viaBridge, true, "Cross-chasm navigation in Frost Bastion must route via bridge");
   assert.ok(Math.abs(navFrost.y - 590) < 120 || Math.abs(navFrost.y - 1270) < 120, "Frost Bastion waypoint must aim toward north or south ice bridge");
+});
+
+test("v0.9.8 Partia 7 — 5 New 4th Weapon Styles (Drzewko 2.0+ 1 z 4, Arena + Kryjówka, [SPACJA], DPS Report, 0 raw keys, 0 shadowBlur)", () => {
+  const TreeData = require("../scripts/modules/horde_skill_tree_data.js");
+  const Tree = require("../scripts/modules/horde_skill_tree.js");
+  const StylesV2 = require("../scripts/modules/horde_weapon_styles_v2.js");
+
+  // 1. Every weapon exclusiveGroup must now have 4 styles (1 z 4) and mutual exclusion must hold
+  const newStyles = [
+    { wc: "sword", ksNode: "ks_sword_flicker", ksFlag: "sword_flicker", sibling: "ks_sword_cyclone", group: "style_sword" },
+    { wc: "bow", ksNode: "ks_bow_ballista_totems", ksFlag: "bow_ballista_totems", sibling: "ks_bow_ballista", group: "style_bow" },
+    { wc: "daggers", ksNode: "ks_daggers_sanguine_tether", ksFlag: "daggers_sanguine_tether", sibling: "ks_daggers_shadow_legion", group: "style_daggers" },
+    { wc: "warhammer", ksNode: "ks_hammer_orbital_throw", ksFlag: "hammer_orbital_throw", sibling: "ks_hammer_thunder_wrath", group: "style_warhammer" },
+    { wc: "staff", ksNode: "ks_staff_black_hole", ksFlag: "staff_black_hole", sibling: "ks_staff_supernova", group: "style_staff" }
+  ];
+
+  for (const cfg of newStyles) {
+    const groupNodes = TreeData.SKILL_TREE_LIST.filter((n) => n.exclusiveGroup === cfg.group);
+    assert.equal(groupNodes.length, 4, `Weapon group ${cfg.group} must have exactly 4 exclusive styles`);
+    const node = TreeData.SKILL_TREE_NODES[cfg.ksNode];
+    assert.ok(node && node.type === "keystone" && node.keystoneId === cfg.ksFlag, `Missing keystone ${cfg.ksNode}`);
+
+    // Allocate path to new 4th style, verify mutual exclusion against sibling, combat & DPS report
+    const eng = new H.HordeEngine({ rng: makeRng(9870 + cfg.wc.length), skipInitialLoad: true });
+    eng.selectStarterWeapon(cfg.wc);
+    eng.hero.level = 25;
+    eng.skillPoints = 40;
+    const baseReport = eng.computeBuildDpsReport();
+    const res = Tree.allocatePathTo(eng, cfg.ksNode);
+    assert.equal(res.ok, true, `allocatePathTo(${cfg.ksNode}) must succeed: ${res.reason || ""}`);
+    const siblingChk = Tree.canAllocateNode(eng.allocatedNodes, cfg.sibling, eng.skillPoints);
+    assert.equal(siblingChk.ok, false, `Sibling style ${cfg.sibling} must be blocked by exclusiveGroup ${cfg.group}`);
+
+    const st = eng.getHeroStats();
+    assert.equal(Boolean(st.keystones && st.keystones[cfg.ksFlag]), true, `Keystone flag ${cfg.ksFlag} must be active`);
+    const styleReport = eng.computeBuildDpsReport();
+    assert.ok(styleReport.weapon.dpsSingle > 0 && styleReport.weapon.dpsAoe > 0, `DPS report for ${cfg.ksNode} must be positive`);
+    assert.notEqual(styleReport.weapon.dpsAoe, baseReport.weapon.dpsAoe, `Activating ${cfg.ksNode} must change AoE DPS report`);
+
+    // Combat execution on Arena
+    eng.startMap(1, true);
+    eng.enemies = [
+      { id: 901, name: "Test Mob A", x: eng.hero.x + 150, y: eng.hero.y, hp: 5000, maxHp: 5000, radius: 22, size: 96, speed: 60, atk: 5, armor: 0, dmg: 5, rarity: "normal", type: "slime" },
+      { id: 902, name: "Test Mob B", x: eng.hero.x + 210, y: eng.hero.y + 30, hp: 5000, maxHp: 5000, radius: 22, size: 96, speed: 60, atk: 5, armor: 0, dmg: 5, rarity: "normal", type: "slime" }
+    ];
+    for (let k = 0; k < 4; k++) {
+      const curSt = eng.getHeroStats();
+      StylesV2.tryHandleBasicAttack(eng, eng.enemies[0], curSt);
+      for (let s = 0; s < 4; s++) {
+        StylesV2.update(eng, 0.08, curSt);
+        eng.updateProjectiles(0.08, curSt);
+      }
+    }
+    StylesV2.onGuardOrBurstTriggered(eng, eng.getHeroStats());
+    for (let s = 0; s < 6; s++) {
+      const curSt = eng.getHeroStats();
+      StylesV2.update(eng, 0.1, curSt);
+      eng.updateProjectiles(0.1, curSt);
+    }
+    const totalDealt = (5000 - eng.enemies[0].hp) + (5000 - eng.enemies[1].hp);
+    assert.ok(totalDealt > 0, `4th Weapon Style ${cfg.ksNode} must deal combat damage in Arena`);
+
+    // Render safety (0 shadowBlur/filter)
+    const noop = () => {};
+    let shadowUsed = false;
+    const fakeCtx = new Proxy({
+      save: noop, restore: noop, translate: noop, rotate: noop, scale: noop,
+      drawImage: noop, beginPath: noop, moveTo: noop, lineTo: noop, stroke: noop
+    }, {
+      set(target, prop, val) {
+        if ((prop === "shadowBlur" && Number(val) > 0) || (prop === "filter" && val && val !== "none")) shadowUsed = true;
+        target[prop] = val;
+        return true;
+      }
+    });
+    const fakeRenderer = { getImg: () => ({ complete: true, naturalWidth: 512, naturalHeight: 128 }) };
+    StylesV2.drawForeground(fakeRenderer, fakeCtx, eng, 1.2);
+    assert.equal(shadowUsed, false, `StylesV2.drawForeground for ${cfg.ksNode} must NEVER use shadowBlur/filter`);
+
+    // Respec cleanup must clear active runtime arrays on hero
+    Tree.respecAll(eng);
+    assert.equal((eng.hero.ballistaTurrets || []).length, 0);
+    assert.equal((eng.hero.tetherBlades || []).length, 0);
+    assert.equal((eng.hero.orbitalHammers || []).length, 0);
+    assert.equal((eng.hero.blackHoles || []).length, 0);
+  }
+
+  // 2. Verify all new style/Act II damage source keys map to clean Polish labels (0 raw technical keys)
+  const engLbl = new H.HordeEngine({ rng: makeRng(9880), skipInitialLoad: true });
+  engLbl.selectStarterWeapon("sword");
+  const checkSources = [
+    "ks_sword_flicker", "style_sword_flicker", "style_sword_flicker_cross",
+    "ks_bow_ballista_totems", "style_bow_ballista_turret",
+    "ks_daggers_sanguine_tether", "style_dagger_tether_stab", "style_dagger_tether_rip",
+    "ks_hammer_orbital_throw", "style_hammer_orbital", "style_hammer_catch_lava",
+    "ks_staff_black_hole", "style_staff_black_hole_tick", "style_staff_quantum_collapse", "style_staff_super_collapse",
+    "spore_bulb", "mod_spore_bloom", "boss_boruta_bubble_pop"
+  ];
+  for (const sKey of checkSources) {
+    engLbl.recordDamage(100, { source: sKey });
+    const origin = engLbl._resolveSourceOrigin(sKey, null);
+    assert.ok(!origin.includes("Źródło techniczne:"), `Source ${sKey} must have human Polish origin, got: ${origin}`);
+  }
+});
+
+test("v0.9.8 Full Act II Content, 3 Multi-Phase Bosses, 6 Boss Uniques, Story/Portraits, DevTools & 100% Disk Asset Integrity", () => {
+  const rootDir = path.resolve(__dirname, "..");
+  const Act2Content = require("../scripts/modules/horde_act2_content.js");
+  const Act2Bosses = require("../scripts/modules/horde_act2_bosses.js");
+  const Story = require("../scripts/modules/horde_story.js");
+  const DevTools = require("../scripts/modules/horde_devtools.js");
+
+  // 1. 15 Act II enemies, 6 Boss Uniques, 3 Act II Map Mods
+  assert.equal(Object.keys(Act2Content.ACT2_ENEMIES).length, 15, "Must define all 15 Act II enemies");
+  assert.equal(Act2Content.ACT2_UNIQUES.length, 6, "Must define all 6 Act II Boss Uniques");
+  assert.equal(Act2Content.ACT2_MAP_MODS.length, 3, "Must define all 3 Act II Map Mods");
+  for (const u of Act2Content.ACT2_UNIQUES) {
+    assert.ok(fs.existsSync(path.join(rootDir, u.icon)), `Missing Act II unique icon on disk: ${u.icon}`);
+  }
+  for (const e of Object.values(Act2Content.ACT2_ENEMIES)) {
+    assert.ok(e.sprites && fs.existsSync(path.join(rootDir, e.sprites.sheet)), `Missing Act II enemy sheet on disk: ${e.sprites?.sheet}`);
+  }
+
+  // 2. All 3 Multi-Phase Act II Bosses transition Phases 1 -> 2 -> 3 and emit canonical hazardZones / enemy projectiles
+  for (const [bId, bossId] of [
+    ["amber_plague_mire", "PrinceBoruta"],
+    ["eternal_frost_bastion", "MarzannaNorth"],
+    ["golden_chancery_of_time", "ArchWatchmakerKronos"]
+  ]) {
+    const eng = new H.HordeEngine({ rng: makeRng(9910 + bId.length), skipInitialLoad: true });
+    eng.selectStarterWeapon("sword");
+    eng.setMapBiomeOverride(bId);
+    eng.startMap(6, true);
+    eng.spawnMapBoss();
+    const boss = eng.enemies.find((e) => e.rarity === "boss");
+    assert.ok(boss, `Boss must spawn for ${bId}`);
+    eng.hazardZones = [];
+    eng.projectiles = [];
+    boss.hp = Math.round(boss.maxHp * 0.65);
+    Act2Bosses.update(eng, boss, 0.25, eng.getHeroStats());
+    boss.hp = Math.round(boss.maxHp * 0.30);
+    Act2Bosses.update(eng, boss, 0.25, eng.getHeroStats());
+    assert.ok(Act2Bosses.getPhase(boss) >= 2, `Boss ${bossId} must advance to Phase >= 2 at low HP (got ${Act2Bosses.getPhase(boss)})`);
+    Act2Bosses.executeSignature(eng, boss, 0, eng.getHeroStats());
+    Act2Bosses.executeSignature(eng, boss, 1, eng.getHeroStats());
+    Act2Bosses.executeSignature(eng, boss, 2, eng.getHeroStats());
+    assert.ok(eng.hazardZones.length > 0 || eng.projectiles.some((p) => p.from === "enemy"), `Boss ${bossId} must emit canonical hazardZones or enemy projectiles`);
+  }
+
+  // 3. All 8 PNG Portraits & 8 Act II Story Dialogs exist
+  const portraitFiles = [
+    "portrait_hero.png", "portrait_zdzislaw.png", "portrait_ignis.png", "portrait_piotrek_echo.png",
+    "portrait_skeleton_king.png", "portrait_boruta.png", "portrait_marzanna.png", "portrait_kronos.png"
+  ];
+  for (const pf of portraitFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, "img/portraits", pf)), `Missing portrait PNG: img/portraits/${pf}`);
+  }
+  for (const dlgId of [
+    "act2_intro_after_ufo", "act2_mire_boss", "act2_after_boruta", "act2_frost_boss",
+    "act2_after_marzanna", "act2_chancery_entry", "act2_chancery_boss", "act2_epilogue_after_kronos"
+  ]) {
+    assert.ok(Story.DIALOGS[dlgId] && Story.DIALOGS[dlgId].lines.length >= 2, `Missing Act II dialog: ${dlgId}`);
+  }
+
+  // 4. DevTools QA Bridge API smoke check
+  assert.equal(typeof DevTools.attach, "function", "HordeDevTools must expose attach");
+  const engDev = new H.HordeEngine({ rng: makeRng(9940), skipInitialLoad: true });
+  engDev.selectStarterWeapon("bow");
+  const devApi = DevTools.attach(engDev);
+  const ptsBefore = engDev.skillPoints || 0;
+  devApi.grantSkillPoints(20);
+  assert.equal(engDev.skillPoints, ptsBefore + 20, "DevTools.grantSkillPoints(20) must add skill points");
+  devApi.godMode(true);
+  assert.equal(Boolean(engDev.devGodMode || engDev._devGodMode), true, "DevTools.godMode(true) must enable god mode");
+  devApi.giveAct2Uniques();
+  assert.ok((engDev.backpack || []).length >= 6, "DevTools.giveAct2Uniques() must grant all 6 Act II Uniques into backpack");
+
+  // 5. 100% Disk Asset Integrity check for all P0-P7 PNG paths referenced across v0.9.8 modules + renderer
+  const modulesToScan = [
+    "scripts/modules/horde_renderer.js",
+    "scripts/modules/horde_weapon_styles_v2.js",
+    "scripts/modules/horde_act2_content.js",
+    "scripts/modules/horde_act2_biomes.js",
+    "scripts/modules/horde_act2_bosses.js",
+    "scripts/modules/horde_story.js",
+    "scripts/modules/horde_skill_tree_ui.js"
+  ];
+  const imgPathRe = /["'`](img\/[a-zA-Z0-9_./-]+\.png)["'`]/g;
+  let checkedImgs = 0;
+  for (const relMod of modulesToScan) {
+    const src = fs.readFileSync(path.join(rootDir, relMod), "utf8");
+    let m;
+    while ((m = imgPathRe.exec(src)) !== null) {
+      checkedImgs++;
+      assert.ok(fs.existsSync(path.join(rootDir, m[1])), `Referenced PNG in ${relMod} missing on disk: ${m[1]}`);
+    }
+  }
+  assert.ok(checkedImgs >= 35, `Expected to verify >= 35 PNG paths across v0.9.8 modules, verified ${checkedImgs}`);
+
+  // 6. Verify 0 active ctx.shadowBlur / ctx.filter calls in all core scripts
+  for (const relMod of [
+    "scripts/horde_game.js",
+    "scripts/modules/horde_renderer.js",
+    "scripts/modules/horde_skill_tree_ui.js",
+    "scripts/modules/horde_weapon_styles_v2.js",
+    "scripts/modules/horde_act2_biomes.js",
+    "scripts/modules/horde_act2_bosses.js"
+  ]) {
+    const lines = fs.readFileSync(path.join(rootDir, relMod), "utf8").split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const codeOnly = lines[i].replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
+      assert.ok(!/ctx\.(shadowBlur|filter)\s*=/.test(codeOnly), `Forbidden ctx.shadowBlur/ctx.filter in ${relMod}:${i + 1}`);
+    }
+  }
+});
+
+test("94. v0.9.8 Post-Audit Regression: ForgeLord drawEnemyLasers (no isFireLaser ReferenceError), 8-frame slicing, Skill Tree icons & Balance P0 fixes", () => {
+  const rootDir = path.join(__dirname, "..");
+  const RendererMod = require(path.join(rootDir, "scripts/modules/horde_renderer.js"));
+  const Tree = require(path.join(rootDir, "scripts/modules/horde_skill_tree.js"));
+  const TreeData = require(path.join(rootDir, "scripts/modules/horde_skill_tree_data.js"));
+  const DevTools = require(path.join(rootDir, "scripts/modules/horde_devtools.js"));
+
+  // 1. ForgeLord (Map 4) & UfoLichwaly drawEnemyLasers MUST NOT throw ReferenceError: isFireLaser is not defined (even when hitting obstacle!)
+  const eng = new H.HordeEngine({ rng: makeRng(9950), skipInitialLoad: true });
+  eng.selectStarterWeapon("sword");
+  eng.startMap(4, "normal");
+  eng.enemyLasers = [
+    { x: 600, y: 600, angle: 0.4, range: 330, width: 24, color: "#fb923c", element: "fire", statusOnHit: "burn", life: 1.5, maxLife: 2.1 },
+    { x: 600, y: 600, angle: 2.1, range: 520, width: 22, color: "#38bdf8", element: "lightning", statusOnHit: "shock", life: 1.0, maxLife: 1.5 },
+    { x: 600, y: 600, angle: -0.6, range: 520, width: 22, color: "#fbbf24", element: "lightning", statusOnHit: "sunder", life: 1.2, maxLife: 1.65 }
+  ];
+  eng.raycastObstacles = () => ({ x: 740, y: 650 });
+  const noop = () => {};
+  const fakeCtx = {
+    save: noop, restore: noop, translate: noop, rotate: noop, scale: noop,
+    fillRect: noop, drawImage: noop, beginPath: noop, arc: noop, ellipse: noop, stroke: noop, fill: noop,
+    createLinearGradient: () => ({ addColorStop: noop }),
+    globalAlpha: 1, globalCompositeOperation: "source-over", fillStyle: "#fff", strokeStyle: "#fff", lineWidth: 1
+  };
+  const fakeRenderer = Object.create(RendererMod.HordeRenderer.prototype);
+  fakeRenderer.engine = eng;
+  fakeRenderer.getImg = () => ({ complete: true, naturalWidth: 1536, naturalHeight: 128 });
+  fakeRenderer.getV070SheetMeta = () => ({ src: "img/vfx/v3/lightning_burst_sheet.png", cols: 6 });
+  fakeRenderer.drawV055Sheet = noop;
+  assert.doesNotThrow(() => {
+    fakeRenderer.drawEnemyLasers(fakeCtx, eng, 1.25);
+  }, "drawEnemyLasers must render ForgeLord fire lasers & obstacle hits without ReferenceError");
+
+  // 2. Verify bidirectional conflictsWith P0 balance fixes (no 0-DPS Blood Covenant soft-locks or Tank+Glass bypass)
+  const nodes = TreeData.SKILL_TREE_NODES;
+  assert.ok((nodes.ks_blood_covenant.conflictsWith || []).includes("ks_bow_ballista_totems"), "ks_blood_covenant must conflict with ks_bow_ballista_totems");
+  assert.ok((nodes.ks_bow_ballista_totems.conflictsWith || []).includes("ks_blood_covenant"), "ks_bow_ballista_totems must conflict with ks_blood_covenant");
+  assert.ok((nodes.ks_glass_god_pact.conflictsWith || []).includes("ks_iron_fortress"), "ks_glass_god_pact must conflict with ks_iron_fortress");
+  assert.ok((nodes.ks_glass_god_pact.conflictsWith || []).includes("ks_hammer_anvil"), "ks_glass_god_pact must conflict with ks_hammer_anvil");
+
+  eng.skillPoints = 50;
+  eng.allocatedNodes = ["start"];
+  const r1 = Tree.allocatePathTo(eng, "ks_bow_ballista_totems");
+  assert.equal(r1.ok, true, "Allocating ks_bow_ballista_totems with 50 SP must succeed");
+  const rConflict = Tree.allocatePathTo(eng, "ks_blood_covenant");
+  assert.equal(rConflict.ok, false, "Allocating ks_blood_covenant with ks_bow_ballista_totems must be blocked");
+
+  // 3. Verify 8-frame sheet slicing fixes & Skill Tree ICON_SPRITE_POS fix
+  const wv2Src = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_weapon_styles_v2.js"), "utf8");
+  assert.ok(/staff_singularity_loop_sheet\.png",\s*8/.test(wv2Src), "staff_singularity_loop_sheet.png must be sliced with 8 cols");
+  const rendSrc = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_renderer.js"), "utf8");
+  assert.ok(/levelup_pillar_sheet\.png",\s*8/.test(rendSrc), "levelup_pillar_sheet.png must be sliced with 8 cols");
+  assert.ok(/sky_legendary_strike_sheet\.png",\s*8/.test(rendSrc), "sky_legendary_strike_sheet.png must be sliced with 8 cols");
+  const stUiSrc = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_skill_tree_ui.js"), "utf8");
+  assert.ok(/bow:\s*\[\s*2\s*,\s*0\s*\]/.test(stUiSrc), "Skill Tree bow icon must map to [2, 0]");
+  assert.ok(/staff:\s*\[\s*5\s*,\s*0\s*\]/.test(stUiSrc), "Skill Tree staff icon must map to [5, 0]");
+
+  // 4. Verify regeneration prompts doc exists
+  assert.ok(fs.existsSync(path.join(rootDir, "docs/ASSET_REGENERATION_PROMPTS.md")), "docs/ASSET_REGENERATION_PROMPTS.md must exist");
+  assert.equal(typeof DevTools.attach, "function");
+});
+
+test("95. v0.9.8+ Regenerated RGBA Assets & Unique Icons: 0 duplicate spell/rune/unique icons, 8x4 Skill Tree, 8x1 Arrow Rain, Plasma Laser & UFO Sheets", () => {
+  const rootDir = path.resolve(__dirname, "..");
+  const Catalog = require("../scripts/content_catalog.js");
+
+  // 1. All 14 active SPELLS must have unique icons on disk
+  const spellIcons = new Set();
+  for (const sp of Object.values(H.SPELLS)) {
+    assert.ok(fs.existsSync(path.join(rootDir, sp.icon)), `Missing spell icon on disk: ${sp.icon}`);
+    assert.ok(!spellIcons.has(sp.icon), `Duplicate spell icon detected on ${sp.id}: ${sp.icon}`);
+    spellIcons.add(sp.icon);
+  }
+  assert.equal(spellIcons.size, 14, "All 14 spells must have distinct icons");
+
+  // 2. All 39 support RUNES must have unique icons on disk (+ master 8x5 support_gems_sheet.png)
+  assert.ok(fs.existsSync(path.join(rootDir, "img/icons/gems/support_gems_sheet.png")));
+  const runeIcons = new Set();
+  for (const r of Object.values(H.RUNES)) {
+    assert.ok(fs.existsSync(path.join(rootDir, r.icon)), `Missing rune icon on disk: ${r.icon}`);
+    assert.ok(!runeIcons.has(r.icon), `Duplicate rune icon detected on ${r.id}: ${r.icon}`);
+    runeIcons.add(r.icon);
+  }
+  assert.equal(runeIcons.size, Object.keys(H.RUNES).length, "All support runes must have distinct icons");
+
+  // 3. All 17 Uniques (11 Act I + 6 Act II) must have unique icons on disk
+  const uniqIcons = new Set();
+  for (const u of Catalog.getAllUniques()) {
+    assert.ok(fs.existsSync(path.join(rootDir, u.icon)), `Missing unique icon on disk: ${u.icon}`);
+    assert.ok(!uniqIcons.has(u.icon), `Duplicate unique icon detected on ${u.id}: ${u.icon}`);
+    uniqIcons.add(u.icon);
+  }
+  assert.equal(uniqIcons.size, 17, "All 17 Uniques must have distinct icons");
+
+  // 4. Verify key new & upgraded assets + code wiring (speedpot, 8x4 skill tree, 8x1 arrow rain, plasma laser, map mods extra emblems)
+  for (const rel of [
+    "img/icons/potions/speedpot.png",
+    "img/ui/v3/skill_tree_icons_sheet.png",
+    "img/ui/v3/skill_tree_icons_row4.png",
+    "img/ui/v3/map_mods_extra_emblems_sheet.png",
+    "img/vfx/v3/enemy_plasma_laser_sheet.png",
+    "img/vfx/v3/bow_arrow_rain_sheet.png",
+    "img/vfx/v3/hero_guard_parry_dome_sheet.png",
+    "img/enemies/sheets/boss_ufo_lichwaly_idle_sheet.png",
+    "img/enemies/sheets/boss_ufo_lichwaly_attack_sheet.png"
+  ]) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing upgraded RGBA asset on disk: ${rel}`);
+  }
+  const indexHtml = fs.readFileSync(path.join(rootDir, "index.html"), "utf8");
+  assert.ok(indexHtml.includes("img/icons/potions/speedpot.png"), "index.html must use speedpot.png for [Q] potion");
+  const rendSrc = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_renderer.js"), "utf8");
+  assert.ok(/bow_arrow_rain_sheet\.png",\s*8/.test(rendSrc), "bow_arrow_rain_sheet.png must be sliced with 8 cols");
+  assert.ok(rendSrc.includes("enemy_plasma_laser_sheet.png"), "drawEnemyLasers must use enemy_plasma_laser_sheet.png");
+  const stUiSrc = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_skill_tree_ui.js"), "utf8");
+  assert.ok(stUiSrc.includes("naturalHeight / 4") && stUiSrc.includes("800% 400%"), "Skill Tree UI must slice 8x4 icon sheet");
+  const appSrc = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_app.js"), "utf8");
+  assert.ok(appSrc.includes("map_mods_extra_emblems_sheet.png"), "HordeApp must render 4 extra Act I map mod emblems");
+});
+
+test("96. v0.9.8 Hotfix: Act II Pre-Boss Dialogs (Maps 6-8) never freeze engine & Hideout Map Device pedestal sprite renders", () => {
+  const rootDir = path.resolve(__dirname, "..");
+  const StoryUI = require("../scripts/modules/horde_story_ui.js");
+
+  // 1. Maps 6, 7, 8 spawnMapBoss() must emit 'boss_spawned' EXACTLY ONCE
+  for (const tier of [6, 7, 8]) {
+    const eng = new H.HordeEngine({ rng: makeRng(9600 + tier) });
+    eng.selectStarterWeapon("sword");
+    eng.startMap(tier, false);
+    let emitCount = 0;
+    let lastPayload = null;
+    eng.on("boss_spawned", (ev) => {
+      emitCount += 1;
+      lastPayload = ev;
+    });
+    eng.spawnMapBoss();
+    assert.equal(emitCount, 1, `Map ${tier} spawnMapBoss() must emit 'boss_spawned' exactly once (got ${emitCount})`);
+    assert.ok(lastPayload && lastPayload.tier === tier && lastPayload.boss && lastPayload.entity, `Map ${tier} boss_spawned payload must contain tier, boss, and entity`);
+  }
+
+  // 2. StoryUI.playDialog / triggerStoryDialogOnce must NEVER lock engine in 'paused' even if called twice before closing
+  const prevDoc = global.document;
+  try {
+    const fakeLayer = {
+      id: "story-dialog-overlay",
+      className: "story-dialog-overlay hidden",
+      innerHTML: "",
+      classList: {
+        _set: new Set(["hidden"]),
+        add(c) { this._set.add(c); },
+        remove(c) { this._set.delete(c); }
+      },
+      querySelector() { return null; }
+    };
+    global.document = {
+      querySelector(sel) { return sel === "#story-dialog-overlay" ? fakeLayer : null; },
+      createElement() { return fakeLayer; },
+      body: { appendChild() {} }
+    };
+
+    for (const dialogId of ["act2_mire_boss", "act2_frost_boss", "act2_chancery_boss"]) {
+      const eng = new H.HordeEngine({ rng: makeRng(9650) });
+      eng.selectStarterWeapon("sword");
+      eng.state = "running";
+      const mockApp = { engine: eng, openModal: null, updateHud() {} };
+
+      const opened1 = StoryUI.triggerStoryDialogOnce(mockApp, dialogId);
+      assert.equal(opened1, true, `${dialogId} should open on first trigger`);
+      assert.equal(eng.state, "paused", `${dialogId} should pause engine while open`);
+
+      // Simulate accidental duplicate trigger while already open
+      StoryUI.triggerStoryDialogOnce(mockApp, dialogId);
+      StoryUI.playDialog(mockApp, dialogId);
+      assert.equal(StoryUI.state.activeDialog.prevEngineState, "running", `${dialogId} must preserve prevEngineState='running'`);
+
+      StoryUI.finishDialog(mockApp);
+      assert.equal(eng.state, "running", `${dialogId} MUST unfreeze engine back to 'running' after closing!`);
+      assert.equal(StoryUI.state.activeDialog, null);
+    }
+  } finally {
+    if (typeof prevDoc === "undefined") delete global.document;
+    else global.document = prevDoc;
+  }
+
+  // 3. Hideout Map Device pedestal sprite must exist on disk, be configured, and NOT skipped in drawHideout
+  assert.equal(H.HIDEOUT_STATION_POS.map_device.sprite, "img/props/v3/map_device_pedestal_sheet.png");
+  assert.ok(fs.existsSync(path.join(rootDir, "img/props/v3/map_device_pedestal_sheet.png")));
+  const rendSrc = fs.readFileSync(path.join(rootDir, "scripts/modules/horde_renderer.js"), "utf8");
+  assert.ok(!/if\s*\(\s*s\.id\s*===\s*"map_device"\s*\)\s*continue/.test(rendSrc), "drawHideout must NOT skip rendering map_device pedestal");
 });

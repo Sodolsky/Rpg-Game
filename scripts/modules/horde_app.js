@@ -101,6 +101,13 @@
       this._draggingGem = null; // { uid, kind, gemId }
       this._selectedGem = null; // { uid, kind, gemId } (click fallback)
       this._justSocketed = null; // { chainIdx, socketKind }
+      this._suppressStateModalRender = false;
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        window.addEventListener("dragend", () => {
+          this._draggingGem = null;
+          this._draggingItem = null;
+        });
+      }
       this._bagFilterTab = "all"; // "all" | "weapon" | "armor_group" | "jewelry_group" | "rare_plus"
       this._bagSort = "power"; // "power" | "rarity" | "newest"
       this._draggingItem = null; // item object during drag
@@ -1114,9 +1121,10 @@
             const ok = this.engine.triggerGuard();
             this.pulseEl(document.querySelector("#btn-guard"), ok ? "just-used" : "btn-denied", 340);
           }
-        } else if (e.code === "KeyH" && !this.openModal) {
+        } else if (((e.code === "KeyF" && this.engine.state !== "hideout") || e.code === "KeyH") && !this.openModal) {
           const ok = this.engine.useLifeFlask();
           this.pulseEl(document.querySelector("#btn-life"), ok ? "just-used" : "btn-denied", 340);
+          this.pulseEl(document.querySelector("#vital-hp-wrap"), ok ? "just-used" : "btn-denied", 340);
         } else if (e.code === "KeyQ" && !this.openModal) {
           const ok = this.engine.useSpeedFlask();
           this.pulseEl(document.querySelector("#btn-speed"), ok ? "just-used" : "btn-denied", 340);
@@ -1270,6 +1278,24 @@
         if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
         const ok = this.engine.useLifeFlask();
         this.pulseEl(document.querySelector("#btn-life"), ok ? "just-used" : "btn-denied", 340);
+        this.pulseEl(document.querySelector("#vital-hp-wrap"), ok ? "just-used" : "btn-denied", 340);
+      });
+      document.querySelector("#vital-hp-wrap")?.addEventListener("click", () => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
+        const ok = this.engine.useLifeFlask();
+        this.pulseEl(document.querySelector("#btn-life"), ok ? "just-used" : "btn-denied", 340);
+        this.pulseEl(document.querySelector("#vital-hp-wrap"), ok ? "just-used" : "btn-denied", 340);
+        this.updateHud();
+      });
+      document.querySelector("#vital-hp-wrap")?.addEventListener("keydown", (e) => {
+        if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
+        if (e.code === "Enter" || e.code === "Space") {
+          e.preventDefault();
+          const ok = this.engine.useLifeFlask();
+          this.pulseEl(document.querySelector("#btn-life"), ok ? "just-used" : "btn-denied", 340);
+          this.pulseEl(document.querySelector("#vital-hp-wrap"), ok ? "just-used" : "btn-denied", 340);
+          this.updateHud();
+        }
       });
       document.querySelector("#btn-speed")?.addEventListener("click", () => {
         if (HordeStoryUI && HordeStoryUI.isBlockingInput()) return;
@@ -1409,13 +1435,27 @@
         if (this.renderer) this.renderer.snapCamera();
         if (this.engine.hasChosenStarter) this.hideOverlay();
         this.updateHud();
-        if (HordeStoryUI && ev && ev.tier === 1 && !this.engine.currentBiomeOverrideId) {
-          HordeStoryUI.triggerStoryDialogOnce(this, "throne_of_bones_entry");
+        if (HordeStoryUI && ev) {
+          const bId = this.engine.getBiome?.()?.id;
+          if (ev.tier === 1 && !this.engine.currentBiomeOverrideId) {
+            HordeStoryUI.triggerStoryDialogOnce(this, "throne_of_bones_entry");
+          } else if (bId === "golden_chancery_of_time") {
+            HordeStoryUI.triggerStoryDialogOnce(this, "act2_chancery_entry");
+          }
         }
       });
       this.engine.on("boss_spawned", (ev) => {
-        if (HordeStoryUI && ev && ev.tier === 1 && !this.engine.currentBiomeOverrideId) {
-          HordeStoryUI.triggerStoryDialogOnce(this, "throne_of_bones_boss");
+        if (HordeStoryUI && ev) {
+          const bId = this.engine.getBiome?.()?.id;
+          if (ev.tier === 1 && !this.engine.currentBiomeOverrideId) {
+            HordeStoryUI.triggerStoryDialogOnce(this, "throne_of_bones_boss");
+          } else if (bId === "amber_plague_mire") {
+            HordeStoryUI.triggerStoryDialogOnce(this, "act2_mire_boss");
+          } else if (bId === "eternal_frost_bastion") {
+            HordeStoryUI.triggerStoryDialogOnce(this, "act2_frost_boss");
+          } else if (bId === "golden_chancery_of_time") {
+            HordeStoryUI.triggerStoryDialogOnce(this, "act2_chancery_boss");
+          }
         }
       });
       this.engine.on("starter_selected", () => {
@@ -1442,8 +1482,20 @@
         this._manualPause = false;
         this.hideOverlay();
         this.updateHud();
-        if (HordeStoryUI && this.engine.hasChosenStarter && this.engine.clearedTiers && this.engine.clearedTiers[1] && !HordeStoryUI.isBlockingInput()) {
-          HordeStoryUI.triggerStoryDialogOnce(this, "throne_of_bones_cleared");
+        if (HordeStoryUI && this.engine.hasChosenStarter && !HordeStoryUI.isBlockingInput()) {
+          const trophies = this.engine.bossTrophies || {};
+          const cleared = this.engine.clearedTiers || {};
+          if (trophies.ArchWatchmakerKronos > 0) {
+            HordeStoryUI.triggerStoryDialogOnce(this, "act2_epilogue_after_kronos");
+          } else if (trophies.MarzannaNorth > 0) {
+            HordeStoryUI.triggerStoryDialogOnce(this, "act2_after_marzanna");
+          } else if (trophies.PrinceBoruta > 0) {
+            HordeStoryUI.triggerStoryDialogOnce(this, "act2_after_boruta");
+          } else if (trophies.ufo_lichwaly > 0 || cleared[5]) {
+            HordeStoryUI.triggerStoryDialogOnce(this, "act2_intro_after_ufo");
+          } else if (cleared[1]) {
+            HordeStoryUI.triggerStoryDialogOnce(this, "throne_of_bones_cleared");
+          }
         }
       });
       this.engine.on("hideout_station_interact", ({ stationId }) => {
@@ -1474,7 +1526,7 @@
       this.engine.on("state_changed", () => {
         this._syncNotifications();
         this.updateHud();
-        if (this.openModal) this.renderActiveModal();
+        if (this.openModal && !this._suppressStateModalRender) this.renderActiveModal();
       });
     }
 
@@ -3479,18 +3531,31 @@
 
       const parseSocketSlot = (raw) => (raw === "skill" ? "skill" : Number(raw));
 
-      const performSocketUid = (chainIdx, socketSlot, gemUid) => {
+      const performSocketUid = (chainIdx, socketSlot, gemUid, deferRender = false) => {
         const gem = eng.getGemByUid(gemUid);
         const def = gem ? getGemDef(gem) : null;
-        const res = eng.socketGemUid(chainIdx, socketSlot, gemUid);
-        if (res.ok) {
+        this._draggingGem = null;
+        this._selectedGem = null;
+        this._suppressStateModalRender = true;
+        let res;
+        try {
+          res = eng.socketGemUid(chainIdx, socketSlot, gemUid);
+        } finally {
+          this._suppressStateModalRender = false;
+        }
+        if (res && res.ok) {
           this._selectedGem = null;
+          this._draggingGem = null;
           this._justSocketed = { chainIdx, socketSlot };
           this.hideTooltip();
           if (def) this.showToast(`Osadzono: ${def.name} [T${gem.tier || 1}] w Łańcuchu #${chainIdx + 1}`, "rune", def.color || "#2dd4bf");
-          this.renderSpellsModal(box);
           this.updateHud();
-        } else if (res.msg) {
+          const doRender = () => {
+            if (this.openModal === "spells") this.renderSpellsModal(box);
+          };
+          if (deferRender && typeof setTimeout === "function") setTimeout(doRender, 0);
+          else doRender();
+        } else if (res && res.msg) {
           this.showToast(res.msg, "warning", "#fb7185");
         }
       };
@@ -3588,7 +3653,7 @@
           }
           clearGemDragVisuals();
           if (!uid || !gemFitsAccepts(gemKind, accepts)) return;
-          performSocketUid(chainIdx, socketSlot, uid);
+          performSocketUid(chainIdx, socketSlot, uid, true);
         });
 
         zone.addEventListener("click", (e) => {
@@ -3638,11 +3703,19 @@
           const drag = this._draggingGem;
           clearGemDragVisuals();
           if (!drag || !drag.fromSocket) return;
-          const res = eng.unsocketGem(drag.srcChain, drag.srcSlot);
-          if (res.ok) {
+          this._suppressStateModalRender = true;
+          let res;
+          try {
+            res = eng.unsocketGem(drag.srcChain, drag.srcSlot);
+          } finally {
+            this._suppressStateModalRender = false;
+          }
+          if (res && res.ok) {
             this.showToast("Zwrócono klejnot do skrytki", "rune", "#94a3b8");
-            this.renderSpellsModal(box);
             this.updateHud();
+            setTimeout(() => {
+              if (this.openModal === "spells") this.renderSpellsModal(box);
+            }, 0);
           }
         });
       }
@@ -3662,6 +3735,41 @@
           }
         });
       });
+    }
+
+    renderMapModEmblemHtml(m, size = 24) {
+      if (m && m.emblemSheet && typeof m.emblemIdx === "number") {
+        const bx = (clamp(m.emblemIdx, 0, 2) / 2) * 100;
+        return `<span class="map-mod-emblem is-sheet" aria-hidden="true" style="width:${size}px;height:${size}px;background-image:url('${m.emblemSheet}');background-size:300% 100%;background-position:${bx.toFixed(2)}% 0%;background-repeat:no-repeat;display:inline-block;flex-shrink:0;"></span>`;
+      }
+      // Exact visual index map for img/ui/v3/map_mods_emblems_sheet.png (7x2 = 14 emblems)
+      const SHEET_IDX = {
+        meteor_shower: 0, acid_fissures: 1, solar_pylons: 2, frost_gale: 3,
+        blood_eclipse: 4, berserk_elites: 5, iron_carapace: 6,
+        cursed_haste: 7, volatile_blood: 8, dense_swarms: 9, shadow_hunters: 10,
+        gold_rush: 11, gem_seal: 12, forge_bounty: 13
+      };
+      if (m && Object.prototype.hasOwnProperty.call(SHEET_IDX, m.id)) {
+        const idx = SHEET_IDX[m.id];
+        const col = idx % 7;
+        const row = Math.floor(idx / 7);
+        const bx = (col / 6) * 100;
+        const by = row * 100;
+        return `<span class="map-mod-emblem is-sheet" aria-hidden="true" style="width:${size}px;height:${size}px;background-image:url('img/ui/v3/map_mods_emblems_sheet.png');background-size:700% 200%;background-position:${bx.toFixed(2)}% ${by}%;background-repeat:no-repeat;display:inline-block;flex-shrink:0;"></span>`;
+      }
+      // 4 extra Act I map modifier emblems (4x1 RGBA sheet)
+      const EXTRA_IDX = {
+        immortal_escort: 0,
+        ancient_caches: 1,
+        lightning_conduits: 2,
+        gravity_wells: 3
+      };
+      if (m && Object.prototype.hasOwnProperty.call(EXTRA_IDX, m.id)) {
+        const bx = (EXTRA_IDX[m.id] / 3) * 100;
+        return `<span class="map-mod-emblem is-sheet" aria-hidden="true" style="width:${size}px;height:${size}px;background-image:url('img/ui/v3/map_mods_extra_emblems_sheet.png');background-size:400% 100%;background-position:${bx.toFixed(2)}% 0%;background-repeat:no-repeat;display:inline-block;flex-shrink:0;"></span>`;
+      }
+      const socketImg = (ContentCatalog?.V070_ASSETS?.ui?.map_mods_emblems_sheet?.fallbackSrc) || "img/ui/v3/hud_hex_socket.png";
+      return `<span class="map-mod-emblem" aria-hidden="true"><img src="${socketImg}" alt="" /><span class="map-mod-emblem-ico">${this.ico(m?.svgIcon || "warning", { size: Math.max(12, Math.round(size * 0.54)), color: m?.color || "#94a3b8" })}</span></span>`;
     }
 
     renderMapsModal(box) {
@@ -3834,11 +3942,10 @@
                   const themeLabel = m.themeLabel || m.categoryLabel || "Mod";
                   const trBg = ContentCatalog?.V070_ASSETS?.ui?.mod_bg_treasure;
                   const cardArt = m.bgArt || ((trBg && !trBg.needsNanoBanana && trBg.targetSrc) ? trBg.targetSrc : trBg?.fallbackSrc) || "img/ui/v3/power_bg_shadow.png";
-                  const socketImg = (ContentCatalog?.V070_ASSETS?.ui?.map_mods_emblems_sheet?.fallbackSrc) || "img/ui/v3/hud_hex_socket.png";
                   return `
                     <div class="map-mod-card theme-${vTheme} ${locked ? "is-locked" : ""}" style="--mcol:${m.color};--mbg:url('${cardArt}')">
                       <div class="map-mod-top">
-                        <span class="map-mod-emblem" aria-hidden="true"><img src="${socketImg}" alt="" /><span class="map-mod-emblem-ico">${this.ico(m.svgIcon || "warning", { size: 13, color: m.color })}</span></span>
+                        ${this.renderMapModEmblemHtml(m, 26)}
                         <span class="map-mod-cat">${themeLabel}</span>
                         <strong>${m.name}</strong>
                         <button type="button" class="btn-lock-mod ${locked ? "locked" : ""}" data-lock-mod="${m.id}" title="Zablokuj ten mod przy przerzucaniu">${locked ? "🔒 Zablokowany" : "🔓 Zablokuj"}</button>
@@ -5430,10 +5537,9 @@
             affixBox.classList.add("is-empty");
           } else {
             affixBox.classList.remove("is-empty");
-            const socketImg = (ContentCatalog?.V070_ASSETS?.ui?.map_mods_emblems_sheet?.fallbackSrc) || "img/ui/v3/hud_hex_socket.png";
             affixBox.innerHTML = mods.map((m) => `
               <span class="hud-affix-chip theme-${m.visualTheme || m.category || "environment"}" style="--mcol:${m.color || "#94a3b8"}" title="${m.name}: ${m.desc || ""}">
-                <span class="hud-affix-emblem" aria-hidden="true"><img src="${socketImg}" alt="" /><span class="hud-affix-emblem-ico">${this.ico(m.svgIcon || "warning", { size: 13, color: m.color })}</span></span>
+                ${this.renderMapModEmblemHtml(m, 20)}
                 <span class="hud-affix-txt">${m.name}</span>
               </span>
             `).join("");

@@ -588,13 +588,16 @@ test("WEAPON_TRAITS defines 12 unique traits with concrete numeric descriptions,
   assert.ok(epicBootsTraits.some((t) => t.id === "shadow_step"));
 });
 
-test("EXPANSION_ENEMIES defines 25 tactical roster units (5 roles x 5 biomes) + 9 legacy v2 mobs + 2 Apex Predators (36 total), ZERO Tiny RPG paths", () => {
+test("EXPANSION_ENEMIES defines 40 tactical roster units (5 roles x 8 biomes) + 9 legacy v2 mobs + 2 Apex Predators (51 total), ZERO Tiny RPG paths", () => {
   const expectedTacticalByBiome = {
     throne_of_bones: ["bone_wheeler", "bone_gravedigger", "catacomb_marshal", "crypt_necromancer", "tomb_wraith"],
     burning_abyss: ["magma_roller", "lava_geomancer", "abyss_warchief", "magma_salamander", "ember_sapper"],
     shadow_cathedral: ["shadow_spinner", "shadow_weaver", "blood_inquisitor", "blood_cultist", "dread_lancer"],
     forge_of_souls: ["iron_ripper", "forge_cagesmith", "furnace_overseer", "soul_ballista", "spark_cauldron"],
-    ufo_orbit: ["plasma_gyro", "field_custodian", "astral_commander", "orbital_drone", "plasma_tick"]
+    ufo_orbit: ["plasma_gyro", "field_custodian", "astral_commander", "orbital_drone", "plasma_tick"],
+    amber_plague_mire: ["mire_shell_roller", "root_weaver", "swamp_shaman", "spore_spitter", "mud_leecher"],
+    eternal_frost_bastion: ["avalanche_yeti", "frost_sculptor", "ice_guard_jarl", "crystal_sniper", "frost_shadow_wolf"],
+    golden_chancery_of_time: ["brass_cog_roller", "hourglass_warden", "eternity_auditor", "debt_scribe", "clockwork_spider"]
   };
   const legacyCompatKeys = [
     "bone_shieldbearer", "ripper_ghoul", "infernal_charger", "obsidian_mauler",
@@ -604,10 +607,10 @@ test("EXPANSION_ENEMIES defines 25 tactical roster units (5 roles x 5 biomes) + 
   const allExpectedKeys = [...Object.values(expectedTacticalByBiome).flat(), ...legacyCompatKeys, ...apexPredatorKeys];
 
   const keys = Object.keys(Catalog.EXPANSION_ENEMIES);
-  assert.equal(keys.length, 36, `Expected 36 EXPANSION_ENEMIES (25 tactical + 9 legacy v2 + 2 Apex Predators), got ${keys.length}`);
+  assert.equal(keys.length, 51, `Expected 51 EXPANSION_ENEMIES (40 tactical + 9 legacy v2 + 2 Apex Predators), got ${keys.length}`);
   assert.deepEqual(keys.slice().sort(), allExpectedKeys.slice().sort());
 
-  const validBiomes = new Set(HordeGame.BIOMES.map((b) => b.id));
+  const validBiomes = new Set([...HordeGame.BIOMES, ...(HordeGame.ACT2_BIOMES || [])].map((b) => b.id));
   const coveredRoles = new Set();
 
   for (const [key, enemy] of Object.entries(Catalog.EXPANSION_ENEMIES)) {
@@ -629,9 +632,9 @@ test("EXPANSION_ENEMIES defines 25 tactical roster units (5 roles x 5 biomes) + 
       assert.ok(Catalog.STATUS_EFFECTS[enemy.statusOnHit], `Unknown statusOnHit '${enemy.statusOnHit}' on ${key}`);
     }
 
-    // Strict v2 768x256 (3 frames x 256x256, faces left) sprite sheet contract (including fallback sheets for Batch C & D)
+    // Strict v2/v3 768x256 (3 frames x 256x256, faces left) sprite sheet contract
     assert.ok(enemy.sprites, `Missing sprites on ${key}`);
-    assert.ok(enemy.sprites.sheet && enemy.sprites.sheet.startsWith("img/enemies/v2/"), `${key} sheet must start with img/enemies/v2/, got ${enemy.sprites.sheet}`);
+    assert.ok(enemy.sprites.sheet && /^img\/enemies\/v[23]\//.test(enemy.sprites.sheet), `${key} sheet must start with img/enemies/v2/ or v3/, got ${enemy.sprites.sheet}`);
     assert.equal(enemy.sprites.idle, enemy.sprites.sheet);
     assert.equal(enemy.sprites.walk, enemy.sprites.sheet);
     assert.equal(enemy.sprites.attack, enemy.sprites.sheet);
@@ -672,9 +675,9 @@ test("EXPANSION_ENEMIES defines 25 tactical roster units (5 roles x 5 biomes) + 
   }
 });
 
-test("BOSS_UNIQUES defines 5 iconic WASD-changing uniques with unified v2 icons", () => {
-  assert.equal(Catalog.BOSS_UNIQUES.length, 5);
-  const gameBossIds = new Set(HordeGame.BIOMES.map((b) => b.boss.id));
+test("BOSS_UNIQUES defines 11 iconic WASD-changing uniques (5 Act I + 6 Act II) with unified v2 icons", () => {
+  assert.equal(Catalog.BOSS_UNIQUES.length, 11);
+  const gameBossIds = new Set([...HordeGame.BIOMES, ...(HordeGame.ACT2_BIOMES || [])].map((b) => b.boss.id));
   const seenIds = new Set();
   const seenBosses = new Set();
   const seenPassives = new Set();
@@ -684,11 +687,14 @@ test("BOSS_UNIQUES defines 5 iconic WASD-changing uniques with unified v2 icons"
     seenIds.add(uniq.id);
 
     assert.ok(gameBossIds.has(uniq.bossId), `Unique ${uniq.id} references unknown bossId: ${uniq.bossId}`);
-    assert.ok(!seenBosses.has(uniq.bossId), `Duplicate unique for boss: ${uniq.bossId}`);
     seenBosses.add(uniq.bossId);
 
     assert.equal(uniq.rarityKey, "unique");
-    assert.ok(uniq.icon.startsWith("img/icons/v2/"), `Unique ${uniq.id} icon '${uniq.icon}' must use img/icons/v2/`);
+    assert.ok(
+      uniq.icon.startsWith("img/items/act1/") || uniq.icon.startsWith("img/items/act2/") || uniq.icon.startsWith("img/icons/v2/"),
+      `Unique ${uniq.id} icon '${uniq.icon}' must use img/items/act1/, img/items/act2/ or img/icons/v2/`
+    );
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, uniq.icon)), `Missing icon on disk for unique ${uniq.id}: ${uniq.icon}`);
     assert.ok(IconLibrary.has(uniq.svgIcon), `Missing IconLibrary icon '${uniq.svgIcon}' for unique ${uniq.id}`);
     if (uniq.slot === "weapon") {
       assert.ok(Catalog.WEAPON_CLASSES[uniq.weaponClass], `Invalid weaponClass '${uniq.weaponClass}' on ${uniq.id}`);
@@ -704,15 +710,15 @@ test("BOSS_UNIQUES defines 5 iconic WASD-changing uniques with unified v2 icons"
     seenPassives.add(uniq.uniquePassive.id);
     assert.ok(uniq.uniquePassive.desc.length >= 30);
 
-    assert.equal(Catalog.getBossUniqueByBossId(uniq.bossId).id, uniq.id);
+    assert.ok(Catalog.getBossUniqueByBossId(uniq.bossId), `getBossUniqueByBossId must resolve for ${uniq.bossId}`);
   }
 
-  assert.equal(seenBosses.size, gameBossIds.size, "Every boss should have a dedicated unique");
-  assert.equal(Catalog.getBossUniqueByBossId("SkeletonKing").icon, "img/icons/v2/bows/bow_6.png");
-  assert.equal(Catalog.getBossUniqueByBossId("MagmaColossus").icon, "img/icons/v2/shields/shield_8.png");
-  assert.equal(Catalog.getBossUniqueByBossId("ShadowGargoyle").icon, "img/icons/v2/daggers/dagger_6.png");
-  assert.equal(Catalog.getBossUniqueByBossId("Ignis").icon, "img/icons/v2/warhammers/hammer_6.png");
-  assert.equal(Catalog.getBossUniqueByBossId("UfoLichwaly").icon, "img/icons/v2/staves/staff_8.png");
+  assert.equal(seenBosses.size, gameBossIds.size, "Every boss should have at least one dedicated unique");
+  assert.equal(Catalog.getBossUniqueByBossId("SkeletonKing").icon, "img/items/act1/unique_skeletal_bow.png");
+  assert.equal(Catalog.getBossUniqueByBossId("MagmaColossus").icon, "img/items/act1/unique_magma_aegis.png");
+  assert.equal(Catalog.getBossUniqueByBossId("ShadowGargoyle").icon, "img/items/act1/unique_gargoyle_fangs.png");
+  assert.equal(Catalog.getBossUniqueByBossId("Ignis").icon, "img/items/act1/unique_ignis_hammer.png");
+  assert.equal(Catalog.getBossUniqueByBossId("UfoLichwaly").icon, "img/items/act1/unique_lichwala_staff.png");
 });
 
 test("all player-facing names and descriptions are clean Polish with ZERO forbidden jargon", () => {
@@ -739,7 +745,7 @@ test("100% of referenced asset paths exist on disk with ZERO Tiny RPG or legacy 
   const paths = Catalog.listAssetPaths();
   assert.ok(paths.length >= 115, `Expected >= 115 verified asset paths (92 icons + 20 mobs + VFX + Hero + arrow), got ${paths.length}`);
 
-  const legacyIconRx = /^img\/icons\/(?!v2\/)/;
+  const legacyIconRx = /^img\/icons\/(?!v2\/|gems\/prototype\/)/;
   for (const relPath of paths) {
     assert.equal(typeof relPath, "string");
     assert.ok(!path.isAbsolute(relPath), `Asset path must be relative: ${relPath}`);
@@ -799,11 +805,11 @@ test("lookup helpers handle valid and unknown keys safely", () => {
   assert.equal(Catalog.getExtraGearDef("unknown_slot"), null);
 });
 
-test("MAP_MODS_V2 defines 18 map mods across environment (7), horde (7), and treasure (4)", () => {
-  assert.equal(Catalog.MAP_MODS_V2.length, 18);
+test("MAP_MODS_V2 defines 21 map mods across environment (10), horde (7), and treasure (4)", () => {
+  assert.equal(Catalog.MAP_MODS_V2.length, 21);
 
   const expectedByCategory = {
-    environment: ["meteor_shower", "frost_gale", "acid_fissures", "solar_pylons", "blood_eclipse", "lightning_conduits", "gravity_wells"],
+    environment: ["meteor_shower", "frost_gale", "acid_fissures", "solar_pylons", "blood_eclipse", "lightning_conduits", "gravity_wells", "spore_bloom", "frost_mirrors", "time_dilation"],
     horde: ["dense_swarms", "immortal_escort", "volatile_blood", "shadow_hunters", "iron_carapace", "cursed_haste", "berserk_elites"],
     treasure: ["ancient_caches", "gold_rush", "gem_seal", "forge_bounty"]
   };
@@ -1084,7 +1090,7 @@ test("v0.7.0 V070_ASSETS, 4-theme MAP_MODS_V2 rich metadata, and rebalanced corp
     }
   }
 
-  assert.equal(Catalog.MAP_MODS_V2.length, 18, "MAP_MODS_V2 must contain all 18 mods (incl. 4 v0.8.0 mods)");
+  assert.equal(Catalog.MAP_MODS_V2.length, 21, "MAP_MODS_V2 must contain all 21 mods (18 Act I + 3 Act II)");
   const validThemes = new Set(["cataclysm", "environment", "horde", "treasure"]);
   for (const mod of Catalog.MAP_MODS_V2) {
     assert.ok(validThemes.has(mod.visualTheme), `Invalid visualTheme '${mod.visualTheme}' on ${mod.id}`);
@@ -1263,7 +1269,10 @@ test("v0.9.1 WORLD_UNIQUES defines 6 iconic Polish world-drop uniques with valid
     assert.ok(expectedIds.has(uniq.id), `Unexpected world unique id: ${uniq.id}`);
     expectedIds.delete(uniq.id);
     assert.equal(uniq.rarityKey, "unique");
-    assert.ok(uniq.icon.startsWith("img/icons/v2/"), `World unique ${uniq.id} must use img/icons/v2/`);
+    assert.ok(
+      uniq.icon.startsWith("img/items/act1/") || uniq.icon.startsWith("img/icons/v2/"),
+      `World unique ${uniq.id} must use img/items/act1/ or img/icons/v2/`
+    );
     assert.ok(fs.existsSync(path.join(REPO_ROOT, uniq.icon)), `Missing icon on disk for ${uniq.id}: ${uniq.icon}`);
     assert.ok(IconLibrary.has(uniq.svgIcon), `Missing IconLibrary icon '${uniq.svgIcon}' for ${uniq.id}`);
     if (uniq.slot === "weapon") {
@@ -1278,5 +1287,5 @@ test("v0.9.1 WORLD_UNIQUES defines 6 iconic Polish world-drop uniques with valid
     assert.equal(Catalog.getUniqueById(uniq.id)?.id, uniq.id);
   }
   assert.equal(expectedIds.size, 0, "All 6 WORLD_UNIQUES must be present");
-  assert.equal(Catalog.getAllUniques().length, 11, "getAllUniques must return 5 BOSS_UNIQUES + 6 WORLD_UNIQUES");
+  assert.equal(Catalog.getAllUniques().length, 17, "getAllUniques must return 11 BOSS_UNIQUES + 6 WORLD_UNIQUES");
 });
